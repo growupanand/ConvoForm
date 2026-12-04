@@ -96,5 +96,11 @@
   "overrides": {
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:"
+  },
+  "pnpm": {
+    "overrides": {
+      "minimatch@3": "3.1.5",
+      "brace-expansion@1": "1.1.22"
+    }
   }
 }
