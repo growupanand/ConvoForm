@@ -210,6 +210,7 @@ Motion tokens (machine-readable copies live in `.impeccable/design.json`):
 | `run-final-cta` | `~5.35s` | Final CTA form → chat bubble, plays once |
 | `loop-scene` | `10.8s` | Trust icon loop |
 | `run-how` | `~18s` | How it works: design → share → review, plays once |
+| `run-spreadsheet` | `~10.5s` | Spreadsheet: pick columns → ask → write the row back, plays once |
 | `ambient` | `9s` to `11s`, `ease-in-out` | Reserved for non-illustration motion; never behind stages |
 | `hover-lift` | `translateY(-1px)` | Buttons on hover |
 
@@ -217,7 +218,7 @@ Motion tokens (machine-readable copies live in `.impeccable/design.json`):
 
 **The Pause-Offscreen Rule.** Each animation keeps its own clock and advances it only while visible. Scrolling away pauses it; scrolling back resumes, or restarts from the initial frame when the clock cannot resume mid-beat. A finished run never resets. Clamp the per-frame delta (max 0.1s) so a backgrounded tab never jumps.
 
-**The Play-Once Rule.** The hero, How it works, before/after comparison and final CTA stages play their script once per page view and settle on the same fully informative frame as the static poster. They do not loop. A visible, keyboard-reachable control sits beside the stage (never inside its `role="img"` shell): Pause/Play while running, Replay when done. Replay resets to the initial frame and runs once more; it never restarts on its own. Under reduced motion, `?static=1` or without JavaScript the control is not rendered and the final frame stands alone.
+**The Play-Once Rule.** The hero, How it works, spreadsheet, before/after comparison and final CTA stages play their script once per page view and settle on the same fully informative frame as the static poster. They do not loop. A visible, keyboard-reachable control sits beside the stage (never inside its `role="img"` shell): Pause/Play while running, Replay when done. Replay resets to the initial frame and runs once more; it never restarts on its own. Under reduced motion, `?static=1` or without JavaScript the control is not rendered and the final frame stands alone.
 
 **The Static-Final-State Rule.** Under `prefers-reduced-motion: reduce` (and `?static=1` for review), render every animation at its final, fully informative frame, drop transitions, and use `scroll-behavior: auto`. The static frame must tell the whole story on its own.
 

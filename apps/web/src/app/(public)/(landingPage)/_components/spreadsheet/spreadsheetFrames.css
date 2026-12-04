@@ -1,0 +1,33 @@
+/* The Spreadsheet still frames. The scene body is shared with the live Stage;
+   this file only provides the container and the design-pixel scale. */
+
+.sh-frame {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+}
+
+.sh-variant {
+  position: absolute;
+  inset: 0;
+}
+
+.sh-variant--compact {
+  --u: calc(100cqw / 360);
+  display: block;
+}
+
+.sh-variant--wide {
+  --u: calc(100cqw / 1040);
+  display: none;
+}
+
+@container stage (min-width: 868px) {
+  .sh-variant--compact {
+    display: none;
+  }
+
+  .sh-variant--wide {
+    display: block;
+  }
+}

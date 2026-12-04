@@ -34,6 +34,11 @@
   max-width: 358px;
 }
 
+.stage-shell--sheet {
+  aspect-ratio: 360 / 900;
+  max-width: 360px;
+}
+
 @container stage (min-width: 868px) {
   .stage-shell--hero {
     aspect-ratio: 1040 / 440;
@@ -41,6 +46,11 @@
   }
 
   .stage-shell--how {
+    aspect-ratio: 1040 / 500;
+    max-width: 1040px;
+  }
+
+  .stage-shell--sheet {
     aspect-ratio: 1040 / 500;
     max-width: 1040px;
   }

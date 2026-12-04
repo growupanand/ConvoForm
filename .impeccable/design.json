@@ -144,6 +144,11 @@
         "purpose": "How it works design → share → review; plays once."
       },
       {
+        "name": "run-spreadsheet",
+        "value": "10.5s",
+        "purpose": "Spreadsheet pick columns → ask → write the row back; plays once."
+      },
+      {
         "name": "ambient",
         "value": "9s-11s ease-in-out infinite",
         "purpose": "Reserved for non-illustration motion; never behind stages."

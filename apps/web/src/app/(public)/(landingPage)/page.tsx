@@ -11,6 +11,7 @@ import { FaqSection } from "./_components/faq/faqSection";
 import { FinalCtaSection } from "./_components/finalCta/finalCtaSection";
 import { FounderNote } from "./_components/founder/founderNote";
 import { HowItWorksSection } from "./_components/howItWorks/howItWorksSection";
+import { SpreadsheetSection } from "./_components/spreadsheet/spreadsheetSection";
 import { TrustSection } from "./_components/trust/trustSection";
 import { UseCases } from "./_components/useCases";
 
@@ -49,6 +50,8 @@ export default function Home() {
       <Hero />
 
       <HowItWorksSection />
+
+      <SpreadsheetSection />
 
       <div
         id="use-cases"
