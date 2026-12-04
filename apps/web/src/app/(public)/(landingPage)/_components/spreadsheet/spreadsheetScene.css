@@ -176,7 +176,11 @@
 
 .sh-row {
   display: grid;
-  grid-template-columns: var(--sh-rowhead) repeat(4, minmax(0, 1fr));
+  /* Budget needs room for "₹25 lakh / year" on one line; the other three
+     columns keep their header names and values fully visible. */
+  grid-template-columns:
+    var(--sh-rowhead) minmax(0, 0.9fr) minmax(0, 0.82fr)
+    minmax(0, 1.28fr) minmax(0, 1fr);
 }
 
 .sh-cell {
@@ -301,6 +305,10 @@
   overflow-wrap: break-word;
 }
 
+.sh-val[data-budget] {
+  white-space: nowrap;
+}
+
 .sh-val[data-skip] {
   color: var(--sh-label);
 }
@@ -420,6 +428,12 @@
   letter-spacing: 0.05em;
   color: var(--sh-label);
   white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.sh-conn[data-on] .sh-conn__label {
+  opacity: 1;
 }
 
 .sh-connector--compact {
@@ -580,7 +594,7 @@
 }
 
 .sh-scene[data-layout="compact"] .sh-headcell {
-  padding: 0 calc(5 * var(--u));
+  padding: 0 calc(4 * var(--u));
 }
 
 .sh-scene[data-layout="compact"] .sh-headname {
@@ -589,7 +603,7 @@
 
 .sh-scene[data-layout="compact"] .sh-row--data .sh-cell {
   height: calc(42 * var(--u));
-  padding: 0 calc(5 * var(--u));
+  padding: 0 calc(4 * var(--u));
 }
 
 .sh-scene[data-layout="compact"] .sh-newrow[data-on] {

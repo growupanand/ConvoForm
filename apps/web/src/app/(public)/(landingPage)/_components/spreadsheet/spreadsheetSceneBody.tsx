@@ -45,6 +45,7 @@ export const SPREADSHEET_POSTER: SpreadsheetState = {
 
 const LETTERS = ["A", "B", "C", "D"] as const;
 const ASK_COUNT = 3;
+const BUDGET = 2;
 
 function GridIcon() {
   return (
@@ -140,6 +141,7 @@ function Sheet({ s }: { s: SpreadsheetState }) {
                 key={SPREADSHEET_COLUMNS[c]}
                 className="sh-cell sh-val"
                 data-skip={c === ASK_COUNT || undefined}
+                data-budget={c === BUDGET || undefined}
               >
                 {value}
               </span>
@@ -155,6 +157,7 @@ function Sheet({ s }: { s: SpreadsheetState }) {
                 key={SPREADSHEET_COLUMNS[c]}
                 className="sh-cell sh-val"
                 data-skip={c === ASK_COUNT || undefined}
+                data-budget={c === BUDGET || undefined}
                 data-empty={value === "—" || undefined}
               >
                 {value}
