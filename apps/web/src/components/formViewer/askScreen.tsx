@@ -1,7 +1,9 @@
 import type { ExtraStreamData } from "@convoform/db/src/schema";
 import type { UseConvoFormReturnType } from "@convoform/react";
+import { Loader2 } from "lucide-react";
 
 import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useState } from "react";
 import { TypingCursor, TypingEffect } from "../common/typingEffect";
 import { DynamicAnswerInput } from "./DynamicAnswerInput";
 
@@ -22,7 +24,46 @@ export const AskScreen = ({
 }: Props) => {
   const isEmptyQuestion =
     currentQuestion === null || currentQuestion?.trim().length === 0;
-  const shouldShowAnswerInput = !isFormBusy && currentField;
+  const [isQuestionSettled, setIsQuestionSettled] = useState(false);
+  const [pendingAnswer, setPendingAnswer] = useState<string | null>(null);
+
+  // The HTTP stream stays open after the question text has finished while the
+  // server persists the answer. Show the input as soon as the text settles,
+  // instead of waiting for the stream to close.
+  useEffect(() => {
+    if (isEmptyQuestion) {
+      setIsQuestionSettled(false);
+      return;
+    }
+
+    if (isQuestionSettled) return;
+
+    const timer = setTimeout(() => setIsQuestionSettled(true), 400);
+    return () => clearTimeout(timer);
+  }, [currentQuestion, isEmptyQuestion, isQuestionSettled]);
+
+  // If the user submits while the previous stream is still persisting, queue
+  // the answer and send it once the stream is ready. Starting a second request
+  // early could load a stale conversation snapshot.
+  useEffect(() => {
+    if (isFormBusy || !pendingAnswer) return;
+
+    const answer = pendingAnswer;
+    setPendingAnswer(null);
+    void submitAnswer(answer);
+  }, [isFormBusy, pendingAnswer, submitAnswer]);
+
+  const handleSubmitAnswer = async (answer: string) => {
+    if (isFormBusy) {
+      setPendingAnswer(answer);
+      return;
+    }
+
+    await submitAnswer(answer);
+  };
+
+  const shouldShowAnswerInput =
+    currentField && isQuestionSettled && !pendingAnswer;
   return (
     <motion.div
       className="h-full flex flex-col justify-center gap-y-4 max-lg:justify-start"
@@ -81,8 +122,21 @@ export const AskScreen = ({
             <DynamicAnswerInput
               fieldConfiguration={currentField.fieldConfiguration}
               currentField={currentField}
-              submitAnswer={submitAnswer}
+              submitAnswer={handleSubmitAnswer}
             />
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {pendingAnswer && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="flex items-center gap-2 text-sm text-muted-foreground"
+          >
+            <Loader2 className="size-4 animate-spin" />
+            Sending your answer...
           </motion.div>
         )}
       </AnimatePresence>
