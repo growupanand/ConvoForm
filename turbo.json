@@ -117,6 +117,12 @@
         "^prepare:release"
       ],
       "cache": false
+    },
+    "drizzle:apply-migration": {
+      "dependsOn": [
+        "^drizzle:apply-migration"
+      ],
+      "cache": false
     }
   },
   "ui": "stream"
