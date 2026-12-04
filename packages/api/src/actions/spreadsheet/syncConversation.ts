@@ -30,7 +30,6 @@ export type SpreadsheetSyncResult =
 export async function syncConversationToSpreadsheet(
   conversation: Conversation,
   ctx: ActionContext,
-  options: { retry?: boolean } = {},
 ): Promise<SpreadsheetSyncResult> {
   if (!conversation.finishedAt) return { status: "skipped" };
   if (conversation.metaData?.isOwnerPreview) return { status: "skipped" };
@@ -50,17 +49,18 @@ export async function syncConversationToSpreadsheet(
     ),
   });
 
-  if (existingSync?.status === "success") {
-    return { status: "already_synced" };
-  }
-
-  if (existingSync?.status === "pending" && !options.retry) {
+  // A pending row already has a write in flight and a successful row must
+  // never be written again. Only a failed row can be retried.
+  if (existingSync && existingSync.status !== "failed") {
     return { status: "already_synced" };
   }
 
   let syncId = existingSync?.id;
   if (existingSync) {
-    await ctx.db
+    // Claim the failed row with one conditional update. Two retries can both
+    // read "failed"; only the request that actually flips it to "pending" may
+    // append, so a retry cannot add the same conversation twice.
+    const [claimed] = await ctx.db
       .update(formSpreadsheetSync)
       .set({
         status: "pending",
@@ -68,7 +68,16 @@ export async function syncConversationToSpreadsheet(
         syncedAt: null,
         updatedAt: new Date(),
       })
-      .where(eq(formSpreadsheetSync.id, existingSync.id));
+      .where(
+        and(
+          eq(formSpreadsheetSync.id, existingSync.id),
+          eq(formSpreadsheetSync.status, "failed"),
+        ),
+      )
+      .returning();
+
+    if (!claimed) return { status: "already_synced" };
+    syncId = claimed.id;
   } else {
     const [inserted] = await ctx.db
       .insert(formSpreadsheetSync)

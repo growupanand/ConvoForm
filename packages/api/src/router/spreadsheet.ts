@@ -401,9 +401,7 @@ export const spreadsheetRouter = createTRPCRouter({
           continue;
         }
 
-        const result = await syncConversationToSpreadsheet(conversation, ctx, {
-          retry: true,
-        });
+        const result = await syncConversationToSpreadsheet(conversation, ctx);
 
         if (result.status === "success") succeeded++;
         if (result.status === "failed") failed++;
