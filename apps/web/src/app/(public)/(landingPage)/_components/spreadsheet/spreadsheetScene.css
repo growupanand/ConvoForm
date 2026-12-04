@@ -203,6 +203,13 @@
   color: var(--sh-label);
 }
 
+/* The wide stage is scaled down to as little as 83.5% at 868px. These larger
+   sizes keep the sheet's chrome and values at 10px or more through that range. */
+.sh-scene[data-layout="wide"] .sh-row--letters .sh-cell,
+.sh-scene[data-layout="wide"] .sh-rownum {
+  font-size: calc(12 * var(--u));
+}
+
 .sh-row--letters .sh-cell {
   height: calc(24 * var(--u));
   border-bottom: var(--sh-gridline) solid var(--sh-hair-soft);
@@ -253,9 +260,13 @@
   text-overflow: ellipsis;
 }
 
+.sh-scene[data-layout="wide"] .sh-headname {
+  font-size: calc(13.5 * var(--u));
+}
+
 .sh-mark {
   font-family: var(--ss-mono);
-  font-size: calc(9.5 * var(--u));
+  font-size: calc(12 * var(--u));
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.08em;
@@ -305,6 +316,10 @@
   overflow-wrap: break-word;
 }
 
+.sh-scene[data-layout="wide"] .sh-val {
+  font-size: calc(13.5 * var(--u));
+}
+
 .sh-val[data-budget] {
   white-space: nowrap;
 }
@@ -314,7 +329,7 @@
 }
 
 .sh-val[data-empty] {
-  color: var(--sh-label);
+  color: var(--sh-muted);
 }
 
 /* The new row arrives without reserving an empty band first. */
@@ -346,7 +361,7 @@
 }
 
 .sh-row--new .sh-val[data-empty] {
-  color: var(--sh-label);
+  color: var(--sh-muted);
 }
 
 .sh-tabs {
@@ -533,7 +548,7 @@
   display: block;
   margin-bottom: calc(2 * var(--u));
   font-family: var(--ss-mono);
-  font-size: calc(9.5 * var(--u));
+  font-size: calc(12 * var(--u));
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.08em;
