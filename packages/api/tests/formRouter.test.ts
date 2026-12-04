@@ -61,6 +61,7 @@ function createDeleteDbMock(deletedRows: unknown[]) {
     delete: deleteMock,
     query: {
       fileUpload: { findMany: fileFindMany },
+      formSpreadsheet: { findFirst: mock(async () => null) },
     },
     update: fileUpdate,
   };

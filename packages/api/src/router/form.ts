@@ -3,6 +3,7 @@ import {
   ANSWER_CHECK_PROVIDERS,
   form,
   formLabelSettingsSchema,
+  formSpreadsheet,
   newFormSchema,
   patchFormSchema,
 } from "@convoform/db/src/schema";
@@ -112,8 +113,16 @@ export const formRouter = createTRPCRouter({
     )
     .mutation(async ({ input, ctx }) => {
       // Execute database operations in a transaction
-      const { deletedForm, filesToDelete } = await ctx.db.transaction(
-        async (tx) => {
+      const { deletedForm, filesToDelete, spreadsheetSource } =
+        await ctx.db.transaction(async (tx) => {
+          const spreadsheetSource = await tx.query.formSpreadsheet.findFirst({
+            where: and(
+              eq(formSpreadsheet.formId, input.id),
+              eq(formSpreadsheet.organizationId, ctx.orgId),
+            ),
+            columns: { excelStoredPath: true },
+          });
+
           // Delete the form first so a form from another organization can't
           // touch its files and we can return NOT_FOUND consistently.
           const [deletedForm] = await tx
@@ -154,14 +163,13 @@ export const formRouter = createTRPCRouter({
               );
           }
 
-          return { deletedForm, filesToDelete };
-        },
-      );
+          return { deletedForm, filesToDelete, spreadsheetSource };
+        });
 
       // Delete files from storage (after successful DB transaction)
       // We do this outside the transaction because it's an external side effect
       const fileCleanupErrors: string[] = [];
-      if (filesToDelete.length > 0) {
+      if (filesToDelete.length > 0 || spreadsheetSource?.excelStoredPath) {
         // Dynamic import to avoid loading this if not needed
         const { FileStorageService } = await import("@convoform/file-storage");
         const fileStorageService = new FileStorageService();
@@ -174,6 +182,18 @@ export const formRouter = createTRPCRouter({
             );
           } catch (storageError) {
             const errorMsg = `Failed to delete file from storage: ${file.originalName} (${file.id}) - ${storageError instanceof Error ? storageError.message : "Unknown error"}`;
+            console.error(errorMsg);
+            fileCleanupErrors.push(errorMsg);
+          }
+        }
+
+        if (spreadsheetSource?.excelStoredPath) {
+          try {
+            await fileStorageService.deleteFile(
+              spreadsheetSource.excelStoredPath,
+            );
+          } catch (storageError) {
+            const errorMsg = `Failed to delete spreadsheet source for form ${input.id} - ${storageError instanceof Error ? storageError.message : "Unknown error"}`;
             console.error(errorMsg);
             fileCleanupErrors.push(errorMsg);
           }

@@ -200,6 +200,75 @@ export class FileStorageService {
   }
 
   /**
+   * Upload the spreadsheet a form was created from.
+   *
+   * These files are deliberately not written to the `FileUpload` table, so
+   * they do not count against the respondent file-upload quota or retention.
+   * They live in the same bucket under `spreadsheet-sources/` and are deleted
+   * when the form is deleted.
+   */
+  async uploadSpreadsheetSource(input: {
+    file: { name: string; size: number; buffer: Buffer };
+    organizationId: string;
+  }): Promise<{ storedPath: string; fileSize: number }> {
+    if (!input.file.name.toLowerCase().endsWith(".xlsx")) {
+      throw new Error("Only .xlsx spreadsheets are supported");
+    }
+
+    const timestamp = Date.now();
+    const randomSuffix = Math.random().toString(36).substring(2, 8);
+    const storedPath = `spreadsheet-sources/${input.organizationId}/${timestamp}-${randomSuffix}.xlsx`;
+
+    try {
+      const command = new PutObjectCommand({
+        Bucket: this.config.R2_BUCKET_NAME,
+        Key: storedPath,
+        Body: input.file.buffer,
+        ContentType:
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        Metadata: {
+          originalName: input.file.name,
+          organizationId: input.organizationId,
+          uploadedAt: new Date().toISOString(),
+        },
+      });
+
+      await this.client.send(command);
+
+      return {
+        storedPath,
+        fileSize: input.file.size,
+      };
+    } catch (error) {
+      throw new Error(
+        `Failed to upload spreadsheet: ${error instanceof Error ? error.message : "Unknown error"}`,
+      );
+    }
+  }
+
+  /** Read an object into memory. Used to rebuild the filled Excel download. */
+  async getFileBuffer(storedPath: string): Promise<Buffer> {
+    try {
+      const command = new GetObjectCommand({
+        Bucket: this.config.R2_BUCKET_NAME,
+        Key: storedPath,
+      });
+
+      const response = await this.client.send(command);
+      if (!response.Body) {
+        throw new Error("File body is empty");
+      }
+
+      const bytes = await response.Body.transformToByteArray();
+      return Buffer.from(bytes);
+    } catch (error) {
+      throw new Error(
+        `Failed to read file: ${error instanceof Error ? error.message : "Unknown error"}`,
+      );
+    }
+  }
+
+  /**
    * Delete a file from R2 storage
    */
   async deleteFile(storedPath: string): Promise<void> {

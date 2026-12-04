@@ -25,9 +25,16 @@ export type ConversationTableData = Omit<
   labels: VisibleConversationLabels;
 };
 
+export interface FormFieldTableColumn {
+  /** Namespaced accessor key, e.g. `field:Name`. */
+  key: string;
+  /** Original field name shown as the column header. */
+  label: string;
+}
+
 export function useConversationColumns(
   formId: string,
-  uniqueFormFieldResponsesColumns: string[],
+  uniqueFormFieldResponsesColumns: FormFieldTableColumn[],
 ) {
   const baseColumnsDefs: ColumnDef<ConversationTableData>[] = useMemo(() => {
     return [
@@ -104,8 +111,8 @@ export function useConversationColumns(
     useMemo(() => {
       return uniqueFormFieldResponsesColumns.map((column) => {
         return {
-          accessorKey: column,
-          header: column,
+          accessorKey: column.key,
+          header: column.label,
           cell: (info) => (
             <SafeCellRenderer
               value={info.getValue()}

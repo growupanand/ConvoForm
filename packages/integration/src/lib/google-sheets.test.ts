@@ -83,7 +83,10 @@ describe("GoogleSheetsProvider", () => {
         data: { values: [["name", "email"]] },
       });
 
-      await provider.onResponse(mockResponse, mockConfig, mockTokens);
+      await provider.onResponse(mockResponse, mockConfig, mockTokens, {
+        formId: "form-1",
+        formName: "Contact form",
+      });
 
       // Verify fetching headers
       expect(mockSheets.spreadsheets.values.get).toHaveBeenCalledWith({
@@ -112,7 +115,10 @@ describe("GoogleSheetsProvider", () => {
         data: { values: [["name"]] },
       });
 
-      await provider.onResponse(mockResponse, mockConfig, mockTokens);
+      await provider.onResponse(mockResponse, mockConfig, mockTokens, {
+        formId: "form-1",
+        formName: "Contact form",
+      });
 
       // Verify update headers called
       expect(mockSheets.spreadsheets.values.update).toHaveBeenCalledWith({

@@ -1,0 +1,36 @@
+# Create a form from a spreadsheet
+
+Instead of rebuilding columns from a spreadsheet by hand, ConvoForm can read the columns you already track and turn the ones you choose into conversational form fields.
+
+## Start from the spreadsheet
+
+1. Go to **Forms**.
+2. Click **From spreadsheet**.
+3. Choose a source:
+   - **Google Sheet**: connect Google Sheets in **Settings → Integrations** if you have not already, then choose the file in Google Picker. Pasting a sheet link only pre-fills the sheet; you still confirm the file in the Picker.
+   - **Upload Excel**: upload an `.xlsx` file up to 5 MB. `.xls`, `.xlsm` and `.csv` files are not supported yet.
+4. Check the detected columns, the tab and the header row. Change the header row if the first row is not the header.
+5. Select the columns to ask about. Internal tracking columns such as status, counsellor, source or notes start unchecked.
+6. Review the fields: edit the field name, the question instruction and the input type. Then create the form.
+
+The created form has one field per selected column, in sheet order. You can keep editing it in the normal form editor. Renaming a field does not break the spreadsheet link.
+
+## What gets written
+
+When a conversation finishes and it is not an owner preview, ConvoForm appends one row to the spreadsheet.
+
+- Only the columns you selected are filled. Unmapped columns stay empty in that row.
+- The header row is never changed.
+- Rows are only appended below existing data. Existing rows are never overwritten.
+- ConvoForm never creates a new spreadsheet when it cannot access yours. It records the failure on the form's **Settings → Integrations** page and lets you retry.
+
+For Google Sheets, ConvoForm checks the saved header before each write. If a header was renamed in the sheet, writing stops and the owner sees which column changed.
+
+For an uploaded Excel file, the file on your computer is never changed. The form's **Settings → Integrations** page offers **Download filled Excel**, which returns a copy with one row per finished conversation in the mapped columns.
+
+## Limitations
+
+- Live write-back is Google Sheets only. Excel uploads produce a downloadable copy.
+- A conversation is written once. Later edits to its answers do not update the row.
+- Owner preview conversations and unfinished conversations are not written.
+- A spreadsheet can be used to create a new form, not to attach columns to an existing form.

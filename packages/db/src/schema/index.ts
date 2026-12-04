@@ -7,6 +7,7 @@ export * from "./forms";
 export * from "./google";
 export * from "./organizationMembers";
 export * from "./organizations";
+export * from "./spreadsheets";
 export * from "./users";
 export * from "./integrations";
 export * from "./channelConnections";
