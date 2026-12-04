@@ -1,0 +1,633 @@
+/* ConvoForm look for the Spreadsheet scene, scoped under .sh so nothing leaks
+   into the host page. Kit CSS sits in @layer stageshow; these plain rules win.
+
+   Every length is a design pixel multiplied by `--u`. The live Stage runs at
+   `--u: 1px`; a still frame sets `--u` from its container width. */
+
+.sh {
+  --ss-canvas: transparent;
+  --ss-surface: var(--marketing-surface);
+  --ss-line: var(--marketing-hair);
+  --ss-line-faint: var(--marketing-hair-soft);
+  --ss-text-strong: var(--marketing-ink);
+  --ss-text: var(--marketing-muted);
+  --ss-text-faint: var(--marketing-label);
+  --ss-accent: var(--marketing-blue-600);
+  --ss-font: var(--font-inter), system-ui, sans-serif;
+  --ss-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --sh-display: var(--font-bricolage), var(--font-inter), sans-serif;
+  --sh-blue: var(--marketing-blue-600);
+  --sh-blue-50: var(--marketing-blue-50);
+  --sh-blue-300: var(--marketing-blue-300);
+  --sh-blue-700: var(--marketing-blue-700);
+  --sh-hair: var(--marketing-hair);
+  --sh-hair-soft: var(--marketing-hair-soft);
+  --sh-label: var(--marketing-label);
+  --sh-muted: var(--marketing-muted);
+  --sh-ink: var(--marketing-ink);
+  --sh-surface: var(--marketing-surface);
+  --sh-paper: var(--marketing-paper);
+  --sh-chrome: color-mix(
+    in srgb,
+    var(--marketing-hair-soft) 58%,
+    var(--marketing-surface)
+  );
+  --sh-arrive: cubic-bezier(0.33, 1, 0.68, 1);
+  --sh-draw: cubic-bezier(0.65, 0, 0.35, 1);
+  --sh-rowhead: calc(30 * var(--u));
+  --u: 1px;
+  --sh-sw: calc(1.25 * var(--u));
+  --sh-gridline: calc(1 * var(--u));
+}
+
+.sh,
+.sh *,
+.sh *::before,
+.sh *::after {
+  box-sizing: border-box;
+}
+
+.sh .ss-stage {
+  background: transparent;
+  overflow: hidden;
+}
+
+.sh-scene {
+  position: absolute;
+  inset: 0;
+  font-family: var(--ss-font);
+  line-height: normal;
+  color: var(--sh-ink);
+}
+
+/* Masked dot grid: fades out well before the stage's edges, no border */
+.sh-gridbg {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(
+    circle at calc(1 * var(--u)) calc(1 * var(--u)),
+    color-mix(in srgb, var(--marketing-muted) 18%, transparent)
+      calc(1 * var(--u)),
+    transparent 0
+  );
+  background-size: calc(22 * var(--u)) calc(22 * var(--u));
+  -webkit-mask-image: radial-gradient(
+    ellipse 62% 68% at 50% 50%,
+    #000 28%,
+    transparent 78%
+  );
+  mask-image: radial-gradient(
+    ellipse 62% 68% at 50% 50%,
+    #000 28%,
+    transparent 78%
+  );
+  pointer-events: none;
+}
+
+/* ---------- the sheet ---------- */
+.sh-sheet {
+  position: absolute;
+  top: calc(40 * var(--u));
+  left: calc(56 * var(--u));
+  width: calc(430 * var(--u));
+  z-index: 2;
+  overflow: hidden;
+  background: var(--sh-surface);
+  border: var(--sh-sw) solid var(--sh-hair);
+  border-radius: calc(4 * var(--u));
+}
+
+.sh-sources {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  height: calc(38 * var(--u));
+  padding: 0 calc(10 * var(--u));
+  background: color-mix(in srgb, var(--sh-hair-soft) 28%, var(--sh-surface));
+  border-bottom: var(--sh-gridline) solid var(--sh-hair-soft);
+}
+
+.sh-source {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(5 * var(--u));
+  height: calc(22 * var(--u));
+  padding: 0 calc(7 * var(--u));
+  border: var(--sh-gridline) solid var(--sh-hair-soft);
+  border-radius: calc(3 * var(--u));
+  background: var(--sh-surface);
+  font-size: calc(11.5 * var(--u));
+  line-height: 1;
+  color: var(--sh-label);
+  white-space: nowrap;
+}
+
+.sh-source svg {
+  flex: none;
+  width: calc(12 * var(--u));
+  height: calc(12 * var(--u));
+  color: var(--sh-label);
+}
+
+.sh-formula {
+  display: flex;
+  align-items: stretch;
+  height: calc(34 * var(--u));
+  border-bottom: var(--sh-gridline) solid var(--sh-hair);
+  font-size: calc(12 * var(--u));
+  background: var(--sh-surface);
+}
+
+.sh-namebox {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(46 * var(--u));
+  border-right: var(--sh-gridline) solid var(--sh-hair-soft);
+  font-size: calc(11 * var(--u));
+  color: var(--sh-muted);
+}
+
+.sh-fx {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(28 * var(--u));
+  font-family: var(--ss-mono);
+  font-size: calc(11 * var(--u));
+  font-weight: 500;
+  color: var(--sh-label);
+}
+
+.sh-formula__text {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 calc(8 * var(--u));
+  color: var(--sh-ink);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.sh-grid {
+  display: flex;
+  flex-direction: column;
+}
+
+.sh-row {
+  display: grid;
+  grid-template-columns: var(--sh-rowhead) repeat(4, minmax(0, 1fr));
+}
+
+.sh-cell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border-right: var(--sh-gridline) solid var(--sh-hair-soft);
+}
+
+.sh-row > .sh-cell:nth-child(5) {
+  border-right: 0;
+}
+
+.sh-row--letters .sh-cell,
+.sh-rownum {
+  justify-content: center;
+  background: var(--sh-chrome);
+  font-size: calc(10.5 * var(--u));
+  line-height: 1;
+  color: var(--sh-label);
+}
+
+.sh-row--letters .sh-cell {
+  height: calc(24 * var(--u));
+  border-bottom: var(--sh-gridline) solid var(--sh-hair-soft);
+}
+
+.sh-corner {
+  background: var(--sh-chrome);
+}
+
+.sh-row--head {
+  position: relative;
+}
+
+.sh-row--head .sh-cell {
+  height: calc(50 * var(--u));
+  border-bottom: var(--sh-gridline) solid var(--sh-hair);
+}
+
+.sh-rownum {
+  flex-direction: column;
+  gap: calc(2 * var(--u));
+}
+
+.sh-row--data .sh-cell {
+  height: calc(44 * var(--u));
+  padding: 0 calc(7 * var(--u));
+  border-bottom: var(--sh-gridline) solid var(--sh-hair-soft);
+}
+
+.sh-headcell {
+  position: relative;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: calc(2 * var(--u));
+  padding: 0 calc(7 * var(--u));
+  background: var(--sh-surface);
+}
+
+.sh-headname {
+  max-width: 100%;
+  font-size: calc(13 * var(--u));
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--sh-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sh-mark {
+  font-family: var(--ss-mono);
+  font-size: calc(9.5 * var(--u));
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  translate: 0 calc(2 * var(--u));
+  transition:
+    opacity 0.25s ease,
+    translate 0.35s var(--sh-arrive);
+}
+
+.sh-mark[data-on] {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.sh-mark--ask {
+  color: var(--sh-blue);
+}
+
+.sh-mark--skip {
+  color: var(--sh-label);
+}
+
+/* Under Name, Country and Budget; it stops at the Counsellor column. */
+.sh-underline {
+  position: absolute;
+  right: calc((100% - var(--sh-rowhead)) / 4);
+  bottom: 0;
+  left: var(--sh-rowhead);
+  height: calc(2 * var(--u));
+  background: var(--sh-blue);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.55s var(--sh-arrive);
+}
+
+.sh-underline[data-on] {
+  transform: scaleX(1);
+}
+
+.sh-val {
+  font-size: calc(12.5 * var(--u));
+  line-height: 1.25;
+  color: var(--sh-ink);
+  overflow-wrap: break-word;
+}
+
+.sh-val[data-skip] {
+  color: var(--sh-label);
+}
+
+.sh-val[data-empty] {
+  color: var(--sh-label);
+}
+
+/* The new row arrives without reserving an empty band first. */
+.sh-newrow {
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    max-height 0.5s var(--sh-arrive),
+    opacity 0.35s ease;
+}
+
+.sh-newrow[data-on] {
+  max-height: calc(44 * var(--u));
+  opacity: 1;
+}
+
+.sh-row--new .sh-cell {
+  background: var(--sh-blue-50);
+  border-bottom-color: var(--sh-blue-300);
+}
+
+.sh-row--new .sh-rownum {
+  color: var(--sh-blue);
+}
+
+.sh-row--new .sh-val {
+  color: var(--sh-ink);
+}
+
+.sh-row--new .sh-val[data-empty] {
+  color: var(--sh-label);
+}
+
+.sh-tabs {
+  display: flex;
+  align-items: flex-end;
+  height: calc(30 * var(--u));
+  background: var(--sh-chrome);
+}
+
+.sh-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 calc(14 * var(--u));
+  border-right: var(--sh-gridline) solid var(--sh-hair-soft);
+  background: var(--sh-surface);
+  font-size: calc(11 * var(--u));
+  font-weight: 500;
+  color: var(--sh-ink);
+}
+
+.sh-tab::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: calc(2 * var(--u));
+  background: var(--sh-blue);
+}
+
+/* ---------- the two-way connector ---------- */
+.sh-connector {
+  z-index: 1;
+}
+
+.sh-connector--wide {
+  position: absolute;
+  top: calc(132 * var(--u));
+  left: calc(510 * var(--u));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(18 * var(--u));
+  width: calc(120 * var(--u));
+  height: calc(150 * var(--u));
+}
+
+.sh-conn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(3 * var(--u));
+  color: var(--sh-blue);
+}
+
+.sh-arrow {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+.sh-arrow__path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.75s var(--sh-draw);
+}
+
+.sh-conn[data-on] .sh-arrow__path {
+  stroke-dashoffset: 0;
+}
+
+.sh-conn__label {
+  font-family: var(--ss-mono);
+  font-size: calc(11 * var(--u));
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  color: var(--sh-label);
+  white-space: nowrap;
+}
+
+.sh-connector--compact {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(30 * var(--u));
+}
+
+/* ---------- the conversation ---------- */
+.sh-convo {
+  position: absolute;
+  top: calc(40 * var(--u));
+  left: calc(654 * var(--u));
+  display: flex;
+  flex-direction: column;
+  width: calc(330 * var(--u));
+  height: calc(452 * var(--u));
+  z-index: 2;
+  overflow: hidden;
+  background: var(--sh-surface);
+  border: var(--sh-sw) solid var(--sh-hair);
+  border-radius: calc(14 * var(--u));
+}
+
+.sh-convo__head {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(2 * var(--u));
+  height: calc(56 * var(--u));
+  padding: 0 calc(16 * var(--u));
+  border-bottom: var(--sh-gridline) solid var(--sh-hair-soft);
+}
+
+.sh-convo__title {
+  font-family: var(--sh-display);
+  font-size: calc(15.5 * var(--u));
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--sh-ink);
+}
+
+.sh-convo__sub {
+  font-size: calc(11.5 * var(--u));
+  line-height: 1.2;
+  color: var(--sh-label);
+}
+
+.sh-convo__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 0;
+  padding: calc(10 * var(--u)) calc(12 * var(--u)) calc(8 * var(--u));
+  overflow: hidden;
+}
+
+.sh .sh-thread {
+  --ss-thread-size: calc(13.25 * var(--u));
+  --ss-me: var(--sh-blue);
+  --ss-me-text: var(--sh-surface);
+  --ss-them: var(--sh-hair-soft);
+  --ss-them-text: var(--sh-ink);
+  width: 100%;
+  max-height: 100%;
+  gap: calc(2 * var(--u));
+}
+
+.sh .sh-thread .ss-bubble-row + .ss-bubble-row {
+  margin-top: calc(6 * var(--u));
+}
+
+.sh .sh-thread .ss-bubble__tail {
+  display: none;
+}
+
+.sh .sh-thread [data-from="them"] > .ss-bubble {
+  border-bottom-left-radius: calc(5 * var(--u));
+}
+
+.sh .sh-thread [data-from="me"] > .ss-bubble {
+  border-bottom-right-radius: calc(5 * var(--u));
+}
+
+/* The clarifying follow-up is the one moment a spreadsheet cannot do. */
+.sh .sh-thread .sh-followup > .ss-bubble {
+  --ss-them: var(--sh-blue-50);
+  --ss-them-text: var(--sh-blue-700);
+  box-shadow: inset 0 0 0 var(--sh-sw) var(--sh-blue-300);
+}
+
+.sh-followup__tag {
+  display: block;
+  margin-bottom: calc(2 * var(--u));
+  font-family: var(--ss-mono);
+  font-size: calc(9.5 * var(--u));
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sh-blue);
+}
+
+.sh .sh-thread .ss-bubble__dots i {
+  background: var(--marketing-slate);
+}
+
+.sh-composer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: calc(40 * var(--u));
+  margin: 0 calc(12 * var(--u)) calc(12 * var(--u));
+  padding: 0 calc(14 * var(--u));
+  border: var(--sh-sw) solid var(--sh-hair);
+  border-radius: calc(20 * var(--u));
+  background: var(--sh-surface);
+  font-size: calc(12.5 * var(--u));
+  color: var(--sh-label);
+}
+
+/* ---------- compact: sheet, connector, conversation stacked ---------- */
+.sh-scene[data-layout="compact"] {
+  display: flex;
+  flex-direction: column;
+  gap: calc(12 * var(--u));
+  padding: calc(8 * var(--u));
+  --sh-rowhead: calc(26 * var(--u));
+}
+
+.sh-scene[data-layout="compact"] .sh-sheet {
+  position: relative;
+  top: auto;
+  left: auto;
+  flex: none;
+  align-self: center;
+  width: calc(344 * var(--u));
+}
+
+.sh-scene[data-layout="compact"] .sh-sources {
+  height: calc(36 * var(--u));
+}
+
+.sh-scene[data-layout="compact"] .sh-formula {
+  height: calc(32 * var(--u));
+}
+
+.sh-scene[data-layout="compact"] .sh-row--letters .sh-cell {
+  height: calc(22 * var(--u));
+}
+
+.sh-scene[data-layout="compact"] .sh-row--head .sh-cell {
+  height: calc(48 * var(--u));
+}
+
+.sh-scene[data-layout="compact"] .sh-headcell {
+  padding: 0 calc(5 * var(--u));
+}
+
+.sh-scene[data-layout="compact"] .sh-headname {
+  font-size: calc(12.5 * var(--u));
+}
+
+.sh-scene[data-layout="compact"] .sh-row--data .sh-cell {
+  height: calc(42 * var(--u));
+  padding: 0 calc(5 * var(--u));
+}
+
+.sh-scene[data-layout="compact"] .sh-newrow[data-on] {
+  max-height: calc(42 * var(--u));
+}
+
+.sh-scene[data-layout="compact"] .sh-tabs {
+  height: calc(28 * var(--u));
+}
+
+.sh-scene[data-layout="compact"] .sh-connector {
+  position: relative;
+  flex: none;
+  align-self: center;
+  width: calc(200 * var(--u));
+  height: calc(84 * var(--u));
+}
+
+.sh-scene[data-layout="compact"] .sh-convo {
+  position: relative;
+  top: auto;
+  left: auto;
+  flex: 1 1 0;
+  align-self: center;
+  width: calc(344 * var(--u));
+  height: auto;
+  min-height: 0;
+}
+
+/* Reduced motion: the stage shows its poster (the final state); nothing moves */
+@media (prefers-reduced-motion: reduce) {
+  .sh .ss-stage *,
+  .sh .ss-stage *::before,
+  .sh .ss-stage *::after,
+  .sh-frame *,
+  .sh-frame *::before,
+  .sh-frame *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
