@@ -23,6 +23,17 @@ const BASE_CSV_HEADERS: CsvHeader[] = [
   { label: "Lead Temperature", key: "Lead Temperature" },
 ];
 
+/**
+ * Form field names are user-controlled and often collide with the table's
+ * built-in columns ("name", "status", ...). Namespacing keeps them separate
+ * while the header still shows the original field name.
+ */
+const FORM_FIELD_COLUMN_PREFIX = "field:";
+
+function getFormFieldColumnKey(fieldName: string) {
+  return `${FORM_FIELD_COLUMN_PREFIX}${fieldName}`;
+}
+
 /** Prefix tag columns so ids cannot collide with a form field name. */
 function getTagColumnKey(categoryId: string) {
   return `tag:${categoryId}`;
@@ -59,9 +70,23 @@ export function useTableActions(
           getConversationTableData(formFieldResponses);
         const flattenedFormFieldResponses =
           getFlatConversationTableData(formFieldResponses);
+        const formFieldEntries = Object.entries(sanitizedFormFieldResponses);
         formFieldResponsesColumns = formFieldResponsesColumns.concat(
-          Object.keys(sanitizedFormFieldResponses),
+          formFieldEntries.map(([fieldName]) => fieldName),
         );
+
+        const namespacedTableFields = Object.fromEntries(
+          formFieldEntries.map(([fieldName, data]) => [
+            getFormFieldColumnKey(fieldName),
+            data,
+          ]),
+        );
+        const namespacedCsvFields = Object.fromEntries(
+          Object.entries(flattenedFormFieldResponses).map(
+            ([fieldName, value]) => [getFormFieldColumnKey(fieldName), value],
+          ),
+        );
+
         const status = finishedAt
           ? "Finished"
           : isConversationInProgress(conversation)
@@ -77,7 +102,7 @@ export function useTableActions(
           channelType: channelType ?? "web",
           status,
           labels,
-          ...sanitizedFormFieldResponses,
+          ...namespacedTableFields,
         });
 
         // Data for CSV export (with flattened values). Tag columns are keyed by
@@ -99,19 +124,22 @@ export function useTableActions(
               )?.value ?? "",
             ]),
           ),
-          ...flattenedFormFieldResponses,
+          ...namespacedCsvFields,
         });
       }
 
       const uniqueFormFieldResponsesColumns = Array.from(
         new Set(formFieldResponsesColumns),
-      );
+      ).map((fieldName) => ({
+        key: getFormFieldColumnKey(fieldName),
+        label: fieldName,
+      }));
 
       const csvHeaders: CsvHeader[] = [
         ...BASE_CSV_HEADERS,
         ...uniqueFormFieldResponsesColumns.map((column) => ({
-          label: column,
-          key: column,
+          label: column.label,
+          key: column.key,
         })),
         ...categories.map((category) => ({
           label: `Tag: ${category.name}`,

@@ -10,6 +10,7 @@ import {
 import { createConversationLogger } from "@convoform/logger";
 import { trpcFetchClient } from "../../lib/trpc-client";
 import type { ActionContext } from "../../types/actionContextType";
+import { syncConversationToSpreadsheet } from "../spreadsheet/syncConversation";
 import { createWebhookDeliveriesForCompletedConversation } from "../webhook/createWebhookDeliveries";
 import { buildConversationAnalyticsTrackPayload } from "./conversationAnalytics";
 import { generateAndSaveInsights } from "./generateAndSaveInsights";
@@ -219,6 +220,21 @@ export async function patchConversation(
         } catch {
           // Webhook failures must never block insights or the owner email.
         }
+      }
+    }
+
+    // Spreadsheet sources write on newly completed, non-preview conversations
+    // even when the owner has no email. The conversation is already saved, so a
+    // failed append is recorded on the source and can be retried later.
+    if (!isOwnerPreview) {
+      try {
+        await syncConversationToSpreadsheet(updatedConversation, ctx);
+      } catch (error) {
+        logger.error("spreadsheet:sync:failed", {
+          conversationId: updatedConversation.id,
+          formId: updatedConversation.formId,
+          error: error instanceof Error ? error.message : String(error),
+        });
       }
     }
 

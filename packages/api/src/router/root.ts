@@ -12,6 +12,7 @@ import { googleRouter } from "./google";
 import { integrationRouter } from "./integration";
 import { metricsRouter } from "./metrics";
 import { organizationRouter } from "./organization";
+import { spreadsheetRouter } from "./spreadsheet";
 import { usageRouter } from "./usage";
 import { webhookEndpointRouter } from "./webhookEndpoint";
 
@@ -36,6 +37,7 @@ export const appRouter = createTRPCRouter({
   aiProvider: aiProviderRouter,
   email: emailRouter,
   integration: integrationRouter,
+  spreadsheet: spreadsheetRouter,
 });
 
 // export type definition of API

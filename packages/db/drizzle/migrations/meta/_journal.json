@@ -274,6 +274,13 @@
       "when": 1794640922020,
       "tag": "0038_needy_pestilence",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796405770554,
+      "tag": "0039_sad_hex",
+      "breakpoints": true
     }
   ]
 }

@@ -9,6 +9,8 @@ import { form } from "./forms/form";
 import { formIntegration } from "./integrations/formIntegration";
 import { integration } from "./integrations/integration";
 import { organization } from "./organizations/organization";
+import { formSpreadsheet } from "./spreadsheets/formSpreadsheet";
+import { formSpreadsheetSync } from "./spreadsheets/formSpreadsheetSync";
 import { webhookDelivery } from "./webhooks/webhookDelivery";
 import { webhookEndpoint } from "./webhooks/webhookEndpoint";
 
@@ -19,10 +21,11 @@ export const formFieldRelations = relations(formField, ({ one }) => ({
   }),
 }));
 
-export const formRelations = relations(form, ({ many }) => ({
+export const formRelations = relations(form, ({ many, one }) => ({
   formFields: many(formField),
   conversations: many(conversation),
   formIntegrations: many(formIntegration),
+  spreadsheet: one(formSpreadsheet),
   webhookEndpoints: many(webhookEndpoint),
 }));
 
@@ -47,6 +50,35 @@ export const formIntegrationRelations = relations(
     integration: one(integration, {
       fields: [formIntegration.integrationId],
       references: [integration.id],
+    }),
+  }),
+);
+
+export const formSpreadsheetRelations = relations(
+  formSpreadsheet,
+  ({ one, many }) => ({
+    form: one(form, {
+      fields: [formSpreadsheet.formId],
+      references: [form.id],
+    }),
+    integration: one(integration, {
+      fields: [formSpreadsheet.integrationId],
+      references: [integration.id],
+    }),
+    syncs: many(formSpreadsheetSync),
+  }),
+);
+
+export const formSpreadsheetSyncRelations = relations(
+  formSpreadsheetSync,
+  ({ one }) => ({
+    spreadsheet: one(formSpreadsheet, {
+      fields: [formSpreadsheetSync.formSpreadsheetId],
+      references: [formSpreadsheet.id],
+    }),
+    conversation: one(conversation, {
+      fields: [formSpreadsheetSync.conversationId],
+      references: [conversation.id],
     }),
   }),
 );

@@ -1,5 +1,6 @@
 "use client";
 
+import { GoogleSheetPicker } from "@/components/googleSheetPicker";
 import { api } from "@/trpc/react";
 import {
   Card,
@@ -14,7 +15,8 @@ import {
   toast,
 } from "@convoform/ui";
 import { Zap } from "lucide-react";
-import { GoogleSheetPicker } from "./google-sheet-picker";
+
+import { SpreadsheetSourceSettings } from "./spreadsheetSourceSettings";
 
 export default function FormIntegrationsSettings({
   formId,
@@ -99,6 +101,7 @@ export default function FormIntegrationsSettings({
 
   return (
     <div className="space-y-6">
+      <SpreadsheetSourceSettings formId={formId} />
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">

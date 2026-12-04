@@ -35,6 +35,17 @@ mock.module("@convoform/integration", () => ({
       return onResponseMock(...args);
     }
   },
+  GoogleSheetsClient: class {},
+  createGoogleOAuthClient: () => ({}),
+  columnIndexToLetter: (index: number) => {
+    let remaining = index;
+    let letters = "";
+    while (remaining >= 0) {
+      letters = String.fromCharCode(65 + (remaining % 26)) + letters;
+      remaining = Math.floor(remaining / 26) - 1;
+    }
+    return letters;
+  },
 }));
 
 const { emailRouter } = await import("../src/router/email");
