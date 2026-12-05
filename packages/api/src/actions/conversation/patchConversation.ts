@@ -10,7 +10,6 @@ import {
 import { createConversationLogger } from "@convoform/logger";
 import { trpcFetchClient } from "../../lib/trpc-client";
 import type { ActionContext } from "../../types/actionContextType";
-import { syncConversationToSpreadsheet } from "../spreadsheet/syncConversation";
 import { createWebhookDeliveriesForCompletedConversation } from "../webhook/createWebhookDeliveries";
 import { buildConversationAnalyticsTrackPayload } from "./conversationAnalytics";
 import { generateAndSaveInsights } from "./generateAndSaveInsights";
@@ -228,6 +227,12 @@ export async function patchConversation(
     // failed append is recorded on the source and can be retried later.
     if (!isOwnerPreview) {
       try {
+        // Loaded only when a conversation actually finishes. The module pulls
+        // in googleapis, which must not be evaluated on every conversation
+        // patch (or imported into runtimes without Node built-ins).
+        const { syncConversationToSpreadsheet } = await import(
+          "../spreadsheet/syncConversation"
+        );
         await syncConversationToSpreadsheet(updatedConversation, ctx);
       } catch (error) {
         logger.error("spreadsheet:sync:failed", {

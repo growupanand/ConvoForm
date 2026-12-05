@@ -19,7 +19,9 @@ import {
   env,
 } from "@convoform/channels";
 
-export const runtime = "edge";
+// Node runtime: finishing a channel conversation now writes to Google Sheets,
+// and googleapis uses Node built-ins that cannot be bundled for Edge.
+export const runtime = "nodejs";
 export const maxDuration = 60;
 
 // ── Create Server ─────────────────────────────────────────
