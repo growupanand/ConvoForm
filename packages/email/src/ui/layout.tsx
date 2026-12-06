@@ -20,7 +20,13 @@ export const Layout = ({ preview, children }: LayoutProps) => {
       {preview && <Preview>{preview}</Preview>}
       <Tailwind>
         <Body style={main}>
-          <Container style={container}>{children}</Container>
+          <Container style={container}>
+            <div style={brandRow}>
+              <span style={brandMark} />
+              <span>ConvoForm</span>
+            </div>
+            {children}
+          </Container>
         </Body>
       </Tailwind>
     </Html>
@@ -36,4 +42,22 @@ const main = {
 const container = {
   margin: "0 auto",
   padding: "20px 0 48px",
+};
+
+const brandRow = {
+  color: "#0f172a",
+  fontSize: "20px",
+  fontWeight: 700,
+  letterSpacing: "-0.02em",
+  margin: "0 0 24px",
+};
+
+const brandMark = {
+  backgroundColor: "#2563eb",
+  borderRadius: "999px",
+  display: "inline-block",
+  height: "8px",
+  marginRight: "8px",
+  verticalAlign: "middle",
+  width: "22px",
 };

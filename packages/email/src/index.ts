@@ -6,6 +6,11 @@ import {
   FormResponseEmail,
   type FormResponseEmailProps,
 } from "./templates/form-response-email";
+import {
+  MAGIC_LINK_SUBJECT,
+  MagicLinkEmail,
+} from "./templates/magic-link-email";
+import { OrganizationInvitationEmail } from "./templates/organization-invitation-email";
 import type { EmailProvider, SendEmailOptions } from "./types";
 
 export * from "./types";
@@ -70,6 +75,61 @@ export async function sendContinueOnDesktopEmail(
       to,
       subject: CONTINUE_ON_DESKTOP_SUBJECT,
       html,
+    },
+    provider,
+  );
+}
+
+export async function sendMagicLinkEmail(
+  { to, url }: { to: string; url: string },
+  provider: EmailProvider = emailProvider,
+) {
+  const html = await render(MagicLinkEmail({ url }));
+
+  await sendEmail(
+    {
+      to,
+      subject: MAGIC_LINK_SUBJECT,
+      html,
+      text: `Sign in to ConvoForm: ${url}`,
+    },
+    provider,
+  );
+}
+
+export async function sendOrganizationInvitationEmail(
+  {
+    to,
+    organizationName,
+    inviterName,
+    role,
+    url,
+  }: {
+    to: string;
+    organizationName: string;
+    inviterName: string;
+    role: string;
+    url: string;
+  },
+  provider: EmailProvider = emailProvider,
+) {
+  const subject = `Join ${organizationName} on ConvoForm`;
+  const roleLabel = role.charAt(0).toUpperCase() + role.slice(1);
+  const html = await render(
+    OrganizationInvitationEmail({
+      organizationName,
+      inviterName,
+      role,
+      url,
+    }),
+  );
+
+  await sendEmail(
+    {
+      to,
+      subject,
+      html,
+      text: `${inviterName} invited you to join ${organizationName} as ${roleLabel}. Accept the invitation: ${url}`,
     },
     provider,
   );

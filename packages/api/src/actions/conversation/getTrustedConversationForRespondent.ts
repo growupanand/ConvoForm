@@ -30,12 +30,12 @@ type TrustedConversationInput = {
  *
  * Everything security-sensitive comes from the database:
  * - `organizationId` and `formId` are never read from the browser payload
- * - `isOwnerPreview` is derived from Clerk org membership, not the body
+ * - `isOwnerPreview` is derived from auth org membership, not the body
  * - finished conversations cannot be continued
  */
 export async function getTrustedConversationForRespondent(
   input: TrustedConversationInput,
-  clerkUserId: string | null | undefined,
+  userId: string | null | undefined,
   ctx: ActionContext,
 ): Promise<{ conversation: CoreConversation; currentFieldId: string }> {
   const existingConversation = await getOneConversation(
@@ -66,7 +66,7 @@ export async function getTrustedConversationForRespondent(
 
   const isOwnerPreview = await isFormOrganizationMember(
     existingConversation.organizationId,
-    clerkUserId,
+    userId,
     ctx,
   );
 

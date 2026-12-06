@@ -10,7 +10,7 @@ export default defineConfig({
   fullyParallel: true,
   // Fail the build on CI if you accidentally left test.only in the source code.
   forbidOnly: !!process.env.CI,
-  // Retry flaky Clerk/dev-server startup the same way locally as on CI.
+  // Retry flaky dev-server startup the same way locally as on CI.
   retries: 2,
   // Opt out of parallel tests on CI.
   workers: process.env.CI ? 1 : 1, // <-- some tests failing if workers are more than 1
@@ -76,6 +76,8 @@ export default defineConfig({
       ...process.env,
       NEXT_PUBLIC_PACKAGE_ENV: "development",
       E2E_MOCK_LLM: "1",
+      E2E_MOCK_EMAIL: "1",
+      E2E_DISABLE_AUTH_RATE_LIMIT: "1",
     },
   },
 });

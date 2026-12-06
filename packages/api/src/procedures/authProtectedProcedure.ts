@@ -1,13 +1,13 @@
-import type { User } from "@clerk/nextjs/server";
 import { analytics } from "@convoform/analytics";
 import { TRPCError } from "@trpc/server";
+import type { SessionUser } from "../trpc";
 import { publicProcedure } from "./publicProcedure";
 
 /**
  * Protected (authenticated) procedure
  *
  * If you want a query or mutation to ONLY be accessible to logged in users, use this. It verifies
- * the session is valid and guarantees `ctx.session.user` is not null.
+ * the session is valid and guarantees `ctx.user` is not null.
  *
  * @see https://trpc.io/docs/procedures
  */
@@ -23,6 +23,10 @@ export const authProtectedProcedure = publicProcedure.use(({ ctx, next }) => {
   return next({
     ctx: {
       ...ctx,
+      auth: {
+        ...ctx.auth,
+        userId: ctx.auth.userId,
+      },
       userId: ctx.auth.userId,
       analytics,
     },
@@ -31,6 +35,6 @@ export const authProtectedProcedure = publicProcedure.use(({ ctx, next }) => {
 
 function isValidUserInCtx(
   ctx: Record<string, any>,
-): ctx is { auth: { userId: string }; user: User } {
-  return typeof ctx.auth.userId === "string" && ctx.user;
+): ctx is { auth: { userId: string }; user: SessionUser } {
+  return typeof ctx.auth.userId === "string" && ctx.user != null;
 }

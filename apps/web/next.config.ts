@@ -22,12 +22,6 @@ const nextConfig = {
       },
       {
         protocol: "https",
-        hostname: "img.clerk.com",
-        port: "",
-        pathname: "/**",
-      },
-      {
-        protocol: "https",
         hostname: "github.com",
         port: "",
         pathname: "/**",
@@ -44,7 +38,6 @@ const nextConfig = {
       "@convoform/common",
       "@convoform/tailwind-config",
       "@convoform/websocket-client",
-      "@clerk/nextjs",
       "@tanstack/react-query",
       "@trpc/react-query",
       "@trpc/server",

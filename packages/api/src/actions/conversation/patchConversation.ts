@@ -99,7 +99,7 @@ export async function patchConversation(
           userEmail: user.email,
         })
         .from(form)
-        .innerJoin(user, eq(form.userId, user.userId))
+        .innerJoin(user, eq(form.userId, user.id))
         .where(eq(form.id, updatedConversation.formId))
         .limit(1);
 

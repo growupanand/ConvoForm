@@ -16,13 +16,13 @@ export const Button = ({ children, href, style }: ButtonProps) => {
 };
 
 const button = {
-  backgroundColor: "#000000",
-  borderRadius: "5px",
+  backgroundColor: "#2563eb",
+  borderRadius: "999px",
   color: "#fff",
-  fontSize: "16px",
-  fontWeight: "bold",
-  textDecoration: "none",
+  display: "inline-block",
+  fontSize: "15px",
+  fontWeight: 600,
+  padding: "14px 24px",
   textAlign: "center" as const,
-  display: "block",
-  padding: "12px",
+  textDecoration: "none",
 };

@@ -1,32 +1,33 @@
 "use client";
 
-import { useUser } from "@clerk/nextjs";
 import { usePathname } from "next/navigation";
 import { usePostHog } from "posthog-js/react";
 import { useEffect } from "react";
 
 import { BrandLogo } from "@/components/common/brandLogo";
 import Spinner from "@/components/common/spinner";
+import { authClient } from "@/lib/auth-client";
 import { ContinueOnDesktop } from "./continueOnDesktop";
 import { DesktopOnlyAlert } from "./desktopOnlyAlert";
 
 export function MobileGate() {
   const pathname = usePathname();
   const posthog = usePostHog();
-  const { isLoaded, isSignedIn } = useUser();
+  const { data: session, isPending } = authClient.useSession();
+  const isSignedIn = Boolean(session);
 
   useEffect(() => {
-    if (!isLoaded) {
+    if (isPending) {
       return;
     }
 
     posthog.capture("mobileHandoff:view", {
       pathname,
-      isSignedIn: Boolean(isSignedIn),
+      isSignedIn,
     });
-  }, [isLoaded, isSignedIn, pathname, posthog]);
+  }, [isPending, isSignedIn, pathname, posthog]);
 
-  if (!isLoaded) {
+  if (isPending) {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center gap-6">
         <BrandLogo variant="mark" size={32} />

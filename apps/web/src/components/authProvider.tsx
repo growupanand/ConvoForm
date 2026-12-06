@@ -1,4 +1,4 @@
-import { ClerkProvider } from "@clerk/nextjs";
+"use client";
 
 import { PosthogUserInit } from "./posthogUserInit";
 
@@ -6,21 +6,9 @@ export function AuthProvider({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <ClerkProvider
-      signInFallbackRedirectUrl="/dashboard"
-      signUpFallbackRedirectUrl="/forms"
-      signInUrl="/auth/sign-in"
-      signUpUrl="/auth/register"
-      appearance={{
-        layout: {
-          termsPageUrl: "/terms",
-          privacyPageUrl: "/privacy",
-          logoImageUrl: "/logo.png",
-        },
-      }}
-    >
+    <>
       <PosthogUserInit />
       {children}
-    </ClerkProvider>
+    </>
   );
 }

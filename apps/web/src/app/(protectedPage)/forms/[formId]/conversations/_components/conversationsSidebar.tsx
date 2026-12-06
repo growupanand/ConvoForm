@@ -11,8 +11,8 @@ import {
   SecondaryNavigation,
   type SecondaryNavigationItem,
 } from "@/components/common/secondaryNavigation";
+import { authClient } from "@/lib/auth-client";
 import { api } from "@/trpc/react";
-import { useOrganization } from "@clerk/nextjs";
 import { toast } from "@convoform/ui";
 import { ChartColumnIncreasing, Table } from "lucide-react";
 import MainNavTab from "../../_components/mainNavTab";
@@ -41,7 +41,8 @@ export function ConversationsSidebar({ formId }: Props) {
   ];
 
   const pathname = usePathname();
-  const { organization, isLoaded } = useOrganization();
+  const { data: organization, isPending: isOrganizationPending } =
+    authClient.useActiveOrganization();
   const organizationId = organization?.id;
 
   const [state, setState] = useState<State>({
@@ -96,7 +97,7 @@ export function ConversationsSidebar({ formId }: Props) {
     }
   }, [pathname]);
 
-  if (isLoadingConversations || !isLoaded || !organizationId) {
+  if (isLoadingConversations || isOrganizationPending || !organizationId) {
     return <ConversationsSidebarSkeleton formId={formId} />;
   }
 

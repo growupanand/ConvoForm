@@ -69,6 +69,7 @@ export function UsageCard() {
                     <Progress
                       className="h-1"
                       value={Math.min((usage.value / usage.limit) * 100, 100)}
+                      aria-label={`${usage.label}: ${displayValue} of ${displayLimit}`}
                     />
                   </div>
                 </div>

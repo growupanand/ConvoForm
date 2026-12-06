@@ -3,6 +3,7 @@
   "exclude": ["node_modules", "dist"],
   "include": ["src/**/*.ts"],
   "compilerOptions": {
-    "moduleResolution": "bundler"
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx"
   }
 }

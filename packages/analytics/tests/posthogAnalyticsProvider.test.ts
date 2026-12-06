@@ -32,17 +32,17 @@ describe("PosthogAnalyticsProvider", () => {
     const provider = new PosthogAnalyticsProvider();
 
     await provider.track("user:create", {
-      distinctId: "user_clerk_abc",
+      distinctId: "user_abc",
       properties: {
         email: "growupanand@gmail.com",
-        userId: "user_clerk_abc",
+        userId: "user_abc",
         method: "email",
       },
     });
 
     expect(captureMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        distinctId: "user_clerk_abc",
+        distinctId: "user_abc",
         event: "user:create",
       }),
     );

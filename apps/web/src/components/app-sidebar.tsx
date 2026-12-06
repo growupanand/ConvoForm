@@ -2,7 +2,6 @@
 
 import { UsageCard } from "@/app/(protectedPage)/(mainPage)/_components/usageCard";
 import { cn } from "@/lib/utils";
-import { OrganizationSwitcher, UserButton } from "@clerk/nextjs";
 import {
   Sidebar,
   SidebarContent,
@@ -12,12 +11,10 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
 } from "@convoform/ui";
-import { Skeleton } from "@convoform/ui";
 import {
   FileText,
   LayoutDashboardIcon,
@@ -28,6 +25,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo } from "react";
 import { BrandLogo } from "./common/brandLogo";
+import { OrganizationSwitcher } from "./organizationSwitcher";
+import { UserMenu } from "./userMenu";
 
 export function AppSidebar({ orgId }: { orgId: string }) {
   const pathname = usePathname();
@@ -86,31 +85,8 @@ export function AppSidebar({ orgId }: { orgId: string }) {
               isCollapsed ? "flex-col items-start pe-0" : "pe-2",
             )}
           >
-            <SidebarMenuButton asChild>
-              {!isCollapsed && (
-                <OrganizationSwitcher
-                  afterSelectOrganizationUrl="/dashboard"
-                  hidePersonal
-                  // appearance={{
-                  //   elements: {
-                  //     organizationPreviewTextContainer__organizationSwitcherTrigger:
-                  //       {
-                  //         display: isCollapsed ? "none" : "block",
-                  //       },
-                  //   },
-                  // }}
-                  afterLeaveOrganizationUrl="/organizations"
-                  fallback={<Skeleton className="h-6 w-40 animate-pulse" />}
-                />
-              )}
-            </SidebarMenuButton>
-            <SidebarMenuAction asChild>
-              <UserButton
-                fallback={
-                  <Skeleton className="h-6 w-6 animate-pulse rounded-full" />
-                }
-              />
-            </SidebarMenuAction>
+            <OrganizationSwitcher compact={isCollapsed} />
+            <UserMenu />
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>

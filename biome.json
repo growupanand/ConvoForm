@@ -12,6 +12,10 @@
       "**/*.yaml",
       "**/*.md",
       "**/.wrangler/**",
+      "**/playwright-report/**",
+      "**/test-results/**",
+      "**/blob-report/**",
+      "**/playwright/.auth/**",
       "./.agents/skills/**"
     ]
   },

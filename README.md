@@ -57,7 +57,7 @@ Visit our **[Documentation Site](https://docs.convoform.com)** for detailed guid
    ```bash
    cp .env.example .env
    # Fill in the required keys in .env (the comments in .env.example explain each one):
-   # AI provider, Clerk auth, Resend email, database URL, etc.
+   # AI provider, built-in auth (BETTER_AUTH_SECRET), Resend email, database URL, etc.
    # IMPORTANT: generate a strong ENCRYPTION_KEY for securing integration tokens.
    # You can generate one using `openssl rand -hex 32`
    # To let organizations use their own AI keys, also set AI_CREDENTIALS_MASTER_KEY

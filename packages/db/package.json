@@ -18,6 +18,8 @@
     "drizzle:apply-migration": "drizzle-kit migrate",
     "drizzle:push": "drizzle-kit push",
     "custom-script": "tsx ./src/script.ts",
+    "migrate:auth": "tsx ./scripts/migrate-clerk-to-better-auth.ts",
+    "test": "bun test",
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
@@ -32,7 +34,7 @@
     "@convoform/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "@types/pg": "^8.11.6",
-    "drizzle-kit": "^0.30.2",
+    "drizzle-kit": "^0.31.11",
     "pg": "8.18.0",
     "ts-node": "^10.9.2",
     "tsx": "^4.7.0",

@@ -6,9 +6,17 @@ Playwright end-to-end tests for the web app. Playwright starts the web app itsel
 
 | Project | Specs | Auth |
 |---|---|---|
-| `setup` | `*.setup.ts` | Signs in the Clerk test user and saves `playwright/.auth/user.json` |
+| `setup` | `*.setup.ts` | Signs in the test user with a magic link and saves `playwright/.auth/user.json` |
 | `chromium` | every other `*.spec.ts` | Signed in (depends on `setup`) |
 | `landing-smoke` | `*.smoke.spec.ts` | Signed out, no `setup` dependency |
+
+## Auth
+
+The app uses better-auth with email magic links (and optional Google OAuth).
+
+- `src/utils/auth.ts` requests a magic link through `/api/auth/sign-in/magic-link`, reads the pending token from the `Verification` table, and opens the verify URL so the browser gets a real session cookie. Playwright starts the web app with `E2E_MOCK_EMAIL=1`, so no real email is sent, and `E2E_DISABLE_AUTH_RATE_LIMIT=1`, because the suite signs in more users than the production magic-link limit allows in one minute.
+- The setup project reuses `e2e_test_user_v1@example.com`; onboarding tests create a unique user and delete it afterwards.
+- Set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `DATABASE_URL` in the root `.env`. No external auth keys are needed.
 
 ## Commands
 
@@ -22,10 +30,10 @@ pnpm --filter @convoform/e2e e2e:smoke  # landing smoke test only
 `src/tests/landing.smoke.spec.ts` protects the marketing landing page during the redesign:
 
 - `/` returns 200 and the hero `h1` is visible.
-- **Sign in** in the header reaches the Clerk sign-in page.
+- **Sign in** in the header reaches the sign-in page.
 - The live demo renders and accepts one message (mocked LLM).
 
-The database must contain a **published form with id `demo`** (the landing demo form). Each run adds one demo conversation, so point it at a development database or branch, never production. Run it locally with root `.env` (Clerk test keys and `DATABASE_URL`).
+The database must contain a **published form with id `demo`** (the landing demo form). Each run adds one demo conversation, so point it at a development database or branch, never production. Run it locally with root `.env` (`DATABASE_URL`, `BETTER_AUTH_SECRET`).
 
 ## Public pages smoke test
 

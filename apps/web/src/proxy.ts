@@ -1,66 +1,39 @@
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
-import { NextResponse } from "next/server";
+import { getSessionCookie } from "better-auth/cookies";
+import { type NextRequest, NextResponse } from "next/server";
 
-const isAppRoute = createRouteMatcher([
-  "/dashboard(.*)",
-  "/forms(.*)",
-  "/channels(.*)",
-  "/settings(.*)",
-  "/organizations(.*)",
-]);
+const isAppRoute = (pathname: string) =>
+  ["/dashboard", "/forms", "/channels", "/settings", "/organizations"].some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`),
+  );
 
-const isProtectedRoute = createRouteMatcher([
-  "/dashboard(.*)",
-  "/forms(.*)",
-  "/channels(.*)",
-  "/settings(.*)",
-  "/organizations(.*)",
-  "/api/auth/(.*)",
-]);
+const isProtectedRoute = (pathname: string) => isAppRoute(pathname);
 
-// Static marketing pages never call Clerk on the server. Skipping the
-// middleware here keeps its request-time handshake (and the dev-browser
-// redirect) off the critical path for visitors arriving from Instagram or
-// WhatsApp. The header loads Clerk only after the first interaction.
-const isMarketingRoute = createRouteMatcher([
-  "/",
-  "/use-cases(.*)",
-  "/articles(.*)",
-  "/changelog(.*)",
-  "/privacy(.*)",
-  "/terms(.*)",
-  "/llms.txt",
-]);
+// Marketing pages never need an auth check. Keeping the middleware off their
+// critical path matters for visitors arriving from Instagram or WhatsApp.
+const isMarketingRoute = (pathname: string) =>
+  ["/", "/use-cases", "/articles", "/changelog", "/privacy", "/terms"].some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`),
+  ) || pathname === "/llms.txt";
 
-const clerkProxy = clerkMiddleware(async (auth, request) => {
-  if (isProtectedRoute(request)) {
-    await auth.protect();
-  }
-
-  const { userId, orgId } = await auth();
-  if (!userId || orgId || !isAppRoute(request)) {
-    return;
-  }
-
+export default function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (pathname.startsWith("/organizations") || pathname.startsWith("/api")) {
-    return;
-  }
 
-  // Document redirect. redirect() inside a server layout becomes a client
-  // navigation and crashes the App Router for users who have no active org.
-  return NextResponse.redirect(new URL("/organizations", request.url));
-});
-
-export default function proxy(
-  request: Parameters<typeof clerkProxy>[0],
-  event: Parameters<typeof clerkProxy>[1],
-) {
-  if (isMarketingRoute(request)) {
+  if (isMarketingRoute(pathname) || !isProtectedRoute(pathname)) {
     return NextResponse.next();
   }
 
-  return clerkProxy(request, event);
+  // Optimistic check only. Pages and tRPC procedures validate the session.
+  const sessionCookie = getSessionCookie(request);
+  if (!sessionCookie) {
+    const signInUrl = new URL("/auth/sign-in", request.url);
+    signInUrl.searchParams.set(
+      "redirect_url",
+      `${pathname}${request.nextUrl.search}`,
+    );
+    return NextResponse.redirect(signInUrl);
+  }
+
+  return NextResponse.next();
 }
 
 export const config = {

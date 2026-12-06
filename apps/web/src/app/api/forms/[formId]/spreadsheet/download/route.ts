@@ -1,4 +1,5 @@
-import { auth } from "@clerk/nextjs/server";
+import { auth } from "@convoform/api";
+import { isOrganizationMember } from "@convoform/api/src/actions/organization/isOrganizationMember";
 import { buildFilledExcelDownload } from "@convoform/api/src/actions/spreadsheet/downloadFilledExcel";
 import { db } from "@convoform/db";
 import { TRPCError } from "@trpc/server";
@@ -15,10 +16,19 @@ export async function GET(
   context: { params: Promise<{ formId: string }> },
 ) {
   try {
-    const { userId, orgId } = await auth();
+    const session = await auth.api.getSession({ headers: _request.headers });
+    const userId = session?.user.id;
+    const orgId = session?.session.activeOrganizationId;
 
     if (!userId || !orgId) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const hasOrganizationAccess = await isOrganizationMember(orgId, userId, {
+      db,
+    });
+    if (!hasOrganizationAccess) {
+      return Response.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const { formId } = paramsSchema.parse(await context.params);

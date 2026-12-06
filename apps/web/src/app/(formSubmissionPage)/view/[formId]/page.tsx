@@ -5,8 +5,8 @@ import { cache } from "react";
 
 import { FormViewer } from "@/components/formViewer";
 import { FormContextProvider } from "@/components/formViewer/formContext";
+import { getSession } from "@/lib/getOrganizationId";
 import { api } from "@/trpc/server";
-import { auth } from "@clerk/nextjs/server";
 import { isFormOrganizationMember } from "@convoform/api/src/actions/conversation/isFormOrganizationMember";
 import { db } from "@convoform/db";
 import { FormDesignLayout } from "./_components/formDesignLayout";
@@ -69,10 +69,10 @@ export default async function FormViewPage(
   const { showOrganizationName, showOrganizationLogo } = formData;
   const showHeader = showOrganizationName || showOrganizationLogo;
 
-  const { userId } = await auth();
+  const session = await getSession();
   const isOwnerPreview = await isFormOrganizationMember(
     formData.organizationId,
-    userId,
+    session?.user.id,
     { db },
   );
 

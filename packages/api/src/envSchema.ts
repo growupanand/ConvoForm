@@ -14,7 +14,14 @@ export const apiEnvSchema = {
       "NEXT_PUBLIC_APP_URL or VERCEL_URL is required",
     ),
   VERCEL_URL: z.string().optional(),
-  CLERK_SECRET_KEY: z.string().min(1),
+  BETTER_AUTH_SECRET: z.string().min(1),
+  BETTER_AUTH_URL: z.url().optional(),
+  BETTER_AUTH_TRUSTED_ORIGINS: z.string().optional(),
+  OAUTH_PROXY_PRODUCTION_URL: z.url().optional(),
+  OAUTH_PROXY_SECRET: z.string().min(1).optional(),
+  VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   ENCRYPTION_KEY: z.string().min(1),
   // BYOK master key. Required in production once the AI providers feature
   // ships; older versions stay available as AI_CREDENTIALS_MASTER_KEY_V<n>.

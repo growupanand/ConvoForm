@@ -1,49 +1,53 @@
 "use client";
 
-import { useUser } from "@clerk/nextjs";
 import { usePostHog } from "posthog-js/react";
 import { useEffect, useRef } from "react";
 
+import { authClient } from "@/lib/auth-client";
+
 export function PosthogUserInit() {
-  const { user } = useUser();
+  const { data: session, isPending } = authClient.useSession();
   const posthog = usePostHog();
-  const previousClerkUserIdRef = useRef<string | null>(null);
+  const previousUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    const clerkUserId = user?.id ?? null;
-    const previousClerkUserId = previousClerkUserIdRef.current;
-
-    if (clerkUserId === null) {
-      if (previousClerkUserId !== null) {
-        posthog.reset();
-      }
-      previousClerkUserIdRef.current = null;
+    if (isPending) {
       return;
     }
 
-    if (previousClerkUserId !== null && previousClerkUserId !== clerkUserId) {
+    const userId = session?.user.id ?? null;
+    const previousUserId = previousUserIdRef.current;
+
+    if (userId === null) {
+      if (previousUserId !== null) {
+        posthog.reset();
+      }
+      previousUserIdRef.current = null;
+      return;
+    }
+
+    if (previousUserId !== null && previousUserId !== userId) {
       posthog.reset();
     }
 
-    if (!user) {
+    if (!session) {
       return;
     }
 
     const userDetails: Record<string, string> = {};
-    const email = user.primaryEmailAddress?.emailAddress;
-    if (email) {
-      userDetails.email = email;
+    if (session.user.email) {
+      userDetails.email = session.user.email;
     }
-    if (user.fullName) {
-      userDetails.name = user.fullName;
+    if (session.user.name) {
+      userDetails.name = session.user.name;
     }
-    if (user.hasImage && user.imageUrl) {
-      userDetails.imageUrl = user.imageUrl;
+    if (session.user.image) {
+      userDetails.imageUrl = session.user.image;
     }
 
-    posthog.identify(clerkUserId, userDetails);
-    previousClerkUserIdRef.current = clerkUserId;
-  }, [user, posthog]);
+    posthog.identify(userId, userDetails);
+    previousUserIdRef.current = userId;
+  }, [session, isPending, posthog]);
 
   return null;
 }

@@ -30,7 +30,7 @@ export const emailRouter = createTRPCRouter({
         })
         .from(conversation)
         .innerJoin(form, eq(conversation.formId, form.id))
-        .innerJoin(user, eq(form.userId, user.userId))
+        .innerJoin(user, eq(form.userId, user.id))
         .where(eq(conversation.id, input.responseId))
         .limit(1);
 

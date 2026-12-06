@@ -1,6 +1,5 @@
 "use client";
 
-import { useOrganization } from "@clerk/nextjs";
 import {
   registerEventHandler,
   removeEventHandler,
@@ -10,6 +9,7 @@ import { notFound } from "next/navigation";
 import { use, useEffect, useRef } from "react";
 
 import ConversationDetail from "@/app/(protectedPage)/forms/[formId]/conversations/_components/conversationDetail";
+import { authClient } from "@/lib/auth-client";
 import { api } from "@/trpc/react";
 
 const JOURNEY_POLL_INTERVAL_MS = 15_000;
@@ -22,7 +22,8 @@ type Props = {
 export default function ConversationDetailPage(props: Readonly<Props>) {
   const params = use(props.params);
   const { conversationId } = params;
-  const { organization, isLoaded: isOrganizationLoaded } = useOrganization();
+  const { data: organization, isPending: isOrganizationPending } =
+    authClient.useActiveOrganization();
   const pendingJourneySinceRef = useRef<number | null>(null);
 
   const {
@@ -73,7 +74,7 @@ export default function ConversationDetailPage(props: Readonly<Props>) {
 
   const conversation = data;
   const isLoading =
-    isLoadingConversations || isLoadingJourney || !isOrganizationLoaded;
+    isLoadingConversations || isLoadingJourney || isOrganizationPending;
   const canAccessConversation =
     organization && organization.id === conversation?.organizationId;
 

@@ -1,14 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { clerk, clerkSetup } from "@clerk/testing/playwright";
 import { type Page, chromium } from "@playwright/test";
 import dotenv from "dotenv";
 
-import {
-  getOrCreateTestOrganization,
-  getOrCreateTestUser,
-} from "../utils/clerk";
+import { getOrCreateTestUser, signInWithMagicLink } from "../utils/auth";
 import type { AgentScenario, AgentScenarioContext, ShotOptions } from "./types";
 import { MARKETING_SCREENSHOT_FRAME as FRAME } from "./types";
 
@@ -17,15 +13,18 @@ const REPO_ROOT = path.resolve(__dirname, "../../../..");
 
 function loadEnv() {
   dotenv.config({ path: path.join(REPO_ROOT, ".env") });
-  if (!process.env.CLERK_SECRET_KEY) {
+  if (!process.env.DATABASE_URL || !process.env.BETTER_AUTH_SECRET) {
     throw new Error(
-      "CLERK_SECRET_KEY is not set. Run via `pnpm agent` (loads ../../.env) or export Clerk keys from the repo root .env.",
+      "DATABASE_URL and BETTER_AUTH_SECRET are required. Run via `pnpm agent` (loads ../../.env) or export them from the repo root .env.",
     );
   }
 }
 
 function getBaseUrl() {
-  return process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  return (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(
+    /\/+$/,
+    "",
+  );
 }
 
 async function assertPreconditions(baseURL: string) {
@@ -48,29 +47,15 @@ async function assertPreconditions(baseURL: string) {
 }
 
 async function authenticate(page: Page, baseURL: string) {
-  await clerkSetup();
-
-  const { user, email, password } = await getOrCreateTestUser();
-  await getOrCreateTestOrganization(user.id);
+  const { email, name } = await getOrCreateTestUser();
 
   console.log(`Authenticating test user: ${email}`);
 
-  // The landing page defers loading Clerk until first interaction, so start
-  // from a page that mounts Clerk before using the testing helper.
-  await page.goto(`${baseURL}/auth/sign-in`);
-
-  try {
-    await clerk.signIn({
-      page,
-      signInParams: {
-        strategy: "password",
-        identifier: email,
-        password,
-      },
-    });
-  } catch {
-    console.log("Sign-in helper returned; verifying dashboard access...");
-  }
+  await signInWithMagicLink(page, {
+    email,
+    name,
+    callbackURL: "/dashboard",
+  });
 
   await page.goto(`${baseURL}/dashboard`);
   await page.waitForURL("**/dashboard**", { timeout: 60_000 });

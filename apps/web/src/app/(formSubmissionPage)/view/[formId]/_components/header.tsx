@@ -27,6 +27,7 @@ export function FormSubmissionPageHeader({
             src={organizationLogoUrl}
             width={30}
             height={30}
+            unoptimized
           />
         )}
         {showOrganizationName && organizationName && (

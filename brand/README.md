@@ -111,7 +111,7 @@ Do not use the mark below **16px**. Prefer **32px or larger** in UI. At 16px use
 | X / LinkedIn / WhatsApp upload (light) | `export/mono-black-512.png` |
 | X / LinkedIn / WhatsApp upload (dark) | `export/mono-white-512.png` |
 | X / LinkedIn / WhatsApp upload (filled) | `export/filled-sibling-512.png` |
-| Clerk / generic `/logo.png` consumer | generated `apps/web/public/logo.png` (master @ 512) |
+| Generic `/logo.png` consumer | generated `apps/web/public/logo.png` (master @ 512) |
 
 ## Using the logo in the product
 

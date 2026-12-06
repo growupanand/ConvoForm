@@ -5,13 +5,13 @@ import {
 } from "@/lib/conversationToken";
 import { sendErrorMessage } from "@/lib/errorHandlers";
 import { createNextjsLogger } from "@/lib/logger";
-import { auth } from "@clerk/nextjs/server";
 import {
   CoreService,
   type CoreServiceUIMessage,
   createErrorStreamResponse,
   createStreamResponseWithWriter,
 } from "@convoform/ai";
+import { auth } from "@convoform/api";
 import {
   ConversationAccessError,
   createConversation,
@@ -85,7 +85,10 @@ export async function POST(request: NextRequest) {
         throw new Error("Form not found");
       }
 
-      const { userId } = await auth();
+      const session = await auth.api.getSession({
+        headers: request.headers,
+      });
+      const userId = session?.user.id;
       const isOwnerPreviewFromMembership = await isFormOrganizationMember(
         formWithFormFields.organizationId,
         userId,
@@ -174,7 +177,8 @@ export async function POST(request: NextRequest) {
     const conversationId = parsedRequestBody.coreConversation.id;
     await assertRequestConversationToken(request, conversationId);
 
-    const { userId } = await auth();
+    const session = await auth.api.getSession({ headers: request.headers });
+    const userId = session?.user.id;
     const { conversation: trustedConversation, currentFieldId } =
       await getTrustedConversationForRespondent(
         {

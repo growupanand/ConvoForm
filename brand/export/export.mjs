@@ -131,7 +131,7 @@ await copy(
   join(webAppDir, "apple-icon.png"),
 );
 
-// Public assets used by Clerk, the web manifest and legacy iOS home screens.
+// Public assets used by the app, the web manifest and legacy iOS home screens.
 await copy(join(exportDir, "logo-512.png"), join(webPublicDir, "logo.png"));
 await copy(
   join(exportDir, "app-icon-192.png"),

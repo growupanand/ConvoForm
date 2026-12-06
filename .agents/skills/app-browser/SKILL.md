@@ -18,7 +18,7 @@ Use this instead of manual screenshots or `agent-browser` (not installed in this
 
 2. Do **not** set `E2E_MOCK_LLM=1` in the shell that runs scenarios.
 
-3. Root `.env` must include Clerk test keys and AI provider config (same as local development).
+3. Root `.env` must include `DATABASE_URL`, `BETTER_AUTH_SECRET` and AI provider config (same as local development).
 
 ## Run a scenario
 
@@ -31,7 +31,7 @@ pnpm --filter @convoform/e2e agent src/agent/scenarios/<scenario>.ts
 The runner:
 
 - Fails if the dev server is down or `E2E_MOCK_LLM=1`
-- Signs in via Clerk test user (`packages/e2e/src/utils/clerk.ts`) — **do not** type credentials into the Clerk UI
+- Signs in via a magic link for the e2e test user (`packages/e2e/src/utils/auth.ts`) — **do not** type credentials into the sign-in UI
 - Uses a 1280×800 viewport and marketing frame for captures
 - Writes PNGs to paths you pass to `shot()` (repo-relative or absolute)
 - `shot({ mode: "viewport" })` — full 1280×800 clip

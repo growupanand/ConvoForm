@@ -6,8 +6,9 @@ ConvoForm is designed to be easily self-hosted using Docker.
 
 - [Docker](https://www.docker.com/) installed on your machine.
 - [Git](https://git-scm.com/) installed.
+- Node.js 22 and pnpm (for database migrations).
 - OpenAI API Key.
-- Clerk API Keys (for authentication).
+- A `BETTER_AUTH_SECRET` for the built-in authentication (no external auth account needed).
 
 ## Quick Start via Docker Compose
 
@@ -24,10 +25,28 @@ ConvoForm is designed to be easily self-hosted using Docker.
    ```bash
    cp .env.example .env
    ```
-   Edit `.env` and fill in your API keys (OpenAI, Clerk, etc.).
+   Edit `.env` and fill in your API keys (OpenAI, database, etc.).
 
    **Important:** Generate strong keys for:
+   - `BETTER_AUTH_SECRET` — Signs and encrypts auth cookies. Generate with `openssl rand -base64 32`.
+   - `BETTER_AUTH_URL` — Public URL of the app (for example `https://forms.example.com`).
    - `ENCRYPTION_KEY` — Used to encrypt channel bot tokens stored in the database. Generate with `openssl rand -hex 32`.
+
+   **Authentication:** ConvoForm ships with better-auth, so no external auth
+   account is required.
+
+   - **Email magic link (required in production):** set `RESEND_API_KEY` and
+     `EMAIL_FROM` to send the sign-in link by email. In production, sign-in and
+     team invitations fail closed when these are missing; bearer links are
+     never written to production logs.
+   - **Local development without email:** leave `RESEND_API_KEY` and
+     `EMAIL_FROM` empty. The server prints the one-time sign-in and invitation
+     links in its console (`docker compose logs -f web`). Do not run production
+     this way.
+   - **Google sign-in (optional):** set `GOOGLE_CLIENT_ID` and
+     `GOOGLE_CLIENT_SECRET`, and add
+     `<BETTER_AUTH_URL>/api/auth/callback/google` to the authorized redirect
+     URIs in the Google Cloud console.
 
 3. **Run with Docker Compose:**
 
@@ -47,6 +66,54 @@ ConvoForm is designed to be easily self-hosted using Docker.
 
 4. **Access the Application:**
    Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+## Auth schema migration
+
+Existing databases created before the better-auth migration should run the
+dry run first, then apply the Drizzle migration and the auth backfill:
+
+```bash
+pnpm auth:migrate            # pre-migration dry run; prints counts only
+pnpm drizzle:apply-migration # apply the schema migration (back up first)
+pnpm auth:migrate            # post-migration dry run
+pnpm auth:migrate -- --apply # normalizes roles and creates missing personal workspaces
+```
+
+The backfill is idempotent and never prints emails, names or ids. Orphan
+memberships and empty organizations are reported as warnings; duplicate
+emails and unknown roles block `--apply`.
+
+> **Production cutover:** take a database backup and plan a short maintenance
+> window. The schema migration renames the legacy auth id columns, so the
+> previous app build is not compatible after it runs. Apply the migration, run
+> the backfill, then deploy the better-auth build.
+
+If the migration leaves forms whose user or organization no longer exists,
+review and run the orphan cleanup after the cutover:
+
+```bash
+psql "$DATABASE_URL" -f packages/db/scripts/delete-orphaned-forms.sql
+```
+
+The script previews the blast radius before deleting and runs in a
+transaction. Use `ROLLBACK` instead of `COMMIT` for a dry run.
+
+## Vercel preview deployments
+
+Preview deployments can use the production Google OAuth client through the
+better-auth OAuth proxy. Configure the same values on production, preview and
+local development:
+
+```bash
+OAUTH_PROXY_PRODUCTION_URL="https://your-production-domain.com"
+OAUTH_PROXY_SECRET="<same strong secret everywhere>"
+BETTER_AUTH_TRUSTED_ORIGINS="https://your-project-*.vercel.app"
+```
+
+Only the production callback URL needs to be registered with Google:
+`https://your-production-domain.com/api/auth/callback/google`. Keep
+`OAUTH_PROXY_SECRET` out of untrusted preview deployments: anyone holding it
+can assert provider identities through the proxy.
 
 ## Telegram Channel Setup
 

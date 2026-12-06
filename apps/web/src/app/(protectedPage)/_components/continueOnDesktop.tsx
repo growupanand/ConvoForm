@@ -1,13 +1,18 @@
 "use client";
 
-import { useClerk } from "@clerk/nextjs";
 import { CONTINUE_ON_DESKTOP_URL } from "@convoform/email/continueOnDesktop";
 import { Button, toast } from "@convoform/ui";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { usePostHog } from "posthog-js/react";
 import { useEffect, useState } from "react";
 
 import { BrandLogo } from "@/components/common/brandLogo";
+import { authClient } from "@/lib/auth-client";
+import {
+  marketingPrimaryButtonClass,
+  marketingSecondaryButtonClass,
+} from "@/lib/marketingStyles";
 import { api } from "@/trpc/react";
 
 const RESEND_COOLDOWN_MS = 60_000;
@@ -17,7 +22,6 @@ const whatsAppHref = `https://wa.me/?text=${encodeURIComponent(CONTINUE_ON_DESKT
 export function ContinueOnDesktop() {
   const pathname = usePathname();
   const posthog = usePostHog();
-  const { signOut } = useClerk();
   const [sentEmail, setSentEmail] = useState<string | null>(null);
   const [resendReady, setResendReady] = useState(false);
 
@@ -58,20 +62,20 @@ export function ContinueOnDesktop() {
   }
 
   return (
-    <div className="fixed inset-0 overflow-y-auto bg-gray-100">
+    <div className="fixed inset-0 overflow-y-auto bg-background">
       <div className="flex min-h-full items-center justify-center p-6">
         <div className="w-full max-w-md text-center">
-          <h1 className="mb-4 text-3xl font-bold text-gray-800">
+          <h1 className="mb-4 font-display text-3xl font-semibold tracking-tight text-foreground">
             You're in! 🎉
           </h1>
-          <p className="mb-6 text-lg text-gray-600">
+          <p className="mb-6 text-lg text-muted-foreground">
             ConvoForm's form builder works best on a laptop or desktop. We'll
             send you a link so you can pick up right where you left off.
           </p>
           <div className="flex flex-col gap-3">
             <Button
               type="button"
-              className="!h-auto !whitespace-normal w-full break-all px-4 py-3"
+              className={`!h-auto !whitespace-normal w-full break-all px-4 py-3 ${marketingPrimaryButtonClass}`}
               disabled={sendLink.isPending || emailLocked}
               onClick={() => sendLink.mutate()}
             >
@@ -80,14 +84,18 @@ export function ContinueOnDesktop() {
             <Button
               type="button"
               variant="secondary"
-              className="w-full"
+              className={`w-full ${marketingSecondaryButtonClass}`}
               onClick={() => {
                 void handleCopyLink();
               }}
             >
               Copy link
             </Button>
-            <Button variant="secondary" className="w-full" asChild>
+            <Button
+              variant="secondary"
+              className={`w-full ${marketingSecondaryButtonClass}`}
+              asChild
+            >
               <a
                 href={whatsAppHref}
                 target="_blank"
@@ -102,12 +110,28 @@ export function ContinueOnDesktop() {
               </a>
             </Button>
           </div>
+          <p className="mt-4 text-sm text-muted-foreground">
+            Have an invitation?{" "}
+            <Link
+              href="/organizations"
+              className="font-medium text-marketing-blue-600 underline-offset-4 hover:underline"
+            >
+              View your organizations
+            </Link>
+            .
+          </p>
           <Button
             type="button"
             variant="link"
-            className="mt-4"
+            className="mt-2 text-marketing-blue-600"
             onClick={() => {
-              void signOut({ redirectUrl: "/" });
+              void authClient.signOut().then(({ error }) => {
+                if (error) {
+                  toast.error(error.message ?? "Could not sign out");
+                  return;
+                }
+                window.location.assign("/");
+              });
             }}
           >
             Sign out
@@ -115,8 +139,8 @@ export function ContinueOnDesktop() {
           <div className="mt-6 flex justify-center">
             <BrandLogo
               variant="mark"
-              href="/dashboard"
-              ariaLabel="ConvoForm dashboard"
+              href="/organizations"
+              ariaLabel="Choose an organization"
             />
           </div>
         </div>

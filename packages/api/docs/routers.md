@@ -19,9 +19,9 @@ The API is structured into several routers, combined in the root `appRouter`.
 | `usageRouter` | Usage tracking and limits |
 | `googleRouter` | Google Drive/Forms integration |
 
-Clerk webhooks are handled by server-only functions in
-`src/actions/webhook/clerkWebhook.ts`, called from the verified `/api/webhook`
-route. They are intentionally not exposed through tRPC.
+Auth webhooks are not exposed. Users, organizations and memberships are
+written directly by better-auth through the Drizzle adapter, so there is no
+mirroring webhook to keep in sync.
 
 ---
 

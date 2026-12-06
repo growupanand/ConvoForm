@@ -18,7 +18,7 @@ Before changing any UI here, read:
 
 - Do not modify `apps/web/src/app/(public)/(landingPage)/_components/demoSection/` or any component inside it.
 - The live demo (form id `demo`) stays exactly as it is, positioned directly under the hero. Only its surrounding wrapper may change.
-- The landing smoke test (`packages/e2e/src/tests/landing.smoke.spec.ts`) must keep passing: the page loads, **Sign in** reaches the Clerk sign-in page, and the demo form accepts a message.
+- The landing smoke test (`packages/e2e/src/tests/landing.smoke.spec.ts`) must keep passing: the page loads, **Sign in** reaches the sign-in page, and the demo form accepts a message.
 
 ## Always
 

@@ -155,7 +155,7 @@ export async function recordWebhookDeliveryResult(
       formName: form.name,
     })
     .from(form)
-    .innerJoin(user, eq(form.userId, user.userId))
+    .innerJoin(user, eq(form.userId, user.id))
     .where(eq(form.id, disabledEndpoint.formId))
     .limit(1);
 

@@ -4,14 +4,12 @@ import type { Form } from "@convoform/db/src/schema";
 import { Label, MutedText, toast } from "@convoform/ui";
 import { Switch } from "@convoform/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import Image from "next/image";
 
 import { api } from "@/trpc/react";
-import type { Organization } from "@clerk/nextjs/server";
 
 type Props = {
   form: Pick<Form, "id" | "showOrganizationName" | "showOrganizationLogo">;
-  organization: Pick<Organization, "name" | "imageUrl">;
+  organization: { name: string; logo?: string | null };
 };
 
 export function CustomizeFormCard({ form, organization }: Readonly<Props>) {
@@ -24,7 +22,9 @@ export function CustomizeFormCard({ form, organization }: Readonly<Props>) {
   params.set("quality", "100");
   params.set("fit", "crop");
 
-  const organizationLogoUrl = `${organization.imageUrl}?${params.toString()}`;
+  const organizationLogoUrl = organization.logo
+    ? `${organization.logo}${organization.logo.includes("?") ? "&" : "?"}${params.toString()}`
+    : null;
 
   function showPromiseSonner(promise: Promise<unknown>) {
     toast.promise(promise, {
@@ -68,7 +68,7 @@ export function CustomizeFormCard({ form, organization }: Readonly<Props>) {
       updateShowOrganizationLogo.mutateAsync({
         formId: form.id,
         showOrganizationLogo: checked,
-        organizationLogoUrl: organizationLogoUrl,
+        organizationLogoUrl: organizationLogoUrl ?? undefined,
       }),
     );
 
@@ -104,13 +104,15 @@ export function CustomizeFormCard({ form, organization }: Readonly<Props>) {
               className="cursor-pointer"
             >
               Company logo
-              <Image
-                src={organizationLogoUrl}
-                alt="logo of organization"
-                width={20}
-                height={20}
-                className="ml-2 inline-block"
-              />
+              {organizationLogoUrl ? (
+                <img
+                  src={organizationLogoUrl}
+                  alt="logo of organization"
+                  width={20}
+                  height={20}
+                  className="ml-2 inline-block"
+                />
+              ) : null}
             </Label>
             <MutedText>
               Display current organization logo on the form submission page
@@ -118,8 +120,10 @@ export function CustomizeFormCard({ form, organization }: Readonly<Props>) {
             </MutedText>
           </div>
           <Switch
-            disabled={isPendingOrganizationLogo}
-            defaultChecked={form.showOrganizationLogo}
+            disabled={!organizationLogoUrl || isPendingOrganizationLogo}
+            defaultChecked={
+              Boolean(organizationLogoUrl) && form.showOrganizationLogo
+            }
             onCheckedChange={handleToggleShowOrganizationLogo}
             id="showOrganizationLogoSwitch"
           />
