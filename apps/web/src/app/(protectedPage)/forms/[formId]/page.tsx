@@ -1,7 +1,6 @@
 "use client";
 import { Suspense, use } from "react";
 
-import { useOrganization } from "@clerk/nextjs";
 import { Card, Skeleton } from "@convoform/ui";
 
 import {
@@ -12,6 +11,7 @@ import FormPreviewBrowser from "@/app/(protectedPage)/forms/[formId]/_components
 import MainNavTab from "@/app/(protectedPage)/forms/[formId]/_components/mainNavTab";
 import { FormEditPageLayout } from "@/components/formEditPageLayout";
 import { FormContextProvider } from "@/components/formViewer/formContext";
+import { authClient } from "@/lib/auth-client";
 import { api } from "@/trpc/react";
 import { FormDesignEditor } from "./_components/formDesignEditor";
 import NotFound from "./not-found";
@@ -32,7 +32,8 @@ export default function FormPage(props: Props) {
 }
 
 function FormPageContent({ formId }: { formId: string }) {
-  const { organization, isLoaded } = useOrganization();
+  const { data: organization, isPending: isOrganizationPending } =
+    authClient.useActiveOrganization();
   const [data] = api.form.getOneWithFields.useSuspenseQuery(
     {
       id: formId,
@@ -42,7 +43,7 @@ function FormPageContent({ formId }: { formId: string }) {
     },
   );
 
-  if (!isLoaded) {
+  if (isOrganizationPending) {
     return <FormPageLoading formId={formId} />;
   }
 

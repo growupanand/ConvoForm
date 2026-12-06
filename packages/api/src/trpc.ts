@@ -2,7 +2,6 @@
  * Reference - https://github.com/t3-oss/create-t3-turbo
  */
 
-import { auth, currentUser } from "@clerk/nextjs/server";
 import { db } from "@convoform/db";
 import { isRateLimitError } from "@convoform/rate-limiter";
 import { TRPCError, initTRPC } from "@trpc/server";
@@ -10,9 +9,28 @@ import { TRPC_ERROR_CODES_BY_KEY } from "@trpc/server/unstable-core-do-not-impor
 import superjson from "superjson";
 import { ZodError } from "zod/v4";
 
+import { auth } from "./auth";
+
 export type QueryClientMeta = {
   allowRetry?: boolean;
 };
+
+export type SessionUser = typeof auth.$Infer.Session.user;
+
+export type AuthSession = NonNullable<
+  Awaited<ReturnType<typeof auth.api.getSession>>
+>;
+
+export function mapSessionToContext(session: AuthSession | null) {
+  return {
+    auth: {
+      userId: session?.user.id ?? null,
+      orgId: session?.session.activeOrganizationId ?? null,
+      session: session?.session ?? null,
+    },
+    user: session?.user ?? null,
+  };
+}
 
 /**
  * 1. CONTEXT
@@ -27,16 +45,19 @@ export type QueryClientMeta = {
  * @see https://trpc.io/docs/server/context
  */
 export const createTRPCContext = async (opts?: {
-  req: Request;
+  req?: Request;
   rawBody?: string;
+  headers?: Headers;
 }) => {
+  const headers = opts?.headers ?? opts?.req?.headers ?? new Headers();
+  const session = await auth.api.getSession({ headers });
+
   return {
     db,
     req: opts?.req,
-    headers: opts?.req?.headers,
+    headers,
     rawBody: opts?.rawBody,
-    auth: await auth(),
-    user: await currentUser(),
+    ...mapSessionToContext(session),
   };
 };
 
@@ -106,7 +127,10 @@ export const protectedProcedure = t.procedure.use(({ ctx, next }) => {
   }
   return next({
     ctx: {
-      auth: ctx.auth,
+      auth: {
+        ...ctx.auth,
+        userId: ctx.auth.userId,
+      },
       user: ctx.user,
     },
   });

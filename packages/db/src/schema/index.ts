@@ -1,4 +1,5 @@
 export * from "./aiProviders";
+export * from "./auth";
 export * from "./conversations";
 export * from "./fileUploads";
 export * from "./formDesigns";

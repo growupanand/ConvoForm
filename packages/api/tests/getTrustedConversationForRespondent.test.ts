@@ -134,7 +134,7 @@ describe("getTrustedConversationForRespondent", () => {
 
     const result = await getTrustedConversationForRespondent(
       { conversationId: "conv_1", formId: "form_db" },
-      "clerk_user_1",
+      "user_1",
       { db },
     );
 
@@ -146,7 +146,7 @@ describe("getTrustedConversationForRespondent", () => {
 
     const result = await getTrustedConversationForRespondent(
       { conversationId: "conv_1", formId: "form_db" },
-      "clerk_user_1",
+      "user_1",
       { db },
     );
 

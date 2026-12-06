@@ -54,7 +54,6 @@ const horizontalScroll = (page: Page) =>
 
 const IGNORED_CONSOLE = [
   /ws:\/\/localhost:8787/,
-  /clerk/i,
   // Third-party embed; DNS failures here are environmental, not app errors.
   /sponsoranysite\.com/,
 ];

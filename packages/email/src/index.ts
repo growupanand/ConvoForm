@@ -6,6 +6,10 @@ import {
   FormResponseEmail,
   type FormResponseEmailProps,
 } from "./templates/form-response-email";
+import {
+  MAGIC_LINK_SUBJECT,
+  MagicLinkEmail,
+} from "./templates/magic-link-email";
 import type { EmailProvider, SendEmailOptions } from "./types";
 
 export * from "./types";
@@ -70,6 +74,23 @@ export async function sendContinueOnDesktopEmail(
       to,
       subject: CONTINUE_ON_DESKTOP_SUBJECT,
       html,
+    },
+    provider,
+  );
+}
+
+export async function sendMagicLinkEmail(
+  { to, url }: { to: string; url: string },
+  provider: EmailProvider = emailProvider,
+) {
+  const html = await render(MagicLinkEmail({ url }));
+
+  await sendEmail(
+    {
+      to,
+      subject: MAGIC_LINK_SUBJECT,
+      html,
+      text: `Sign in to ConvoForm: ${url}`,
     },
     provider,
   );

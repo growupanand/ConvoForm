@@ -281,6 +281,13 @@
       "when": 1796405770554,
       "tag": "0039_sad_hex",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796487640109,
+      "tag": "0040_better_auth",
+      "breakpoints": true
     }
   ]
 }

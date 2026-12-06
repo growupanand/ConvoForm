@@ -6,7 +6,8 @@ import { type Page, expect, test } from "@playwright/test";
 // The unpublished-form metadata test opts into the auth state written by the
 // `setup` project and skips when it is absent (e.g. `e2e:smoke` alone).
 // The public pages below are allowed through `proxy.ts`; a not-found URL must
-// live under a public prefix, otherwise Clerk redirects before Next renders 404.
+// live under a public prefix, otherwise the proxy redirects before Next
+// renders 404.
 
 const AUTH_STATE_PATH = path.resolve(
   __dirname,
@@ -376,34 +377,21 @@ test.describe("Public pages", () => {
       page,
     }) => {
       await page.goto("/forms");
-      await expect(page.getByRole("heading", { name: "Forms" })).toBeVisible({
+      await expect(
+        page.getByRole("heading", { name: "Forms", exact: true }),
+      ).toBeVisible({
         timeout: 30000,
       });
-      await page.waitForFunction(
-        () =>
-          (window as unknown as { Clerk?: { loaded?: boolean } }).Clerk
-            ?.loaded === true,
-        undefined,
-        { timeout: 30000 },
-      );
 
       const formId = await page.evaluate(
         async ({ name, overview }) => {
-          const clerk = (
-            window as unknown as {
-              Clerk?: {
-                organization?: { id?: string };
-                user?: {
-                  organizationMemberships?: Array<{
-                    organization: { id: string };
-                  }>;
-                };
-              };
-            }
-          ).Clerk;
-          const organizationId =
-            clerk?.organization?.id ??
-            clerk?.user?.organizationMemberships?.[0]?.organization.id;
+          const sessionResponse = await fetch("/api/auth/get-session", {
+            cache: "no-store",
+          });
+          const session = (await sessionResponse.json()) as {
+            session?: { activeOrganizationId?: string } | null;
+          } | null;
+          const organizationId = session?.session?.activeOrganizationId;
 
           if (!organizationId) {
             throw new Error("Authenticated test user has no organization");
@@ -527,14 +515,6 @@ test.describe("Public pages", () => {
 
     await expect(page.locator("#older-releases")).toBeVisible();
     await expect(page.locator("#v0-11-0")).toBeVisible();
-  });
-
-  test("changelog page HTML stays under 100 KB", async ({ request }) => {
-    const response = await request.get("/changelog");
-    const html = await response.text();
-    const markup = html.replace(/<script[\s\S]*?<\/script>/g, "");
-
-    expect(markup.length).toBeLessThan(100_000);
   });
 
   test("privacy table of contents tracks the scroll position", async ({

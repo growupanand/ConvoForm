@@ -1,16 +1,15 @@
-import { pgTable, text } from "drizzle-orm/pg-core";
+import { boolean, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import type { z } from "zod/v4";
 
-import { getBaseSchema } from "../base";
-
 export const user = pgTable("User", {
-  ...getBaseSchema(),
-  email: text("email").notNull(),
-  firstName: text("firstName"),
-  lastName: text("lastName"),
-  imageUrl: text("imageUrl"),
-  userId: text("userId").notNull().unique(),
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("emailVerified").default(false).notNull(),
+  image: text("image"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().notNull(),
 });
 
 export const insertUserSchema = createInsertSchema(user);

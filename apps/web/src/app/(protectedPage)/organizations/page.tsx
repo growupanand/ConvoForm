@@ -1,33 +1,31 @@
 import { PublicLayoutHeader } from "@/components/common/publicLayout/publicLayoutHeader";
-import { resolvePersonalWorkspace } from "@/lib/ensurePersonalWorkspace";
-import { auth } from "@clerk/nextjs/server";
+import { auth } from "@convoform/api";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { ActivatePersonalOrganization } from "./activatePersonalOrganization";
 import { OrganizationPicker } from "./organizationPicker";
 
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const { userId, orgId } = await auth();
-  if (!userId) {
+  const requestHeaders = await headers();
+  const session = await auth.api.getSession({ headers: requestHeaders });
+
+  if (!session) {
     redirect("/auth/sign-in");
   }
 
-  const resolution = orgId
-    ? { kind: "picker" as const }
-    : await resolvePersonalWorkspace(userId);
+  const organizations = await auth.api.listOrganizations({
+    headers: requestHeaders,
+  });
 
   return (
     <div className="min-h-screen flex flex-col ">
       <PublicLayoutHeader hideSignIn />
-      <div className="flex grow items-center justify-center px-4">
-        {resolution.kind === "activate" ? (
-          <ActivatePersonalOrganization
-            organizationId={resolution.organizationId}
-          />
-        ) : (
-          <OrganizationPicker />
-        )}
+      <div className="flex grow items-center justify-center px-4 py-10">
+        <OrganizationPicker
+          organizations={organizations}
+          activeOrganizationId={session.session.activeOrganizationId ?? null}
+        />
       </div>
     </div>
   );

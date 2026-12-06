@@ -63,9 +63,10 @@ export class ResendProvider implements EmailProvider {
   }
 
   async sendEmail(options: SendEmailOptions): Promise<void> {
-    if (!env.EMAIL_FROM) {
-      this.logger.error("EMAIL_FROM environment variable is not set");
-      throw new Error("EMAIL_FROM environment variable is not set");
+    if (!env.RESEND_API_KEY || !env.EMAIL_FROM) {
+      throw new Error(
+        "Email is not configured. Set RESEND_API_KEY and EMAIL_FROM to send email.",
+      );
     }
 
     const recipientCount = Array.isArray(options.to) ? options.to.length : 1;

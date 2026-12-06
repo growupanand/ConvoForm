@@ -1,10 +1,11 @@
 "use client";
 
-import { UserButton, useOrganization } from "@clerk/nextjs";
+import { authClient } from "@/lib/auth-client";
 import { Button, Skeleton } from "@convoform/ui";
 import { ArrowLeft } from "lucide-react";
 
 import { LinkN } from "@/components/common/linkN";
+import { UserMenu } from "@/components/userMenu";
 import { api } from "@/trpc/react";
 import ChangeNameInput from "./changeNameInput";
 import { FormPublishToggle } from "./formPublishToggle";
@@ -14,7 +15,8 @@ type Props = {
 };
 
 function FormPageHeader({ formId }: Readonly<Props>) {
-  const { organization, isLoaded: isOrganizationLoaded } = useOrganization();
+  const { data: organization, isPending: isOrganizationPending } =
+    authClient.useActiveOrganization();
   const { data, isLoading } = api.form.getOne.useQuery({
     id: formId,
   });
@@ -22,7 +24,7 @@ function FormPageHeader({ formId }: Readonly<Props>) {
   const canAccessForm =
     organization && data && data.organizationId === organization.id;
 
-  if (isLoading || !isOrganizationLoaded || !canAccessForm) {
+  if (isLoading || isOrganizationPending || !canAccessForm) {
     return <FormEditorPageHeaderSkeleton />;
   }
 
@@ -46,7 +48,7 @@ function FormPageHeader({ formId }: Readonly<Props>) {
 
       <div className="flex items-center justify-end gap-x-4 pe-6">
         <FormPublishToggle form={data} />
-        <UserButton />
+        <UserMenu />
       </div>
     </div>
   );

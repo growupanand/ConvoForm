@@ -7,6 +7,7 @@ import {
   createTRPCContext,
 } from "@convoform/api";
 import { createHydrationHelpers } from "@trpc/react-query/rsc";
+import { headers } from "next/headers";
 import { cache } from "react";
 import { makeQueryClient } from "./react";
 
@@ -15,7 +16,12 @@ import { makeQueryClient } from "./react";
  * @see https://trpc.io/docs/server/server-side-calls
  */
 const caller = createCaller(appRouter);
-export const trpcClient = caller(createTRPCContext);
+
+const createContext = cache(async () => {
+  return createTRPCContext({ headers: await headers() });
+});
+
+export const trpcClient = caller(createContext);
 
 // IMPORTANT: Create a stable getter for the query client that
 //            will return the same client during the same request.

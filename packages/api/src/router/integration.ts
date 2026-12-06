@@ -6,8 +6,9 @@ import { Schema } from "@convoform/db";
 import { GoogleSheetsProvider } from "@convoform/integration";
 import { and, eq } from "drizzle-orm";
 import { env } from "../env";
+import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
 import { internalProcedure } from "../procedures/internalProcedure";
-import { createTRPCRouter, protectedProcedure } from "../trpc";
+import { createTRPCRouter } from "../trpc";
 
 const getGoogleCredentials = () => {
   const clientId = process.env.GOOGLE_CLIENT_ID;
@@ -36,9 +37,9 @@ const getProvider = (providerName: string) => {
 
 export const integrationRouter = createTRPCRouter({
   // 1. List available integrations and user's connection status
-  list: protectedProcedure.query(async ({ ctx }) => {
+  list: authProtectedProcedure.query(async ({ ctx }) => {
     const userIntegrations = await ctx.db.query.integration.findMany({
-      where: eq(Schema.integration.userId, ctx.auth.userId),
+      where: eq(Schema.integration.userId, ctx.userId),
     });
 
     const available = [
@@ -54,7 +55,7 @@ export const integrationRouter = createTRPCRouter({
   }),
 
   // 2. Connect (Start OAuth)
-  connect: protectedProcedure
+  connect: authProtectedProcedure
     .input(z.object({ provider: z.string() }))
     .mutation(async ({ input }) => {
       const provider = getProvider(input.provider);
@@ -63,7 +64,7 @@ export const integrationRouter = createTRPCRouter({
     }),
 
   // 3. Callback (Exchange code for tokens)
-  callback: protectedProcedure
+  callback: authProtectedProcedure
     .input(
       z.object({
         provider: z.string(),
@@ -89,7 +90,7 @@ export const integrationRouter = createTRPCRouter({
       // Check if exists
       const existing = await ctx.db.query.integration.findFirst({
         where: and(
-          eq(Schema.integration.userId, ctx.auth.userId),
+          eq(Schema.integration.userId, ctx.userId),
           eq(Schema.integration.provider, input.provider),
         ),
       });
@@ -107,7 +108,7 @@ export const integrationRouter = createTRPCRouter({
           .where(eq(Schema.integration.id, existing.id));
       } else {
         await ctx.db.insert(Schema.integration).values({
-          userId: ctx.auth.userId,
+          userId: ctx.userId,
           provider: input.provider,
           encryptedAccessToken,
           encryptedRefreshToken,
@@ -119,7 +120,7 @@ export const integrationRouter = createTRPCRouter({
     }),
 
   // 4. List Integrations for a specific Form
-  listForForm: protectedProcedure
+  listForForm: authProtectedProcedure
     .input(z.object({ formId: z.string() }))
     .query(async ({ ctx, input }) => {
       return await ctx.db.query.formIntegration.findMany({
@@ -131,7 +132,7 @@ export const integrationRouter = createTRPCRouter({
     }),
 
   // 5. Manage (Enable/Disable/Configure for a form)
-  manage: protectedProcedure
+  manage: authProtectedProcedure
     .input(
       z.object({
         formId: z.string(),
@@ -144,7 +145,7 @@ export const integrationRouter = createTRPCRouter({
       // First find the user's integration record
       const userIntegration = await ctx.db.query.integration.findFirst({
         where: and(
-          eq(Schema.integration.userId, ctx.auth.userId),
+          eq(Schema.integration.userId, ctx.userId),
           eq(Schema.integration.provider, input.provider),
         ),
       });
@@ -187,14 +188,14 @@ export const integrationRouter = createTRPCRouter({
     }),
 
   // 6. Disconnect (Delete integration)
-  disconnect: protectedProcedure
+  disconnect: authProtectedProcedure
     .input(z.object({ provider: z.string() }))
     .mutation(async ({ ctx, input }) => {
       await ctx.db
         .delete(Schema.integration)
         .where(
           and(
-            eq(Schema.integration.userId, ctx.auth.userId),
+            eq(Schema.integration.userId, ctx.userId),
             eq(Schema.integration.provider, input.provider),
           ),
         );

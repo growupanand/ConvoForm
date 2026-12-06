@@ -1,21 +1,21 @@
 "use client";
 
-import { useUser } from "@clerk/nextjs";
+import { authClient } from "@/lib/auth-client";
 import { usePostHog } from "posthog-js/react";
 import { useEffect, useRef } from "react";
 
 export function OrganizationViewAnalytics() {
-  const { user } = useUser();
+  const { data: session } = authClient.useSession();
   const posthog = usePostHog();
   const hasCapturedRef = useRef(false);
 
   useEffect(() => {
-    if (!user?.id || hasCapturedRef.current) {
+    if (!session?.user.id || hasCapturedRef.current) {
       return;
     }
     hasCapturedRef.current = true;
     posthog.capture("organization:view");
-  }, [user?.id, posthog]);
+  }, [session?.user.id, posthog]);
 
   return null;
 }

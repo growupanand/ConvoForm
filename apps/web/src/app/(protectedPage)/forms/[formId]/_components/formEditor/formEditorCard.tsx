@@ -1,6 +1,5 @@
 "use client";
 
-import type { Organization } from "@clerk/nextjs/server";
 import {
   type FormField as FormFieldSchema,
   type Form as FormSchema,
@@ -35,7 +34,7 @@ type Props = {
   form: FormSchema & {
     formFields: FormFieldSchema[];
   };
-  organization: Pick<Organization, "name" | "imageUrl">;
+  organization: { name: string; logo?: string | null };
 };
 
 export function FormEditorCard({ form, organization }: Readonly<Props>) {

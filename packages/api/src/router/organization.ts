@@ -14,7 +14,7 @@ export const organizationRouter = createTRPCRouter({
     )
     .query(async ({ input, ctx }) => {
       return await ctx.db.query.organization.findFirst({
-        where: eq(organization.organizationId, input.organizationId),
+        where: eq(organization.id, input.organizationId),
       });
     }),
 });

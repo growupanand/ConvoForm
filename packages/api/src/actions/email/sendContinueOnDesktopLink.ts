@@ -3,8 +3,7 @@ import { enforceRateLimit } from "@convoform/rate-limiter";
 import { TRPCError } from "@trpc/server";
 
 export type AccountEmailSource = {
-  primaryEmailAddress: { emailAddress: string } | null | undefined;
-  emailAddresses: readonly { emailAddress: string }[];
+  email: string | null | undefined;
 };
 
 type TrackDesktopHandoff = (
@@ -17,13 +16,8 @@ type TrackDesktopHandoff = (
 ) => Promise<void>;
 
 export function readPrimaryEmail(user: AccountEmailSource): string | undefined {
-  const primary = user.primaryEmailAddress?.emailAddress.trim();
-  if (primary) {
-    return primary;
-  }
-
-  const fallback = user.emailAddresses[0]?.emailAddress.trim();
-  return fallback || undefined;
+  const email = user.email?.trim();
+  return email || undefined;
 }
 
 export const continueOnDesktopDelivery = {

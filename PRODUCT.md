@@ -40,7 +40,7 @@ The form asks the follow-up question a counsellor would otherwise ask by hand ("
 - Free plan: 500 responses in total per organization, 10 forms, 100 MB of file storage, 5 AI form generations per month (8 fields each). Source: `packages/common/src/config/bmp/pricing.ts`.
 - **Currency:** prices and examples on the marketing site are in **INR** (₹, with Indian units such as lakh). Paid-plan prices are not decided; do not show any.
 - The landing page's live demo (`apps/web/src/app/(public)/(landingPage)/_components/demoSection/`, form id `demo`) is a real, working form. It stays exactly as it is.
-- Auth is Clerk. Sign in lives at `/auth/sign-in`, sign up at `/auth/register`.
+- Auth is built-in (better-auth). Sign in lives at `/auth/sign-in`, sign up at `/auth/register`. Google OAuth and email magic links are supported; no password.
 - Undecided: which AI provider production uses, and the promise "existing users will hear about it first" (both tracked in #516).
 
 ## Brand Commitments

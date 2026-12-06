@@ -1,6 +1,5 @@
 "use client";
 
-import { useClerk } from "@clerk/nextjs";
 import { CONTINUE_ON_DESKTOP_URL } from "@convoform/email/continueOnDesktop";
 import { Button, toast } from "@convoform/ui";
 import { usePathname } from "next/navigation";
@@ -8,6 +7,7 @@ import { usePostHog } from "posthog-js/react";
 import { useEffect, useState } from "react";
 
 import { BrandLogo } from "@/components/common/brandLogo";
+import { authClient } from "@/lib/auth-client";
 import { api } from "@/trpc/react";
 
 const RESEND_COOLDOWN_MS = 60_000;
@@ -17,7 +17,6 @@ const whatsAppHref = `https://wa.me/?text=${encodeURIComponent(CONTINUE_ON_DESKT
 export function ContinueOnDesktop() {
   const pathname = usePathname();
   const posthog = usePostHog();
-  const { signOut } = useClerk();
   const [sentEmail, setSentEmail] = useState<string | null>(null);
   const [resendReady, setResendReady] = useState(false);
 
@@ -107,7 +106,9 @@ export function ContinueOnDesktop() {
             variant="link"
             className="mt-4"
             onClick={() => {
-              void signOut({ redirectUrl: "/" });
+              void authClient.signOut().then(() => {
+                window.location.assign("/");
+              });
             }}
           >
             Sign out

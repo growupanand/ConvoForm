@@ -6,8 +6,9 @@ ConvoForm is designed to be easily self-hosted using Docker.
 
 - [Docker](https://www.docker.com/) installed on your machine.
 - [Git](https://git-scm.com/) installed.
+- Node.js 22 and pnpm (for database migrations).
 - OpenAI API Key.
-- Clerk API Keys (for authentication).
+- A `BETTER_AUTH_SECRET` for the built-in authentication (no external auth account needed).
 
 ## Quick Start via Docker Compose
 
@@ -24,10 +25,26 @@ ConvoForm is designed to be easily self-hosted using Docker.
    ```bash
    cp .env.example .env
    ```
-   Edit `.env` and fill in your API keys (OpenAI, Clerk, etc.).
+   Edit `.env` and fill in your API keys (OpenAI, database, etc.).
 
    **Important:** Generate strong keys for:
+   - `BETTER_AUTH_SECRET` — Signs and encrypts auth cookies. Generate with `openssl rand -base64 32`.
+   - `BETTER_AUTH_URL` — Public URL of the app (for example `https://forms.example.com`).
    - `ENCRYPTION_KEY` — Used to encrypt channel bot tokens stored in the database. Generate with `openssl rand -hex 32`.
+
+   **Authentication:** ConvoForm ships with better-auth, so no external auth
+   account is required.
+
+   - **Email magic link:** set `RESEND_API_KEY` and `EMAIL_FROM` to send the
+     sign-in link by email.
+   - **No email provider:** leave `RESEND_API_KEY` and `EMAIL_FROM` empty. When
+     someone asks for a sign-in link, the server prints the one-time link in
+     its console (`docker compose logs -f web`). This keeps a clean self-host
+     usable without any third-party account.
+   - **Google sign-in (optional):** set `GOOGLE_CLIENT_ID` and
+     `GOOGLE_CLIENT_SECRET`, and add
+     `<BETTER_AUTH_URL>/api/auth/callback/google` to the authorized redirect
+     URIs in the Google Cloud console.
 
 3. **Run with Docker Compose:**
 
@@ -47,6 +64,39 @@ ConvoForm is designed to be easily self-hosted using Docker.
 
 4. **Access the Application:**
    Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+## Auth schema migration
+
+Existing databases created before the better-auth migration should run the
+dry run first, then apply the Drizzle migration and the auth backfill:
+
+```bash
+pnpm auth:migrate            # pre-migration dry run; prints counts only
+pnpm drizzle:apply-migration # apply the schema migration (back up first)
+pnpm auth:migrate            # post-migration dry run
+pnpm auth:migrate -- --apply # creates missing personal workspaces
+```
+
+The backfill is idempotent and never prints emails, names or ids. Orphan
+memberships and empty organizations are reported as warnings; duplicate
+emails and unknown roles block `--apply`.
+
+## Vercel preview deployments
+
+Preview deployments can use the production Google OAuth client through the
+better-auth OAuth proxy. Configure the same values on production, preview and
+local development:
+
+```bash
+OAUTH_PROXY_PRODUCTION_URL="https://your-production-domain.com"
+OAUTH_PROXY_SECRET="<same strong secret everywhere>"
+BETTER_AUTH_TRUSTED_ORIGINS="https://your-project-*.vercel.app"
+```
+
+Only the production callback URL needs to be registered with Google:
+`https://your-production-domain.com/api/auth/callback/google`. Keep
+`OAUTH_PROXY_SECRET` out of untrusted preview deployments: anyone holding it
+can assert provider identities through the proxy.
 
 ## Telegram Channel Setup
 

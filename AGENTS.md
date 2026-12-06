@@ -68,10 +68,10 @@ With a body:
 ```text
 fix: 🐛 serve robots.txt and sitemap.xml and add canonical urls
 
-Clerk middleware answered 404 for /robots.txt and /sitemap.xml because
-they were not in isPublicRoute.
+The auth proxy answered 404 for /robots.txt and /sitemap.xml because
+they were not in the public route list.
 
-- allow robots.txt and sitemap.xml through the Clerk proxy
+- allow robots.txt and sitemap.xml through the auth proxy
 - list all public www routes in the sitemap
 
 ✅ Closes: #488

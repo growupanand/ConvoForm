@@ -33,7 +33,7 @@ test.describe("Landing page smoke", () => {
     await expect(logo.locator("svg")).toBeVisible();
   });
 
-  test("Sign in goes to the Clerk sign-in page", async ({ page }) => {
+  test("Sign in goes to the sign-in page", async ({ page }) => {
     await page.goto("/");
 
     await page
@@ -42,9 +42,23 @@ test.describe("Landing page smoke", () => {
       .click();
 
     await page.waitForURL(/\/auth\/sign-in/, { timeout: 30000 });
-    await expect(page.locator('input[name="identifier"]')).toBeVisible({
+    await expect(
+      page.getByRole("heading", { name: "Sign in to ConvoForm" }),
+    ).toBeVisible({ timeout: 30000 });
+    await expect(page.getByLabel("Email address")).toBeVisible({
       timeout: 30000,
     });
+  });
+
+  test("protected routes redirect signed-out visitors to sign in", async ({
+    page,
+  }) => {
+    await page.goto("/dashboard");
+
+    await page.waitForURL(/\/auth\/sign-in/, { timeout: 30000 });
+    await expect(
+      page.getByRole("heading", { name: "Sign in to ConvoForm" }),
+    ).toBeVisible({ timeout: 30000 });
   });
 
   test.describe("live demo on desktop", () => {
