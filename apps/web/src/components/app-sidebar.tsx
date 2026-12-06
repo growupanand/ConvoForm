@@ -85,7 +85,7 @@ export function AppSidebar({ orgId }: { orgId: string }) {
               isCollapsed ? "flex-col items-start pe-0" : "pe-2",
             )}
           >
-            {!isCollapsed && <OrganizationSwitcher />}
+            <OrganizationSwitcher compact={isCollapsed} />
             <UserMenu />
           </SidebarMenuItem>
         </SidebarMenu>

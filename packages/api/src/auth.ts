@@ -10,7 +10,10 @@ import {
   user,
   verification,
 } from "@convoform/db/src/schema";
-import { sendMagicLinkEmail } from "@convoform/email";
+import {
+  sendMagicLinkEmail,
+  sendOrganizationInvitationEmail,
+} from "@convoform/email";
 import { betterAuth } from "better-auth";
 import {
   magicLink,
@@ -103,6 +106,18 @@ const emailConfigured =
   Boolean(env.RESEND_API_KEY && env.EMAIL_FROM) &&
   process.env.E2E_MOCK_EMAIL !== "1";
 
+function handleUnsentAuthEmail(message: string, url: string) {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "Email delivery is not configured. Set RESEND_API_KEY and EMAIL_FROM.",
+    );
+  }
+
+  // Local development and e2e frequently use fake addresses. Keep the flow
+  // usable by printing the link instead of failing sign-in.
+  console.info(`${message} ${url}`);
+}
+
 export const auth = betterAuth({
   appName: "ConvoForm",
   baseURL,
@@ -134,11 +149,9 @@ export const auth = betterAuth({
       expiresIn: 300,
       sendMagicLink: async ({ email, url }) => {
         if (!emailConfigured) {
-          // Self-hosting without an email provider (or the e2e suite): print
-          // the one-time link so the operator can finish signing in. Do not
-          // log the address.
-          console.info(
-            `[auth] Email is not configured. Open this magic link to sign in: ${url}`,
+          handleUnsentAuthEmail(
+            "[auth] Email is not configured. Open this magic link to sign in:",
+            url,
           );
           return;
         }
@@ -160,6 +173,38 @@ export const auth = betterAuth({
     }),
     organizationPlugin({
       allowUserToCreateOrganization: true,
+      async sendInvitationEmail({ id, email, role, organization, inviter }) {
+        const inviteUrl = `${appUrl}/accept-invitation/${id}`;
+
+        if (!emailConfigured) {
+          handleUnsentAuthEmail(
+            "[auth] Email is not configured. Open this organization invitation link:",
+            inviteUrl,
+          );
+          return;
+        }
+
+        const inviterName =
+          inviter.user.name?.trim() || inviter.user.email || "A teammate";
+
+        try {
+          await sendOrganizationInvitationEmail({
+            to: email,
+            organizationName: organization.name,
+            inviterName,
+            role,
+            url: inviteUrl,
+          });
+        } catch (error) {
+          if (process.env.NODE_ENV === "production") {
+            throw error;
+          }
+
+          console.warn(
+            `[auth] Could not send the organization invitation email. Open this link instead: ${inviteUrl}`,
+          );
+        }
+      },
       schema: {
         organization: {
           additionalFields: {
@@ -179,7 +224,9 @@ export const auth = betterAuth({
     updateAge: 60 * 60 * 24,
   },
   rateLimit: {
-    enabled: true,
+    enabled:
+      process.env.NODE_ENV === "production" &&
+      process.env.E2E_DISABLE_AUTH_RATE_LIMIT !== "1",
     storage: "database",
     modelName: "rateLimit",
     customRules: {

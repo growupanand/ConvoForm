@@ -14,7 +14,7 @@ Playwright end-to-end tests for the web app. Playwright starts the web app itsel
 
 The app uses better-auth with email magic links (and optional Google OAuth).
 
-- `src/utils/auth.ts` requests a magic link through `/api/auth/sign-in/magic-link`, reads the pending token from the `Verification` table, and opens the verify URL so the browser gets a real session cookie. Playwright starts the web app with `E2E_MOCK_EMAIL=1`, so no real email is sent.
+- `src/utils/auth.ts` requests a magic link through `/api/auth/sign-in/magic-link`, reads the pending token from the `Verification` table, and opens the verify URL so the browser gets a real session cookie. Playwright starts the web app with `E2E_MOCK_EMAIL=1`, so no real email is sent, and `E2E_DISABLE_AUTH_RATE_LIMIT=1`, because the suite signs in more users than the production magic-link limit allows in one minute.
 - The setup project reuses `e2e_test_user_v1@example.com`; onboarding tests create a unique user and delete it afterwards.
 - Set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `DATABASE_URL` in the root `.env`. No external auth keys are needed.
 

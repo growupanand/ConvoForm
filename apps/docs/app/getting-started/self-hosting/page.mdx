@@ -41,6 +41,8 @@ ConvoForm is designed to be easily self-hosted using Docker.
      someone asks for a sign-in link, the server prints the one-time link in
      its console (`docker compose logs -f web`). This keeps a clean self-host
      usable without any third-party account.
+   - **Team invitations:** invitations use the same email provider. Without
+     one, the invitation link is printed to the server console instead.
    - **Google sign-in (optional):** set `GOOGLE_CLIENT_ID` and
      `GOOGLE_CLIENT_SECRET`, and add
      `<BETTER_AUTH_URL>/api/auth/callback/google` to the authorized redirect

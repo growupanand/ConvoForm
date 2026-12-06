@@ -1,24 +1,17 @@
 "use client";
 
-import {
-  Badge,
-  Button,
-  Card,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Input,
-  Label,
-  toast,
-} from "@convoform/ui";
+import { Badge, Button, Card, toast } from "@convoform/ui";
 import { ArrowRight, Building2, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { CreateOrganizationDialog } from "@/components/createOrganizationDialog";
+import { ReceivedInvitations } from "@/components/receivedInvitations";
 import { authClient } from "@/lib/auth-client";
+import {
+  marketingCardClass,
+  marketingSecondaryButtonClass,
+} from "@/lib/marketingStyles";
 import { OrganizationViewAnalytics } from "./organizationViewAnalytics";
 
 type Organization = {
@@ -27,15 +20,8 @@ type Organization = {
   slug: string;
 };
 
-function slugify(name: string) {
-  const base = name
-    .toLowerCase()
-    .replace(/['’]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40);
-  const suffix = Math.random().toString(36).slice(2, 8);
-  return `${base || "workspace"}-${suffix}`;
+function isPersonalWorkspace(organization: Organization) {
+  return organization.slug.startsWith("personal-");
 }
 
 export function OrganizationPicker({
@@ -47,78 +33,61 @@ export function OrganizationPicker({
 }) {
   const router = useRouter();
   const [isCreating, setIsCreating] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [name, setName] = useState("");
 
   const openOrganization = async (organizationId: string) => {
-    const { error } = await authClient.organization.setActive({
-      organizationId,
-    });
+    try {
+      const { error } = await authClient.organization.setActive({
+        organizationId,
+      });
 
-    if (error) {
-      toast.error(error.message ?? "Could not open organization");
-      return;
+      if (error) {
+        toast.error(error.message ?? "Could not open organization");
+        return;
+      }
+
+      router.push("/dashboard");
+      router.refresh();
+    } catch {
+      toast.error("Could not open organization. Try again.");
     }
-
-    router.push("/dashboard");
-    router.refresh();
-  };
-
-  const createOrganization = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const trimmedName = name.trim();
-    if (!trimmedName) {
-      return;
-    }
-
-    setIsSubmitting(true);
-    const { data, error } = await authClient.organization.create({
-      name: trimmedName,
-      slug: slugify(trimmedName),
-    });
-
-    if (error) {
-      setIsSubmitting(false);
-      toast.error(error.message ?? "Could not create organization");
-      return;
-    }
-
-    if (data?.id) {
-      await authClient.organization.setActive({ organizationId: data.id });
-    }
-
-    setIsSubmitting(false);
-    setIsCreating(false);
-    setName("");
-    router.push("/forms");
-    router.refresh();
   };
 
   return (
     <>
       <OrganizationViewAnalytics />
       <div className="w-full max-w-[480px]">
-        <div className="mb-5">
-          <h1 className="text-xl font-semibold">Choose an organization</h1>
+        <div className="mb-6">
+          <h1 className="font-display text-2xl font-semibold tracking-tight">
+            Choose an organization
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Forms, responses and integrations are scoped to an organization.
           </p>
         </div>
-        <div className="grid gap-3">
+        <ReceivedInvitations tone="marketing" />
+        <div className="mt-6 grid gap-3">
           {organizations.map((organization) => (
             <Card
               key={organization.id}
-              className="flex items-center justify-between gap-3 p-4"
+              className={`${marketingCardClass} flex items-center justify-between gap-3 p-4`}
             >
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-marketing-blue-50 text-marketing-blue-600">
                   <Building2 className="size-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate text-sm font-medium">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <p className="min-w-0 max-w-full truncate text-sm font-medium">
                       {organization.name}
                     </p>
+                    {isPersonalWorkspace(organization) ? (
+                      <Badge
+                        variant="outline"
+                        className="shrink-0 px-1.5 py-0 text-[10px] font-medium"
+                      >
+                        Personal
+                      </Badge>
+                    ) : null}
                     {organization.id === activeOrganizationId ? (
                       <Badge variant="secondary">Current</Badge>
                     ) : null}
@@ -131,6 +100,7 @@ export function OrganizationPicker({
               <Button
                 size="sm"
                 variant="ghost"
+                className="shrink-0"
                 onClick={() => {
                   void openOrganization(organization.id);
                 }}
@@ -144,7 +114,7 @@ export function OrganizationPicker({
         <Button
           type="button"
           variant="secondary"
-          className="mt-4 w-full"
+          className={`mt-4 w-full ${marketingSecondaryButtonClass}`}
           onClick={() => setIsCreating(true)}
         >
           <Plus className="me-2 size-4" />
@@ -152,41 +122,11 @@ export function OrganizationPicker({
         </Button>
       </div>
 
-      <Dialog open={isCreating} onOpenChange={setIsCreating}>
-        <DialogContent>
-          <form onSubmit={createOrganization}>
-            <DialogHeader>
-              <DialogTitle>Create organization</DialogTitle>
-              <DialogDescription>
-                You will be its owner and can invite teammates later.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-2 py-4">
-              <Label htmlFor="new-organization-name">Name</Label>
-              <Input
-                id="new-organization-name"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Acme"
-                autoFocus
-                required
-              />
-            </div>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setIsCreating(false)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isSubmitting || !name.trim()}>
-                {isSubmitting ? "Creating..." : "Create"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <CreateOrganizationDialog
+        open={isCreating}
+        onOpenChange={setIsCreating}
+        tone="marketing"
+      />
     </>
   );
 }

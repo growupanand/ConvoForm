@@ -13,19 +13,11 @@ import {
   Skeleton,
   toast,
 } from "@convoform/ui";
-import { Building2, LayoutDashboard, LogOut } from "lucide-react";
-import Link from "next/link";
+import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { authClient } from "@/lib/auth-client";
-
-function initials(name: string | null | undefined, email: string) {
-  const source = name?.trim() || email;
-  const parts = source.split(/\s+/).filter(Boolean);
-  const first = parts[0]?.[0] ?? "";
-  const second = parts.length > 1 ? parts[parts.length - 1]?.[0] : "";
-  return `${first}${second}`.toUpperCase() || "U";
-}
+import { initials } from "@/lib/initials";
 
 export function UserMenu() {
   const router = useRouter();
@@ -75,19 +67,6 @@ export function UserMenu() {
           <p className="truncate text-sm font-medium">{user.name}</p>
           <p className="truncate text-xs text-muted-foreground">{user.email}</p>
         </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link href="/dashboard">
-            <LayoutDashboard className="me-2 size-4" />
-            Dashboard
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/organizations">
-            <Building2 className="me-2 size-4" />
-            Switch organization
-          </Link>
-        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={() => {

@@ -77,6 +77,7 @@ export default defineConfig({
       NEXT_PUBLIC_PACKAGE_ENV: "development",
       E2E_MOCK_LLM: "1",
       E2E_MOCK_EMAIL: "1",
+      E2E_DISABLE_AUTH_RATE_LIMIT: "1",
     },
   },
 });

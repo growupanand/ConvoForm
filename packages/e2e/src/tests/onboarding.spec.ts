@@ -48,10 +48,7 @@ test("new user lands on forms without the organization screen", async ({
     });
 
     // Create a second organization from the sidebar switcher.
-    await page
-      .getByRole("button", { name: /Ava's workspace/i })
-      .first()
-      .click();
+    await page.getByRole("button", { name: /organization menu/i }).click();
     await page.getByRole("menuitem", { name: /create organization/i }).click();
     await page.getByLabel("Name", { exact: true }).fill("E2E Second Org");
     await page.getByRole("button", { name: "Create", exact: true }).click();
@@ -62,10 +59,7 @@ test("new user lands on forms without the organization screen", async ({
     });
 
     // Switch back to the personal workspace.
-    await page
-      .getByRole("button", { name: /E2E Second Org/i })
-      .first()
-      .click();
+    await page.getByRole("button", { name: /organization menu/i }).click();
     await page.getByRole("menuitem", { name: /Ava's workspace/i }).click();
     await page.waitForURL("**/dashboard", { timeout: 30_000 });
     await expect(page.getByText("Ava's workspace")).toBeVisible({

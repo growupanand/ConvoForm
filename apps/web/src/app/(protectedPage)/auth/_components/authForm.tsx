@@ -7,6 +7,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
+import {
+  marketingCardClass,
+  marketingPrimaryButtonClass,
+  marketingSecondaryButtonClass,
+} from "@/lib/marketingStyles";
 
 type Mode = "sign-in" | "sign-up";
 
@@ -40,6 +45,10 @@ const COPY: Record<
   },
 };
 
+const pageTitleClass =
+  "font-display text-2xl font-semibold leading-tight tracking-tight text-foreground";
+const cardClass = `${marketingCardClass} p-6`;
+
 export function AuthForm({
   mode,
   googleEnabled,
@@ -53,20 +62,44 @@ export function AuthForm({
   const [name, setName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [emailSentTo, setEmailSentTo] = useState<string | null>(null);
+  const [redirectUrl, setRedirectUrl] = useState<string | undefined>();
+  const [redirectReady, setRedirectReady] = useState(false);
   const copy = COPY[mode];
+  const showEmailFallbackHint = process.env.NODE_ENV !== "production";
 
   useEffect(() => {
-    if (!isPending && session) {
-      router.replace("/forms");
+    const raw = new URLSearchParams(window.location.search).get("redirect_url");
+    if (raw) {
+      try {
+        const target = new URL(raw, window.location.origin);
+        if (target.origin === window.location.origin) {
+          setRedirectUrl(`${target.pathname}${target.search}${target.hash}`);
+        }
+      } catch {
+        // Ignore malformed redirect URLs.
+      }
     }
-  }, [isPending, session, router]);
+    setRedirectReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (redirectReady && !isPending && session) {
+      router.replace(redirectUrl ?? "/forms");
+    }
+  }, [redirectReady, isPending, session, router, redirectUrl]);
+
+  const callbackURL = redirectUrl ?? "/dashboard";
+  const newUserCallbackURL = redirectUrl ?? "/forms";
+  const switchHref = redirectUrl
+    ? `${copy.switchHref}?redirect_url=${encodeURIComponent(redirectUrl)}`
+    : copy.switchHref;
 
   const handleGoogleSignIn = async () => {
     setIsSubmitting(true);
     const { error } = await authClient.signIn.social({
       provider: "google",
-      callbackURL: "/dashboard",
-      newUserCallbackURL: "/forms",
+      callbackURL,
+      newUserCallbackURL,
       errorCallbackURL: mode === "sign-up" ? "/auth/register" : "/auth/sign-in",
     });
 
@@ -87,8 +120,8 @@ export function AuthForm({
     const { error } = await authClient.signIn.magicLink({
       email: trimmedEmail,
       name: mode === "sign-up" ? name.trim() || undefined : undefined,
-      callbackURL: "/dashboard",
-      newUserCallbackURL: "/forms",
+      callbackURL,
+      newUserCallbackURL,
       errorCallbackURL: mode === "sign-up" ? "/auth/register" : "/auth/sign-in",
     });
 
@@ -104,24 +137,26 @@ export function AuthForm({
 
   if (emailSentTo) {
     return (
-      <div className="rounded-xl border bg-white p-6 shadow-sm">
-        <div className="mb-3 flex size-10 items-center justify-center rounded-full bg-muted">
+      <div className={cardClass}>
+        <div className="mb-3 flex size-10 items-center justify-center rounded-full bg-marketing-blue-50 text-marketing-blue-600">
           <Mail className="size-5" />
         </div>
-        <h1 className="text-xl font-semibold">Check your email</h1>
+        <h1 className={pageTitleClass}>Check your email</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           We sent a sign-in link to{" "}
           <span className="font-medium text-foreground">{emailSentTo}</span>.
           The link expires in 5 minutes.
         </p>
-        <p className="mt-3 text-xs text-muted-foreground">
-          No email provider configured? The server console prints the sign-in
-          link instead.
-        </p>
+        {showEmailFallbackHint ? (
+          <p className="mt-3 text-xs text-muted-foreground">
+            Local development: if no email provider is configured, the server
+            console prints the sign-in link instead.
+          </p>
+        ) : null}
         <Button
           type="button"
           variant="secondary"
-          className="mt-5 w-full"
+          className={`mt-5 w-full ${marketingSecondaryButtonClass}`}
           onClick={() => setEmailSentTo(null)}
         >
           Use a different email
@@ -131,8 +166,8 @@ export function AuthForm({
   }
 
   return (
-    <div className="rounded-xl border bg-white p-6 shadow-sm">
-      <h1 className="text-xl font-semibold">{copy.title}</h1>
+    <div className={cardClass}>
+      <h1 className={pageTitleClass}>{copy.title}</h1>
       <p className="mt-2 text-sm text-muted-foreground">{copy.description}</p>
 
       {googleEnabled ? (
@@ -140,7 +175,7 @@ export function AuthForm({
           <Button
             type="button"
             variant="secondary"
-            className="mt-5 w-full"
+            className={`mt-5 w-full ${marketingSecondaryButtonClass}`}
             disabled={isSubmitting}
             onClick={() => {
               void handleGoogleSignIn();
@@ -162,7 +197,7 @@ export function AuthForm({
       <form onSubmit={handleMagicLink} className={googleEnabled ? "" : "mt-5"}>
         {mode === "sign-up" ? (
           <div className="mb-4 grid gap-2">
-            <Label htmlFor="name">Your name</Label>
+            <Label htmlFor="name">Your name (optional)</Label>
             <Input
               id="name"
               name="name"
@@ -188,7 +223,7 @@ export function AuthForm({
         </div>
         <Button
           type="submit"
-          className="mt-4 w-full"
+          className={`mt-4 w-full ${marketingPrimaryButtonClass}`}
           disabled={isSubmitting || !email.trim()}
         >
           {isSubmitting ? "Sending..." : copy.submit}
@@ -198,7 +233,7 @@ export function AuthForm({
       <p className="mt-5 text-center text-sm text-muted-foreground">
         {copy.switchText}{" "}
         <Link
-          href={copy.switchHref}
+          href={switchHref}
           className="font-medium text-foreground underline-offset-4 hover:underline"
         >
           {copy.switchLabel}

@@ -141,6 +141,15 @@ export async function createImportedTestUser() {
   return { id, email, name };
 }
 
+export async function deleteInvitationsForEmail(email: string) {
+  await withDb(async (client) => {
+    await client.query(
+      `DELETE FROM "Invitation" WHERE lower("email") = lower($1)`,
+      [email],
+    );
+  });
+}
+
 export async function deleteOnboardingTestUser(email: string) {
   await deleteTestUser(email);
 }
