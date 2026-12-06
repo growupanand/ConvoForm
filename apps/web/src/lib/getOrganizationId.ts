@@ -1,4 +1,6 @@
 import { auth } from "@convoform/api";
+import { isOrganizationMember } from "@convoform/api/src/actions/organization/isOrganizationMember";
+import { db } from "@convoform/db";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -14,6 +16,15 @@ export const getOrgIdOrRedirect = async () => {
 
   const orgId = session.session.activeOrganizationId;
   if (!orgId) {
+    redirect("/organizations");
+  }
+
+  const hasOrganizationAccess = await isOrganizationMember(
+    orgId,
+    session.user.id,
+    { db },
+  );
+  if (!hasOrganizationAccess) {
     redirect("/organizations");
   }
 

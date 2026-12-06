@@ -8,6 +8,7 @@ import {
   type AuthSession,
   createTRPCRouter,
   mapSessionToContext,
+  resolveContextOrgId,
 } from "../src/trpc";
 
 const session = {
@@ -103,5 +104,36 @@ describe("auth procedures", () => {
 
     await expect(caller.whoami()).resolves.toBe("user_1");
     await expect(caller.organization()).resolves.toBe("org_1");
+  });
+
+  it("drops an active organization when the membership was removed", async () => {
+    const orgId = await resolveContextOrgId(session, {
+      query: {
+        organizationMember: {
+          findFirst: async () => null,
+        },
+      },
+    } as never);
+
+    expect(orgId).toBeNull();
+  });
+
+  it("keeps an active organization while the membership exists", async () => {
+    const orgId = await resolveContextOrgId(session, {
+      query: {
+        organizationMember: {
+          findFirst: async () => ({ id: "member_1" }),
+        },
+      },
+    } as never);
+
+    expect(orgId).toBe("org_1");
+  });
+
+  it("strips a stale organization from the mapped session", () => {
+    const context = mapSessionToContext(session, null);
+
+    expect(context.auth.orgId).toBeNull();
+    expect(context.auth.session?.activeOrganizationId).toBeNull();
   });
 });

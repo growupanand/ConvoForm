@@ -1,5 +1,5 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
-import { db } from "@convoform/db";
+import { and, db, eq } from "@convoform/db";
 import {
   account,
   invitation,
@@ -173,6 +173,29 @@ export const auth = betterAuth({
     }),
     organizationPlugin({
       allowUserToCreateOrganization: true,
+      organizationHooks: {
+        async afterRemoveMember({ member }) {
+          // A removed member keeps a valid session, but it must not keep
+          // pointing at the organization they no longer belong to. Clear the
+          // active organization on every session for that user/organization.
+          try {
+            await db
+              .update(session)
+              .set({ activeOrganizationId: null })
+              .where(
+                and(
+                  eq(session.userId, member.userId),
+                  eq(session.activeOrganizationId, member.organizationId),
+                ),
+              );
+          } catch (error) {
+            console.warn(
+              "[auth] Could not clear the removed member's active organization",
+              error instanceof Error ? error.name : "UnknownError",
+            );
+          }
+        },
+      },
       async sendInvitationEmail({ id, email, role, organization, inviter }) {
         const inviteUrl = `${appUrl}/accept-invitation/${id}`;
 

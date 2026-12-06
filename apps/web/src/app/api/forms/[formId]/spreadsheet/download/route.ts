@@ -1,4 +1,5 @@
 import { auth } from "@convoform/api";
+import { isOrganizationMember } from "@convoform/api/src/actions/organization/isOrganizationMember";
 import { buildFilledExcelDownload } from "@convoform/api/src/actions/spreadsheet/downloadFilledExcel";
 import { db } from "@convoform/db";
 import { TRPCError } from "@trpc/server";
@@ -21,6 +22,13 @@ export async function GET(
 
     if (!userId || !orgId) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const hasOrganizationAccess = await isOrganizationMember(orgId, userId, {
+      db,
+    });
+    if (!hasOrganizationAccess) {
+      return Response.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const { formId } = paramsSchema.parse(await context.params);

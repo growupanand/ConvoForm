@@ -9,6 +9,7 @@ import { TRPC_ERROR_CODES_BY_KEY } from "@trpc/server/unstable-core-do-not-impor
 import superjson from "superjson";
 import { ZodError } from "zod/v4";
 
+import { isOrganizationMember } from "./actions/organization/isOrganizationMember";
 import { auth } from "./auth";
 
 export type QueryClientMeta = {
@@ -21,15 +22,50 @@ export type AuthSession = NonNullable<
   Awaited<ReturnType<typeof auth.api.getSession>>
 >;
 
-export function mapSessionToContext(session: AuthSession | null) {
+export function mapSessionToContext(
+  session: AuthSession | null,
+  verifiedOrgId?: string | null,
+) {
+  const sessionData = session?.session ?? null;
+  const orgId =
+    verifiedOrgId === undefined
+      ? sessionData?.activeOrganizationId ?? null
+      : verifiedOrgId;
+
   return {
     auth: {
       userId: session?.user.id ?? null,
-      orgId: session?.session.activeOrganizationId ?? null,
-      session: session?.session ?? null,
+      orgId,
+      session: sessionData
+        ? { ...sessionData, activeOrganizationId: orgId }
+        : null,
     },
     user: session?.user ?? null,
   };
+}
+
+/**
+ * Resolve the session's active organization to an organization the user still
+ * belongs to. A missing membership becomes null, so org-scoped procedures
+ * cannot serve data from an organization the user was removed from.
+ */
+export async function resolveContextOrgId(
+  session: AuthSession | null,
+  database: typeof db,
+): Promise<string | null> {
+  const activeOrganizationId = session?.session.activeOrganizationId ?? null;
+
+  if (!activeOrganizationId || !session?.user.id) {
+    return activeOrganizationId;
+  }
+
+  const hasMembership = await isOrganizationMember(
+    activeOrganizationId,
+    session.user.id,
+    { db: database },
+  );
+
+  return hasMembership ? activeOrganizationId : null;
 }
 
 /**
@@ -51,13 +87,14 @@ export const createTRPCContext = async (opts?: {
 }) => {
   const headers = opts?.headers ?? opts?.req?.headers ?? new Headers();
   const session = await auth.api.getSession({ headers });
+  const orgId = await resolveContextOrgId(session, db);
 
   return {
     db,
     req: opts?.req,
     headers,
     rawBody: opts?.rawBody,
-    ...mapSessionToContext(session),
+    ...mapSessionToContext(session, orgId),
   };
 };
 
