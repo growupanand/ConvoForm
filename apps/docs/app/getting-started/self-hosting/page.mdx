@@ -35,14 +35,14 @@ ConvoForm is designed to be easily self-hosted using Docker.
    **Authentication:** ConvoForm ships with better-auth, so no external auth
    account is required.
 
-   - **Email magic link:** set `RESEND_API_KEY` and `EMAIL_FROM` to send the
-     sign-in link by email.
-   - **No email provider:** leave `RESEND_API_KEY` and `EMAIL_FROM` empty. When
-     someone asks for a sign-in link, the server prints the one-time link in
-     its console (`docker compose logs -f web`). This keeps a clean self-host
-     usable without any third-party account.
-   - **Team invitations:** invitations use the same email provider. Without
-     one, the invitation link is printed to the server console instead.
+   - **Email magic link (required in production):** set `RESEND_API_KEY` and
+     `EMAIL_FROM` to send the sign-in link by email. In production, sign-in and
+     team invitations fail closed when these are missing; bearer links are
+     never written to production logs.
+   - **Local development without email:** leave `RESEND_API_KEY` and
+     `EMAIL_FROM` empty. The server prints the one-time sign-in and invitation
+     links in its console (`docker compose logs -f web`). Do not run production
+     this way.
    - **Google sign-in (optional):** set `GOOGLE_CLIENT_ID` and
      `GOOGLE_CLIENT_SECRET`, and add
      `<BETTER_AUTH_URL>/api/auth/callback/google` to the authorized redirect
@@ -76,12 +76,27 @@ dry run first, then apply the Drizzle migration and the auth backfill:
 pnpm auth:migrate            # pre-migration dry run; prints counts only
 pnpm drizzle:apply-migration # apply the schema migration (back up first)
 pnpm auth:migrate            # post-migration dry run
-pnpm auth:migrate -- --apply # creates missing personal workspaces
+pnpm auth:migrate -- --apply # normalizes roles and creates missing personal workspaces
 ```
 
 The backfill is idempotent and never prints emails, names or ids. Orphan
 memberships and empty organizations are reported as warnings; duplicate
 emails and unknown roles block `--apply`.
+
+> **Production cutover:** take a database backup and plan a short maintenance
+> window. The schema migration renames the legacy auth id columns, so the
+> previous app build is not compatible after it runs. Apply the migration, run
+> the backfill, then deploy the better-auth build.
+
+If the migration leaves forms whose user or organization no longer exists,
+review and run the orphan cleanup after the cutover:
+
+```bash
+psql "$DATABASE_URL" -f packages/db/scripts/delete-orphaned-forms.sql
+```
+
+The script previews the blast radius before deleting and runs in a
+transaction. Use `ROLLBACK` instead of `COMMIT` for a dry run.
 
 ## Vercel preview deployments
 
