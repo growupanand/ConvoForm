@@ -1,13 +1,13 @@
-import { env } from "@/env";
 import { getFrontendBaseUrl } from "@/lib/url";
 import { appRouter, createCaller, createTRPCContext } from "@convoform/api";
 import { redirect } from "next/navigation";
 import { type NextRequest, NextResponse } from "next/server";
 
-const GOOGLE_CLIENT_ID = env.GOOGLE_CLIENT_ID;
-const GOOGLE_CLIENT_SECRET = env.GOOGLE_CLIENT_SECRET;
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
 const GOOGLE_REDIRECT_URI =
-  env.GOOGLE_REDIRECT_URI ?? `${getFrontendBaseUrl()}/api/auth/google/callback`;
+  process.env.GOOGLE_REDIRECT_URI ??
+  `${getFrontendBaseUrl()}/api/auth/google/callback`;
 
 export async function GET(request: NextRequest) {
   if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET || !GOOGLE_REDIRECT_URI) {

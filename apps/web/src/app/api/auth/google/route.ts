@@ -1,9 +1,8 @@
-import { env } from "@/env";
 import { redirect } from "next/navigation";
 
 export async function GET() {
-  const GOOGLE_CLIENT_ID = env.GOOGLE_CLIENT_ID;
-  const GOOGLE_REDIRECT_URI = env.GOOGLE_REDIRECT_URI;
+  const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+  const GOOGLE_REDIRECT_URI = process.env.GOOGLE_REDIRECT_URI;
 
   if (!GOOGLE_CLIENT_ID || !GOOGLE_REDIRECT_URI) {
     return new Response("Google authentication is not properly configured.", {
