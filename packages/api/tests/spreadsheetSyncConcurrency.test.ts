@@ -176,6 +176,9 @@ function createHarness() {
   const ctx = {
     db: {
       query: {
+        form: {
+          findFirst: async () => ({ userId: "user-1", hiddenFields: [] }),
+        },
         formSpreadsheet: {
           findFirst: async () => source,
         },

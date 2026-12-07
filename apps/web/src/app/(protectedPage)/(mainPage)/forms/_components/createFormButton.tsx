@@ -42,6 +42,7 @@ const newFormData: z.infer<typeof newFormSchema> = newFormSchema.parse({
     "This is brief description about the form, which will be used while generating questions.",
   formFields: newFormFields,
   formFieldsOrders: [],
+  hiddenFields: [],
 });
 
 export default function CreateFormButton() {

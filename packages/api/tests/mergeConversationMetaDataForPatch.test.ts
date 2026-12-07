@@ -53,4 +53,13 @@ describe("mergeConversationMetaDataForPatch", () => {
     expect(merged.labels).toEqual(labels);
     expect(merged.insights).toEqual(existingInsights);
   });
+
+  it("keeps captured tracking params when the client patch omits them", () => {
+    const merged = mergeConversationMetaDataForPatch(
+      { isOwnerPreview: false },
+      { trackingParams: { advisor_code: "RAVI01" } },
+    );
+
+    expect(merged.trackingParams).toEqual({ advisor_code: "RAVI01" });
+  });
 });

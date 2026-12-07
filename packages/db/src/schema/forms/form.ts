@@ -64,6 +64,15 @@ export const form = pgTable(
     endScreenCTAUrl: text("endScreenCTAUrl"),
     endScreenCTALabel: text("endScreenCTALabel"),
     googleFormId: text("googleFormId"),
+    /**
+     * URL parameter names the owner declared on this form. Values are captured
+     * on the submission metadata when a respondent starts the form from a link
+     * that contains them.
+     */
+    hiddenFields: text("hiddenFields")
+      .array()
+      .default(sql`'{}'::text[]`)
+      .notNull(),
     answerCheckProvider: answerCheckProviderEnum("answerCheckProvider")
       .default(DEFAULT_ANSWER_CHECK_PROVIDER)
       .notNull(),

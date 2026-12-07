@@ -75,17 +75,25 @@ const ActionButtons = ({
   onRefresh?: () => void;
   hideCopyButton?: boolean;
 }) => {
-  const handleCopyLinkToClipboard = () => {
-    if (!link) return;
-    copyFormShareLink(link);
-    toast.info("Link copied to clipboard");
+  const handleCopyLinkToClipboard = async () => {
+    if (!link) return false;
+    const copied = await copyFormShareLink(link);
+    if (copied) {
+      toast.info("Link copied to clipboard");
+    } else {
+      toast.error("Could not copy the link. Try again.");
+    }
+    return copied;
   };
 
   return (
     <div className="flex items-center gap-2 ">
       {actionsButton}
       {!hideCopyButton && link && (
-        <CopyLinkButton onClick={handleCopyLinkToClipboard} />
+        <CopyLinkButton
+          label="Copy form link"
+          onCopy={handleCopyLinkToClipboard}
+        />
       )}
       {onRefresh && (
         <Button variant="ghost" size="xs" onClick={onRefresh}>

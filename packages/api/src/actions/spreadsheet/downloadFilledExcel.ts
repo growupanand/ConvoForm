@@ -1,10 +1,14 @@
 import { and, eq } from "@convoform/db";
-import { formSpreadsheet } from "@convoform/db/src/schema";
+import { form, formSpreadsheet } from "@convoform/db/src/schema";
 import { fileStorageService } from "@convoform/file-storage";
 import { TRPCError } from "@trpc/server";
 
 import { buildExcelRows } from "../../lib/spreadsheet/download";
 import { buildFilledExcel } from "../../lib/spreadsheet/excel";
+import {
+  getTrackingValueKey,
+  resolveTrackingColumns,
+} from "../../lib/spreadsheet/tracking";
 import type { ActionContext } from "../../types/actionContextType";
 
 export interface FilledExcelDownload {
@@ -52,7 +56,25 @@ export async function buildFilledExcelDownload(
     orderBy: (conversation, { asc }) => [asc(conversation.createdAt)],
   });
 
-  const rows = buildExcelRows(conversations, source.columnMapping);
+  const formData = await ctx.db.query.form.findFirst({
+    where: and(
+      eq(form.id, input.formId),
+      eq(form.organizationId, input.organizationId),
+    ),
+    columns: { hiddenFields: true },
+  });
+
+  const trackingColumns = resolveTrackingColumns({
+    mapping: source.columnMapping,
+    hiddenFields: formData?.hiddenFields,
+  }).map((column) => ({
+    columnIndex: column.columnIndex,
+    valueKey: getTrackingValueKey(column.columnIndex),
+  }));
+
+  const rows = buildExcelRows(conversations, source.columnMapping, {
+    hiddenFields: formData?.hiddenFields,
+  });
 
   try {
     const original = await fileStorageService.getFileBuffer(
@@ -64,6 +86,7 @@ export async function buildFilledExcelDownload(
       headerRow: source.headerRow,
       mapping: source.columnMapping,
       rows,
+      trackingColumns,
     });
 
     return {

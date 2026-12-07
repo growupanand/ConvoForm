@@ -41,6 +41,8 @@ export interface ResponseCompletedWebhookPayload {
     fields: WebhookPayloadField[];
     metadata: {
       source: string;
+      /** URL parameters captured from the form link, when any were declared. */
+      trackingParams?: Record<string, string>;
     };
     /** Only present when at least one label is available. */
     labels?: ResponseCompletedWebhookLabels;
@@ -75,6 +77,7 @@ export function buildResponseCompletedPayload({
 }: BuildResponseCompletedPayloadOptions): ResponseCompletedWebhookPayload {
   const submittedAt = resolveSubmittedAt(conversation);
   const labels = buildWebhookLabels(conversation.metaData);
+  const trackingParams = conversation.metaData?.trackingParams;
 
   const payload: ResponseCompletedWebhookPayload = {
     type: WEBHOOK_EVENT_TYPE,
@@ -91,6 +94,9 @@ export function buildResponseCompletedPayload({
       })),
       metadata: {
         source: conversation.channelType ?? "web",
+        ...(trackingParams && Object.keys(trackingParams).length > 0
+          ? { trackingParams }
+          : {}),
       },
       ...(labels ? { labels } : {}),
     },

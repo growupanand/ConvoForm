@@ -56,6 +56,24 @@ describe("webhook payload", () => {
     expect(payload.data.metadata.source).toBe("telegram");
   });
 
+  it("includes captured tracking params in metadata", () => {
+    const payload = buildResponseCompletedPayload({
+      conversation: {
+        ...conversation,
+        metaData: {
+          submittedAt: new Date("2026-01-01T10:00:00.000Z"),
+          trackingParams: { advisor_code: "RAVI01" },
+        },
+      },
+      formName: "Contact form",
+    });
+
+    expect(payload.data.metadata).toEqual({
+      source: "web",
+      trackingParams: { advisor_code: "RAVI01" },
+    });
+  });
+
   it("includes visible response labels and drops low-confidence ones", () => {
     const timestamp = new Date("2026-01-01T10:00:00.000Z");
     const payload = buildResponseCompletedPayload({

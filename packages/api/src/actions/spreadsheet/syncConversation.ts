@@ -12,6 +12,7 @@ import {
   withGoogleSheetsClient,
 } from "../../lib/google";
 import { appendGoogleSheetRow } from "../../lib/spreadsheet/google";
+import { resolveTrackingColumns } from "../../lib/spreadsheet/tracking";
 import type { ActionContext } from "../../types/actionContextType";
 
 const MAX_STORED_ERROR_LENGTH = 2000;
@@ -109,15 +110,16 @@ export async function syncConversationToSpreadsheet(
       ? await getGoogleConnectionById(ctx, source.integrationId)
       : undefined;
 
+    // The form owner is also needed for the tracking/hidden-field columns.
+    const formOwner = await ctx.db.query.form.findFirst({
+      where: eq(form.id, conversation.formId),
+      columns: { userId: true, hiddenFields: true },
+    });
+
     // The connected account may have been disconnected and reconnected. Fall
     // back to the form creator's current connection so retry works without
     // rebuilding the form.
     if (!connection) {
-      const formOwner = await ctx.db.query.form.findFirst({
-        where: eq(form.id, conversation.formId),
-        columns: { userId: true },
-      });
-
       if (formOwner?.userId) {
         connection = await findUserGoogleConnection(ctx, formOwner.userId);
       }
@@ -143,6 +145,15 @@ export async function syncConversationToSpreadsheet(
       ]),
     );
 
+    const trackingParams = conversation.metaData?.trackingParams ?? {};
+    const trackingColumns = resolveTrackingColumns({
+      mapping: source.columnMapping,
+      hiddenFields: formOwner?.hiddenFields,
+    }).flatMap((column) => {
+      const value = trackingParams[column.hiddenFieldName];
+      return value ? [{ ...column, value }] : [];
+    });
+
     const spreadsheetId = source.spreadsheetId;
 
     await withGoogleSheetsClient(ctx, connection, async (client) => {
@@ -153,6 +164,7 @@ export async function syncConversationToSpreadsheet(
         headerRow: source.headerRow,
         mapping: source.columnMapping,
         answerByFieldId,
+        trackingColumns,
       });
     });
 

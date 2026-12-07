@@ -7,6 +7,7 @@ import {
   DEFAULT_ANSWER_CHECK_PROVIDER,
   form,
 } from "./form";
+import { hiddenFieldsSchema } from "./hiddenFields";
 import {
   DEFAULT_FORM_LABEL_SETTINGS,
   formLabelSettingsSchema,
@@ -19,6 +20,7 @@ export const insertFormSchema = createInsertSchema(form, {
   name: z.string().min(1),
   overview: z.string().min(1),
   formFieldsOrders: z.string().array(),
+  hiddenFields: hiddenFieldsSchema.default([]),
   endScreenCTAUrl: z.string().url().nullable().optional(),
   createdAt: z.coerce.date().nullable().optional(),
   updatedAt: z.coerce.date().nullable().optional(),
@@ -34,6 +36,7 @@ export const selectFormSchema = createSelectSchema(form, {
   answerCheckProvider: z
     .enum(ANSWER_CHECK_PROVIDERS)
     .default(DEFAULT_ANSWER_CHECK_PROVIDER),
+  hiddenFields: hiddenFieldsSchema.default([]),
   labelSettings: formLabelSettingsSchema.default(DEFAULT_FORM_LABEL_SETTINGS),
 });
 

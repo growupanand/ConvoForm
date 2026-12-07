@@ -65,6 +65,11 @@ export type UseConvoFormProps = EventHandlers & {
   formId: string;
   isOwnerPreview?: boolean;
   apiDomain?: string;
+  /**
+   * URL parameters declared as hidden fields on the form, captured when the
+   * respondent started the form. Only used for the first request.
+   */
+  trackingParams?: Record<string, string>;
   /** Optional logger instance for client-side logging */
   logger?: ILogger;
   /** Optional tracer instance for distributed tracing */

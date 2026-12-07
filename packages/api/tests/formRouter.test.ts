@@ -168,6 +168,23 @@ describe("formRouter", () => {
       expect(values).toContain(mockOrgId);
     });
 
+    it("saves hidden fields through the patch mutation", async () => {
+      const { db, set } = createUpdateDbMock([
+        { ...mockForm, hiddenFields: ["advisor_code"] },
+      ]);
+
+      const caller = formRouter.createCaller(createCtx(db));
+      const result = await caller.patch({
+        id: mockFormId,
+        hiddenFields: ["advisor_code"],
+      });
+
+      expect(result.hiddenFields).toEqual(["advisor_code"]);
+      expect(set).toHaveBeenCalledWith(
+        expect.objectContaining({ hiddenFields: ["advisor_code"] }),
+      );
+    });
+
     it("returns NOT_FOUND and does not update a form from another organization", async () => {
       const { db, update } = createUpdateDbMock([]);
 

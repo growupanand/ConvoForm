@@ -51,6 +51,7 @@ export async function createForm(ctx: Context, input: CreateFormInput) {
         endScreenCTAUrl: input.endScreenCTAUrl,
         endScreenCTALabel: input.endScreenCTALabel,
         googleFormId: input.googleFormId,
+        hiddenFields: input.hiddenFields ?? [],
       })
       .returning();
     if (!savedForm) {

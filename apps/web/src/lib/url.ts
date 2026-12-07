@@ -31,6 +31,16 @@ export const getTRPCUrl = () => {
 export const getFormSubmissionLink = (formId: string) =>
   `${getFrontendBaseUrl()}/view/${formId}`;
 
-export const copyLinkToClipboard = (link: string) => {
-  navigator.clipboard.writeText(link);
+export const copyLinkToClipboard = async (link: string): Promise<boolean> => {
+  try {
+    if (!navigator.clipboard?.writeText) {
+      return false;
+    }
+
+    await navigator.clipboard.writeText(link);
+    return true;
+  } catch {
+    // Clipboard access can be denied or unavailable; callers show recovery.
+    return false;
+  }
 };

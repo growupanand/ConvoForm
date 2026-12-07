@@ -32,6 +32,7 @@ const sampleForm: Form = {
   showCustomEndScreenMessage: false,
   customEndScreenMessage: "",
   formFieldsOrders: ["field-1", "field-2", "field-3", "field-4"],
+  hiddenFields: [],
   endScreenCTAUrl: "https://example.com/submit",
   endScreenCTALabel: "Submit",
   googleFormId: "google-form-id-1",

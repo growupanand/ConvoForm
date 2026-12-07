@@ -24,6 +24,7 @@ import { db } from "@convoform/db";
 import {
   coreConversationSchema,
   respondentMetadataSchema,
+  sanitizeTrackingParams,
 } from "@convoform/db/src/schema";
 import { createEdgeTracer } from "@convoform/tracing";
 import { geolocation } from "@vercel/functions";
@@ -35,10 +36,23 @@ import { getOnUpdateConversationHandler } from "./onUpdateConversation";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
+const trackingParamsRequestSchema = z
+  .record(z.string().min(1).max(100), z.string().max(2000))
+  .refine(
+    (params) => Object.keys(params).length <= 100,
+    "Too many tracking parameters",
+  )
+  .optional();
+
 const newConversationRequestSchema = z.object({
   type: z.literal("new"),
   formId: z.string().min(1),
   coreConversation: z.null(),
+  /**
+   * URL parameters captured by the form viewer. Only the names declared on the
+   * form are kept; the server never trusts this object as-is.
+   */
+  trackingParams: trackingParamsRequestSchema,
 });
 
 const existingConversationRequestSchema = z.object({
@@ -96,6 +110,13 @@ export async function POST(request: NextRequest) {
         { db },
       );
 
+      // The form's declared names are authoritative. Undeclared URL params are
+      // dropped even if the browser sent them.
+      const trackingParams = sanitizeTrackingParams(
+        formWithFormFields.hiddenFields,
+        parsedRequestBody.trackingParams,
+      );
+
       // Parse metadata using the schema
       const metaData = await respondentMetadataSchema.parseAsync({
         userAgent: userAgentInformation,
@@ -103,6 +124,7 @@ export async function POST(request: NextRequest) {
         // Owner preview is derived only from org membership. Never trust a
         // browser-sent flag.
         isOwnerPreview: isOwnerPreviewFromMembership,
+        ...(Object.keys(trackingParams).length > 0 ? { trackingParams } : {}),
       });
 
       // Check form submission limits

@@ -251,6 +251,22 @@ export const integrationRouter = createTRPCRouter({
         responseData[field.fieldName] = field.fieldValue;
       }
       for (const [key, value] of Object.entries(response.metaData ?? {})) {
+        if (
+          key === "trackingParams" &&
+          value &&
+          typeof value === "object" &&
+          !Array.isArray(value)
+        ) {
+          // Spread hidden field values into columns named after the parameter
+          // so sheet headers such as `advisor_code` get the captured value.
+          for (const [paramName, paramValue] of Object.entries(value)) {
+            if (typeof paramValue === "string") {
+              responseData[paramName] = paramValue;
+            }
+          }
+          continue;
+        }
+
         responseData[`meta_${key}`] = value;
       }
       responseData.id = response.id;

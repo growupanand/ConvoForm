@@ -1,0 +1,56 @@
+# Hidden Fields
+
+Hidden fields let a form capture a URL parameter (for example `advisor_code`)
+on a response without asking the respondent a question. They are useful when
+one form has one link per source, advisor, campaign or event.
+
+## Declaring hidden fields
+
+1. Open the form and go to **Settings → General**.
+2. Find **Hidden fields**.
+3. Add the parameter names to capture, for example `advisor_code`.
+4. Share a link that includes the values, for example
+   `https://convoform.com/view/<formId>?advisor_code=RAVI01`.
+
+Names must be lowercase and can use letters, numbers and underscores. A form
+can declare up to 20 hidden fields.
+
+## Building a link
+
+Use the **Share** button in the form editor header. With no hidden fields it
+copies the plain form link. With hidden fields it shows one input per field and
+builds a link such as:
+
+```
+https://convoform.com/view/<formId>?advisor_code=RAVI01
+```
+
+Values typed into the Share popover are only used to build the link. They are
+never saved by the editor.
+
+## Where the value appears
+
+When a respondent starts the form from a link with a declared parameter, the
+value is stored on that response's metadata. It is visible in:
+
+- the response detail view,
+- the responses table (one column per declared hidden field),
+- outgoing webhook payloads under `data.metadata.trackingParams`,
+- Google Sheets sync, when the sheet has a column with the same name as the
+  hidden field.
+
+## Validation and limits
+
+- Only names declared on the form are captured. Any other URL parameter is
+  dropped by the server, even if a client sends it.
+- Values are trimmed and stored as strings, capped at 200 characters.
+- An empty value is skipped, and the parameter is not stored.
+- Hidden fields are never form fields. The AI conversation does not ask about
+  them and they do not change the question flow.
+
+## Security
+
+Hidden field values come from the URL, so anyone with the link can change or
+remove them. Treat them as **attribution hints, not trusted identity**. Do not
+use a hidden field value for authentication, authorization, or any other trust
+decision.
