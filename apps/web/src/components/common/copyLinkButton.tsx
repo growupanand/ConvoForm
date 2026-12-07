@@ -1,17 +1,58 @@
+"use client";
+
 import { Button } from "@convoform/ui";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@convoform/ui";
-import { Copy } from "lucide-react";
+import { Check, Copy } from "lucide-react";
+import { useEffect, useState } from "react";
 
-export const CopyLinkButton = ({ onClick }: { onClick: () => void }) => {
+type Props = {
+  /** Used as the accessible name; the tooltip shows the same text. */
+  label: string;
+  onCopy: () => boolean | Promise<boolean>;
+  size?: "xs" | "sm" | "icon";
+};
+
+export const CopyLinkButton = ({ label, onCopy, size = "xs" }: Props) => {
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timeout = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timeout);
+  }, [copied]);
+
+  const handleClick = async () => {
+    try {
+      const result = await onCopy();
+      if (result === false) return;
+      setCopied(true);
+    } catch {
+      // Copy failures are surfaced by the caller next to the action.
+    }
+  };
+
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button variant="ghost" size="xs" onClick={onClick}>
-          <Copy className="h-4 w-4" />
+        <Button
+          type="button"
+          variant="ghost"
+          size={size}
+          onClick={handleClick}
+          aria-label={copied ? "Copied" : label}
+        >
+          {copied ? (
+            <Check className="h-4 w-4" />
+          ) : (
+            <Copy className="h-4 w-4" />
+          )}
+          <span role="status" aria-live="polite" className="sr-only">
+            {copied ? "Copied" : ""}
+          </span>
         </Button>
       </TooltipTrigger>
       <TooltipContent side="bottom" align="end">
-        <p>Copy link</p>
+        <p>{copied ? "Copied" : label}</p>
       </TooltipContent>
     </Tooltip>
   );

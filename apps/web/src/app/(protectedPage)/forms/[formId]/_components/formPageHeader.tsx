@@ -9,6 +9,7 @@ import { UserMenu } from "@/components/userMenu";
 import { api } from "@/trpc/react";
 import ChangeNameInput from "./changeNameInput";
 import { FormPublishToggle } from "./formPublishToggle";
+import { ShareFormPopover } from "./shareFormPopover";
 
 type Props = {
   formId: string;
@@ -47,6 +48,7 @@ function FormPageHeader({ formId }: Readonly<Props>) {
       </div>
 
       <div className="flex items-center justify-end gap-x-4 pe-6">
+        <ShareFormPopover form={data} />
         <FormPublishToggle form={data} />
         <UserMenu />
       </div>

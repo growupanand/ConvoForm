@@ -35,6 +35,7 @@ export interface FormFieldTableColumn {
 export function useConversationColumns(
   formId: string,
   uniqueFormFieldResponsesColumns: FormFieldTableColumn[],
+  uniqueTrackingParamColumns: FormFieldTableColumn[] = [],
 ) {
   const baseColumnsDefs: ColumnDef<ConversationTableData>[] = useMemo(() => {
     return [
@@ -123,8 +124,36 @@ export function useConversationColumns(
       });
     }, [uniqueFormFieldResponsesColumns]);
 
+  const trackingParamColumnsDefs: ColumnDef<ConversationTableData>[] =
+    useMemo(() => {
+      return uniqueTrackingParamColumns.map((column) => {
+        return {
+          accessorKey: column.key,
+          header: () => (
+            <span className="font-mono text-xs" title={column.label}>
+              {column.label}
+            </span>
+          ),
+          cell: (info) => (
+            <SafeCellRenderer
+              value={info.getValue()}
+              className="min-w-[50px] max-w-[200px] font-mono text-xs"
+            />
+          ),
+        };
+      });
+    }, [uniqueTrackingParamColumns]);
+
   return useMemo(
-    () => [...baseColumnsDefs, ...uniqueFormFieldResponsesColumnsDefs],
-    [baseColumnsDefs, uniqueFormFieldResponsesColumnsDefs],
+    () => [
+      ...baseColumnsDefs,
+      ...uniqueFormFieldResponsesColumnsDefs,
+      ...trackingParamColumnsDefs,
+    ],
+    [
+      baseColumnsDefs,
+      uniqueFormFieldResponsesColumnsDefs,
+      trackingParamColumnsDefs,
+    ],
   );
 }

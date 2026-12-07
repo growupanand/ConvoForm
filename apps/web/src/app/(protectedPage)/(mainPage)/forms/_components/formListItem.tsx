@@ -36,9 +36,13 @@ type Props = {
 
 export function FormListItem({ form, conversationsCount }: Readonly<Props>) {
   const formSubmissionLink = getFormSubmissionLink(form.id);
-  const handleCopyLinkToClipboard = () => {
-    copyFormShareLink(formSubmissionLink, form.id);
-    toast.success("Link copied to clipboard");
+  const handleCopyLinkToClipboard = async () => {
+    const copied = await copyFormShareLink(formSubmissionLink, form.id);
+    if (copied) {
+      toast.success("Link copied to clipboard");
+    } else {
+      toast.error("Could not copy the link. Try again.");
+    }
   };
 
   const queryClient = useQueryClient();

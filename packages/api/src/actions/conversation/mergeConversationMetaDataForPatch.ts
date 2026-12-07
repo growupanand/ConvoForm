@@ -18,5 +18,12 @@ export function mergeConversationMetaDataForPatch(
     merged.labels = existing.labels;
   }
 
+  if (
+    incoming.trackingParams === undefined &&
+    existing?.trackingParams !== undefined
+  ) {
+    merged.trackingParams = existing.trackingParams;
+  }
+
   return merged;
 }

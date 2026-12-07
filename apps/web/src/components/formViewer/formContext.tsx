@@ -1,6 +1,7 @@
 "use client";
 
 import { createNextjsLogger, createNextjsTracer } from "@/lib/logger";
+import { readTrackingParamsFromLocation } from "@/lib/trackingParams";
 import { CONVERSATION_END_MESSAGE } from "@convoform/common";
 import type { Form, FormDesignRenderSchema } from "@convoform/db/src/schema";
 import {
@@ -52,9 +53,15 @@ function FormContextProviderInner({
     [],
   );
 
+  const trackingParams = useMemo(
+    () => readTrackingParamsFromLocation(form.hiddenFields),
+    [form.hiddenFields],
+  );
+
   const convoFormHook = useConvoForm({
     formId: form.id,
     isOwnerPreview,
+    trackingParams,
     logger, // Pass logger for client-side TTFB tracking
     tracer, // Pass tracer for distributed tracing
   });

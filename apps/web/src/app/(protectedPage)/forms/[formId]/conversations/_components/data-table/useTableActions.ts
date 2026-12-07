@@ -39,9 +39,17 @@ function getTagColumnKey(categoryId: string) {
   return `tag:${categoryId}`;
 }
 
+/** Prefix tracking columns so names cannot collide with a form field name. */
+const TRACKING_PARAM_COLUMN_PREFIX = "tracking:";
+
+function getTrackingParamColumnKey(name: string) {
+  return `${TRACKING_PARAM_COLUMN_PREFIX}${name}`;
+}
+
 export function useTableActions(
   data: Conversation[],
   categories: FormLabelCategory[] = [],
+  trackingParamNames: string[] = [],
 ) {
   const [perPage, setPerPage] = useState("10");
   const [pageIndex, setPageIndex] = useState(0);
@@ -50,114 +58,146 @@ export function useTableActions(
     setPageIndex(0);
   }, [perPage]);
 
-  const { tableData, uniqueFormFieldResponsesColumns, csvData, csvHeaders } =
-    useMemo(() => {
-      let formFieldResponsesColumns = [] as string[];
-      const tableData = [];
-      const csvData = [];
+  const {
+    tableData,
+    uniqueFormFieldResponsesColumns,
+    uniqueTrackingParamColumns,
+    csvData,
+    csvHeaders,
+  } = useMemo(() => {
+    let formFieldResponsesColumns = [] as string[];
+    const trackingParamColumns = new Set(trackingParamNames);
+    const tableData = [];
+    const csvData = [];
 
-      for (const conversation of data) {
-        const {
-          formFieldResponses,
-          id,
-          name,
-          createdAt,
-          finishedAt,
-          channelType,
-          metaData,
-        } = conversation;
-        const sanitizedFormFieldResponses =
-          getConversationTableData(formFieldResponses);
-        const flattenedFormFieldResponses =
-          getFlatConversationTableData(formFieldResponses);
-        const formFieldEntries = Object.entries(sanitizedFormFieldResponses);
-        formFieldResponsesColumns = formFieldResponsesColumns.concat(
-          formFieldEntries.map(([fieldName]) => fieldName),
-        );
+    for (const conversation of data) {
+      const {
+        formFieldResponses,
+        id,
+        name,
+        createdAt,
+        finishedAt,
+        channelType,
+        metaData,
+      } = conversation;
+      const sanitizedFormFieldResponses =
+        getConversationTableData(formFieldResponses);
+      const flattenedFormFieldResponses =
+        getFlatConversationTableData(formFieldResponses);
+      const formFieldEntries = Object.entries(sanitizedFormFieldResponses);
+      formFieldResponsesColumns = formFieldResponsesColumns.concat(
+        formFieldEntries.map(([fieldName]) => fieldName),
+      );
 
-        const namespacedTableFields = Object.fromEntries(
-          formFieldEntries.map(([fieldName, data]) => [
-            getFormFieldColumnKey(fieldName),
-            data,
-          ]),
-        );
-        const namespacedCsvFields = Object.fromEntries(
-          Object.entries(flattenedFormFieldResponses).map(
-            ([fieldName, value]) => [getFormFieldColumnKey(fieldName), value],
-          ),
-        );
+      const namespacedTableFields = Object.fromEntries(
+        formFieldEntries.map(([fieldName, data]) => [
+          getFormFieldColumnKey(fieldName),
+          data,
+        ]),
+      );
+      const namespacedCsvFields = Object.fromEntries(
+        Object.entries(flattenedFormFieldResponses).map(
+          ([fieldName, value]) => [getFormFieldColumnKey(fieldName), value],
+        ),
+      );
 
-        const status = finishedAt
-          ? "Finished"
-          : isConversationInProgress(conversation)
-            ? "In Progress"
-            : "Abandoned";
-        const labels = getVisibleConversationLabels(metaData);
-
-        // Data for table display (with nested objects for proper rendering)
-        tableData.push({
-          id,
-          name,
-          createdAt,
-          channelType: channelType ?? "web",
-          status,
-          labels,
-          ...namespacedTableFields,
-        });
-
-        // Data for CSV export (with flattened values). Tag columns are keyed by
-        // category id so renaming a tag only changes the display header.
-        csvData.push({
-          id,
-          name,
-          createdAt: createdAt.toLocaleString(),
-          channelType: channelType ?? "web",
-          status,
-          Tone: labels.tone?.value ?? "",
-          Sentiment: labels.sentiment?.value ?? "",
-          "Lead Temperature": labels.temperature?.value ?? "",
-          ...Object.fromEntries(
-            categories.map((category) => [
-              getTagColumnKey(category.id),
-              labels.categories.find(
-                (label) => label.categoryId === category.id,
-              )?.value ?? "",
-            ]),
-          ),
-          ...namespacedCsvFields,
-        });
+      const trackingParams = metaData?.trackingParams ?? {};
+      const trackingEntries = Object.entries(trackingParams);
+      for (const [trackingName] of trackingEntries) {
+        trackingParamColumns.add(trackingName);
       }
+      const namespacedTableTrackingFields = Object.fromEntries(
+        trackingEntries.map(([trackingName, value]) => [
+          getTrackingParamColumnKey(trackingName),
+          value,
+        ]),
+      );
 
-      const uniqueFormFieldResponsesColumns = Array.from(
-        new Set(formFieldResponsesColumns),
-      ).map((fieldName) => ({
-        key: getFormFieldColumnKey(fieldName),
-        label: fieldName,
-      }));
+      const status = finishedAt
+        ? "Finished"
+        : isConversationInProgress(conversation)
+          ? "In Progress"
+          : "Abandoned";
+      const labels = getVisibleConversationLabels(metaData);
 
-      const csvHeaders: CsvHeader[] = [
-        ...BASE_CSV_HEADERS,
-        ...uniqueFormFieldResponsesColumns.map((column) => ({
-          label: column.label,
-          key: column.key,
-        })),
-        ...categories.map((category) => ({
-          label: `Tag: ${category.name}`,
-          key: getTagColumnKey(category.id),
-        })),
-      ];
+      // Data for table display (with nested objects for proper rendering)
+      tableData.push({
+        id,
+        name,
+        createdAt,
+        channelType: channelType ?? "web",
+        status,
+        labels,
+        ...namespacedTableFields,
+        ...namespacedTableTrackingFields,
+      });
 
-      return {
-        tableData,
-        uniqueFormFieldResponsesColumns,
-        csvData,
-        csvHeaders,
-      };
-    }, [data, categories]);
+      // Data for CSV export (with flattened values). Tag columns are keyed by
+      // category id so renaming a tag only changes the display header.
+      csvData.push({
+        id,
+        name,
+        createdAt: createdAt.toLocaleString(),
+        channelType: channelType ?? "web",
+        status,
+        Tone: labels.tone?.value ?? "",
+        Sentiment: labels.sentiment?.value ?? "",
+        "Lead Temperature": labels.temperature?.value ?? "",
+        ...Object.fromEntries(
+          categories.map((category) => [
+            getTagColumnKey(category.id),
+            labels.categories.find((label) => label.categoryId === category.id)
+              ?.value ?? "",
+          ]),
+        ),
+        ...namespacedCsvFields,
+        ...namespacedTableTrackingFields,
+      });
+    }
+
+    const uniqueFormFieldResponsesColumns = Array.from(
+      new Set(formFieldResponsesColumns),
+    ).map((fieldName) => ({
+      key: getFormFieldColumnKey(fieldName),
+      label: fieldName,
+    }));
+
+    const uniqueTrackingParamColumns = Array.from(trackingParamColumns).map(
+      (trackingName) => ({
+        key: getTrackingParamColumnKey(trackingName),
+        label: trackingName,
+      }),
+    );
+
+    const csvHeaders: CsvHeader[] = [
+      ...BASE_CSV_HEADERS,
+      ...uniqueFormFieldResponsesColumns.map((column) => ({
+        label: column.label,
+        key: column.key,
+      })),
+      ...uniqueTrackingParamColumns.map((column) => ({
+        label: column.label,
+        key: column.key,
+      })),
+      ...categories.map((category) => ({
+        label: `Tag: ${category.name}`,
+        key: getTagColumnKey(category.id),
+      })),
+    ];
+
+    return {
+      tableData,
+      uniqueFormFieldResponsesColumns,
+      uniqueTrackingParamColumns,
+      csvData,
+      csvHeaders,
+    };
+  }, [data, categories, trackingParamNames]);
 
   return {
     tableData,
     uniqueFormFieldResponsesColumns,
+    uniqueTrackingParamColumns,
     csvData,
     csvHeaders,
     perPage,

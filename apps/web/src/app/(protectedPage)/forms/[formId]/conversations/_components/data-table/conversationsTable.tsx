@@ -43,9 +43,14 @@ function ConversationsTableSkeleton() {
 
 function ConversationsTableEmpty({ formId }: { formId: string }) {
   const formLink = `${getFrontendBaseUrl()}/view/${formId}`;
-  const copyLinkToClipboard = () => {
-    copyFormShareLink(formLink, formId);
-    toast.info("Link copied to clipboard");
+  const copyLinkToClipboard = async () => {
+    const copied = await copyFormShareLink(formLink, formId);
+    if (copied) {
+      toast.info("Link copied to clipboard");
+    } else {
+      toast.error("Could not copy the link. Try again.");
+    }
+    return copied;
   };
   return (
     <EmptyCard
@@ -55,7 +60,7 @@ function ConversationsTableEmpty({ formId }: { formId: string }) {
       actionButton={
         <div className=" flex items-center gap-3 rounded-lg bg-gray-100 px-5">
           <AddressBar link={formLink} />
-          <CopyLinkButton onClick={copyLinkToClipboard} />
+          <CopyLinkButton label="Copy form link" onCopy={copyLinkToClipboard} />
         </div>
       }
     />

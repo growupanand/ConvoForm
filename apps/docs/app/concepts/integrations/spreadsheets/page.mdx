@@ -19,7 +19,8 @@ The created form has one field per selected column, in sheet order. You can keep
 
 When a conversation finishes and it is not an owner preview, ConvoForm appends one row to the spreadsheet.
 
-- Only the columns you selected are filled. Unmapped columns stay empty in that row.
+- Only the columns you selected are filled, plus any column named after a hidden field declared on the form. Hidden-field columns are written from the captured URL parameter, not asked as questions.
+- Unmapped columns stay empty in that row.
 - The header row is never changed.
 - Rows are only appended below existing data. Existing rows are never overwritten.
 - ConvoForm never creates a new spreadsheet when it cannot access yours. It records the failure on the form's **Settings → Integrations** page and lets you retry.

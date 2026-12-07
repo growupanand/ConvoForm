@@ -1,4 +1,5 @@
 import { SlidersHorizontal } from "lucide-react";
+import { HiddenFieldsSettings } from "./_components/hiddenFieldsSettings";
 import { ResponseLabelsSettings } from "./_components/responseLabelsSettings";
 import { SmartFollowUpsSettings } from "./_components/smartFollowUpsSettings";
 
@@ -17,6 +18,9 @@ export default async function GeneralSettingsPage(props: Props) {
         <span>General</span>
       </h2>
       <div className="space-y-4">
+        <div id="hidden-fields">
+          <HiddenFieldsSettings formId={formId} />
+        </div>
         <SmartFollowUpsSettings formId={formId} />
         <ResponseLabelsSettings formId={formId} />
       </div>

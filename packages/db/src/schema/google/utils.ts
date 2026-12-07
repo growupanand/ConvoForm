@@ -152,6 +152,7 @@ export const convertGoogleFormToNewForm = (googleForm: GoogleForm): NewForm => {
     welcomeScreenCTALabel: "Start",
     formFields: newFormFields,
     formFieldsOrders: [],
+    hiddenFields: [],
   };
 };
 

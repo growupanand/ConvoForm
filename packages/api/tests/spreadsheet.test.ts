@@ -12,6 +12,10 @@ import { buildExcelRows } from "../src/lib/spreadsheet/download";
 import { buildFilledExcel } from "../src/lib/spreadsheet/excel";
 import { buildSpreadsheetForm } from "../src/lib/spreadsheet/form";
 import { appendGoogleSheetRow } from "../src/lib/spreadsheet/google";
+import {
+  getTrackingValueKey,
+  resolveTrackingColumns,
+} from "../src/lib/spreadsheet/tracking";
 
 describe("spreadsheet header detection", () => {
   it("uses row 1 when the first row has headers", () => {
@@ -208,6 +212,68 @@ describe("google sheet append", () => {
       spreadsheetId: "sheet-1",
       tabTitle: "Leads",
       values: ["Asha", "", "Nepal"],
+    });
+  });
+
+  it("writes hidden-field columns from tracking metadata", async () => {
+    const trackingMapping = [
+      ...mapping,
+      {
+        columnIndex: 3,
+        columnLetter: "D",
+        headerText: "advisor_code",
+        selected: false,
+        formFieldId: null,
+      },
+    ];
+    const calls: Array<{ type: string; payload: unknown }> = [];
+    const client = {
+      readRows: async (input: unknown) => {
+        calls.push({ type: "readRows", payload: input });
+        return [["Name", "Email", "Country", "advisor_code"]];
+      },
+      appendRow: async (input: unknown) => {
+        calls.push({ type: "appendRow", payload: input });
+      },
+    };
+
+    expect(
+      resolveTrackingColumns({
+        mapping: trackingMapping,
+        hiddenFields: ["advisor_code"],
+      }),
+    ).toEqual([
+      {
+        columnIndex: 3,
+        headerText: "advisor_code",
+        hiddenFieldName: "advisor_code",
+      },
+    ]);
+
+    await appendGoogleSheetRow({
+      client: client as never,
+      spreadsheetId: "sheet-1",
+      tabTitle: "Leads",
+      headerRow: 1,
+      mapping: trackingMapping,
+      answerByFieldId: {
+        "field-name": "Asha",
+        "field-country": "Nepal",
+      },
+      trackingColumns: [
+        {
+          columnIndex: 3,
+          headerText: "advisor_code",
+          hiddenFieldName: "advisor_code",
+          value: "RAVI01",
+        },
+      ],
+    });
+
+    expect(calls[1]?.payload).toEqual({
+      spreadsheetId: "sheet-1",
+      tabTitle: "Leads",
+      values: ["Asha", "", "Nepal", "RAVI01"],
     });
   });
 
@@ -413,5 +479,66 @@ describe("excel download", () => {
     expect(outputSheet?.getCell("B3").text).toBe("");
     expect(outputSheet?.getCell("C3").text).toBe("India");
     expect(outputSheet?.actualRowCount).toBe(3);
+  });
+
+  it("fills a hidden-field column from tracking metadata", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Leads");
+    sheet.addRow(["Name", "advisor_code"]);
+    sheet.addRow(["Existing", "OLD01"]);
+    const original = Buffer.from(await workbook.xlsx.writeBuffer());
+
+    const mapping = [
+      {
+        columnIndex: 0,
+        columnLetter: "A",
+        headerText: "Name",
+        selected: true,
+        formFieldId: "field-name",
+      },
+      {
+        columnIndex: 1,
+        columnLetter: "B",
+        headerText: "advisor_code",
+        selected: false,
+        formFieldId: null,
+      },
+    ];
+
+    const rows = buildExcelRows(
+      [
+        {
+          finishedAt: new Date(),
+          metaData: { trackingParams: { advisor_code: "RAVI01" } },
+          formFieldResponses: [{ id: "field-name", fieldValue: "Asha" }],
+        },
+      ] as never,
+      mapping,
+      { hiddenFields: ["advisor_code"] },
+    );
+
+    expect(rows).toEqual([
+      {
+        "field-name": "Asha",
+        [getTrackingValueKey(1)]: "RAVI01",
+      },
+    ]);
+
+    const filled = await buildFilledExcel({
+      buffer: original,
+      tabName: "Leads",
+      headerRow: 1,
+      mapping,
+      rows,
+      trackingColumns: [{ columnIndex: 1, valueKey: getTrackingValueKey(1) }],
+    });
+
+    const output = new ExcelJS.Workbook();
+    await output.xlsx.load(filled as never);
+    const outputSheet = output.getWorksheet("Leads");
+
+    expect(outputSheet?.getCell("A2").text).toBe("Existing");
+    expect(outputSheet?.getCell("A3").text).toBe("Asha");
+    expect(outputSheet?.getCell("B3").text).toBe("RAVI01");
   });
 });

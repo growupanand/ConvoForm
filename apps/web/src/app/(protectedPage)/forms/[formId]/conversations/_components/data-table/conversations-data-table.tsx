@@ -23,6 +23,8 @@ import { useConversationColumns } from "./columns";
 import { ALL_FILTER_VALUE, ConversationLabelFilters } from "./labelFilters";
 import { useTableActions } from "./useTableActions";
 
+const EMPTY_HIDDEN_FIELDS: string[] = [];
+
 export function ConversationsDataTable(props: {
   data: Conversation[];
   formId: string;
@@ -70,13 +72,18 @@ export function ConversationsDataTable(props: {
   const {
     tableData,
     uniqueFormFieldResponsesColumns,
+    uniqueTrackingParamColumns,
     csvData,
     csvHeaders,
     perPage,
     setPerPage,
     pageIndex,
     setPageIndex,
-  } = useTableActions(filteredData, categories);
+  } = useTableActions(
+    filteredData,
+    categories,
+    form?.hiddenFields ?? EMPTY_HIDDEN_FIELDS,
+  );
 
   useEffect(() => {
     setPageIndex(0);
@@ -85,6 +92,7 @@ export function ConversationsDataTable(props: {
   const columnDefs = useConversationColumns(
     formId,
     uniqueFormFieldResponsesColumns,
+    uniqueTrackingParamColumns,
   );
 
   const table = useReactTable({

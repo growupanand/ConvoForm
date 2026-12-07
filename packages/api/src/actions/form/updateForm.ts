@@ -9,6 +9,7 @@ type Analytics = typeof analytics;
 
 export const updateFormInputSchema = updateFormSchema.omit({
   formFields: true,
+  hiddenFields: true,
 });
 
 type UpdateFormInput = z.infer<typeof updateFormInputSchema>;

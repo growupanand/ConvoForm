@@ -137,6 +137,8 @@ export async function buildFilledExcel(input: {
   headerRow: number;
   mapping: SpreadsheetColumnMapping[];
   rows: Array<Record<string, string>>;
+  /** Hidden-field columns written from tracking metadata. */
+  trackingColumns?: Array<{ columnIndex: number; valueKey: string }>;
 }): Promise<Buffer> {
   const workbook = await loadExcelWorkbook(input.buffer);
   const worksheet = workbook.getWorksheet(input.tabName);
@@ -152,12 +154,18 @@ export async function buildFilledExcel(input: {
     (entry): entry is SpreadsheetColumnMapping & { formFieldId: string } =>
       entry.selected && Boolean(entry.formFieldId),
   );
+  const trackingColumns = input.trackingColumns ?? [];
   let nextRow = Math.max(worksheet.rowCount, input.headerRow) + 1;
 
   for (const rowValues of input.rows) {
     const row = worksheet.getRow(nextRow);
     for (const entry of selectedEntries) {
       const value = rowValues[entry.formFieldId];
+      if (value === undefined || value === null || value === "") continue;
+      row.getCell(entry.columnIndex + 1).value = value;
+    }
+    for (const entry of trackingColumns) {
+      const value = rowValues[entry.valueKey];
       if (value === undefined || value === null || value === "") continue;
       row.getCell(entry.columnIndex + 1).value = value;
     }

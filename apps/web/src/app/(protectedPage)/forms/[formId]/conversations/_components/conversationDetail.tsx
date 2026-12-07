@@ -28,6 +28,8 @@ export default function ConversationDetail({
   journeyData,
 }: Readonly<Props>) {
   const transcript: Transcript[] = conversation.transcript ?? [];
+  const trackingParams = conversation.metaData?.trackingParams ?? {};
+  const trackingEntries = Object.entries(trackingParams);
   const timeTaken = conversation.finishedAt
     ? formatDuration(
         conversation.finishedAt.getTime() - conversation.createdAt.getTime(),
@@ -124,6 +126,30 @@ export default function ConversationDetail({
                 />
               </div>
             </div>
+            {trackingEntries.length > 0 && (
+              <div>
+                <ConversationDetailSectionHeading>
+                  Tracking
+                </ConversationDetailSectionHeading>
+                <div className="space-y-3 rounded-lg border p-4">
+                  <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                    {trackingEntries.map(([name, value]) => (
+                      <div key={name} className="space-y-1">
+                        <dt className="font-mono text-xs font-medium text-subtle-foreground">
+                          {name}
+                        </dt>
+                        <dd className="break-all text-sm">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p className="text-xs text-muted-foreground">
+                    Captured from the form link. URL parameters can be edited by
+                    the respondent, so treat them as attribution hints, not
+                    identity.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
           <div className="col-span-3 space-y-6 ">
             <div>

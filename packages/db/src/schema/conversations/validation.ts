@@ -9,6 +9,7 @@ import {
   userSentimentEnum,
   userToneEnum,
 } from "./conversationLabels";
+import { MAX_TRACKING_PARAM_VALUE_LENGTH } from "./trackingParams";
 
 // =============================================================
 // ============== Conversation METADATA ========================
@@ -104,6 +105,14 @@ export const respondentMetadataSchema = z
     insights: storedConversationInsightsSchema.optional(),
     labels: conversationLabelsSchema.optional(),
     channel: z.record(z.string(), z.unknown()).optional(),
+    /**
+     * URL parameters declared on the form and captured when the respondent
+     * started the conversation. These are respondent-editable attribution
+     * hints, not trusted identity.
+     */
+    trackingParams: z
+      .record(z.string(), z.string().max(MAX_TRACKING_PARAM_VALUE_LENGTH))
+      .optional(),
     isOwnerPreview: z.boolean().optional(),
   })
   .partial();

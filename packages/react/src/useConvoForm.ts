@@ -250,8 +250,11 @@ export function useConvoForm(props: UseConvoFormProps): UseConvoFormReturnType {
             currentFieldId: conversation.currentFieldId,
           }
         : null,
+      ...(!conversation && props.trackingParams
+        ? { trackingParams: props.trackingParams }
+        : {}),
     };
-  }, [conversation, props.formId]);
+  }, [conversation, props.formId, props.trackingParams]);
 
   const submitAnswer = useCallback(
     async (answerText: string) => {

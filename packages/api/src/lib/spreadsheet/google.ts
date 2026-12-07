@@ -11,6 +11,7 @@ import {
   detectHeaderRow,
   normalizeCell,
 } from "./columns";
+import type { SpreadsheetTrackingColumn } from "./tracking";
 import type { SpreadsheetColumn, SpreadsheetTab } from "./types";
 import { SpreadsheetValidationError } from "./types";
 
@@ -147,18 +148,22 @@ export async function appendGoogleSheetRow(input: {
   headerRow: number;
   mapping: SpreadsheetColumnMapping[];
   answerByFieldId: Record<string, string>;
+  /** Hidden-field columns written from submission metadata. */
+  trackingColumns?: Array<SpreadsheetTrackingColumn & { value: string }>;
 }): Promise<void> {
   const selected = input.mapping.filter(
     (entry): entry is SpreadsheetColumnMapping & { formFieldId: string } =>
       entry.selected && Boolean(entry.formFieldId),
   );
+  const trackingColumns = input.trackingColumns ?? [];
 
-  if (selected.length === 0) {
+  if (selected.length === 0 && trackingColumns.length === 0) {
     throw new Error("No columns are mapped to this form.");
   }
 
   const lastColumnIndex = Math.max(
     ...selected.map((entry) => entry.columnIndex),
+    ...trackingColumns.map((entry) => entry.columnIndex),
   );
   const lastColumn = columnIndexToLetter(lastColumnIndex);
 
@@ -180,6 +185,14 @@ export async function appendGoogleSheetRow(input: {
       );
     }
   }
+  for (const entry of trackingColumns) {
+    const actual = normalizeCell(actualHeader[entry.columnIndex]);
+    if (actual !== entry.headerText.trim()) {
+      mismatches.push(
+        `column ${columnIndexToLetter(entry.columnIndex)} is now "${actual || "(empty)"}" but was "${entry.headerText}"`,
+      );
+    }
+  }
 
   if (mismatches.length > 0) {
     throw new Error(
@@ -190,6 +203,9 @@ export async function appendGoogleSheetRow(input: {
   const row = new Array<string>(lastColumnIndex + 1).fill("");
   for (const entry of selected) {
     row[entry.columnIndex] = input.answerByFieldId[entry.formFieldId] ?? "";
+  }
+  for (const entry of trackingColumns) {
+    row[entry.columnIndex] = entry.value;
   }
 
   await input.client.appendRow({
