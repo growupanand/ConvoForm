@@ -55,12 +55,20 @@ export const MAX_INSUFFICIENT_FOLLOWUPS = 2;
  * 3. Valid answer and no next field:
  *    - Save answer
  *    - Mark conversation as complete
- *    - Add end message to transcript and stream it
- *
+ *    - Add the end message to the transcript
+ *    - Stream it only for channel clients; web clients switch to the end screen
  */
 
 export type ConversationServiceDeps = {
   checkAnswerSufficiency?: typeof checkAnswerSufficiency;
+  /**
+   * Web clients render the end screen from the conversation snapshot, so the
+   * synthetic end message must not be streamed into the question UI. Channel
+   * clients still need the message as plain text.
+   *
+   * Defaults to true to preserve the channel/plain-text behaviour.
+   */
+  includeEndMessageInStream?: boolean;
 };
 
 export class ConversationService {
@@ -70,6 +78,7 @@ export class ConversationService {
   private logger: ILogger;
   private tracer?: EdgeTracer;
   private checkAnswerSufficiency: typeof checkAnswerSufficiency;
+  private includeEndMessageInStream: boolean;
 
   constructor(
     conversationManager: ConversationManager,
@@ -82,6 +91,7 @@ export class ConversationService {
     this.tracer = tracer;
     this.checkAnswerSufficiency =
       deps.checkAnswerSufficiency ?? checkAnswerSufficiency;
+    this.includeEndMessageInStream = deps.includeEndMessageInStream ?? true;
 
     const conversation = conversationManager.getConversation();
 
@@ -248,9 +258,13 @@ export class ConversationService {
 
     await this.conversationManager.markConversationComplete();
 
-    await this.generateAndUpdateConversationName();
+    // Conversation naming is a slow, best-effort follow-up. Callers run it
+    // after the response has been sent so it cannot delay the end screen.
+    if (this.includeEndMessageInStream) {
+      return await this.generateEndConversationStream();
+    }
 
-    return await this.generateEndConversationStream();
+    return await this.generateEmptyConversationStream();
   }
 
   /**
@@ -449,6 +463,25 @@ export class ConversationService {
   }
 
   /**
+   * A completed conversation sends its final snapshot through
+   * `onUpdateConversation`. Web clients do not need an extra chat message; they
+   * switch to the end screen as soon as that snapshot is persisted.
+   */
+  private async generateEmptyConversationStream(): Promise<
+    AsyncIterableStream<InferUIMessageChunk<ConversationServiceUIMessage>>
+  > {
+    const emptyStream = createUIMessageStream<ConversationServiceUIMessage>({
+      execute: async () => {
+        // The final conversation snapshot is sent through onUpdateConversation.
+      },
+    });
+
+    return emptyStream as AsyncIterableStream<
+      InferUIMessageChunk<ConversationServiceUIMessage>
+    >;
+  }
+
+  /**
    * Creates a streaming callback that will be called when text streaming ends
    * this will prevent streaming from ending before we have a chance to do something,
    * E.g. sending final stream message or updating conversation data in the database
@@ -459,7 +492,14 @@ export class ConversationService {
     };
   }
 
-  public async generateAndUpdateConversationName() {
+  public async generateAndUpdateConversationName(
+    /**
+     * Persist the generated name through a path that still works after the
+     * response stream has closed. When omitted, the manager broadcasts and
+     * updates through the regular conversation callback.
+     */
+    persistName?: (name: string) => Promise<void>,
+  ) {
     const conversation = this.conversationManager.getConversation();
 
     try {
@@ -471,7 +511,13 @@ export class ConversationService {
         tracer: this.tracer,
       });
 
-      await this.conversationManager.updateConversationName(result.object.name);
+      if (persistName) {
+        await persistName(result.object.name);
+      } else {
+        await this.conversationManager.updateConversationName(
+          result.object.name,
+        );
+      }
     } catch (error) {
       this.logger.error("generateConversationName failed", {
         error: error instanceof Error ? error.message : String(error),

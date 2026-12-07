@@ -16,6 +16,7 @@ import {
   ConversationAccessError,
   createConversation,
   getTrustedConversationForRespondent,
+  patchConversation,
 } from "@convoform/api/src/actions/conversation";
 import { isFormOrganizationMember } from "@convoform/api/src/actions/conversation/isFormOrganizationMember";
 import { getOneFormWithFields } from "@convoform/api/src/actions/form";
@@ -202,18 +203,46 @@ export async function POST(request: NextRequest) {
     let onUpdateConversation:
       | ReturnType<typeof getOnUpdateConversationHandler>
       | undefined;
+    let coreService: CoreService | undefined;
+    let finalSaveSucceeded = false;
+
+    // Completion side effects (labels, insights, email, webhooks) are slow.
+    // The stream flush hands them back here so they can run after the response,
+    // once the conversation row itself has been saved.
+    let resolveCompletionSideEffects = (_task?: () => Promise<void>): void => {
+      // Replaced by the Promise executor below.
+    };
+    const completionSideEffectsReady = new Promise<
+      (() => Promise<void>) | undefined
+    >((resolve) => {
+      resolveCompletionSideEffects = resolve;
+    });
 
     const response = await createStreamResponseWithWriter<CoreServiceUIMessage>(
       async (writer) => {
-        onUpdateConversation = getOnUpdateConversationHandler(writer, {
-          db,
-          tracer,
-        });
+        onUpdateConversation = getOnUpdateConversationHandler(
+          writer,
+          {
+            db,
+            tracer,
+          },
+          {
+            saveOptions: {
+              patchOptions: {
+                deferCompletionSideEffects: (task) => {
+                  resolveCompletionSideEffects(task);
+                },
+              },
+            },
+          },
+        );
 
-        const coreService = new CoreService({
+        coreService = new CoreService({
           conversation: trustedConversation,
           onUpdateConversation,
           tracer,
+          // The end screen renders from the final conversation snapshot.
+          includeEndMessageInStream: false,
         });
         logger.info("Server: CoreService initialized");
 
@@ -224,9 +253,38 @@ export async function POST(request: NextRequest) {
         writer.merge(conversationStream);
       },
       async () => {
-        await onUpdateConversation?.flush();
+        try {
+          await onUpdateConversation?.flush();
+          finalSaveSucceeded = true;
+        } finally {
+          // If the save did not defer any work, release the after() task.
+          resolveCompletionSideEffects();
+        }
       },
     );
+
+    after(async () => {
+      // The stream flush runs before this resolves. If it never runs (stream
+      // error), fall through after a short grace period.
+      const sideEffectsTask = await new Promise<
+        (() => Promise<void>) | undefined
+      >((resolve) => {
+        const timeout = setTimeout(() => resolve(undefined), 15_000);
+        void completionSideEffectsReady.then((task) => {
+          clearTimeout(timeout);
+          resolve(task);
+        });
+      });
+
+      const nameTask =
+        finalSaveSucceeded && coreService?.isConversationComplete() === true
+          ? coreService.generateAndUpdateConversationName(async (name) => {
+              await patchConversation({ id: conversationId, name }, { db });
+            })
+          : Promise.resolve();
+
+      await Promise.allSettled([sideEffectsTask?.(), nameTask]);
+    });
 
     return response;
   } catch (error) {

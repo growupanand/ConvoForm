@@ -1,4 +1,5 @@
 import { patchConversation } from "@convoform/api/src/actions/conversation";
+import type { PatchConversationOptions } from "@convoform/api/src/actions/conversation/patchConversation";
 import { env } from "@convoform/api/src/env";
 import type { ActionContext } from "@convoform/api/src/types/actionContextType";
 import { createDb } from "@convoform/db";
@@ -15,13 +16,18 @@ export class ConversationPatchTimeoutError extends Error {
   }
 }
 
-type SaveConversationOptions = {
+export type SaveConversationOptions = {
   /** Timeout for the first save attempt. */
   timeoutMs?: number;
   /** Timeout for the single retry. Defaults to the first attempt timeout. */
   retryTimeoutMs?: number;
   patch?: typeof patchConversation;
   createFreshDb?: typeof createDb;
+  /**
+   * Extra options passed to `patchConversation`, e.g. deferring slow
+   * completion side effects until after the response.
+   */
+  patchOptions?: PatchConversationOptions;
   onConversationUpdated?: (
     conversation: Pick<Conversation, "id" | "formId">,
   ) => void | Promise<void>;
@@ -86,7 +92,16 @@ export async function saveConversationWithRetry(
   const trySave = async (db: ActionContext["db"], attemptTimeoutMs: number) => {
     try {
       await withTimeout(
-        patch(conversation, { ...ctx, db }, { onConversationUpdated }),
+        patch(
+          conversation,
+          { ...ctx, db },
+          {
+            ...options.patchOptions,
+            onConversationUpdated:
+              options.patchOptions?.onConversationUpdated ??
+              onConversationUpdated,
+          },
+        ),
         attemptTimeoutMs,
       );
 
@@ -112,7 +127,7 @@ export async function saveConversationWithRetry(
 
       return false;
     } finally {
-      await flushLogger(logger);
+      void flushLogger(logger);
     }
   };
 
@@ -123,7 +138,7 @@ export async function saveConversationWithRetry(
   logger.warn("conversation:patch:retry", {
     conversationId: conversation.id,
   });
-  await flushLogger(logger);
+  void flushLogger(logger);
 
   let freshDb: ReturnType<typeof createDb> | undefined;
 
@@ -135,7 +150,7 @@ export async function saveConversationWithRetry(
       conversationId: conversation.id,
       error: error instanceof Error ? error.message : String(error),
     });
-    await flushLogger(logger);
+    void flushLogger(logger);
     return false;
   } finally {
     if (freshDb) {
@@ -187,7 +202,7 @@ export async function broadcastConversationUpdated(
         formId: conversation.formId,
         status: response.status,
       });
-      await flushLogger(logger);
+      void flushLogger(logger);
     }
   } catch (error) {
     logger.warn("conversation:broadcast:failed", {
@@ -195,6 +210,6 @@ export async function broadcastConversationUpdated(
       formId: conversation.formId,
       error: error instanceof Error ? error.message : String(error),
     });
-    await flushLogger(logger);
+    void flushLogger(logger);
   }
 }

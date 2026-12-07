@@ -303,6 +303,9 @@ export class ChannelConversationHandler {
 
     // If conversation is complete, clean up the session
     if (updatedConversation.finishedAt) {
+      // Naming is a slow best-effort follow-up; never delay the channel reply.
+      void coreService.generateAndUpdateConversationName();
+
       await this.sessionManager.deleteSession(channelType, senderId, formId);
 
       conversationLogger.info("Conversation completed", {

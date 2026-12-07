@@ -4,10 +4,15 @@ import type { CoreConversation } from "@convoform/db/src/schema";
 import { createConversationLogger } from "@convoform/logger";
 import type { EdgeTracer } from "@convoform/tracing";
 import type { UIMessageStreamWriter } from "ai";
-import { saveConversationWithRetry } from "./saveConversation";
+import {
+  type SaveConversationOptions,
+  saveConversationWithRetry,
+} from "./saveConversation";
 
 type OnUpdateConversationOptions = {
   save?: typeof saveConversationWithRetry;
+  /** Options forwarded to the default save implementation. */
+  saveOptions?: SaveConversationOptions;
 };
 
 export type OnUpdateConversationHandler = ((
@@ -58,7 +63,7 @@ export function getOnUpdateConversationHandler(
     }
 
     try {
-      const saved = await save(snapshotToPatch, ctx);
+      const saved = await save(snapshotToPatch, ctx, options.saveOptions);
 
       if (!saved) {
         throw new Error("Failed to persist conversation");

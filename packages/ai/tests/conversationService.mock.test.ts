@@ -150,4 +150,40 @@ describe("ConversationService rating validation", () => {
     expect(updated.finishedAt).not.toBeNull();
     expect(updated.isInProgress).toBe(false);
   });
+
+  it("streams the end message for channel clients by default", async () => {
+    const conversation = createRatingConversation();
+    const manager = new ConversationManager({ conversation });
+    const service = new ConversationService(manager, "stream_test_channel");
+
+    const stream = await service.process("four", RATING_FIELD_ID);
+    const text = await consumeTextDeltas(stream);
+
+    expect(text).toContain("Form completed successfully");
+  });
+
+  it("does not stream the end message into the web question UI", async () => {
+    const conversation = createRatingConversation();
+    const manager = new ConversationManager({ conversation });
+    const service = new ConversationService(
+      manager,
+      "stream_test_web",
+      undefined,
+      {
+        includeEndMessageInStream: false,
+      },
+    );
+
+    const stream = await service.process("four", RATING_FIELD_ID);
+    const text = await consumeTextDeltas(stream);
+
+    const updated = manager.getConversation();
+    expect(text).toBe("");
+    expect(updated.finishedAt).not.toBeNull();
+    expect(
+      updated.transcript.some((entry) =>
+        entry.content.includes("Form completed successfully"),
+      ),
+    ).toBe(true);
+  });
 });
