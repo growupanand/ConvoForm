@@ -14,6 +14,7 @@ import { JsonLd } from "@/components/common/jsonLd";
 import {
   studyAbroadArticlePath,
   studyAbroadUseCasePath,
+  typeformComparePath,
   useCasesPath,
 } from "@/lib/marketingPaths";
 import { createFaqPageJsonLd } from "@/lib/structuredData";
@@ -500,6 +501,16 @@ function ArticleLink() {
             didn’t.”
           </blockquote>
         </Link>
+
+        <p className="mx-auto mt-5 max-w-[820px] text-center font-body text-sm leading-[1.6] text-marketing-muted">
+          Comparing ConvoForm with Typeform?{" "}
+          <Link
+            href={typeformComparePath}
+            className="font-semibold text-marketing-blue-600 underline decoration-marketing-blue-200 underline-offset-4 transition-colors duration-150 hover:text-marketing-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marketing-blue-600"
+          >
+            Read the honest comparison <span aria-hidden="true">→</span>
+          </Link>
+        </p>
       </div>
     </section>
   );

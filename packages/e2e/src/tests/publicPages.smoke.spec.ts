@@ -27,6 +27,10 @@ const PUBLIC_PAGES = [
     heading: /start the screening call/i,
   },
   {
+    path: "/compare/typeform",
+    heading: /typeform vs convoform/i,
+  },
+  {
     path: "/articles/study-abroad-conversational-intake",
     heading: /branching picks a path/i,
   },
@@ -138,6 +142,16 @@ test.describe("Public pages", () => {
     ).toHaveAttribute("href", "/articles");
   });
 
+  test("the Typeform comparison is linked from the footer", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    await expect(
+      page.locator("footer").getByRole("link", { name: "Compare" }),
+    ).toHaveAttribute("href", "/compare/typeform");
+  });
+
   test("articles lists both articles", async ({ page }) => {
     await page.goto("/articles");
 
@@ -161,6 +175,36 @@ test.describe("Public pages", () => {
     await expect(
       page.getByRole("link", { name: /see the job application use case/i }),
     ).toHaveAttribute("href", "/use-cases/job-application");
+  });
+
+  test("the Typeform comparison links to the demo, use cases and articles", async ({
+    page,
+  }) => {
+    await page.goto("/compare/typeform");
+
+    await expect(
+      page.getByRole("link", { name: /try the demo/i }).first(),
+    ).toHaveAttribute("href", "/view/demo");
+    await expect(
+      page.getByRole("link", { name: /study-abroad use case/i }),
+    ).toHaveAttribute("href", "/use-cases/study-abroad");
+    await expect(
+      page.getByRole("link", { name: /job-application use case/i }),
+    ).toHaveAttribute("href", "/use-cases/job-application");
+    await expect(
+      page.getByRole("link", { name: /read the articles/i }),
+    ).toHaveAttribute("href", "/articles");
+    await expect(
+      page.getByRole("link", { name: /typeform's clarify with ai source/i }),
+    ).toHaveAttribute(
+      "href",
+      "https://help.typeform.com/hc/en-us/articles/31042031941780-Clarify-with-AI",
+    );
+    await expect(
+      page.getByRole("heading", {
+        name: /every claim has a date and a source/i,
+      }),
+    ).toBeVisible();
   });
 
   test("study-abroad CTA registers a new user", async ({ page }) => {
@@ -275,7 +319,7 @@ test.describe("Public pages", () => {
     expect(data.author.name).toBe("Utkarsh Anand");
   });
 
-  test("the sitemap includes the articles index and both articles", async ({
+  test("the sitemap includes the articles index, both articles and the Typeform comparison", async ({
     request,
   }) => {
     const response = await request.get("/sitemap.xml");
@@ -286,6 +330,7 @@ test.describe("Public pages", () => {
     for (const url of [
       "https://www.convoform.com/articles/study-abroad-conversational-intake",
       "https://www.convoform.com/articles/job-application-conversational-screening",
+      "https://www.convoform.com/compare/typeform",
     ]) {
       expect(body).toContain(url);
     }
@@ -305,6 +350,7 @@ test.describe("Public pages", () => {
       "https://www.convoform.com/use-cases",
       "https://www.convoform.com/use-cases/study-abroad",
       "https://www.convoform.com/use-cases/job-application",
+      "https://www.convoform.com/compare/typeform",
       "https://www.convoform.com/articles",
       "https://www.convoform.com/articles/study-abroad-conversational-intake",
       "https://www.convoform.com/articles/job-application-conversational-screening",
@@ -345,6 +391,7 @@ test.describe("Public pages", () => {
   for (const path of [
     "/use-cases/study-abroad",
     "/use-cases/job-application",
+    "/compare/typeform",
   ]) {
     test(`${path} ships FAQPage JSON-LD matching the rendered FAQs`, async ({
       page,

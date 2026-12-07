@@ -11,9 +11,16 @@ const isProtectedRoute = (pathname: string) => isAppRoute(pathname);
 // Marketing pages never need an auth check. Keeping the middleware off their
 // critical path matters for visitors arriving from Instagram or WhatsApp.
 const isMarketingRoute = (pathname: string) =>
-  ["/", "/use-cases", "/articles", "/changelog", "/privacy", "/terms"].some(
-    (route) => pathname === route || pathname.startsWith(`${route}/`),
-  ) || pathname === "/llms.txt";
+  [
+    "/",
+    "/use-cases",
+    "/articles",
+    "/compare",
+    "/changelog",
+    "/privacy",
+    "/terms",
+  ].some((route) => pathname === route || pathname.startsWith(`${route}/`)) ||
+  pathname === "/llms.txt";
 
 export default function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

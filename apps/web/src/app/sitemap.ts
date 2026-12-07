@@ -4,6 +4,7 @@ import {
   jobApplicationUseCasePath,
   studyAbroadArticlePath,
   studyAbroadUseCasePath,
+  typeformComparePath,
   useCasesPath,
 } from "@/lib/marketingPaths";
 import type { MetadataRoute } from "next";
@@ -43,6 +44,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified,
       changeFrequency: "monthly",
       priority: 0.7,
+    },
+    {
+      url: `${baseUrl}${typeformComparePath}`,
+      lastModified,
+      changeFrequency: "monthly",
+      priority: 0.8,
     },
     {
       url: `${baseUrl}${articlesPath}`,
