@@ -25,6 +25,14 @@ export type PatchConversationOptions = {
   onConversationUpdated?: (
     conversation: Pick<Conversation, "id" | "formId">,
   ) => void | Promise<void>;
+  /**
+   * Defers slow completion work (labels, webhooks, spreadsheet sync, insights,
+   * owner email and integrations) until after the caller has responded.
+   *
+   * The conversation row itself is always updated before this runs, so the
+   * respondent can safely see the end screen while these follow-ups finish.
+   */
+  deferCompletionSideEffects?: (task: () => Promise<void>) => void;
 };
 
 export async function patchConversation(
@@ -91,6 +99,9 @@ export async function patchConversation(
       updatedData.finishedAt && !existingConversation?.finishedAt;
 
     let isOwnerPreview = false;
+    let analyticsCompletePayload: ReturnType<
+      typeof buildConversationAnalyticsTrackPayload
+    > | null = null;
 
     // Only send email if the conversation was NOT finished before, and is now finished
     if (isNewlyCompleted) {
@@ -109,14 +120,12 @@ export async function patchConversation(
         updatedConversation.metaData?.isOwnerPreview === true ||
         existingConversation?.metaData?.isOwnerPreview === true;
 
-      await analytics.track("conversation:complete", {
-        ...buildConversationAnalyticsTrackPayload({
-          ...updatedConversation,
-          metaData: {
-            ...updatedConversation.metaData,
-            isOwnerPreview,
-          },
-        }),
+      analyticsCompletePayload = buildConversationAnalyticsTrackPayload({
+        ...updatedConversation,
+        metaData: {
+          ...updatedConversation.metaData,
+          isOwnerPreview,
+        },
       });
 
       if (data?.userEmail) {
@@ -129,6 +138,7 @@ export async function patchConversation(
           isOwnerPreview,
           updatedConversation,
           analyticsConversation: updatedConversation,
+          analyticsCompletePayload,
         };
       }
     }
@@ -140,6 +150,7 @@ export async function patchConversation(
       analyticsConversation: existingConversation?.finishedAt
         ? null
         : updatedConversation,
+      analyticsCompletePayload,
     };
   });
 
@@ -149,6 +160,7 @@ export async function patchConversation(
     updatedConversation,
     isOwnerPreview,
     analyticsConversation,
+    analyticsCompletePayload,
   } = patchResult;
 
   // Broadcast before analytics/webhooks/insights/email so the dashboard can
@@ -158,17 +170,6 @@ export async function patchConversation(
       await options.onConversationUpdated(updatedConversation);
     } catch {
       // Realtime updates must never fail the conversation patch.
-    }
-  }
-
-  if (analyticsConversation) {
-    try {
-      await analytics.track(
-        "conversation:update",
-        buildConversationAnalyticsTrackPayload(analyticsConversation),
-      );
-    } catch {
-      // Analytics must never fail the conversation patch.
     }
   }
 
@@ -182,152 +183,198 @@ export async function patchConversation(
       : {}),
   });
 
-  if (isNewlyCompleted && updatedConversation) {
-    // Labels are written before webhook fan-out so the payload includes them.
-    // They have a hard per-label timeout, so this stays within the completion
-    // budget even when the provider is slow.
-    if (!isOwnerPreview) {
-      await generateAndSaveLabels(
-        {
-          ...updatedConversation,
-          isOwnerPreview,
-        },
-        ctx,
-      );
+  const runCompletionSideEffects = async () => {
+    if (analyticsCompletePayload) {
+      try {
+        await analytics.track("conversation:complete", {
+          ...analyticsCompletePayload,
+        });
+      } catch {
+        // Analytics must never fail the conversation patch.
+      }
     }
 
-    // Create delivery rows before the LLM insights call so a slow or failing
-    // insights request can never prevent webhooks from being queued.
-    if (!isOwnerPreview) {
+    if (analyticsConversation) {
       try {
-        await createWebhookDeliveriesForCompletedConversation(
+        await analytics.track(
+          "conversation:update",
+          buildConversationAnalyticsTrackPayload(analyticsConversation),
+        );
+      } catch {
+        // Analytics must never fail the conversation patch.
+      }
+    }
+
+    if (isNewlyCompleted && updatedConversation) {
+      // Labels are written before webhook fan-out so the payload includes them.
+      // They have a hard per-label timeout, so this stays within the completion
+      // budget even when the provider is slow.
+      if (!isOwnerPreview) {
+        await generateAndSaveLabels(
           {
             ...updatedConversation,
             isOwnerPreview,
           },
           ctx,
         );
+      }
+
+      // Create delivery rows before the LLM insights call so a slow or failing
+      // insights request can never prevent webhooks from being queued.
+      if (!isOwnerPreview) {
+        try {
+          await createWebhookDeliveriesForCompletedConversation(
+            {
+              ...updatedConversation,
+              isOwnerPreview,
+            },
+            ctx,
+          );
+        } catch (error) {
+          const webhookError =
+            error instanceof Error ? error : new Error(String(error));
+
+          try {
+            await analytics.captureException(
+              webhookError,
+              updatedConversation.id,
+            );
+          } catch {
+            // Webhook failures must never block insights or the owner email.
+          }
+        }
+      }
+
+      // Spreadsheet sources write on newly completed, non-preview conversations
+      // even when the owner has no email. The conversation is already saved, so a
+      // failed append is recorded on the source and can be retried later.
+      if (!isOwnerPreview) {
+        try {
+          // Loaded only when a conversation actually finishes. The module pulls
+          // in googleapis, which must not be evaluated on every conversation
+          // patch (or imported into runtimes without Node built-ins).
+          const { syncConversationToSpreadsheet } = await import(
+            "../spreadsheet/syncConversation"
+          );
+          await syncConversationToSpreadsheet(updatedConversation, ctx);
+        } catch (error) {
+          logger.error("spreadsheet:sync:failed", {
+            conversationId: updatedConversation.id,
+            formId: updatedConversation.formId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+
+      try {
+        await generateAndSaveInsights(
+          {
+            id: updatedConversation.id,
+            formId: updatedConversation.formId,
+            organizationId: updatedConversation.organizationId,
+            finishedAt: updatedConversation.finishedAt,
+            transcript: updatedConversation.transcript,
+            formFieldResponses: updatedConversation.formFieldResponses,
+            metaData: updatedConversation.metaData,
+          },
+          ctx,
+          {
+            trigger: "completed",
+            isPartial: false,
+            completionStatus: "completed",
+          },
+        );
       } catch (error) {
-        const webhookError =
+        logger.error("insights:failed", {
+          trigger: "completed",
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+
+    if (emailPayload?.shouldSendEmail) {
+      // Process integrations asynchronously
+      (async () => {
+        try {
+          await trpcFetchClient.integration.sync.mutate({
+            responseId: emailPayload.responseId,
+          });
+        } catch (error) {
+          logger.error("integration:sync:failed", {
+            responseId: emailPayload.responseId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      })();
+
+      try {
+        await trpcFetchClient.email.sendFormResponse.mutate({
+          responseId: emailPayload.responseId,
+        });
+      } catch (error) {
+        const emailError =
           error instanceof Error ? error : new Error(String(error));
+        logger.error("email:sendFailed", {
+          responseId: emailPayload.responseId,
+          error: emailError.message,
+        });
 
         try {
-          await analytics.captureException(
-            webhookError,
-            updatedConversation.id,
-          );
-        } catch {
-          // Webhook failures must never block insights or the owner email.
+          await analytics.captureException(emailError, emailPayload.responseId);
+          await analytics.track("email:sendFailed", {
+            distinctId: emailPayload.responseId,
+            ...(updatedConversation?.organizationId
+              ? {
+                  groups: {
+                    organization: updatedConversation.organizationId,
+                  },
+                }
+              : {}),
+            properties: {
+              conversationId: emailPayload.responseId,
+              formId: updatedConversation?.formId,
+              organizationId: updatedConversation?.organizationId,
+            },
+          });
+        } catch (analyticsError) {
+          logger.error("email:sendFailed:analytics:failed", {
+            responseId: emailPayload.responseId,
+            error:
+              analyticsError instanceof Error
+                ? analyticsError.message
+                : String(analyticsError),
+          });
         }
       }
     }
+  };
 
-    // Spreadsheet sources write on newly completed, non-preview conversations
-    // even when the owner has no email. The conversation is already saved, so a
-    // failed append is recorded on the source and can be retried later.
-    if (!isOwnerPreview) {
+  const hasCompletionSideEffects = Boolean(
+    (isNewlyCompleted && updatedConversation) || emailPayload?.shouldSendEmail,
+  );
+
+  if (options.deferCompletionSideEffects && hasCompletionSideEffects) {
+    options.deferCompletionSideEffects(async () => {
       try {
-        // Loaded only when a conversation actually finishes. The module pulls
-        // in googleapis, which must not be evaluated on every conversation
-        // patch (or imported into runtimes without Node built-ins).
-        const { syncConversationToSpreadsheet } = await import(
-          "../spreadsheet/syncConversation"
-        );
-        await syncConversationToSpreadsheet(updatedConversation, ctx);
+        await runCompletionSideEffects();
       } catch (error) {
-        logger.error("spreadsheet:sync:failed", {
-          conversationId: updatedConversation.id,
-          formId: updatedConversation.formId,
+        logger.error("conversation:completion:sideEffects:failed", {
+          conversationId: updatedConversation?.id ?? id,
           error: error instanceof Error ? error.message : String(error),
         });
+      } finally {
+        try {
+          await logger.flush();
+        } catch {
+          // Logging must never fail the conversation patch path.
+        }
       }
-    }
-
-    try {
-      await generateAndSaveInsights(
-        {
-          id: updatedConversation.id,
-          formId: updatedConversation.formId,
-          organizationId: updatedConversation.organizationId,
-          finishedAt: updatedConversation.finishedAt,
-          transcript: updatedConversation.transcript,
-          formFieldResponses: updatedConversation.formFieldResponses,
-          metaData: updatedConversation.metaData,
-        },
-        ctx,
-        {
-          trigger: "completed",
-          isPartial: false,
-          completionStatus: "completed",
-        },
-      );
-    } catch (error) {
-      logger.error("insights:failed", {
-        trigger: "completed",
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
+    });
+  } else {
+    await runCompletionSideEffects();
   }
 
-  if (emailPayload?.shouldSendEmail) {
-    // Process integrations asynchronously
-    (async () => {
-      try {
-        await trpcFetchClient.integration.sync.mutate({
-          responseId: emailPayload.responseId,
-        });
-      } catch (error) {
-        logger.error("integration:sync:failed", {
-          responseId: emailPayload.responseId,
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
-    })();
-
-    try {
-      await trpcFetchClient.email.sendFormResponse.mutate({
-        responseId: emailPayload.responseId,
-      });
-    } catch (error) {
-      const emailError =
-        error instanceof Error ? error : new Error(String(error));
-      logger.error("email:sendFailed", {
-        responseId: emailPayload.responseId,
-        error: emailError.message,
-      });
-
-      try {
-        await analytics.captureException(emailError, emailPayload.responseId);
-        await analytics.track("email:sendFailed", {
-          distinctId: emailPayload.responseId,
-          ...(updatedConversation?.organizationId
-            ? {
-                groups: {
-                  organization: updatedConversation.organizationId,
-                },
-              }
-            : {}),
-          properties: {
-            conversationId: emailPayload.responseId,
-            formId: updatedConversation?.formId,
-            organizationId: updatedConversation?.organizationId,
-          },
-        });
-      } catch (analyticsError) {
-        logger.error("email:sendFailed:analytics:failed", {
-          responseId: emailPayload.responseId,
-          error:
-            analyticsError instanceof Error
-              ? analyticsError.message
-              : String(analyticsError),
-        });
-      }
-    }
-  }
-
-  try {
-    await logger.flush();
-  } catch {
+  void logger.flush().catch(() => {
     // Logging must never fail the conversation patch path.
-  }
+  });
 }

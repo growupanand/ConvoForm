@@ -3,6 +3,7 @@ import type { EdgeTracer } from "@convoform/tracing";
 import { ConversationManager } from "../managers/conversationManager";
 import {
   ConversationService,
+  type ConversationServiceDeps,
   type ConversationServiceUIMessage,
 } from "./conversationService";
 
@@ -40,6 +41,11 @@ export class CoreService {
      * If provided, spans will be recorded for AI operations
      */
     tracer?: EdgeTracer;
+    /**
+     * Web clients render the end screen from the conversation snapshot and do
+     * not need the synthetic end message as chat text.
+     */
+    includeEndMessageInStream?: boolean;
   }) {
     this.conversationManager = new ConversationManager({
       conversation: opts.conversation,
@@ -53,6 +59,9 @@ export class CoreService {
       this.conversationManager,
       this.streamId,
       opts.tracer,
+      {
+        includeEndMessageInStream: opts.includeEndMessageInStream,
+      } satisfies ConversationServiceDeps,
     );
   }
 
@@ -65,6 +74,22 @@ export class CoreService {
     currentFieldId: CoreConversation["formFieldResponses"][number]["id"],
   ) {
     return await this.conversationService.process(answerText, currentFieldId);
+  }
+
+  public isConversationComplete() {
+    return this.conversationManager.checkConversationIsComplete();
+  }
+
+  /**
+   * Generate and store the conversation name. This is intentionally separate
+   * from `process()` so slow naming calls never block the end screen.
+   */
+  public async generateAndUpdateConversationName(
+    persistName?: (name: string) => Promise<void>,
+  ) {
+    return await this.conversationService.generateAndUpdateConversationName(
+      persistName,
+    );
   }
 
   /**

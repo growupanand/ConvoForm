@@ -633,4 +633,87 @@ describe("patchConversation analytics", () => {
       expect.objectContaining({ db: mockDb }),
     );
   });
+
+  it("defers slow completion side effects when requested", async () => {
+    const { patchConversation } = await import(
+      "../src/actions/conversation/patchConversation"
+    );
+
+    const finishedAt = new Date();
+    const existingRow = {
+      finishedAt: null as Date | null,
+      metaData: {},
+    };
+    const updatedRow = {
+      id: "conv_1",
+      formId: "form_1",
+      organizationId: "org_1",
+      finishedAt,
+      metaData: {},
+      transcript: [
+        { role: "assistant", content: "What is your name?" },
+        { role: "user", content: "Ada" },
+      ],
+      formFieldResponses: [
+        { id: "field_1", fieldName: "Name", fieldValue: "Ada" },
+      ],
+    };
+
+    const mockTx = {
+      execute: mock(() => Promise.resolve()),
+      query: {
+        conversation: {
+          findFirst: mock(() => Promise.resolve(existingRow)),
+        },
+      },
+      update: mock(() => ({
+        set: mock(() => ({
+          where: mock(() => ({
+            returning: mock(() => Promise.resolve([updatedRow])),
+          })),
+        })),
+      })),
+      select: mock(() => ({
+        from: mock(() => ({
+          innerJoin: mock(() => ({
+            where: mock(() => ({
+              limit: mock(() => Promise.resolve([])),
+            })),
+          })),
+        })),
+      })),
+    };
+
+    const mockDb = {
+      transaction: mock((cb: (tx: typeof mockTx) => Promise<unknown>) =>
+        cb(mockTx),
+      ),
+    };
+
+    let deferredTask: (() => Promise<void>) | undefined;
+
+    await patchConversation(
+      {
+        id: "conv_1",
+        finishedAt,
+        transcript: updatedRow.transcript,
+        formFieldResponses: updatedRow.formFieldResponses,
+      } as any,
+      { db: mockDb as any },
+      {
+        deferCompletionSideEffects: (task) => {
+          deferredTask = task;
+        },
+      },
+    );
+
+    expect(createWebhookDeliveriesMock).not.toHaveBeenCalled();
+    expect(generateAndSaveInsightsMock).not.toHaveBeenCalled();
+    expect(deferredTask).toBeDefined();
+
+    await deferredTask?.();
+
+    expect(createWebhookDeliveriesMock).toHaveBeenCalledTimes(1);
+    expect(generateAndSaveInsightsMock).toHaveBeenCalledTimes(1);
+  });
 });
