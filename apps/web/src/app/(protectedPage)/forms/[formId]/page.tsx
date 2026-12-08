@@ -34,7 +34,7 @@ export default function FormPage(props: Props) {
 function FormPageContent({ formId }: { formId: string }) {
   const { data: organization, isPending: isOrganizationPending } =
     authClient.useActiveOrganization();
-  const [data] = api.form.getOneWithFields.useSuspenseQuery(
+  const [data] = api.form.getDraftWithFields.useSuspenseQuery(
     {
       id: formId,
     },
@@ -52,7 +52,7 @@ function FormPageContent({ formId }: { formId: string }) {
   }
 
   return (
-    <FormContextProvider form={data} isOwnerPreview>
+    <FormContextProvider form={data} isOwnerPreview isDraftPreview>
       <FormEditPageLayout
         leftSidebar={
           <div className="h-full w-full flex flex-col space-y-4">

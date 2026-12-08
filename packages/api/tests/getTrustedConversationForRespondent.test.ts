@@ -68,6 +68,7 @@ function buildConversation(overrides: Record<string, unknown> = {}) {
     isInProgress: true,
     metaData: {},
     currentFieldId: "field_1",
+    formVersionId: null,
     channelType: null,
     channelSenderId: null,
     ...overrides,
@@ -90,6 +91,9 @@ function createDb({
       },
       form: {
         findFirst: mock(() => Promise.resolve(form)),
+      },
+      formVersion: {
+        findFirst: mock(() => Promise.resolve(undefined)),
       },
       organizationMember: {
         findFirst: mock(() =>

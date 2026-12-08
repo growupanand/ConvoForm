@@ -64,6 +64,8 @@ export type EventHandlers = {
 export type UseConvoFormProps = EventHandlers & {
   formId: string;
   isOwnerPreview?: boolean;
+  /** Ask the server for the editor draft instead of the published version. */
+  isDraftPreview?: boolean;
   apiDomain?: string;
   /**
    * URL parameters declared as hidden fields on the form, captured when the

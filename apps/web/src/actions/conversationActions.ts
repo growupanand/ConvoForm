@@ -3,7 +3,7 @@ import {
   createConversation,
   getOneConversation,
 } from "@convoform/api/src/actions/conversation";
-import { getOneFormWithFields } from "@convoform/api/src/actions/form";
+import { getPublishedFormWithFields } from "@convoform/api/src/actions/form";
 import { db } from "@convoform/db";
 import {
   type CoreConversation,
@@ -35,8 +35,8 @@ export const createConversationWithMetadata = async (
     geoDetails: geoInformation,
   });
 
-  // Get form with fields
-  const formWithFormFields = await getOneFormWithFields(formId, { db });
+  // Get the latest published form fields
+  const formWithFormFields = await getPublishedFormWithFields(formId, { db });
 
   if (!formWithFormFields) {
     throw new Error("Form not found");
@@ -70,6 +70,7 @@ export const createConversationWithMetadata = async (
     conversationData = await createConversation(
       {
         formId: formWithFormFields.id,
+        formVersionId: formWithFormFields.formVersionId,
         name: "New Conversation",
         organizationId: formWithFormFields.organizationId,
         transcript: [],

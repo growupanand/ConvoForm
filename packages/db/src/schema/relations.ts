@@ -5,6 +5,7 @@ import { conversation } from "./conversations/conversation";
 import { fileUpload } from "./fileUploads/fileUpload";
 import { formDesign } from "./formDesigns/formDesigns";
 import { formField } from "./formFields/formField";
+import { formVersion } from "./formVersions/formVersion";
 import { form } from "./forms/form";
 import { formIntegration } from "./integrations/formIntegration";
 import { integration } from "./integrations/integration";
@@ -23,16 +24,28 @@ export const formFieldRelations = relations(formField, ({ one }) => ({
 
 export const formRelations = relations(form, ({ many, one }) => ({
   formFields: many(formField),
+  formVersions: many(formVersion),
   conversations: many(conversation),
   formIntegrations: many(formIntegration),
   spreadsheet: one(formSpreadsheet),
   webhookEndpoints: many(webhookEndpoint),
 }));
 
+export const formVersionRelations = relations(formVersion, ({ one }) => ({
+  form: one(form, {
+    fields: [formVersion.formId],
+    references: [form.id],
+  }),
+}));
+
 export const conversationRelations = relations(conversation, ({ one }) => ({
   form: one(form, {
     fields: [conversation.formId],
     references: [form.id],
+  }),
+  formVersion: one(formVersion, {
+    fields: [conversation.formVersionId],
+    references: [formVersion.id],
   }),
 }));
 

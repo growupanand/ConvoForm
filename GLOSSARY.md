@@ -4,6 +4,18 @@ ConvoForm turns static forms into conversational experiences: creators build for
 
 ## Language
 
+**Draft**:
+The live `Form` + `FormField` rows the editor autosaves. A draft is visible to the form’s organization only and never served to respondents.
+_Avoid_: Unpublished form (that means the `isPublished` open/closed switch)
+
+**Form version**:
+An immutable, numbered snapshot (`v1`, `v2`, …) created by publishing the draft. Respondents are served the latest version; a conversation stays pinned to the version it started on.
+_Avoid_: Revision, release
+
+**Publish**:
+The explicit action that freezes the current draft into the next form version. It is separate from the `isPublished` switch that opens or closes a form for responses.
+_Avoid_: Save, deploy
+
 **Owner preview**:
 A conversation the form’s creator runs from the form editor preview. It is stored and processed like any other submission (email, insights, analytics), but is tagged so activation funnels can exclude or segment it from real respondent traffic.
 _Avoid_: Test conversation, draft submission

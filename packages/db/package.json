@@ -18,6 +18,7 @@
     "drizzle:apply-migration": "drizzle-kit migrate",
     "drizzle:push": "drizzle-kit push",
     "custom-script": "tsx ./src/script.ts",
+    "backfill:form-versions": "tsx ./scripts/backfill-form-versions.ts",
     "migrate:auth": "tsx ./scripts/migrate-clerk-to-better-auth.ts",
     "test": "bun test",
     "type-check": "tsc --noEmit"

@@ -1,0 +1,189 @@
+import { eq } from "@convoform/db";
+import {
+  type Conversation,
+  type Form,
+  type FormField,
+  type FormVersionRow,
+  form,
+  formVersion,
+  restoreDateFields,
+} from "@convoform/db/src/schema";
+import { hashFormVersionSnapshot } from "@convoform/db/src/schema/formVersions/hash";
+import { buildFormVersionSnapshot } from "@convoform/db/src/schema/formVersions/snapshot";
+import { formNotFoundError, formOrgWhere } from "../../lib/formAccess";
+import type { ActionContext } from "../../types/actionContextType";
+import { getOneFormWithFields } from "./getOneFormWithFields";
+
+export type PublishedFormWithFields = Form & {
+  formFields: FormField[];
+  formVersionId: string | null;
+};
+
+export async function getLatestFormVersion(
+  formId: string,
+  ctx: ActionContext,
+): Promise<FormVersionRow | undefined> {
+  return await ctx.db.query.formVersion.findFirst({
+    where: eq(formVersion.formId, formId),
+    orderBy: (table, { desc: descending }) => [descending(table.versionNumber)],
+  });
+}
+
+export async function getFormVersionById(
+  versionId: string,
+  ctx: ActionContext,
+): Promise<FormVersionRow | undefined> {
+  return await ctx.db.query.formVersion.findFirst({
+    where: eq(formVersion.id, versionId),
+  });
+}
+
+/**
+ * Turn a stored version into the form-with-fields shape the application
+ * already expects. The live form row supplies open/closed and timestamps; all
+ * content comes from the snapshot.
+ */
+export function materializeFormVersion(
+  formRow: Form,
+  version: Pick<FormVersionRow, "id" | "snapshot">,
+): PublishedFormWithFields {
+  return {
+    ...formRow,
+    ...version.snapshot.form,
+    formFieldsOrders: version.snapshot.formFields.map((field) => field.id),
+    formFields: version.snapshot.formFields.map((field) => ({
+      ...field,
+      createdAt: new Date(field.createdAt),
+      updatedAt: new Date(field.updatedAt),
+      fieldConfiguration: restoreDateFields(field.fieldConfiguration),
+    })),
+    formVersionId: version.id,
+  };
+}
+
+/**
+ * Public read: only an open form is served, and only from its latest published
+ * version. A form without any version falls back to its live rows so the
+ * deploy-before-migration window keeps working.
+ */
+export async function getPublishedFormWithFields(
+  formId: string,
+  ctx: ActionContext,
+): Promise<PublishedFormWithFields | undefined> {
+  const formRow = await ctx.db.query.form.findFirst({
+    where: eq(form.id, formId),
+  });
+
+  if (!formRow || !formRow.isPublished) {
+    return undefined;
+  }
+
+  const latestVersion = await getLatestFormVersion(formId, ctx);
+  if (latestVersion) {
+    return materializeFormVersion(formRow, latestVersion);
+  }
+
+  const liveForm = await getOneFormWithFields(formId, ctx);
+  if (!liveForm) {
+    return undefined;
+  }
+
+  return { ...liveForm, formVersionId: null };
+}
+
+/**
+ * Read the form a conversation should keep using.
+ *
+ * - A pinned version always wins, even if the form is now closed.
+ * - Owner-preview conversations keep reading the draft.
+ * - Pre-versioning conversations fall back to the latest published version,
+ *   then the live rows for forms that still have no version.
+ */
+export async function getFormForConversation(
+  conversation: Pick<Conversation, "formId" | "formVersionId" | "metaData">,
+  ctx: ActionContext,
+): Promise<PublishedFormWithFields | undefined> {
+  const formRow = await ctx.db.query.form.findFirst({
+    where: eq(form.id, conversation.formId),
+  });
+
+  if (!formRow) {
+    return undefined;
+  }
+
+  if (conversation.formVersionId) {
+    const version = await getFormVersionById(conversation.formVersionId, ctx);
+    if (version) {
+      return materializeFormVersion(formRow, version);
+    }
+  }
+
+  if (conversation.metaData?.isOwnerPreview) {
+    const draftForm = await getOneFormWithFields(conversation.formId, ctx);
+    return draftForm ? { ...draftForm, formVersionId: null } : undefined;
+  }
+
+  const latestVersion = await getLatestFormVersion(conversation.formId, ctx);
+  if (latestVersion) {
+    return materializeFormVersion(formRow, latestVersion);
+  }
+
+  const liveForm = await getOneFormWithFields(conversation.formId, ctx);
+  return liveForm ? { ...liveForm, formVersionId: null } : undefined;
+}
+
+export type FormPublishState = {
+  hasUnpublishedChanges: boolean;
+  latestVersion: {
+    id: string;
+    versionNumber: number;
+    publishedAt: Date;
+    publishedBy: string;
+  } | null;
+};
+
+/**
+ * Compare the current draft hash with the latest published version. Timestamps
+ * are intentionally excluded from the snapshot, so "edit then revert" reads as
+ * clean.
+ */
+export async function getFormPublishState(
+  ctx: ActionContext & { orgId: string },
+  formId: string,
+): Promise<FormPublishState> {
+  const formWithFields = await ctx.db.query.form.findFirst({
+    where: formOrgWhere(ctx, formId),
+    with: { formFields: true },
+  });
+
+  if (!formWithFields) {
+    throw formNotFoundError();
+  }
+
+  const { formFields, ...formRow } = formWithFields;
+  const draftSnapshot = buildFormVersionSnapshot(formRow, formFields);
+  const draftHash = hashFormVersionSnapshot(draftSnapshot);
+  const latestVersion = await ctx.db.query.formVersion.findFirst({
+    where: eq(formVersion.formId, formId),
+    orderBy: (table, { desc }) => [desc(table.versionNumber)],
+    columns: {
+      id: true,
+      versionNumber: true,
+      publishedAt: true,
+      publishedBy: true,
+      snapshotHash: true,
+    },
+  });
+
+  return {
+    hasUnpublishedChanges: latestVersion?.snapshotHash !== draftHash,
+    latestVersion: latestVersion
+      ? {
+          id: latestVersion.id,
+          versionNumber: latestVersion.versionNumber,
+          publishedAt: latestVersion.publishedAt,
+          publishedBy: latestVersion.publishedBy,
+        }
+      : null,
+  };
+}

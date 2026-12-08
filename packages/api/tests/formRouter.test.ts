@@ -44,7 +44,18 @@ function createUpdateDbMock(returningRows: unknown[]) {
   const set = mock(() => ({ where }));
   const update = mock(() => ({ set }));
 
-  return { db: { update }, returning, where, set, update };
+  const tx = {
+    update,
+    query: {
+      formVersion: { findFirst: mock(async () => undefined) },
+      form: { findFirst: mock(async () => null) },
+    },
+  };
+  const transaction = mock(async (callback: (tx: typeof tx) => unknown) =>
+    callback(tx),
+  );
+
+  return { db: { update, transaction }, returning, where, set, update };
 }
 
 function createDeleteDbMock(deletedRows: unknown[]) {
@@ -259,6 +270,167 @@ describe("formRouter", () => {
   });
 
   describe("updateIsPublished", () => {
+    it("creates v1 when opening a form that has no versions", async () => {
+      const formRow = {
+        ...mockForm,
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+        name: "Test form",
+        overview: "Test overview",
+        welcomeScreenTitle: "Welcome",
+        welcomeScreenMessage: "Fill this in",
+        welcomeScreenCTALabel: "Start",
+        isPublished: false,
+        publishedAt: new Date("2026-01-01T00:00:00.000Z"),
+        isAIGenerated: false,
+        showOrganizationName: false,
+        organizationName: null,
+        showOrganizationLogo: false,
+        organizationLogoUrl: null,
+        showCustomEndScreenMessage: false,
+        customEndScreenMessage: null,
+        formFieldsOrders: ["field_1"],
+        endScreenCTAUrl: null,
+        endScreenCTALabel: null,
+        googleFormId: null,
+        hiddenFields: [],
+        answerCheckProvider: "none",
+        labelSettings: {
+          categoriesEnabled: false,
+          categories: [],
+        },
+      };
+      const field = {
+        id: "field_1",
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+        fieldName: "Name",
+        fieldDescription: "Your name",
+        fieldConfiguration: {
+          inputType: "text",
+          inputConfiguration: {},
+        },
+        formId: mockFormId,
+      };
+      const insertedVersions: any[] = [];
+
+      const tx = {
+        query: {
+          formVersion: { findFirst: mock(async () => undefined) },
+          form: {
+            findFirst: mock(async () => ({ ...formRow, formFields: [field] })),
+          },
+        },
+        insert: mock(() => ({
+          values: (values: any) => {
+            insertedVersions.push(values);
+            return { onConflictDoNothing: mock(async () => undefined) };
+          },
+        })),
+        update: mock(() => ({
+          set: mock(() => ({
+            where: mock(() => ({
+              returning: mock(async () => [{ ...formRow, isPublished: true }]),
+            })),
+          })),
+        })),
+      };
+      const db = {
+        transaction: mock(async (callback: (tx: typeof tx) => unknown) =>
+          callback(tx),
+        ),
+      };
+
+      const caller = formRouter.createCaller(createCtx(db));
+      const result = await caller.updateIsPublished({
+        formId: mockFormId,
+        isPublished: true,
+      });
+
+      expect(result.isPublished).toBe(true);
+      expect(insertedVersions).toHaveLength(1);
+      expect(insertedVersions[0]?.versionNumber).toBe(1);
+      expect(insertedVersions[0]?.snapshot.form.name).toBe("Test form");
+    });
+
+    it("does not create a version or change publishedAt when one already exists", async () => {
+      const existingPublishedAt = new Date("2026-01-01T00:00:00.000Z");
+      const formRow = {
+        ...mockForm,
+        isPublished: false,
+        publishedAt: existingPublishedAt,
+      };
+      const insert = mock();
+      const set = mock(() => ({
+        where: mock(() => ({
+          returning: mock(async () => [{ ...formRow, isPublished: true }]),
+        })),
+      }));
+      const tx = {
+        query: {
+          formVersion: { findFirst: mock(async () => ({ id: "version_1" })) },
+          form: { findFirst: mock() },
+        },
+        insert,
+        update: mock(() => ({ set })),
+      };
+      const db = {
+        transaction: mock(async (callback: (tx: typeof tx) => unknown) =>
+          callback(tx),
+        ),
+      };
+
+      const caller = formRouter.createCaller(createCtx(db));
+      const result = await caller.updateIsPublished({
+        formId: mockFormId,
+        isPublished: true,
+      });
+
+      expect(insert).not.toHaveBeenCalled();
+      expect(tx.query.form.findFirst).not.toHaveBeenCalled();
+      expect(set).toHaveBeenCalledWith({ isPublished: true });
+      expect(result.publishedAt).toBe(existingPublishedAt);
+    });
+
+    it("does not modify versions when closing a form", async () => {
+      const existingPublishedAt = new Date("2026-01-01T00:00:00.000Z");
+      const formRow = {
+        ...mockForm,
+        isPublished: true,
+        publishedAt: existingPublishedAt,
+      };
+      const insert = mock();
+      const findVersion = mock(async () => ({ id: "version_1" }));
+      const set = mock(() => ({
+        where: mock(() => ({
+          returning: mock(async () => [{ ...formRow, isPublished: false }]),
+        })),
+      }));
+      const tx = {
+        query: {
+          formVersion: { findFirst: findVersion },
+        },
+        insert,
+        update: mock(() => ({ set })),
+      };
+      const db = {
+        transaction: mock(async (callback: (tx: typeof tx) => unknown) =>
+          callback(tx),
+        ),
+      };
+
+      const caller = formRouter.createCaller(createCtx(db));
+      const result = await caller.updateIsPublished({
+        formId: mockFormId,
+        isPublished: false,
+      });
+
+      expect(findVersion).not.toHaveBeenCalled();
+      expect(insert).not.toHaveBeenCalled();
+      expect(set).toHaveBeenCalledWith({ isPublished: false });
+      expect(result.isPublished).toBe(false);
+    });
+
     it("returns NOT_FOUND for a form from another organization", async () => {
       const { db } = createUpdateDbMock([]);
 
@@ -267,6 +439,81 @@ describe("formRouter", () => {
       await expectNotFound(
         caller.updateIsPublished({ formId: mockFormId, isPublished: false }),
       );
+    });
+  });
+
+  describe("getPublicStatus", () => {
+    it("reports a closed form as not published", async () => {
+      const findFirst = mock(async () => ({
+        id: mockFormId,
+        isPublished: false,
+      }));
+
+      const caller = formRouter.createCaller(
+        createCtx({ query: { form: { findFirst } } }),
+      );
+      const result = await caller.getPublicStatus({ id: mockFormId });
+
+      expect(result).toEqual({ id: mockFormId, isPublished: false });
+    });
+  });
+
+  describe("form version org scoping", () => {
+    function expectOrgScoped(condition: unknown) {
+      const { values, columns } = collectCondition(condition);
+      expect(columns).toContain("organizationId");
+      expect(values).toContain(mockOrgId);
+      expect(values).not.toContain(mockOtherOrgId);
+    }
+
+    it("getDraftWithFields returns nothing for another organization", async () => {
+      const findFirst = mock(async () => undefined);
+      const caller = formRouter.createCaller(
+        createCtx({ query: { form: { findFirst } } }),
+      );
+
+      const result = await caller.getDraftWithFields({ id: mockFormId });
+
+      expect(result).toBeUndefined();
+      expectOrgScoped(findFirst.mock.calls[0]?.[0]?.where);
+    });
+
+    it("getPublishState throws NOT_FOUND for another organization", async () => {
+      const findFirst = mock(async () => undefined);
+      const caller = formRouter.createCaller(
+        createCtx({ query: { form: { findFirst } } }),
+      );
+
+      await expectNotFound(caller.getPublishState({ formId: mockFormId }));
+      expectOrgScoped(findFirst.mock.calls[0]?.[0]?.where);
+    });
+
+    it("getVersions throws NOT_FOUND for another organization", async () => {
+      const findFirst = mock(async () => undefined);
+      const caller = formRouter.createCaller(
+        createCtx({ query: { form: { findFirst } } }),
+      );
+
+      await expectNotFound(caller.getVersions({ formId: mockFormId }));
+      expectOrgScoped(findFirst.mock.calls[0]?.[0]?.where);
+    });
+
+    it("publish throws NOT_FOUND for another organization", async () => {
+      const findFirst = mock(async () => undefined);
+      const tx = {
+        query: {
+          form: { findFirst },
+        },
+      };
+      const db = {
+        transaction: mock(async (callback: (tx: typeof tx) => unknown) =>
+          callback(tx),
+        ),
+      };
+      const caller = formRouter.createCaller(createCtx(db));
+
+      await expectNotFound(caller.publish({ formId: mockFormId }));
+      expectOrgScoped(findFirst.mock.calls[0]?.[0]?.where);
     });
   });
 

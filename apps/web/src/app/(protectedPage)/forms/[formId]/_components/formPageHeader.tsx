@@ -8,6 +8,7 @@ import { LinkN } from "@/components/common/linkN";
 import { UserMenu } from "@/components/userMenu";
 import { api } from "@/trpc/react";
 import ChangeNameInput from "./changeNameInput";
+import { FormPublishControls } from "./formPublishControls";
 import { FormPublishToggle } from "./formPublishToggle";
 import { ShareFormPopover } from "./shareFormPopover";
 
@@ -49,6 +50,7 @@ function FormPageHeader({ formId }: Readonly<Props>) {
 
       <div className="flex items-center justify-end gap-x-4 pe-6">
         <ShareFormPopover form={data} />
+        <FormPublishControls formId={formId} />
         <FormPublishToggle form={data} />
         <UserMenu />
       </div>

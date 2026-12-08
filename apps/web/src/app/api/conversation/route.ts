@@ -19,10 +19,14 @@ import {
   patchConversation,
 } from "@convoform/api/src/actions/conversation";
 import { isFormOrganizationMember } from "@convoform/api/src/actions/conversation/isFormOrganizationMember";
-import { getOneFormWithFields } from "@convoform/api/src/actions/form";
-import { db } from "@convoform/db";
+import {
+  getOneFormWithFields,
+  getPublishedFormWithFields,
+} from "@convoform/api/src/actions/form";
+import { db, eq } from "@convoform/db";
 import {
   coreConversationSchema,
+  form,
   respondentMetadataSchema,
   sanitizeTrackingParams,
 } from "@convoform/db/src/schema";
@@ -53,6 +57,11 @@ const newConversationRequestSchema = z.object({
    * form are kept; the server never trusts this object as-is.
    */
   trackingParams: trackingParamsRequestSchema,
+  /**
+   * Set by the editor preview only. The server verifies organization
+   * membership before switching to the draft read.
+   */
+  previewDraft: z.boolean().optional(),
 });
 
 const existingConversationRequestSchema = z.object({
@@ -90,13 +99,16 @@ export async function POST(request: NextRequest) {
       const userAgentInformation = userAgent({ headers: await headers() });
       const geoInformation = geolocation({ headers: await headers() });
 
-      // Get form with fields (before tracing so we can create conversation)
-      const formWithFormFields = await getOneFormWithFields(
-        parsedRequestBody.formId,
-        { db },
-      );
+      // Resolve the organization from the form row before choosing the read.
+      const requestedForm = await db.query.form.findFirst({
+        where: eq(form.id, parsedRequestBody.formId),
+        columns: {
+          id: true,
+          organizationId: true,
+        },
+      });
 
-      if (!formWithFormFields) {
+      if (!requestedForm) {
         throw new Error("Form not found");
       }
 
@@ -105,10 +117,23 @@ export async function POST(request: NextRequest) {
       });
       const userId = session?.user.id;
       const isOwnerPreviewFromMembership = await isFormOrganizationMember(
-        formWithFormFields.organizationId,
+        requestedForm.organizationId,
         userId,
         { db },
       );
+
+      // The editor preview asks for the draft; only organization members are
+      // allowed to receive it. Everyone else gets the latest published version.
+      const useDraftPreview =
+        parsedRequestBody.previewDraft === true && isOwnerPreviewFromMembership;
+
+      const formWithFormFields = useDraftPreview
+        ? await getOneFormWithFields(parsedRequestBody.formId, { db })
+        : await getPublishedFormWithFields(parsedRequestBody.formId, { db });
+
+      if (!formWithFormFields) {
+        throw new Error("Form not found");
+      }
 
       // The form's declared names are authoritative. Undeclared URL params are
       // dropped even if the browser sent them.
@@ -144,6 +169,7 @@ export async function POST(request: NextRequest) {
       const conversationData = await createConversation(
         {
           formId: formWithFormFields.id,
+          formVersionId: formWithFormFields.formVersionId,
           name: "New Conversation",
           organizationId: formWithFormFields.organizationId,
           transcript: [],

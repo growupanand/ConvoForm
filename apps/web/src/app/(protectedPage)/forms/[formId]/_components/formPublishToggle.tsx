@@ -6,6 +6,7 @@ import Spinner from "@/components/common/spinner";
 import { ToggleButton } from "@/components/common/toggleButton";
 import { api } from "@/trpc/react";
 import { toast } from "@convoform/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 
@@ -15,7 +16,14 @@ type Props = {
 
 export function FormPublishToggle({ form }: Readonly<Props>) {
   const [isPublished, setIsPublished] = useState(form.isPublished);
-  const updateFormIsPublished = api.form.updateIsPublished.useMutation();
+  const queryClient = useQueryClient();
+  const updateFormIsPublished = api.form.updateIsPublished.useMutation({
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: [["form"]],
+      });
+    },
+  });
 
   const { isPending: isPendingUpdateFormIsPublished } = updateFormIsPublished;
 

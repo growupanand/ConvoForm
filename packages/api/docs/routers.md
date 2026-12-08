@@ -23,6 +23,10 @@ Auth webhooks are not exposed. Users, organizations and memberships are
 written directly by better-auth through the Drizzle adapter, so there is no
 mirroring webhook to keep in sync.
 
+Form content uses publish-based versioning: the editor writes to the live
+`Form` + `FormField` draft, publishing freezes it into an immutable
+`FormVersion` snapshot, and public reads serve the latest published version.
+
 ---
 
 ## `formRouter`
@@ -37,12 +41,27 @@ Handles the core Form entity operations.
 - **`getAll`** (`query`, `authProtectedProcedure`)
     - **Input**: `{ organizationId: string }`
     - **Output**: Array of forms for the organization.
-- **`getOne`** (`query`, `publicProcedure`)
+- **`getOne`** (`query`, `orgProtectedProcedure`)
     - **Input**: `{ id: string }`
-    - **Output**: Form object.
+    - **Output**: Draft form row from the caller's organization.
+- **`getPublicStatus`** (`query`, `publicProcedure`)
+    - **Input**: `{ id: string }`
+    - **Output**: `{ id, isPublished }`, used by the respondent page without exposing draft content.
 - **`getOneWithFields`** (`query`, `publicProcedure`)
     - **Input**: `{ id: string }`
-    - **Output**: Form object with included `formFields` and `formDesigns`.
+    - **Output**: Latest **published** form version with `formFields` (falls back to live rows only for an open form with no version).
+- **`getDraftWithFields`** (`query`, `orgProtectedProcedure`)
+    - **Input**: `{ id: string }`
+    - **Output**: Owner-only draft form with `formFields`, used by the editor and preview.
+- **`getPublishState`** (`query`, `orgProtectedProcedure`)
+    - **Input**: `{ formId: string }`
+    - **Output**: `{ hasUnpublishedChanges, latestVersion }` from the draft snapshot hash.
+- **`getVersions`** (`query`, `orgProtectedProcedure`)
+    - **Input**: `{ formId: string }`
+    - **Output**: Read-only version history (number, publishedAt, publisher).
+- **`publish`** (`mutation`, `orgProtectedProcedure`)
+    - **Input**: `{ formId: string }`
+    - **Output**: The newly created immutable version.
 - **`patch`** (`mutation`, `authProtectedProcedure`)
     - **Input**: `patchFormSchema` (partial update)
     - **Output**: Updated form.

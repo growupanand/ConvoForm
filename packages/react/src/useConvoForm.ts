@@ -253,8 +253,9 @@ export function useConvoForm(props: UseConvoFormProps): UseConvoFormReturnType {
       ...(!conversation && props.trackingParams
         ? { trackingParams: props.trackingParams }
         : {}),
+      ...(!conversation && props.isDraftPreview ? { previewDraft: true } : {}),
     };
-  }, [conversation, props.formId, props.trackingParams]);
+  }, [conversation, props.formId, props.trackingParams, props.isDraftPreview]);
 
   const submitAnswer = useCallback(
     async (answerText: string) => {
