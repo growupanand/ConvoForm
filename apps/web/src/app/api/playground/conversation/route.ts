@@ -105,6 +105,7 @@ const sampleConversation: CoreConversation = {
   id: "conv-123",
   name: "Customer Feedback Session",
   formId: "form-123",
+  formVersionId: null,
   organizationId: "org-123",
   formOverview:
     "A sample customer feedback form to collect user experience data",

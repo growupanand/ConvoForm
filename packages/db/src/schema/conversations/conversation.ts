@@ -9,6 +9,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { getBaseSchema } from "../base";
+import { formVersion } from "../formVersions/formVersion";
 import { form } from "../forms/form";
 import type {
   FormFieldResponses,
@@ -30,6 +31,15 @@ export const conversation = pgTable(
     formId: text("formId")
       .notNull()
       .references(() => form.id, { onDelete: "cascade", onUpdate: "cascade" }),
+    /**
+     * The published version this conversation was created from. Nullable on
+     * purpose: pre-versioning conversations keep NULL instead of being
+     * backfilled.
+     */
+    formVersionId: text("formVersionId").references(() => formVersion.id, {
+      onDelete: "set null",
+      onUpdate: "cascade",
+    }),
     organizationId: text("organizationId").notNull(),
     finishedAt: timestamp("finishedAt"),
     isInProgress: boolean("isInProgress").default(false).notNull(),
@@ -54,6 +64,7 @@ export const conversation = pgTable(
       conversation.formId,
       conversation.isInProgress,
     ),
+    index("idx_conversation_form_version").on(conversation.formVersionId),
     index("idx_conversation_created_at").on(conversation.createdAt),
     index("idx_conversation_org_created_at").on(
       conversation.organizationId,

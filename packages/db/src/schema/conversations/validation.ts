@@ -165,6 +165,9 @@ export const insertConversationSchema = createInsertSchema(conversation, {
   formOverview: z.string().min(1),
   finishedAt: z.coerce.date().nullable().optional(),
   metaData: respondentMetadataSchema.optional(),
+}).extend({
+  // Conversations created before versioning keep NULL.
+  formVersionId: z.string().min(1).nullable().optional(),
 });
 export const selectConversationSchema = createSelectSchema(conversation, {
   transcript: transcriptSchema.array(),

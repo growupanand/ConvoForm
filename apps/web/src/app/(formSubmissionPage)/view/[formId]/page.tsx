@@ -17,6 +17,10 @@ interface FormViewerPageProps {
   params: Promise<{ formId: string }>;
 }
 
+const getFormStatus = cache((formId: string) =>
+  api.form.getPublicStatus({ id: formId }),
+);
+
 const getFormById = cache((formId: string) =>
   api.form.getOneWithFields({ id: formId }),
 );
@@ -25,9 +29,15 @@ export async function generateMetadata(
   props: Readonly<FormViewerPageProps>,
 ): Promise<Metadata> {
   const { formId } = await props.params;
+  const status = await getFormStatus(formId);
+
+  if (!status?.isPublished) {
+    return { title: "Submit Form" };
+  }
+
   const formData = await getFormById(formId);
 
-  if (!formData || !formData.isPublished) {
+  if (!formData) {
     return { title: "Submit Form" };
   }
 
@@ -54,16 +64,22 @@ export default async function FormViewPage(
 ) {
   const params = await props.params;
   const { formId } = params;
+  const status = await getFormStatus(formId);
+
+  if (!status) {
+    notFound();
+  }
+
+  if (!status.isPublished) {
+    return <FormNotPublishedScreen />;
+  }
+
   const formData = await getFormById(formId);
 
   const isValidForm = formSubmissionSchema.safeParse(formData).success;
 
   if (!formData || !isValidForm) {
     notFound();
-  }
-
-  if (!formData.isPublished) {
-    return <FormNotPublishedScreen />;
   }
 
   const { showOrganizationName, showOrganizationLogo } = formData;

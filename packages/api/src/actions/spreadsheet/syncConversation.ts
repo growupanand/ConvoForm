@@ -4,6 +4,7 @@ import {
   form,
   formSpreadsheet,
   formSpreadsheetSync,
+  formVersion,
 } from "@convoform/db/src/schema";
 
 import {
@@ -116,6 +117,17 @@ export async function syncConversationToSpreadsheet(
       columns: { userId: true, hiddenFields: true },
     });
 
+    // Tracking columns follow the version the respondent was served, not the
+    // current draft.
+    let hiddenFields = formOwner?.hiddenFields;
+    if (conversation.formVersionId) {
+      const version = await ctx.db.query.formVersion.findFirst({
+        where: eq(formVersion.id, conversation.formVersionId),
+        columns: { snapshot: true },
+      });
+      hiddenFields = version?.snapshot.form.hiddenFields ?? hiddenFields;
+    }
+
     // The connected account may have been disconnected and reconnected. Fall
     // back to the form creator's current connection so retry works without
     // rebuilding the form.
@@ -148,7 +160,7 @@ export async function syncConversationToSpreadsheet(
     const trackingParams = conversation.metaData?.trackingParams ?? {};
     const trackingColumns = resolveTrackingColumns({
       mapping: source.columnMapping,
-      hiddenFields: formOwner?.hiddenFields,
+      hiddenFields,
     }).flatMap((column) => {
       const value = trackingParams[column.hiddenFieldName];
       return value ? [{ ...column, value }] : [];

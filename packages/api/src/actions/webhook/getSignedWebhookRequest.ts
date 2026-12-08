@@ -8,6 +8,7 @@ import {
   conversation as dbConversation,
   webhookDelivery as dbDelivery,
   form as dbForm,
+  formVersion as dbFormVersion,
 } from "@convoform/db/src/schema";
 import { env } from "../../env";
 import type { ActionContext } from "../../types/actionContextType";
@@ -132,8 +133,21 @@ async function buildPayloadForDelivery(
     },
   });
 
+  // A published-version response keeps the form name it was served with.
+  // Renaming the draft must not change an already-published response payload.
+  let formName = form?.name ?? "ConvoForm";
+
+  if (conversation.formVersionId) {
+    const version = await ctx.db.query.formVersion.findFirst({
+      where: eq(dbFormVersion.id, conversation.formVersionId),
+      columns: { snapshot: true },
+    });
+
+    formName = version?.snapshot.form.name ?? formName;
+  }
+
   return buildResponseCompletedPayload({
     conversation,
-    formName: form?.name ?? "ConvoForm",
+    formName,
   });
 }

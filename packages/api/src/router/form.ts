@@ -1,13 +1,17 @@
-import { and, eq } from "@convoform/db";
+import { and, eq, inArray } from "@convoform/db";
 import {
   ANSWER_CHECK_PROVIDERS,
   form,
   formLabelSettingsSchema,
   formSpreadsheet,
+  formVersion,
   newFormSchema,
   patchFormSchema,
+  user,
 } from "@convoform/db/src/schema";
 import { fileUpload } from "@convoform/db/src/schema/fileUploads/fileUpload";
+import { hashFormVersionSnapshot } from "@convoform/db/src/schema/formVersions/hash";
+import { buildFormVersionSnapshot } from "@convoform/db/src/schema/formVersions/snapshot";
 import { enforceRateLimit } from "@convoform/rate-limiter";
 import { z } from "zod/v4";
 import {
@@ -16,6 +20,11 @@ import {
   getOneFormWithFields,
   updateForm,
 } from "../actions/form";
+import {
+  getFormPublishState,
+  getPublishedFormWithFields,
+} from "../actions/form/formVersionHelpers";
+import { publishFormVersion } from "../actions/form/publishFormVersion";
 import { updateFormInputSchema } from "../actions/form/updateForm";
 import { formNotFoundError, formOrgWhere } from "../lib/formAccess";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
@@ -46,7 +55,7 @@ export const formRouter = createTRPCRouter({
     return forms;
   }),
 
-  getOne: publicProcedure
+  getOne: orgProtectedProcedure
     .input(
       z.object({
         id: z.string().min(1),
@@ -54,10 +63,33 @@ export const formRouter = createTRPCRouter({
     )
     .query(async ({ input, ctx }) => {
       return await ctx.db.query.form.findFirst({
-        where: eq(form.id, input.id),
+        where: formOrgWhere(ctx, input.id),
       });
     }),
 
+  /**
+   * Minimal public status used by the respondent page to decide between the
+   * form and the "not available" screen without exposing draft content.
+   */
+  getPublicStatus: publicProcedure
+    .input(
+      z.object({
+        id: z.string().min(1),
+      }),
+    )
+    .query(async ({ input, ctx }) => {
+      const formRow = await ctx.db.query.form.findFirst({
+        where: eq(form.id, input.id),
+        columns: { id: true, isPublished: true },
+      });
+
+      return formRow;
+    }),
+
+  /**
+   * Published read used by respondents, channels and the landing demo. Never
+   * returns draft field content.
+   */
   getOneWithFields: publicProcedure
     .input(
       z.object({
@@ -65,7 +97,101 @@ export const formRouter = createTRPCRouter({
       }),
     )
     .query(async ({ input, ctx }) => {
+      return await getPublishedFormWithFields(input.id, ctx);
+    }),
+
+  /**
+   * Owner-only draft read used by the editor and its preview.
+   */
+  getDraftWithFields: orgProtectedProcedure
+    .input(
+      z.object({
+        id: z.string().min(1),
+      }),
+    )
+    .query(async ({ input, ctx }) => {
+      const ownedForm = await ctx.db.query.form.findFirst({
+        where: formOrgWhere(ctx, input.id),
+        columns: { id: true },
+      });
+
+      if (!ownedForm) {
+        return undefined;
+      }
+
       return await getOneFormWithFields(input.id, ctx);
+    }),
+
+  getPublishState: orgProtectedProcedure
+    .input(
+      z.object({
+        formId: z.string().min(1),
+      }),
+    )
+    .query(async ({ input, ctx }) => {
+      return await getFormPublishState(ctx, input.formId);
+    }),
+
+  getVersions: orgProtectedProcedure
+    .input(
+      z.object({
+        formId: z.string().min(1),
+      }),
+    )
+    .query(async ({ input, ctx }) => {
+      const ownedForm = await ctx.db.query.form.findFirst({
+        where: formOrgWhere(ctx, input.formId),
+        columns: { id: true },
+      });
+
+      if (!ownedForm) {
+        throw formNotFoundError();
+      }
+
+      const versions = await ctx.db.query.formVersion.findMany({
+        where: eq(formVersion.formId, input.formId),
+        orderBy: (table, { desc }) => [desc(table.versionNumber)],
+        columns: {
+          id: true,
+          versionNumber: true,
+          publishedAt: true,
+          publishedBy: true,
+        },
+      });
+
+      const publisherIds = [
+        ...new Set(versions.map((version) => version.publishedBy)),
+      ];
+      const publishers = publisherIds.length
+        ? await ctx.db.query.user.findMany({
+            where: inArray(user.id, publisherIds),
+            columns: { id: true, name: true },
+          })
+        : [];
+      const publisherNames = new Map(
+        publishers.map((publisher) => [publisher.id, publisher.name]),
+      );
+
+      return versions.map((version) => ({
+        id: version.id,
+        versionNumber: version.versionNumber,
+        publishedAt: version.publishedAt,
+        publishedBy: {
+          id: version.publishedBy,
+          name: publisherNames.get(version.publishedBy) ?? "Unknown",
+        },
+      }));
+    }),
+
+  publish: orgProtectedProcedure
+    .input(
+      z.object({
+        formId: z.string().min(1),
+      }),
+    )
+    .mutation(async ({ input, ctx }) => {
+      await enforceRateLimit.CORE_EDIT(ctx.userId);
+      return await publishFormVersion(ctx, input.formId);
     }),
 
   // Patch partial form
@@ -387,16 +513,60 @@ export const formRouter = createTRPCRouter({
     .mutation(async ({ input, ctx }) => {
       const { isPublished } = input;
 
-      const [updatedForm] = await ctx.db
-        .update(form)
-        .set({ isPublished })
-        .where(formOrgWhere(ctx, input.formId))
-        .returning();
+      return await ctx.db.transaction(async (tx) => {
+        let firstPublishedAt: Date | undefined;
 
-      if (!updatedForm) {
-        throw formNotFoundError();
-      }
+        // Opening a form that has never been versioned publishes v1 first, so
+        // respondents always have a stable snapshot to start from.
+        if (isPublished) {
+          const latestVersion = await tx.query.formVersion.findFirst({
+            where: eq(formVersion.formId, input.formId),
+            orderBy: (table, { desc }) => [desc(table.versionNumber)],
+            columns: { id: true },
+          });
 
-      return updatedForm;
+          if (!latestVersion) {
+            const formWithFields = await tx.query.form.findFirst({
+              where: formOrgWhere(ctx, input.formId),
+              with: { formFields: true },
+            });
+
+            if (!formWithFields) {
+              throw formNotFoundError();
+            }
+
+            const { formFields, ...formRow } = formWithFields;
+            const snapshot = buildFormVersionSnapshot(formRow, formFields);
+            firstPublishedAt = new Date();
+
+            await tx
+              .insert(formVersion)
+              .values({
+                formId: input.formId,
+                versionNumber: 1,
+                publishedAt: firstPublishedAt,
+                publishedBy: ctx.userId,
+                snapshot,
+                snapshotHash: hashFormVersionSnapshot(snapshot),
+              })
+              .onConflictDoNothing();
+          }
+        }
+
+        const [updatedForm] = await tx
+          .update(form)
+          .set({
+            isPublished,
+            ...(firstPublishedAt ? { publishedAt: firstPublishedAt } : {}),
+          })
+          .where(formOrgWhere(ctx, input.formId))
+          .returning();
+
+        if (!updatedForm) {
+          throw formNotFoundError();
+        }
+
+        return updatedForm;
+      });
     }),
 });

@@ -4,6 +4,7 @@ export * from "./conversations";
 export * from "./fileUploads";
 export * from "./formDesigns";
 export * from "./formFields";
+export * from "./formVersions";
 export * from "./forms";
 export * from "./google";
 export * from "./organizationMembers";

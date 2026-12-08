@@ -4,6 +4,7 @@ import {
   form,
   formDesign,
   formField,
+  formVersion,
   type insertFormFieldSchema,
   newFormSchema,
 } from "@convoform/db/src/schema";
@@ -11,6 +12,8 @@ import {
   DEFAULT_FORM_DESIGN,
   FORM_SECTIONS_ENUMS_VALUES,
 } from "@convoform/db/src/schema/formDesigns/constants";
+import { hashFormVersionSnapshot } from "@convoform/db/src/schema/formVersions/hash";
+import { buildFormVersionSnapshot } from "@convoform/db/src/schema/formVersions/snapshot";
 import { enforceRateLimit } from "@convoform/rate-limiter";
 import { z } from "zod/v4";
 import type { TRPCContext } from "../../trpc";
@@ -113,6 +116,23 @@ export async function createForm(ctx: Context, input: CreateFormInput) {
       .set({ formFieldsOrders })
       .where(eq(form.id, savedForm.id))
       .returning();
+
+    // New forms start open, so their first version is created immediately.
+    if (savedForm.isPublished) {
+      const snapshot = buildFormVersionSnapshot(
+        { ...savedForm, formFieldsOrders },
+        savedFormFields,
+      );
+
+      await tx.insert(formVersion).values({
+        formId: savedForm.id,
+        versionNumber: 1,
+        publishedAt: savedForm.publishedAt ?? new Date(),
+        publishedBy: ctx.userId,
+        snapshot,
+        snapshotHash: hashFormVersionSnapshot(snapshot),
+      });
+    }
 
     // Create form Design configuration
     const savedFormDesigns = FORM_SECTIONS_ENUMS_VALUES.map((screenType) => ({

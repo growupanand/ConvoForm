@@ -37,5 +37,6 @@ export async function getOneFormWithFields(formId: string, ctx: ActionContext) {
     ...restForm,
     formFieldsOrders,
     formFields: sortedFormFields,
+    formVersionId: null,
   };
 }

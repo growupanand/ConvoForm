@@ -13,11 +13,18 @@ import {
   getPlanLimit,
 } from "@convoform/common";
 import { eq } from "@convoform/db";
-import { form, formDesign, formField } from "@convoform/db/src/schema";
+import {
+  form,
+  formDesign,
+  formField,
+  formVersion,
+} from "@convoform/db/src/schema";
 import {
   DEFAULT_FORM_DESIGN,
   FORM_SECTIONS_ENUMS_VALUES,
 } from "@convoform/db/src/schema/formDesigns/constants";
+import { hashFormVersionSnapshot } from "@convoform/db/src/schema/formVersions/hash";
+import { buildFormVersionSnapshot } from "@convoform/db/src/schema/formVersions/snapshot";
 import { enforceRateLimit } from "@convoform/rate-limiter";
 import { z } from "zod/v4";
 import { getClientIp } from "../lib/clientIp";
@@ -257,6 +264,20 @@ export const aiFormGenerationRouter = createTRPCRouter({
         .update(form)
         .set({ formFieldsOrders })
         .where(eq(form.id, savedForm.id));
+
+      // AI-created forms start open, so publish their first version now.
+      const snapshot = buildFormVersionSnapshot(
+        { ...savedForm, formFieldsOrders },
+        savedFormFields,
+      );
+      await ctx.db.insert(formVersion).values({
+        formId: savedForm.id,
+        versionNumber: 1,
+        publishedAt: savedForm.publishedAt ?? new Date(),
+        publishedBy: ctx.userId,
+        snapshot,
+        snapshotHash: hashFormVersionSnapshot(snapshot),
+      });
 
       // Create form design configuration
       const savedFormDesigns = FORM_SECTIONS_ENUMS_VALUES.map((screenType) => ({

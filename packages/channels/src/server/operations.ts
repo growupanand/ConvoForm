@@ -18,7 +18,10 @@ import {
   patchConversation,
 } from "@convoform/api/src/actions/conversation";
 import { getOrganizationFormsCountByFormId } from "@convoform/api/src/actions/conversation/getOrganizationFormsCountByFormId";
-import { getOneFormWithFields } from "@convoform/api/src/actions/form";
+import {
+  getFormForConversation,
+  getPublishedFormWithFields,
+} from "@convoform/api/src/actions/form";
 import {
   FEATURE_NAMES,
   PLAN_IDS,
@@ -161,7 +164,7 @@ export function buildChannelServerOperations(): ChannelServerOperations {
         throw new Error(`Conversation not found: ${conversationId}`);
       }
 
-      const formWithFields = await getOneFormWithFields(conv.formId, { db });
+      const formWithFields = await getFormForConversation(conv, { db });
       if (!formWithFields) {
         throw new Error(`Form not found for conversation: ${conv.formId}`);
       }
@@ -180,7 +183,7 @@ export function buildChannelServerOperations(): ChannelServerOperations {
         metadata?: Record<string, unknown>;
       },
     ): Promise<CoreConversation> => {
-      const formWithFields = await getOneFormWithFields(formId, { db });
+      const formWithFields = await getPublishedFormWithFields(formId, { db });
       if (!formWithFields) {
         throw new Error(`Form not found: ${formId}`);
       }
@@ -199,6 +202,7 @@ export function buildChannelServerOperations(): ChannelServerOperations {
       const conversationData = await apiCreateConversation(
         {
           formId: formWithFields.id,
+          formVersionId: formWithFields.formVersionId,
           name: `${channelInfo.channelType} conversation`,
           organizationId: formWithFields.organizationId,
           transcript: [],

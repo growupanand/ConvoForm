@@ -6,6 +6,7 @@ import { useFormContext } from "@/components/formViewer/formContext";
 import { useFormDesign } from "@/components/formViewer/formDesignContext";
 import { getFormSubmissionLink } from "@/lib/url";
 import { api } from "@/trpc/react";
+import { Badge } from "@convoform/ui";
 import { FormPreview } from "./formPreview";
 
 type Props = {
@@ -27,7 +28,7 @@ export default function FormPreviewBrowser({
     isLoading,
     data: form,
     refetch,
-  } = api.form.getOneWithFields.useQuery({
+  } = api.form.getDraftWithFields.useQuery({
     id: formId,
   });
 
@@ -42,6 +43,12 @@ export default function FormPreviewBrowser({
       onRefresh={refreshPreview}
       link={noToolbar ? undefined : formViewLink}
       backgroundColor={browserPageBackgroundColor}
+      toolbar={
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Badge variant="customInfo">Preview (draft)</Badge>
+          <span>Respondents see the latest published version.</span>
+        </div>
+      }
     >
       <div className="w-full h-full container">
         {isLoading ? (

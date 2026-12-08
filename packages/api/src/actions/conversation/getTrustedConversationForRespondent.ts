@@ -3,7 +3,7 @@ import {
   coreConversationSchema,
 } from "@convoform/db/src/schema";
 import type { ActionContext } from "../../types/actionContextType";
-import { getOneFormWithFields } from "../form";
+import { getFormForConversation } from "../form";
 import { getOneConversation } from "./getOneConversation";
 import { isFormOrganizationMember } from "./isFormOrganizationMember";
 
@@ -55,8 +55,8 @@ export async function getTrustedConversationForRespondent(
     throw new ConversationAccessError("Conversation already completed", 409);
   }
 
-  const formWithFields = await getOneFormWithFields(
-    existingConversation.formId,
+  const formWithFields = await getFormForConversation(
+    existingConversation,
     ctx,
   );
 

@@ -23,6 +23,7 @@ export const eventAction = z.enum([
   "failed",
   "update_answer_check",
   "update_label_settings",
+  "publish",
 ]);
 export type EventAction = z.infer<typeof eventAction>;
 

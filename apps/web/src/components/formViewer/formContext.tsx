@@ -33,12 +33,15 @@ type ContextProps = {
   form: Form;
   disableFetchFormDesign?: boolean;
   isOwnerPreview?: boolean;
+  /** Editor preview only: server reads the draft instead of the published version. */
+  isDraftPreview?: boolean;
 };
 
 function FormContextProviderInner({
   children,
   form,
   isOwnerPreview,
+  isDraftPreview,
 }: Readonly<ContextProps>) {
   const [currentSection, setCurrentSection] =
     useState<FormSections>(DEFAULT_FORM_SECTION);
@@ -61,6 +64,7 @@ function FormContextProviderInner({
   const convoFormHook = useConvoForm({
     formId: form.id,
     isOwnerPreview,
+    isDraftPreview,
     trackingParams,
     logger, // Pass logger for client-side TTFB tracking
     tracer, // Pass tracer for distributed tracing
@@ -134,13 +138,18 @@ export function FormContextProvider({
   form,
   disableFetchFormDesign,
   isOwnerPreview,
+  isDraftPreview,
 }: Readonly<ContextProps>) {
   return (
     <FormDesignProvider
       formId={form.id}
       disableFetchFormDesign={disableFetchFormDesign}
     >
-      <FormContextProviderInner form={form} isOwnerPreview={isOwnerPreview}>
+      <FormContextProviderInner
+        form={form}
+        isOwnerPreview={isOwnerPreview}
+        isDraftPreview={isDraftPreview}
+      >
         {children}
       </FormContextProviderInner>
     </FormDesignProvider>
