@@ -1,5 +1,13 @@
-import type { Page } from "@playwright/test";
-import { Client } from "pg";
+import { testAuth } from "@convoform/api/src/auth.test-utils";
+import { and, db, desc, eq, like, ne, sql } from "@convoform/db";
+import { ensurePersonalWorkspace } from "@convoform/db/src/authMigration";
+import {
+  invitation,
+  organizationMember,
+  user,
+  verification,
+} from "@convoform/db/src/schema";
+import type { BrowserContext, Page } from "@playwright/test";
 
 const DEFAULT_BASE_URL = "http://localhost:3000";
 
@@ -13,19 +21,84 @@ export function getBaseUrl() {
   );
 }
 
-async function withDb<T>(run: (client: Client) => Promise<T>): Promise<T> {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) {
-    throw new Error("DATABASE_URL is not set; e2e auth helpers need it.");
+type TestUser = {
+  id: string;
+  email: string;
+  name: string;
+};
+
+type TestSignInOptions = {
+  email?: string;
+  name?: string;
+};
+
+async function findUserByEmail(email: string): Promise<TestUser | null> {
+  const [found] = await db
+    .select({ id: user.id, email: user.email, name: user.name })
+    .from(user)
+    .where(eq(user.email, email))
+    .limit(1);
+
+  return found ?? null;
+}
+
+async function findOrCreateTestUser({
+  email,
+  name,
+}: {
+  email: string;
+  name: string;
+}): Promise<TestUser> {
+  const existing = await findUserByEmail(email);
+  if (existing) {
+    return existing;
   }
 
-  const client = new Client({ connectionString });
-  await client.connect();
-  try {
-    return await run(client);
-  } finally {
-    await client.end();
-  }
+  const test = (await testAuth.$context).test;
+  const saved = await test.saveUser(test.createUser({ email, name }));
+
+  return { id: saved.id, email: saved.email, name: saved.name };
+}
+
+/**
+ * Creates (or reuses) the test user and a personal organization, then creates
+ * a Better Auth session for them. Returns the session cookies without touching
+ * a browser context.
+ */
+export async function getTestUserSession({
+  email = TEST_EMAIL,
+  name = TEST_NAME,
+}: TestSignInOptions = {}) {
+  const testUser = await findOrCreateTestUser({ email, name });
+  const organizationId = await ensurePersonalWorkspace({
+    userId: testUser.id,
+    userName: testUser.name,
+  });
+
+  const test = (await testAuth.$context).test;
+  const cookies = await test.getCookies({
+    userId: testUser.id,
+    domain: new URL(getBaseUrl()).hostname,
+    session: { activeOrganizationId: organizationId },
+  });
+
+  return { ...testUser, organizationId, cookies };
+}
+
+/**
+ * Signs a Playwright context in as the shared test user without sending a
+ * magic link. Creates the user and a personal organization on first use.
+ *
+ * Only works against the local app and a development database. The
+ * `dev:login` script enforces that before calling this helper.
+ */
+export async function signInWithTestUtils(
+  context: BrowserContext,
+  options: TestSignInOptions = {},
+) {
+  const session = await getTestUserSession(options);
+  await context.addCookies(session.cookies);
+  return session;
 }
 
 async function requestMagicLink(
@@ -59,25 +132,25 @@ async function requestMagicLink(
 }
 
 async function readMagicLinkToken(email: string): Promise<string> {
-  return withDb(async (client) => {
-    const result = await client.query<{ identifier: string }>(
-      `SELECT "identifier"
-         FROM "Verification"
-        WHERE "identifier" LIKE 'magic-link:%'
-          AND "value"::jsonb->>'email' = $1
-          AND "expiresAt" > now()
-        ORDER BY "createdAt" DESC
-        LIMIT 1`,
-      [email],
-    );
+  const [pending] = await db
+    .select({ identifier: verification.identifier })
+    .from(verification)
+    .where(
+      and(
+        like(verification.identifier, "magic-link:%"),
+        sql`${verification.value}::jsonb->>'email' = ${email}`,
+        sql`${verification.expiresAt} > now()`,
+      ),
+    )
+    .orderBy(desc(verification.createdAt))
+    .limit(1);
 
-    const identifier = result.rows[0]?.identifier;
-    if (!identifier) {
-      throw new Error("No pending magic-link token found for the test user.");
-    }
+  const identifier = pending?.identifier;
+  if (!identifier) {
+    throw new Error("No pending magic-link token found for the test user.");
+  }
 
-    return identifier.slice("magic-link:".length);
-  });
+  return identifier.slice("magic-link:".length);
 }
 
 export async function signInWithMagicLink(
@@ -114,10 +187,6 @@ export async function signInWithMagicLink(
   );
 }
 
-export async function getOrCreateTestUser() {
-  return { email: TEST_EMAIL, name: TEST_NAME };
-}
-
 export async function createOnboardingTestUser() {
   const unique = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const email = `e2e_onboarding_${unique}@example.com`;
@@ -130,24 +199,18 @@ export async function createImportedTestUser() {
   const id = `user_e2e_imported_${unique}`;
   const name = "Imported User";
 
-  await withDb(async (client) => {
-    await client.query(
-      `INSERT INTO "User" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt")
-       VALUES ($1, $2, $3, true, now(), now())`,
-      [id, name, email],
-    );
-  });
+  const test = (await testAuth.$context).test;
+  await test.saveUser(
+    test.createUser({ id, email, name, emailVerified: true }),
+  );
 
   return { id, email, name };
 }
 
 export async function deleteInvitationsForEmail(email: string) {
-  await withDb(async (client) => {
-    await client.query(
-      `DELETE FROM "Invitation" WHERE lower("email") = lower($1)`,
-      [email],
-    );
-  });
+  await db
+    .delete(invitation)
+    .where(sql`lower(${invitation.email}) = lower(${email})`);
 }
 
 export async function deleteOnboardingTestUser(email: string) {
@@ -155,35 +218,42 @@ export async function deleteOnboardingTestUser(email: string) {
 }
 
 export async function deleteTestUser(email: string) {
-  await withDb(async (client) => {
-    await client.query("BEGIN");
-    try {
-      await client.query(
-        `CREATE TEMP TABLE delete_orgs ON COMMIT DROP AS
-         SELECT m."organizationId"
-           FROM "OrganizationMember" m
-          WHERE m."userId" IN (SELECT "id" FROM "User" WHERE "email" = $1)
-            AND (SELECT count(*) FROM "OrganizationMember" other
-                  WHERE other."organizationId" = m."organizationId") = 1`,
-        [email],
-      );
-      await client.query(
-        `DELETE FROM "OrganizationMember"
-          WHERE "userId" IN (SELECT "id" FROM "User" WHERE "email" = $1)
-             OR "organizationId" IN (SELECT "organizationId" FROM delete_orgs)`,
-        [email],
-      );
-      await client.query(
-        `DELETE FROM "Organization"
-          WHERE "id" IN (SELECT "organizationId" FROM delete_orgs)`,
-      );
-      await client.query(`DELETE FROM "User" WHERE "email" = $1`, [email]);
-      await client.query("COMMIT");
-    } catch (error) {
-      await client.query("ROLLBACK");
-      throw error;
+  const existing = await findUserByEmail(email);
+  if (!existing) {
+    return;
+  }
+
+  const test = (await testAuth.$context).test;
+  if (!test.deleteOrganization) {
+    throw new Error("The Better Auth organization plugin is not loaded.");
+  }
+
+  const memberships = await db
+    .select({ organizationId: organizationMember.organizationId })
+    .from(organizationMember)
+    .where(eq(organizationMember.userId, existing.id));
+
+  for (const { organizationId } of memberships) {
+    const [otherMember] = await db
+      .select({ id: organizationMember.id })
+      .from(organizationMember)
+      .where(
+        and(
+          eq(organizationMember.organizationId, organizationId),
+          ne(organizationMember.userId, existing.id),
+        ),
+      )
+      .limit(1);
+
+    if (!otherMember) {
+      await test.deleteOrganization(organizationId);
     }
-  });
+  }
+
+  await db
+    .delete(organizationMember)
+    .where(eq(organizationMember.userId, existing.id));
+  await test.deleteUser(existing.id);
 }
 
 export async function signOut(page: Page) {

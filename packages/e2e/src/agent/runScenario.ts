@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { type Page, chromium } from "@playwright/test";
 import dotenv from "dotenv";
 
-import { getOrCreateTestUser, signInWithMagicLink } from "../utils/auth";
+import { signInWithTestUtils } from "../utils/auth";
 import type { AgentScenario, AgentScenarioContext, ShotOptions } from "./types";
 import { MARKETING_SCREENSHOT_FRAME as FRAME } from "./types";
 
@@ -47,15 +47,9 @@ async function assertPreconditions(baseURL: string) {
 }
 
 async function authenticate(page: Page, baseURL: string) {
-  const { email, name } = await getOrCreateTestUser();
+  const session = await signInWithTestUtils(page.context());
 
-  console.log(`Authenticating test user: ${email}`);
-
-  await signInWithMagicLink(page, {
-    email,
-    name,
-    callbackURL: "/dashboard",
-  });
+  console.log(`Authenticated test user: ${session.email}`);
 
   await page.goto(`${baseURL}/dashboard`);
   await page.waitForURL("**/dashboard**", { timeout: 60_000 });
