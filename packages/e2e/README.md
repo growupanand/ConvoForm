@@ -6,7 +6,7 @@ Playwright end-to-end tests for the web app. Playwright starts the web app itsel
 
 | Project | Specs | Auth |
 |---|---|---|
-| `setup` | `*.setup.ts` | Signs in the test user with a magic link and saves `playwright/.auth/user.json` |
+| `setup` | `*.setup.ts` | Signs in the test user with Better Auth test utils and saves `playwright/.auth/user.json` |
 | `chromium` | every other `*.spec.ts` | Signed in (depends on `setup`) |
 | `landing-smoke` | `*.smoke.spec.ts` | Signed out, no `setup` dependency |
 
@@ -14,15 +14,37 @@ Playwright end-to-end tests for the web app. Playwright starts the web app itsel
 
 The app uses better-auth with email magic links (and optional Google OAuth).
 
-- `src/utils/auth.ts` requests a magic link through `/api/auth/sign-in/magic-link`, reads the pending token from the `Verification` table, and opens the verify URL so the browser gets a real session cookie. Playwright starts the web app with `E2E_MOCK_EMAIL=1`, so no real email is sent, and `E2E_DISABLE_AUTH_RATE_LIMIT=1`, because the suite signs in more users than the production magic-link limit allows in one minute.
+- `src/utils/auth.ts` signs the shared test user in with Better Auth's [Test Utils plugin](https://better-auth.com/docs/plugins/test-utils): it creates the user and their personal organization on first use, then adds the session cookie to the Playwright context. No magic link is requested and the `Verification` table is not read.
+- The test-only auth instance lives in `packages/api/src/auth.test-utils.ts`. It reuses the production auth options and appends `testUtils()`. The web app and channels server never import it.
+- `onboarding.spec.ts` and `mobile-handoff.spec.ts` still use the real magic link (`signInWithMagicLink`), so sign-up and the email flow stay covered. Playwright starts the web app with `E2E_MOCK_EMAIL=1`, so no real email is sent, and `E2E_DISABLE_AUTH_RATE_LIMIT=1`, because the suite signs in more users than the production magic-link limit allows in one minute.
 - The setup project reuses `e2e_test_user_v1@example.com`; onboarding tests create a unique user and delete it afterwards.
 - Set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `DATABASE_URL` in the root `.env`. No external auth keys are needed.
+
+## Sign in as the test user locally
+
+```bash
+pnpm --filter @convoform/e2e dev:login
+```
+
+The command writes `packages/e2e/playwright/.auth/user.json` for `e2e_test_user_v1@example.com` against the local app and prints the path. Load it as Playwright `storageState` (the `chromium` project already does) to open `/dashboard` signed in without a magic link:
+
+```ts
+const context = await browser.newContext({
+  baseURL: "http://localhost:3000",
+  storageState: "packages/e2e/playwright/.auth/user.json",
+});
+```
+
+Pass `--fresh` to use a new throwaway user instead.
+
+It refuses to run when `NODE_ENV` or `VERCEL_ENV` is `production`, and when `DATABASE_URL` or `NEXT_PUBLIC_APP_URL` does not look local or like a dev branch. Point it at a development database, never production.
 
 ## Commands
 
 ```bash
 pnpm --filter @convoform/e2e e2e        # everything
 pnpm --filter @convoform/e2e e2e:smoke  # landing smoke test only
+pnpm --filter @convoform/e2e dev:login  # write playwright/.auth/user.json
 ```
 
 ## Landing smoke test

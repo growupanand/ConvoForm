@@ -5,6 +5,8 @@
     "paths": {
       "@/*": ["./src/*"]
     },
+    "moduleResolution": "bundler",
+    "jsx": "preserve",
     "noEmit": true
   },
   "include": ["**/*.ts", "**/*.tsx", "playwright.config.ts"]

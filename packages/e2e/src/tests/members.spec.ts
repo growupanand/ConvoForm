@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import {
   deleteInvitationsForEmail,
   deleteTestUser,
-  signInWithMagicLink,
+  signInWithTestUtils,
 } from "../utils/auth";
 
 test("owner can invite, accept, change role and remove a member", async ({
@@ -33,12 +33,12 @@ test("owner can invite, accept, change role and remove a member", async ({
     const inviteePage = await inviteeContext.newPage();
 
     try {
-      await signInWithMagicLink(inviteePage, {
+      await signInWithTestUtils(inviteeContext, {
         email: inviteeEmail,
         name: inviteeName,
-        callbackURL: "/dashboard",
-        newUserCallbackURL: "/dashboard",
       });
+
+      await inviteePage.goto("/dashboard");
 
       await expect(
         inviteePage.getByRole("heading", { name: "Dashboard" }),
