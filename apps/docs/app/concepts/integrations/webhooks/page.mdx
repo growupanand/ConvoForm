@@ -34,8 +34,8 @@ Only one event type is sent: `response.completed`.
     "formName": "Contact form",
     "submittedAt": "2026-11-09T09:59:58.000Z",
     "fields": [
-      { "fieldName": "Full name", "fieldValue": "Ada Lovelace" },
-      { "fieldName": "Email", "fieldValue": "ada@example.com" }
+      { "fieldName": "Full name", "fieldValue": "Ada Lovelace", "inputType": "text" },
+      { "fieldName": "Email", "fieldValue": "ada@example.com", "inputType": "text" }
     ],
     "metadata": {
       "source": "web",
@@ -63,7 +63,8 @@ Only one event type is sent: `response.completed`.
 | `data.responseId` | The completed conversation id. |
 | `data.formId` / `data.formName` | The form that produced the response. |
 | `data.submittedAt` | When the respondent submitted the form. |
-| `data.fields` | One entry per answered field. |
+| `data.fields` | One entry per answered field, with `fieldName`, `fieldValue` and the snapshotted `inputType`. |
+| `data.fields[].inputType` | The field type at submission time. `repeatableGroup` answers are JSON-encoded arrays of objects (one object per entry, keyed by child field name). |
 | `data.metadata.source` | The channel the response came from, such as `web` or `telegram`. |
 | `data.metadata.trackingParams` | URL parameters captured from the form link, keyed by the hidden field name. Omitted when none were captured. |
 | `data.labels.tone` | Overall tone: `formal`, `casual`, `frustrated`, `enthusiastic` or `neutral`. |

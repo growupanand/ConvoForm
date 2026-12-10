@@ -172,4 +172,51 @@ describe("form version snapshots", () => {
     expect(editedHash).not.toBe(baselineHash);
     expect(revertedHash).toBe(baselineHash);
   });
+
+  it("includes repeatable group configuration in the snapshot and hash", () => {
+    const groupField: FormField = {
+      id: "field_group",
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+      fieldName: "Referral contacts",
+      fieldDescription: "Add the people you are referring",
+      fieldConfiguration: {
+        inputType: "repeatableGroup",
+        inputConfiguration: {
+          childFields: [
+            { name: "Name", inputType: "text" },
+            { name: "Email", inputType: "email" },
+          ],
+          minEntries: 1,
+          maxEntries: 4,
+        },
+      },
+      formId: "form_1",
+    };
+    const formWithGroup = createForm({
+      formFieldsOrders: [groupField.id],
+    });
+
+    const snapshot = buildFormVersionSnapshot(formWithGroup, [groupField]);
+    expect(snapshot.formFields[0]?.fieldConfiguration).toEqual(
+      groupField.fieldConfiguration,
+    );
+
+    const editedGroupField: FormField = {
+      ...groupField,
+      fieldConfiguration: {
+        inputType: "repeatableGroup",
+        inputConfiguration: {
+          ...groupField.fieldConfiguration.inputConfiguration,
+          maxEntries: 6,
+        },
+      },
+    };
+
+    expect(
+      hashFormVersionSnapshot(
+        buildFormVersionSnapshot(formWithGroup, [editedGroupField]),
+      ),
+    ).not.toBe(hashFormVersionSnapshot(snapshot));
+  });
 });

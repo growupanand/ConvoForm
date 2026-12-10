@@ -4,6 +4,7 @@ export const INPUT_TYPES = [
   "datePicker",
   "rating",
   "fileUpload",
+  "repeatableGroup",
 ] as const;
 
 type InputTypeMap = Record<
@@ -43,6 +44,11 @@ export const INPUT_TYPES_MAP: InputTypeMap = {
   fileUpload: {
     name: "File Upload",
     description: "Respondent can upload files (images, PDFs)",
+    saveExactValue: true,
+  },
+  repeatableGroup: {
+    name: "Repeatable group",
+    description: "Respondent can add several entries of the same set of fields",
     saveExactValue: true,
   },
 };

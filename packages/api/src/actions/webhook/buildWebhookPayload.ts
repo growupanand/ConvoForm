@@ -10,6 +10,11 @@ export const MAX_WEBHOOK_PAYLOAD_BYTES = 64 * 1024;
 export interface WebhookPayloadField {
   fieldName: string;
   fieldValue: string;
+  /**
+   * Input type from the response snapshot. `repeatableGroup` values are
+   * JSON-encoded arrays of objects; every other type is plain text.
+   */
+  inputType: string;
 }
 
 export interface ResponseCompletedWebhookCategoryLabel {
@@ -57,6 +62,9 @@ export interface ConversationForWebhookPayload {
   formFieldResponses: Array<{
     fieldName: string;
     fieldValue: string | null;
+    fieldConfiguration?: {
+      inputType: string;
+    };
   }>;
   metaData: RespondentMetadata | null;
   finishedAt: Date | null;
@@ -91,6 +99,7 @@ export function buildResponseCompletedPayload({
       fields: conversation.formFieldResponses.map((field) => ({
         fieldName: field.fieldName,
         fieldValue: field.fieldValue ?? "",
+        inputType: field.fieldConfiguration?.inputType ?? "text",
       })),
       metadata: {
         source: conversation.channelType ?? "web",
@@ -148,10 +157,15 @@ export function buildTestWebhookPayload({
       formName: "Webhook test",
       submittedAt: iso,
       fields: [
-        { fieldName: "Sample field", fieldValue: "Sample value" },
+        {
+          fieldName: "Sample field",
+          fieldValue: "Sample value",
+          inputType: "text",
+        },
         {
           fieldName: "Another field",
           fieldValue: "This is a test delivery from ConvoForm",
+          inputType: "text",
         },
       ],
       metadata: {

@@ -1,5 +1,7 @@
 import {
   type FormField as FormFieldSchema,
+  type InputTypeSchema,
+  getRepeatableGroupDefaultConfig,
   updateFormFieldSchema,
 } from "@convoform/db/src/schema";
 import { toast } from "@convoform/ui";
@@ -20,6 +22,19 @@ type UseFieldSheetProps = {
   formFields: FormFieldSchema[];
   onOpenChange: (open: boolean) => void;
 };
+
+/**
+ * Every non-group type accepts an empty configuration; the type-specific
+ * editors fill in their own defaults. Resetting when leaving a group removes
+ * the group-only `childFields`/`minEntries`/`maxEntries` keys.
+ */
+function getDefaultInputConfiguration(inputType: InputTypeSchema) {
+  if (inputType === "repeatableGroup") {
+    return getRepeatableGroupDefaultConfig();
+  }
+
+  return {};
+}
 
 export function useFieldSheet({
   formField,
@@ -77,6 +92,61 @@ export function useFieldSheet({
   const selectedInputType = formHook.watch("fieldConfiguration.inputType");
   const fieldDescription = formHook.watch("fieldDescription");
 
+  const { data: existingResponseCount = 0 } =
+    api.conversation.getFormFieldResponseCount.useQuery(
+      { formId: formField.formId, fieldId: formField.id },
+      {
+        enabled: formField.fieldConfiguration.inputType === "repeatableGroup",
+        staleTime: 30_000,
+      },
+    );
+
+  /**
+   * `fieldConfiguration` is a discriminated union. Switching to or away from a
+   * repeatable group must replace the whole object; patching only `inputType`
+   * would leave a configuration that does not match the selected shape.
+   */
+  const handleInputTypeChange = (inputType: InputTypeSchema) => {
+    const currentConfiguration = formHook.getValues("fieldConfiguration");
+
+    if (currentConfiguration.inputType === inputType) {
+      return;
+    }
+
+    if (inputType === "repeatableGroup") {
+      formHook.setValue(
+        "fieldConfiguration",
+        {
+          inputType,
+          inputConfiguration: getRepeatableGroupDefaultConfig(),
+        } as FormHookData["fieldConfiguration"],
+        { shouldDirty: true },
+      );
+      return;
+    }
+
+    if (currentConfiguration.inputType === "repeatableGroup") {
+      formHook.setValue(
+        "fieldConfiguration",
+        {
+          inputType,
+          inputConfiguration: getDefaultInputConfiguration(inputType),
+        } as FormHookData["fieldConfiguration"],
+        { shouldDirty: true },
+      );
+      return;
+    }
+
+    formHook.setValue(
+      "fieldConfiguration",
+      {
+        ...currentConfiguration,
+        inputType,
+      } as FormHookData["fieldConfiguration"],
+      { shouldDirty: true },
+    );
+  };
+
   // Check if a file upload field already exists in the form (excluding current field)
   const hasExistingFileUploadField = formFields.some(
     (field) =>
@@ -111,5 +181,8 @@ export function useFieldSheet({
     hasExistingFileUploadField,
     inputRef,
     selectedInputType,
+    handleInputTypeChange,
+    existingResponseCount,
+    originalInputType: formField.fieldConfiguration.inputType,
   };
 }

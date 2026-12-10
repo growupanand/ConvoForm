@@ -1,5 +1,6 @@
 import type { ExtraStreamData } from "@convoform/db/src/schema";
 import type { UseConvoFormReturnType } from "@convoform/react";
+import { Badge } from "@convoform/ui";
 import { Loader2 } from "lucide-react";
 
 import { AnimatePresence, motion } from "motion/react";
@@ -24,6 +25,8 @@ export const AskScreen = ({
 }: Props) => {
   const isEmptyQuestion =
     currentQuestion === null || currentQuestion?.trim().length === 0;
+  const isRepeatableGroup =
+    currentField?.fieldConfiguration.inputType === "repeatableGroup";
   const [isQuestionSettled, setIsQuestionSettled] = useState(false);
   const [pendingAnswer, setPendingAnswer] = useState<string | null>(null);
 
@@ -63,7 +66,7 @@ export const AskScreen = ({
   };
 
   const shouldShowAnswerInput =
-    currentField && isQuestionSettled && !pendingAnswer;
+    currentField && (isRepeatableGroup || isQuestionSettled) && !pendingAnswer;
   return (
     <motion.div
       className="h-full flex flex-col justify-center gap-y-4 max-lg:justify-start"
@@ -77,40 +80,55 @@ export const AskScreen = ({
           animate={{ opacity: 1, translateY: 0 }}
           exit={{ opacity: 0, translateY: -20 }}
           transition={{ duration: 0.75, ease: "easeInOut" }}
-          className="text-subtle-foreground font-medium max-lg:mt-10 text-xl capitalize text-left"
+          className="text-subtle-foreground font-medium max-lg:mt-10 text-xl capitalize text-left flex items-center gap-2"
         >
           {currentField?.fieldName}
+          {isRepeatableGroup && (
+            <Badge
+              variant="secondary"
+              className="uppercase tracking-wider text-[11px]"
+            >
+              Quick entry
+            </Badge>
+          )}
         </motion.div>
       </AnimatePresence>
-      <div className="mb-10 w-full whitespace-pre-line text-justify leading-6 text-2xl lg:leading-7 transition-colors duration-500">
-        <AnimatePresence mode="wait">
-          {isEmptyQuestion && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.25 }}
-            >
-              <TypingCursor />
-            </motion.div>
-          )}
-          {!isEmptyQuestion && (
-            <motion.div
-              style={{ color: fontColor }}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.25 }}
-              className="min-h-fit"
-            >
-              <TypingEffect text={currentQuestion} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+      {!isRepeatableGroup && (
+        <div className="mb-10 w-full whitespace-pre-line text-justify leading-6 text-2xl lg:leading-7 transition-colors duration-500">
+          <AnimatePresence mode="wait">
+            {isEmptyQuestion && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.25 }}
+              >
+                <TypingCursor />
+              </motion.div>
+            )}
+            {!isEmptyQuestion && (
+              <motion.div
+                style={{ color: fontColor }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.25 }}
+                className="min-h-fit"
+              >
+                <TypingEffect text={currentQuestion} />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      )}
       <AnimatePresence mode="wait">
         {shouldShowAnswerInput && (
           <motion.div
-            className="w-full max-lg:mt-auto max-lg:pb-20"
+            key={currentField.id}
+            className={
+              isRepeatableGroup
+                ? "w-full max-lg:pb-10"
+                : "w-full max-lg:mt-auto max-lg:pb-20"
+            }
             variants={{
               hidden: { opacity: 0, translateY: -20 },
               visible: { opacity: 1, translateY: 0 },

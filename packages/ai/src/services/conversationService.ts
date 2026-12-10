@@ -1,4 +1,10 @@
 import type { CoreConversation } from "@convoform/db/src/schema";
+import {
+  formatRepeatableGroupEntriesForTranscript,
+  formatRepeatableGroupQuestion,
+  formatRepeatableGroupReprompt,
+  parseRepeatableGroupAnswer,
+} from "@convoform/db/src/schema/formFields/repeatableGroup";
 import { shouldSkipValidation } from "@convoform/db/src/schema/formFields/utils";
 import { inputTypeEnum } from "@convoform/db/src/schema/formFields/validation";
 import { type ILogger, createConversationLogger } from "@convoform/logger";
@@ -174,9 +180,35 @@ export class ConversationService {
       throw new Error("Current field not found");
     }
 
+    const groupAnswer =
+      currentField.fieldConfiguration.inputType ===
+      inputTypeEnum.enum.repeatableGroup
+        ? parseRepeatableGroupAnswer(
+            sanitizedAnswerText,
+            currentField.fieldConfiguration.inputConfiguration,
+          )
+        : null;
+    const groupInputConfiguration =
+      currentField.fieldConfiguration.inputType ===
+      inputTypeEnum.enum.repeatableGroup
+        ? currentField.fieldConfiguration.inputConfiguration
+        : null;
+
+    // The web client submits a JSON array; keep the transcript readable while
+    // the field value stores the structured JSON.
+    const answerForTranscript =
+      groupAnswer?.isValid &&
+      groupInputConfiguration &&
+      sanitizedAnswerText.startsWith("[")
+        ? formatRepeatableGroupEntriesForTranscript(
+            groupAnswer.entries,
+            groupInputConfiguration,
+          )
+        : sanitizedAnswerText;
+
     await this.conversationManager.updateCurrentFieldId(currentField.id);
 
-    await this.conversationManager.addUserMessage(sanitizedAnswerText);
+    await this.conversationManager.addUserMessage(answerForTranscript);
 
     const sufficiency = await this.checkAnswerSufficiencyForField(
       currentField,
@@ -202,7 +234,26 @@ export class ConversationService {
 
     if (skipValidation) {
       const fieldConfig = currentField.fieldConfiguration;
-      if (fieldConfig.inputType === inputTypeEnum.enum.rating) {
+      if (fieldConfig.inputType === inputTypeEnum.enum.repeatableGroup) {
+        if (!groupAnswer || !groupAnswer.isValid) {
+          const error =
+            groupAnswer && !groupAnswer.isValid
+              ? groupAnswer.error
+              : "The group answer is invalid";
+          this.logger.info("Group answer rejected", {
+            fieldId: currentField.id,
+            reason: error,
+          });
+          return await this.generateFollowupQuestionStream(currentField, error);
+        }
+
+        validatedAnswer = {
+          object: {
+            isValid: true,
+            answer: JSON.stringify(groupAnswer.entries),
+          },
+        };
+      } else if (fieldConfig.inputType === inputTypeEnum.enum.rating) {
         const maxRating = fieldConfig.inputConfiguration.maxRating ?? 5;
         const ratingValidation = validateSaveExactRatingAnswer(
           sanitizedAnswerText,
@@ -371,9 +422,29 @@ export class ConversationService {
    */
   private async generateFollowupQuestionStream(
     currentField: CoreConversation["formFieldResponses"][number],
+    validationError?: string,
   ): Promise<
     AsyncIterableStream<InferUIMessageChunk<ConversationServiceUIMessage>>
   > {
+    if (
+      currentField.fieldConfiguration.inputType ===
+      inputTypeEnum.enum.repeatableGroup
+    ) {
+      const question = validationError
+        ? formatRepeatableGroupReprompt({
+            error: validationError,
+            config: currentField.fieldConfiguration.inputConfiguration,
+          })
+        : formatRepeatableGroupQuestion({
+            fieldName: currentField.fieldName,
+            fieldDescription: currentField.fieldDescription,
+            config: currentField.fieldConfiguration.inputConfiguration,
+          });
+
+      await this.conversationManager.addAIMessage(question);
+      return this.createFixedTextStream(question);
+    }
+
     const streamTextResult = streamFieldQuestion(
       {
         ...this.conversationManager.getConversation(),
@@ -408,6 +479,20 @@ export class ConversationService {
   > {
     await this.conversationManager.updateCurrentFieldId(nextField.id);
 
+    if (
+      nextField.fieldConfiguration.inputType ===
+      inputTypeEnum.enum.repeatableGroup
+    ) {
+      const question = formatRepeatableGroupQuestion({
+        fieldName: nextField.fieldName,
+        fieldDescription: nextField.fieldDescription,
+        config: nextField.fieldConfiguration.inputConfiguration,
+      });
+
+      await this.conversationManager.addAIMessage(question);
+      return this.createFixedTextStream(question);
+    }
+
     const streamTextResult = streamFieldQuestion(
       {
         ...this.conversationManager.getConversation(),
@@ -437,9 +522,18 @@ export class ConversationService {
   private async generateEndConversationStream(): Promise<
     AsyncIterableStream<InferUIMessageChunk<ConversationServiceUIMessage>>
   > {
-    // Create fake end message stream
-    const fakeEndMessageStream =
-      createUIMessageStream<ConversationServiceUIMessage>({
+    return this.createFixedTextStream(this.endMessage);
+  }
+
+  /**
+   * Streams text that was produced without the AI model (structural fields
+   * such as repeatable groups use fixed copy).
+   */
+  private createFixedTextStream(
+    text: string,
+  ): AsyncIterableStream<InferUIMessageChunk<ConversationServiceUIMessage>> {
+    const fixedTextStream = createUIMessageStream<ConversationServiceUIMessage>(
+      {
         execute: async ({ writer }) => {
           writer.write({
             type: "text-start",
@@ -447,7 +541,7 @@ export class ConversationService {
           });
           writer.write({
             type: "text-delta",
-            delta: this.endMessage,
+            delta: text,
             id: this.streamId,
           });
           writer.write({
@@ -455,9 +549,10 @@ export class ConversationService {
             id: this.streamId,
           });
         },
-      });
+      },
+    );
 
-    return fakeEndMessageStream as AsyncIterableStream<
+    return fixedTextStream as AsyncIterableStream<
       InferUIMessageChunk<ConversationServiceUIMessage>
     >;
   }

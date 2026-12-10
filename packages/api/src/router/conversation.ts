@@ -159,6 +159,36 @@ export const conversationRouter = createTRPCRouter({
       });
     }),
 
+  /**
+   * Number of responses that already store an answer for one field. Used by the
+   * editor to warn before a repeatable group loses its configuration.
+   */
+  getFormFieldResponseCount: orgProtectedProcedure
+    .input(
+      z.object({
+        formId: z.string().min(1),
+        fieldId: z.string().min(1),
+      }),
+    )
+    .query(async ({ input, ctx }) => {
+      const [result] = await ctx.db
+        .select({
+          value:
+            sql<number>`count(*) filter (where exists (select 1 from unnest(${conversation.formFieldResponses}) as resp where resp->>'id' = ${input.fieldId} and resp->>'fieldValue' is not null))`.mapWith(
+              Number,
+            ),
+        })
+        .from(conversation)
+        .where(
+          and(
+            eq(conversation.formId, input.formId),
+            eq(conversation.organizationId, ctx.orgId),
+          ),
+        );
+
+      return result?.value ?? 0;
+    }),
+
   getRecentResponses: authProtectedProcedure
     .input(
       z.object({

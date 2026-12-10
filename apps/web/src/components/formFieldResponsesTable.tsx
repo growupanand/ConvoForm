@@ -23,15 +23,26 @@ export function FormFieldResponsesTable({
         {tableColumns.map((columnName, index) => {
           const value = tableData[columnName]?.value ?? "";
           const fieldConfig = tableData[columnName]?.config;
+          const isGroupField = fieldConfig?.inputType === "repeatableGroup";
+
           return (
             <TableRow
               key={`${index}-${columnName}-${value}`}
-              className="grid grid-cols-2 gap-4 w-full"
+              className={cn(
+                "w-full",
+                isGroupField
+                  ? "grid grid-cols-1 gap-2"
+                  : "grid grid-cols-2 gap-4",
+              )}
             >
-              <FormFieldResponsesTableCell className="text-subtle-foreground">
+              <FormFieldResponsesTableCell
+                className={cn("text-subtle-foreground", isGroupField && "pb-0")}
+              >
                 {columnName}
               </FormFieldResponsesTableCell>
-              <FormFieldResponsesTableCell className="font-medium">
+              <FormFieldResponsesTableCell
+                className={cn("font-medium", isGroupField && "pt-0")}
+              >
                 {renderCellValue(value, fieldConfig)}
               </FormFieldResponsesTableCell>
             </TableRow>

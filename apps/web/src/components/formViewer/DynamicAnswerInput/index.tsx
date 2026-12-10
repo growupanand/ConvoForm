@@ -8,6 +8,7 @@ import dynamic from "next/dynamic";
 import { FileUploadInput } from "./fileUploadInput";
 import { MultiChoiceInput } from "./multiChoiceInput";
 import { RatingInput } from "./ratingInput";
+import { RepeatableGroupInput } from "./repeatableGroupInput";
 import { TextInput } from "./textInput";
 
 // The date picker pulls chrono-node and react-day-picker. Keep that chunk out
@@ -72,6 +73,14 @@ export function DynamicAnswerInput({
     case "fileUpload":
       return (
         <FileUploadInput
+          inputConfiguration={fieldConfiguration.inputConfiguration}
+          {...inputProps}
+        />
+      );
+
+    case "repeatableGroup":
+      return (
+        <RepeatableGroupInput
           inputConfiguration={fieldConfiguration.inputConfiguration}
           {...inputProps}
         />

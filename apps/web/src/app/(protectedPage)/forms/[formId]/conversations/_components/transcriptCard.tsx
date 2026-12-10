@@ -56,7 +56,12 @@ const SystemMessageBox = ({
   message,
   isFirst,
 }: { message: string; isFirst?: boolean }) => (
-  <p className={cn("text-subtle-foreground", isFirst ? "pb-2" : "py-2")}>
+  <p
+    className={cn(
+      "whitespace-pre-line text-subtle-foreground",
+      isFirst ? "pb-2" : "py-2",
+    )}
+  >
     {message}
   </p>
 );
@@ -74,7 +79,11 @@ const UserMessageBox = ({ message }: { message: string }) => {
     );
   }
 
-  return <p className="mb-4 font-medium text-foreground pb-1">{message}</p>;
+  return (
+    <p className="mb-4 whitespace-pre-line pb-1 font-medium text-foreground">
+      {message}
+    </p>
+  );
 };
 
 const SystemMessageSkeleton = () => (

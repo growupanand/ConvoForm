@@ -1,13 +1,16 @@
 import { FileDisplay } from "@/components/fileDisplay"; // Add import for file display
 import { formatDate, formatDateTime } from "@/lib/utils";
+import {
+  type RepeatableGroupInputConfigSchema,
+  getRepeatableGroupResponseEntries,
+} from "@convoform/db/src/schema";
 import type { RatingInputConfigSchema } from "@convoform/db/src/schema";
 import type {
   Conversation,
   DatePickerInputConfigSchema,
   FormFieldResponses,
 } from "@convoform/db/src/schema";
-import { Calendar, Clock } from "lucide-react";
-import { Star } from "lucide-react";
+import { Calendar, ChevronRight, Clock, Star } from "lucide-react";
 
 /**
  * Format conversation fields data for TableComponent,
@@ -151,7 +154,83 @@ export function renderCellValue(
     );
   }
 
+  // Group answers are JSON strings. Only the response's snapshotted input type
+  // decides whether to parse them; a text answer that looks like JSON stays
+  // plain text.
+  if (isRepeatableGroupField(fieldConfig)) {
+    return (
+      <RepeatableGroupCell
+        value={value}
+        inputConfiguration={fieldConfig.inputConfiguration}
+        inputType={fieldConfig.inputType}
+      />
+    );
+  }
+
   return value;
+}
+
+function RepeatableGroupCell({
+  value,
+  inputConfiguration,
+  inputType,
+}: {
+  value: string;
+  inputConfiguration: RepeatableGroupInputConfigSchema;
+  inputType: string;
+}) {
+  const entries = getRepeatableGroupResponseEntries(value, { inputType }) ?? [];
+  const configuredChildNames =
+    inputConfiguration?.childFields?.map((childField) => childField.name) ?? [];
+  // Older entries may contain child fields that were removed from the group
+  // after they were submitted. Render their stored keys too.
+  const childNames = [
+    ...configuredChildNames,
+    ...Array.from(
+      new Set(
+        entries.flatMap((entry) =>
+          Object.keys(entry).filter(
+            (key) => !configuredChildNames.includes(key),
+          ),
+        ),
+      ),
+    ),
+  ];
+
+  if (entries.length === 0) {
+    return <span className="text-muted-foreground italic">No entries</span>;
+  }
+
+  return (
+    <details className="group w-full min-w-0 max-w-[320px]">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md px-1.5 py-1 -mx-1.5 text-sm font-medium text-foreground outline-none transition-colors hover:bg-emphasis/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden [&::marker]:hidden">
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
+        <span>
+          {entries.length} {entries.length === 1 ? "entry" : "entries"}
+        </span>
+      </summary>
+      <div className="mt-2 space-y-2">
+        {entries.map((entry, entryIndex) => (
+          <div
+            // biome-ignore lint/suspicious/noArrayIndexKey: entries have no ids
+            key={entryIndex}
+            className="w-full min-w-0 rounded-md border bg-muted/40 p-2.5 text-sm"
+          >
+            {childNames.map((childName) => (
+              <div key={childName} className="flex flex-wrap gap-x-2">
+                <span className="break-words text-muted-foreground">
+                  {childName}:
+                </span>
+                <span className="min-w-0 break-words font-medium text-foreground">
+                  {entry[childName] || "-"}
+                </span>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </details>
+  );
 }
 
 // Type guard to check if this is a date picker field
@@ -192,4 +271,13 @@ function isFileUploadField(
   inputConfiguration: any; // We can make this more specific later if needed
 } {
   return config?.inputType === "fileUpload";
+}
+
+function isRepeatableGroupField(
+  config: FormFieldResponses["fieldConfiguration"],
+): config is {
+  inputType: "repeatableGroup";
+  inputConfiguration: RepeatableGroupInputConfigSchema;
+} {
+  return config?.inputType === "repeatableGroup";
 }

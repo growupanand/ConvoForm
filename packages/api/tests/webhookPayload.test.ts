@@ -10,8 +10,16 @@ const conversation = {
   id: "conversation_1",
   formId: "form_1",
   formFieldResponses: [
-    { fieldName: "Name", fieldValue: "Ada" },
-    { fieldName: "Email", fieldValue: "ada@example.com" },
+    {
+      fieldName: "Name",
+      fieldValue: "Ada",
+      fieldConfiguration: { inputType: "text" },
+    },
+    {
+      fieldName: "Email",
+      fieldValue: "ada@example.com",
+      fieldConfiguration: { inputType: "text" },
+    },
   ],
   metaData: {
     submittedAt: new Date("2026-01-01T10:00:00.000Z"),
@@ -39,8 +47,12 @@ describe("webhook payload", () => {
         formName: "Contact form",
         submittedAt: "2026-01-01T10:00:00.000Z",
         fields: [
-          { fieldName: "Name", fieldValue: "Ada" },
-          { fieldName: "Email", fieldValue: "ada@example.com" },
+          { fieldName: "Name", fieldValue: "Ada", inputType: "text" },
+          {
+            fieldName: "Email",
+            fieldValue: "ada@example.com",
+            inputType: "text",
+          },
         ],
         metadata: { source: "web" },
       },
@@ -144,6 +156,33 @@ describe("webhook payload", () => {
     });
   });
 
+  it("marks repeatable group answers with their input type and keeps the JSON string", () => {
+    const groupValue = JSON.stringify([
+      { Name: "Alex", Phone: "+91 98765 43210", Email: "alex@example.com" },
+    ]);
+    const payload = buildResponseCompletedPayload({
+      conversation: {
+        ...conversation,
+        formFieldResponses: [
+          {
+            fieldName: "Referral contacts",
+            fieldValue: groupValue,
+            fieldConfiguration: { inputType: "repeatableGroup" },
+          },
+        ],
+      },
+      formName: "Contact form",
+    });
+
+    expect(payload.data.fields).toEqual([
+      {
+        fieldName: "Referral contacts",
+        fieldValue: groupValue,
+        inputType: "repeatableGroup",
+      },
+    ]);
+  });
+
   it("builds a sample payload for test deliveries", () => {
     const payload = buildTestWebhookPayload({
       deliveryId: "delivery_1",
@@ -163,6 +202,7 @@ describe("webhook payload", () => {
           {
             fieldName: "Huge",
             fieldValue: "x".repeat(100_000),
+            fieldConfiguration: { inputType: "text" },
           },
         ],
       },

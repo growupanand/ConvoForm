@@ -34,6 +34,8 @@ export function EditFieldSheet({
     selectedInputType,
     hasExistingFileUploadField,
     inputRef,
+    handleInputTypeChange,
+    existingResponseCount,
   } = useFieldSheet({ formField, formFields, onOpenChange });
 
   return (
@@ -62,6 +64,8 @@ export function EditFieldSheet({
                 isFormBusy={isFormBusy}
                 hasExistingFileUploadField={hasExistingFileUploadField}
                 selectedInputType={selectedInputType}
+                onInputTypeChange={handleInputTypeChange}
+                existingResponseCount={existingResponseCount}
               />
             </div>
             <FieldSheetActions

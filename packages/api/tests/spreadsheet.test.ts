@@ -399,6 +399,40 @@ describe("spreadsheet sync guards", () => {
 });
 
 describe("excel download", () => {
+  it("keeps repeatable group answers as the stored JSON string", () => {
+    const groupValue = JSON.stringify([
+      { Name: "Asha", Phone: "+977 9800000000", Email: "asha@example.com" },
+    ]);
+    const rows = buildExcelRows(
+      [
+        {
+          finishedAt: new Date(),
+          metaData: {},
+          formFieldResponses: [
+            {
+              id: "field-group",
+              fieldValue: groupValue,
+              fieldConfiguration: {
+                inputType: "repeatableGroup",
+              },
+            },
+          ],
+        },
+      ] as never,
+      [
+        {
+          columnIndex: 0,
+          columnLetter: "A",
+          headerText: "Referral contacts",
+          selected: true,
+          formFieldId: "field-group",
+        },
+      ],
+    );
+
+    expect(rows).toEqual([{ "field-group": groupValue }]);
+  });
+
   it("appends one row per finished, non-preview conversation and leaves the original bytes alone", async () => {
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet("Leads");

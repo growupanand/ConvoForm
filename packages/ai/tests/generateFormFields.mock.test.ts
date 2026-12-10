@@ -1,8 +1,23 @@
 import { describe, expect, it } from "bun:test";
 import { MockLanguageModelV2 } from "ai/test";
-import { generateFormFields } from "../src/ai-actions/generateFormFields";
+import {
+  generateFormFields,
+  fieldConfigurationSchema as generatedFieldConfigurationSchema,
+} from "../src/ai-actions/generateFormFields";
 
 describe("generateFormFields with MockLanguageModelV2", () => {
+  it("cannot generate repeatable group fields", () => {
+    const result = generatedFieldConfigurationSchema.safeParse({
+      inputType: "repeatableGroup",
+      inputConfiguration: {
+        childFields: [{ name: "Name", inputType: "text" }],
+        minEntries: 1,
+        maxEntries: 4,
+      },
+    });
+
+    expect(result.success).toBe(false);
+  });
   it("should generate form fields", async () => {
     const mockFields = [
       {

@@ -2,6 +2,7 @@ import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { INPUT_TYPES } from "./constants";
 import { formField } from "./formField";
+import { repeatableGroupInputConfigSchema } from "./repeatableGroup";
 
 export const inputTypeEnum = z.enum(INPUT_TYPES);
 export type InputTypeSchema = z.infer<typeof inputTypeEnum>;
@@ -258,6 +259,21 @@ export const fileUploadFieldConfigurationSchema = z
   );
 
 /**
+ * Schema for a repeatable group field configuration
+ * One row of child fields collected once per entry, between min and max times
+ */
+export const repeatableGroupFieldConfigurationSchema = z.object({
+  inputType: z
+    .literal(inputTypeEnum.enum.repeatableGroup)
+    .describe(
+      "Type of input field - repeatable group for collecting a set of child fields one or more times",
+    ),
+  inputConfiguration: repeatableGroupInputConfigSchema.describe(
+    "Configuration options for the group including child fields and entry limits",
+  ),
+});
+
+/**
  * Union schema for all field configurations
  * Allows for validation of any supported field type
  */
@@ -268,6 +284,7 @@ export const fieldConfigurationSchema = z
     datePickerFieldConfigurationSchema,
     ratingFieldConfigurationSchema,
     fileUploadFieldConfigurationSchema,
+    repeatableGroupFieldConfigurationSchema,
   ])
   .describe(
     "Complete configuration for a form field including type-specific settings",
@@ -337,4 +354,7 @@ export type FieldConfiguration = z.infer<typeof fieldConfigurationSchema>;
 export type RatingInputConfigSchema = z.infer<typeof ratingInputConfigSchema>;
 export type FileUploadInputConfigSchema = z.infer<
   typeof fileUploadInputConfigSchema
+>;
+export type RepeatableGroupInputConfigSchema = z.infer<
+  typeof repeatableGroupInputConfigSchema
 >;

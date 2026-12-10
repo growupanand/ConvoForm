@@ -7,6 +7,7 @@ import { DatePickerInputConfiguration } from "./datePickerInputConfiguration";
 import { FileUploadInputConfiguration } from "./fileUploadInputConfiguration";
 import { MultiChoiceInputConfiguration } from "./multiChoiceInputConfiguration";
 import { RatingInputConfiguration } from "./ratingInputConfiguration";
+import { RepeatableGroupInputConfiguration } from "./repeatableGroupInputConfiguration";
 import { TextInputConfigurationEditor } from "./textInputConfigurationEditor";
 
 type Props = {
@@ -30,6 +31,8 @@ export function InputConfigurationEditor({
         return <RatingInputConfiguration formHook={formHook} />;
       case "fileUpload":
         return <FileUploadInputConfiguration formHook={formHook} />;
+      case "repeatableGroup":
+        return <RepeatableGroupInputConfiguration formHook={formHook} />;
       default:
         return null;
     }

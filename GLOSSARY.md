@@ -24,6 +24,10 @@ _Avoid_: Test conversation, draft submission
 A scored classification attached to a completed conversation. Tone and sentiment use the same values as the old LLM insights; lead temperature is new. Labels below a confidence threshold are hidden rather than shown.
 _Avoid_: Tag, score
 
+**Repeatable group**:
+A form field that repeats a fixed set of child fields (`text`, `phone`, `email`) once per entry, between an admin-set minimum and maximum. One group answer is stored as a JSON array of entry objects in the field’s single `fieldValue` string.
+_Avoid_: Configurable list, subform, multiple answers
+
 **Lead temperature**:
 How ready a respondent is to talk to a counselor: `Hot` (ready to proceed), `Warm` (exploring) or `Cold` (low intent). It is a response label, not a lead score from the CRM.
 _Avoid_: Lead score, priority

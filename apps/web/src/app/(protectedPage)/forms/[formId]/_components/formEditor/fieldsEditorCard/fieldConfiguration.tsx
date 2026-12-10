@@ -13,6 +13,8 @@ type Props = {
   isFormBusy: boolean;
   hasExistingFileUploadField: boolean;
   selectedInputType: InputTypeSchema;
+  onInputTypeChange: (inputType: InputTypeSchema) => void;
+  existingResponseCount: number;
 };
 
 export function FieldConfiguration({
@@ -20,6 +22,8 @@ export function FieldConfiguration({
   isFormBusy,
   hasExistingFileUploadField,
   selectedInputType,
+  onInputTypeChange,
+  existingResponseCount,
 }: Props) {
   return (
     <div>
@@ -33,6 +37,8 @@ export function FieldConfiguration({
             formHook={formHook}
             isFormBusy={isFormBusy}
             hasExistingFileUploadField={hasExistingFileUploadField}
+            onInputTypeChange={onInputTypeChange}
+            existingResponseCount={existingResponseCount}
           />
 
           <InputConfigurationEditor

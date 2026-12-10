@@ -25,6 +25,11 @@ export interface FormResponseEmailProps {
     currentFieldResponses?: {
         fieldName: string;
         fieldValue: string | null;
+        /**
+         * Input type from the response snapshot. Repeatable group answers are
+         * JSON-encoded arrays of objects.
+         */
+        inputType?: string;
     }[];
     transcript?: {
         role: "user" | "assistant";
@@ -145,7 +150,7 @@ export const FormResponseEmail = ({
                                                         {field.fieldName}
                                                     </Text>
                                                     <Text className="text-sm font-medium text-gray-900 m-0 text-left">
-                                                        {field.fieldValue || "-"}
+                                                        {renderFieldValue(field)}
                                                     </Text>
                                                 </div>
                                             ))
@@ -269,5 +274,55 @@ export const FormResponseEmail = ({
         </Html>
     );
 };
+
+function renderFieldValue(field: {
+    fieldValue: string | null;
+    inputType?: string;
+}) {
+    if (field.inputType !== "repeatableGroup" || !field.fieldValue) {
+        return field.fieldValue || "-";
+    }
+
+    let entries: Array<Record<string, unknown>>;
+    try {
+        const parsed = JSON.parse(field.fieldValue);
+        if (!Array.isArray(parsed)) {
+            return field.fieldValue;
+        }
+        entries = parsed.filter(
+            (entry): entry is Record<string, unknown> =>
+                Boolean(entry) &&
+                typeof entry === "object" &&
+                !Array.isArray(entry),
+        );
+    } catch {
+        return field.fieldValue;
+    }
+
+    const childNames = Array.from(
+        new Set(entries.flatMap((entry) => Object.keys(entry))),
+    );
+
+    return (
+        <span>
+            {entries.length} {entries.length === 1 ? "entry" : "entries"}
+            {entries.map((entry, entryIndex) => (
+                <span
+                    key={entryIndex}
+                    className="mt-2 block rounded border border-gray-200 bg-gray-50 p-2"
+                >
+                    {childNames.map((childName) => (
+                        <span key={childName} className="block text-xs text-gray-700">
+                            <span className="text-gray-500">{childName}: </span>
+                            {entry[childName] == null
+                                ? "-"
+                                : String(entry[childName])}
+                        </span>
+                    ))}
+                </span>
+            ))}
+        </span>
+    );
+}
 
 export default FormResponseEmail;

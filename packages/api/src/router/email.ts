@@ -55,6 +55,7 @@ export const emailRouter = createTRPCRouter({
         currentFieldResponses: result.formFieldResponses.map((field) => ({
           fieldName: field.fieldName,
           fieldValue: field.fieldValue,
+          inputType: field.fieldConfiguration.inputType,
         })),
         transcript: result.transcript.map((message) => ({
           role: message.role,
