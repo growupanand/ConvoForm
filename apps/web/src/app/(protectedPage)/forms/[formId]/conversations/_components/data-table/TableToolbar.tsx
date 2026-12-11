@@ -1,3 +1,4 @@
+import { downloadCsv } from "@/lib/csv";
 import { Button } from "@convoform/ui";
 import {
   Select,
@@ -8,7 +9,6 @@ import {
 } from "@convoform/ui";
 import type { Table } from "@tanstack/react-table";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
-import { CSVLink } from "react-csv";
 
 type CsvHeader = {
   label: string;
@@ -82,11 +82,19 @@ export function TableToolbar<TData>({
           </Button>
         </div>
       </div>
-      <CSVLink data={csvData} headers={csvHeaders} filename={exportFileName}>
-        <Button size="sm" variant="ghost">
-          <Download size={20} className="mr-2" /> <span>Export CSV</span>
-        </Button>
-      </CSVLink>
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() =>
+          downloadCsv({
+            filename: exportFileName,
+            headers: csvHeaders,
+            rows: csvData,
+          })
+        }
+      >
+        <Download size={20} className="mr-2" /> <span>Export CSV</span>
+      </Button>
     </div>
   );
 }

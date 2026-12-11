@@ -170,14 +170,16 @@ export function renderCellValue(
   return value;
 }
 
-function RepeatableGroupCell({
+export function RepeatableGroupCell({
   value,
   inputConfiguration,
   inputType,
+  label,
 }: {
   value: string;
   inputConfiguration: RepeatableGroupInputConfigSchema;
   inputType: string;
+  label?: string;
 }) {
   const entries = getRepeatableGroupResponseEntries(value, { inputType }) ?? [];
   const configuredChildNames =
@@ -202,10 +204,23 @@ function RepeatableGroupCell({
   }
 
   return (
-    <details className="group w-full min-w-0 max-w-[320px]">
-      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md px-1.5 py-1 -mx-1.5 text-sm font-medium text-foreground outline-none transition-colors hover:bg-emphasis/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden [&::marker]:hidden">
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
-        <span>
+    <details className="group w-full min-w-0">
+      <summary
+        className={`cursor-pointer list-none rounded-md text-sm outline-none transition-colors hover:bg-emphasis/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden [&::marker]:hidden ${
+          label
+            ? "grid w-full grid-cols-2 items-center gap-4"
+            : "inline-flex items-center gap-2"
+        }`}
+      >
+        {label && (
+          <span className="inline-flex items-center gap-2">
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
+            <span className="font-medium text-muted-foreground transition-colors group-hover:text-foreground">
+              {label}
+            </span>
+          </span>
+        )}
+        <span className="inline-flex items-center justify-self-start rounded-md bg-emphasis/60 px-2 py-1 font-medium text-foreground transition-colors group-hover:bg-emphasis">
           {entries.length} {entries.length === 1 ? "entry" : "entries"}
         </span>
       </summary>

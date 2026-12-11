@@ -1,4 +1,5 @@
 import {
+  RepeatableGroupCell,
   getConversationTableData,
   renderCellValue,
 } from "@/components/queryComponents/table/utils";
@@ -23,26 +24,34 @@ export function FormFieldResponsesTable({
         {tableColumns.map((columnName, index) => {
           const value = tableData[columnName]?.value ?? "";
           const fieldConfig = tableData[columnName]?.config;
-          const isGroupField = fieldConfig?.inputType === "repeatableGroup";
+
+          if (fieldConfig?.inputType === "repeatableGroup") {
+            return (
+              <TableRow
+                key={`${index}-${columnName}-${value}`}
+                className="grid w-full grid-cols-1"
+              >
+                <FormFieldResponsesTableCell className="font-medium">
+                  <RepeatableGroupCell
+                    value={value}
+                    inputConfiguration={fieldConfig.inputConfiguration}
+                    inputType={fieldConfig.inputType}
+                    label={columnName}
+                  />
+                </FormFieldResponsesTableCell>
+              </TableRow>
+            );
+          }
 
           return (
             <TableRow
               key={`${index}-${columnName}-${value}`}
-              className={cn(
-                "w-full",
-                isGroupField
-                  ? "grid grid-cols-1 gap-2"
-                  : "grid grid-cols-2 gap-4",
-              )}
+              className="grid grid-cols-2 gap-4 w-full"
             >
-              <FormFieldResponsesTableCell
-                className={cn("text-subtle-foreground", isGroupField && "pb-0")}
-              >
+              <FormFieldResponsesTableCell className="text-subtle-foreground">
                 {columnName}
               </FormFieldResponsesTableCell>
-              <FormFieldResponsesTableCell
-                className={cn("font-medium", isGroupField && "pt-0")}
-              >
+              <FormFieldResponsesTableCell className="font-medium">
                 {renderCellValue(value, fieldConfig)}
               </FormFieldResponsesTableCell>
             </TableRow>

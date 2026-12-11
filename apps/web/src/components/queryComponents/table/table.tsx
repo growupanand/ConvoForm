@@ -1,3 +1,4 @@
+import { downloadCsv } from "@/lib/csv";
 import { Alert } from "@convoform/ui";
 import { Button } from "@convoform/ui";
 import { Skeleton } from "@convoform/ui";
@@ -16,7 +17,6 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { Download } from "lucide-react";
-import { CSVLink } from "react-csv";
 
 type FormFieldData = Record<string, string>;
 const columnHelper = createColumnHelper<FormFieldData>();
@@ -52,11 +52,22 @@ export function TableComponent({
     <>
       {showExportButton && (
         <div className="flex items-center justify-start py-3">
-          <CSVLink data={tableData} filename={exportFileName}>
-            <Button size="sm" variant="outline">
-              <Download size={20} className="mr-2" /> <span>Export</span>
-            </Button>
-          </CSVLink>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              downloadCsv({
+                filename: exportFileName ?? "export.csv",
+                headers: tableColumns.map((column) => ({
+                  label: column,
+                  key: column,
+                })),
+                rows: tableData,
+              })
+            }
+          >
+            <Download size={20} className="mr-2" /> <span>Export</span>
+          </Button>
         </div>
       )}
       <div className="relative max-h-[80vh] overflow-auto rounded-md border bg-white">

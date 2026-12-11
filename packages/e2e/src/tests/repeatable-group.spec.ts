@@ -220,7 +220,7 @@ test.describe("Repeatable group field", () => {
       }
 
       expect(csv).toContain("Referral contacts");
-      expect(csv).toContain('"Name"');
+      expect(csv).toContain('""Name""');
       expect(csv).toContain("Rahul");
     } finally {
       await db.delete(form).where(eq(form.id, formId));
