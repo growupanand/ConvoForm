@@ -13,7 +13,6 @@ type Props = {
   isFormBusy: boolean;
   hasExistingFileUploadField: boolean;
   hasExistingVideoField: boolean;
-  isVideoFieldEnabled: boolean;
   selectedInputType: InputTypeSchema;
   onInputTypeChange: (inputType: InputTypeSchema) => void;
   existingResponseCount: number;
@@ -24,7 +23,6 @@ export function FieldConfiguration({
   isFormBusy,
   hasExistingFileUploadField,
   hasExistingVideoField,
-  isVideoFieldEnabled,
   selectedInputType,
   onInputTypeChange,
   existingResponseCount,
@@ -42,7 +40,6 @@ export function FieldConfiguration({
             isFormBusy={isFormBusy}
             hasExistingFileUploadField={hasExistingFileUploadField}
             hasExistingVideoField={hasExistingVideoField}
-            isVideoFieldEnabled={isVideoFieldEnabled}
             onInputTypeChange={onInputTypeChange}
             existingResponseCount={existingResponseCount}
           />

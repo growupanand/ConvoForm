@@ -35,7 +35,6 @@ export function EditFieldSheet({
     selectedInputType,
     hasExistingFileUploadField,
     hasExistingVideoField,
-    isVideoFieldEnabled,
     inputRef,
     handleInputTypeChange,
     existingResponseCount,
@@ -94,7 +93,6 @@ export function EditFieldSheet({
                     isFormBusy={isFormBusy}
                     hasExistingFileUploadField={hasExistingFileUploadField}
                     hasExistingVideoField={hasExistingVideoField}
-                    isVideoFieldEnabled={isVideoFieldEnabled}
                     selectedInputType={selectedInputType}
                     onInputTypeChange={handleInputTypeChange}
                     existingResponseCount={existingResponseCount}

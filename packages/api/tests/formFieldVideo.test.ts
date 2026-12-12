@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
 import { TRPCError } from "@trpc/server";
 
 mock.module("@convoform/rate-limiter", () => ({
@@ -14,7 +14,6 @@ const mockUserId = "user_123";
 const mockOrgId = "org_123";
 const mockFormId = "form_123";
 const mockFieldId = "field_123";
-const originalEnv = process.env;
 
 const videoConfiguration = {
   inputType: "video" as const,
@@ -99,15 +98,7 @@ async function expectTrpcError(
 }
 
 describe("formFieldRouter video enforcement", () => {
-  beforeEach(() => {
-    process.env = { ...originalEnv, FEATURE_VIDEO_FIELD_BETA: "true" };
-  });
-
-  afterEach(() => {
-    process.env = originalEnv;
-  });
-
-  it("creates the first video field when the flag is on", async () => {
+  it("creates the first video field", async () => {
     const { db, insertValues } = createFormFieldDbMock({
       selectResults: [[]],
     });
@@ -140,78 +131,5 @@ describe("formFieldRouter video enforcement", () => {
     );
 
     expect(insertValues).not.toHaveBeenCalled();
-  });
-
-  it("rejects adding a video field when the flag is off", async () => {
-    process.env.FEATURE_VIDEO_FIELD_BETA = "false";
-    const { db, insertValues } = createFormFieldDbMock({
-      selectResults: [[]],
-    });
-    const caller = formFieldRouter.createCaller(createCtx(db));
-
-    await expectTrpcError(
-      caller.createFormField({
-        formId: mockFormId,
-        fieldName: "Intro video",
-        fieldDescription: "Record a short introduction",
-        fieldConfiguration: videoConfiguration,
-      }),
-      "FORBIDDEN",
-    );
-
-    expect(insertValues).not.toHaveBeenCalled();
-  });
-
-  it("rejects editing an existing video field when the flag is off", async () => {
-    process.env.FEATURE_VIDEO_FIELD_BETA = "false";
-    const { db, updateSet } = createFormFieldDbMock({
-      selectResults: [
-        [
-          {
-            id: mockFieldId,
-            formId: mockFormId,
-            fieldConfiguration: videoConfiguration,
-          },
-        ],
-      ],
-    });
-    const caller = formFieldRouter.createCaller(createCtx(db));
-
-    await expectTrpcError(
-      caller.updateFormField({
-        id: mockFieldId,
-        fieldName: "Intro video",
-        fieldDescription: "Record a short introduction",
-        fieldConfiguration: videoConfiguration,
-      }),
-      "FORBIDDEN",
-    );
-
-    expect(updateSet).not.toHaveBeenCalled();
-  });
-
-  it("allows changing a video field to text while the flag is off", async () => {
-    process.env.FEATURE_VIDEO_FIELD_BETA = "false";
-    const { db, updateSet } = createFormFieldDbMock({
-      selectResults: [
-        [
-          {
-            id: mockFieldId,
-            formId: mockFormId,
-            fieldConfiguration: videoConfiguration,
-          },
-        ],
-      ],
-    });
-    const caller = formFieldRouter.createCaller(createCtx(db));
-
-    await caller.updateFormField({
-      id: mockFieldId,
-      fieldName: "Intro video",
-      fieldDescription: "Record a short introduction",
-      fieldConfiguration: { inputType: "text", inputConfiguration: {} },
-    });
-
-    expect(updateSet).toHaveBeenCalledTimes(1);
   });
 });

@@ -86,38 +86,24 @@ A completed upload that is never submitted as an answer gets a 24-hour
 saved, so answered videos remain permanent. The existing expired-file cleanup
 job removes the abandoned row and both R2 objects.
 
-## 4. PostHog
-
-Create the flag `video-field-beta` and release it to the owner organization
-only. Use the `organization` group type, the same grouping `file-upload-beta`
-uses.
-
-For local/e2e/self-hosted environments without PostHog, set:
-
-```bash
-FEATURE_VIDEO_FIELD_BETA=true
-```
-
-in `.env` (documented in `.env.example`).
-
-## 5. R2 credentials
+## 4. R2 credentials
 
 Reuse the existing `R2_*` credentials. Confirm the token has Object Read &
 Write on the bucket. CORS and lifecycle are set in the Cloudflare dashboard,
 not by the app.
 
-## 6. Channels server app URL
+## 5. Channels server app URL
 
 The Telegram/WhatsApp video message links to `{NEXT_PUBLIC_APP_URL}/view/{formId}`.
 Confirm the channels-server deployment has `NEXT_PUBLIC_APP_URL` set. If it is
 missing, the message falls back to the Vercel URL or `https://www.convoform.com`.
 
-## 7. Permissions-Policy
+## 6. Permissions-Policy
 
 Confirm `/view/*` does not ship `Permissions-Policy: camera=(), microphone=()`.
 No such header was found in `apps/web/next.config.ts` or `apps/web/src/proxy.ts`.
 
-## 8. Real-device matrix
+## 7. Real-device matrix
 
 Record, preview, retake, upload and view in the dashboard on:
 
@@ -131,7 +117,7 @@ Record, preview, retake, upload and view in the dashboard on:
 
 Add the results to the PR.
 
-## 9. After rollout
+## 8. After rollout
 
 Watch R2 storage in Cloudflare and spot-check one uploaded object's size and
 content type.

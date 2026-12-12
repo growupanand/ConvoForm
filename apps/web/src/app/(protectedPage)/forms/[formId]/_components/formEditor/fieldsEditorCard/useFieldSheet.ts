@@ -97,12 +97,6 @@ export function useFieldSheet({
   const selectedInputType = formHook.watch("fieldConfiguration.inputType");
   const fieldDescription = formHook.watch("fieldDescription");
 
-  const { data: featureFlags } = api.organization.getFeatureFlags.useQuery(
-    undefined,
-    { staleTime: 5 * 60 * 1000 },
-  );
-  const isVideoFieldEnabled = featureFlags?.videoFieldBeta === true;
-
   const { data: existingResponseCount = 0 } =
     api.conversation.getFormFieldResponseCount.useQuery(
       { formId: formField.formId, fieldId: formField.id },
@@ -200,7 +194,6 @@ export function useFieldSheet({
     onSubmit,
     hasExistingFileUploadField,
     hasExistingVideoField,
-    isVideoFieldEnabled,
     inputRef,
     selectedInputType,
     handleInputTypeChange,
