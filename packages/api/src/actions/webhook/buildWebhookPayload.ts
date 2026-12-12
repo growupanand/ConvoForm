@@ -2,6 +2,7 @@ import {
   type RespondentMetadata,
   getVisibleConversationLabels,
 } from "@convoform/db/src/schema";
+import { formatFieldValueForExport } from "../../lib/videoAnswer";
 
 export const WEBHOOK_EVENT_TYPE = "response.completed" as const;
 export const WEBHOOK_PAYLOAD_VERSION = "1" as const;
@@ -98,7 +99,10 @@ export function buildResponseCompletedPayload({
       submittedAt: submittedAt.toISOString(),
       fields: conversation.formFieldResponses.map((field) => ({
         fieldName: field.fieldName,
-        fieldValue: field.fieldValue ?? "",
+        fieldValue: formatFieldValueForExport(
+          field.fieldValue,
+          field.fieldConfiguration?.inputType,
+        ),
         inputType: field.fieldConfiguration?.inputType ?? "text",
       })),
       metadata: {

@@ -302,6 +302,20 @@
       "when": 1796752005114,
       "tag": "0042_outgoing_starbolt",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797051232165,
+      "tag": "0043_harsh_the_anarchist",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797073527588,
+      "tag": "0044_add_video_thumbnail",
+      "breakpoints": true
     }
   ]
 }

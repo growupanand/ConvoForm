@@ -27,6 +27,7 @@ export const AskScreen = ({
     currentQuestion === null || currentQuestion?.trim().length === 0;
   const isRepeatableGroup =
     currentField?.fieldConfiguration.inputType === "repeatableGroup";
+  const isVideoField = currentField?.fieldConfiguration.inputType === "video";
   const [isQuestionSettled, setIsQuestionSettled] = useState(false);
   const [pendingAnswer, setPendingAnswer] = useState<string | null>(null);
 
@@ -94,7 +95,7 @@ export const AskScreen = ({
         </motion.div>
       </AnimatePresence>
       {!isRepeatableGroup && (
-        <div className="mb-10 w-full whitespace-pre-line text-justify leading-6 text-2xl lg:leading-7 transition-colors duration-500">
+        <div className="mb-10 w-full whitespace-pre-line text-left leading-6 text-2xl lg:text-justify lg:leading-7 transition-colors duration-500">
           <AnimatePresence mode="wait">
             {isEmptyQuestion && (
               <motion.div
@@ -127,7 +128,9 @@ export const AskScreen = ({
             className={
               isRepeatableGroup
                 ? "w-full max-lg:pb-10"
-                : "w-full max-lg:mt-auto max-lg:pb-20"
+                : isVideoField
+                  ? "video-field-wrapper w-full max-lg:mt-auto max-lg:pb-20"
+                  : "w-full max-lg:mt-auto max-lg:pb-20"
             }
             variants={{
               hidden: { opacity: 0, translateY: -20 },
@@ -141,6 +144,7 @@ export const AskScreen = ({
               fieldConfiguration={currentField.fieldConfiguration}
               currentField={currentField}
               submitAnswer={handleSubmitAnswer}
+              currentQuestion={currentQuestion}
             />
           </motion.div>
         )}

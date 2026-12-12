@@ -14,6 +14,7 @@
  */
 
 import { CoreService } from "@convoform/ai";
+import type { VideoAnswerValidator } from "@convoform/ai";
 import type { CoreConversation } from "@convoform/db/src/schema";
 import { getLogger } from "@convoform/logger";
 import type { ILogger } from "@convoform/logger";
@@ -55,6 +56,13 @@ export interface ConversationOperations {
    * @param conversation - The updated conversation object
    */
   updateConversation: (conversation: CoreConversation) => Promise<void>;
+
+  /**
+   * Validate a video answer. Channels cannot record videos, so this is mostly
+   * used to reject typed file ids from channel respondents. Optional so
+   * lightweight test doubles can omit it; the engine fails closed.
+   */
+  validateVideoAnswer?: VideoAnswerValidator;
 }
 
 /**
@@ -228,6 +236,7 @@ export class ChannelConversationHandler {
     const coreService = new CoreService({
       conversation,
       onUpdateConversation: operations.updateConversation,
+      validateVideoAnswer: operations.validateVideoAnswer,
       tracer: this.tracer,
     });
 
@@ -290,6 +299,7 @@ export class ChannelConversationHandler {
     const coreService = new CoreService({
       conversation,
       onUpdateConversation: operations.updateConversation,
+      validateVideoAnswer: operations.validateVideoAnswer,
       tracer: this.tracer,
     });
 

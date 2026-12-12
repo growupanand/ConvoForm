@@ -16,6 +16,7 @@ import {
   createConversation as apiCreateConversation,
   getOneConversation,
   patchConversation,
+  validateVideoAnswer,
 } from "@convoform/api/src/actions/conversation";
 import { getOrganizationFormsCountByFormId } from "@convoform/api/src/actions/conversation/getOrganizationFormsCountByFormId";
 import {
@@ -156,6 +157,7 @@ export interface ChannelServerOperations extends ConversationOperations {
  */
 export function buildChannelServerOperations(): ChannelServerOperations {
   return {
+    validateVideoAnswer: (input) => validateVideoAnswer(input, { db }),
     getConversation: async (
       conversationId: string,
     ): Promise<CoreConversation> => {

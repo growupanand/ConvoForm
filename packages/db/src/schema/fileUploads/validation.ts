@@ -1,22 +1,34 @@
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+import { VIDEO_ALLOWED_MIME_TYPES } from "../formFields/video";
 import { fileUpload } from "./fileUpload";
 
 /**
- * Schema for inserting a new file upload record
+ * Schema for inserting a new file upload record.
+ *
+ * Video rows accept the video MIME allow-list and a 50 MB ceiling. Document
+ * uploads are still enforced at 5 MB by the file upload route, not here, so
+ * this schema can describe both kinds of rows.
  */
 export const insertFileUploadSchema = createInsertSchema(fileUpload, {
   originalName: z.string().min(1).max(255),
   storedName: z.string().min(1).max(255),
   storedPath: z.string().min(1).max(500),
-  mimeType: z.enum(["image/jpeg", "image/jpg", "application/pdf"]),
+  mimeType: z.enum([
+    "image/jpeg",
+    "image/jpg",
+    "application/pdf",
+    ...VIDEO_ALLOWED_MIME_TYPES,
+  ]),
   fileSize: z
     .number()
     .min(1)
-    .max(5 * 1024 * 1024), // Max 5MB
+    .max(50 * 1024 * 1024), // 50MB video ceiling; documents stay at 5MB in the route
   organizationId: z.string().min(1),
   formId: z.string().min(1),
   conversationId: z.string().min(1).optional(),
+  expiresAt: z.coerce.date().nullable().optional(),
+  durationSeconds: z.number().int().min(0).max(300).optional(),
 });
 
 /**

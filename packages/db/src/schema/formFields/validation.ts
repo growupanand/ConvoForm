@@ -3,6 +3,7 @@ import { z } from "zod/v4";
 import { INPUT_TYPES } from "./constants";
 import { formField } from "./formField";
 import { repeatableGroupInputConfigSchema } from "./repeatableGroup";
+import { videoInputConfigSchema } from "./video";
 
 export const inputTypeEnum = z.enum(INPUT_TYPES);
 export type InputTypeSchema = z.infer<typeof inputTypeEnum>;
@@ -274,6 +275,21 @@ export const repeatableGroupFieldConfigurationSchema = z.object({
 });
 
 /**
+ * Schema for a video field configuration
+ * The respondent records a short clip in the browser or picks a native video.
+ */
+export const videoFieldConfigurationSchema = z.object({
+  inputType: z
+    .literal(inputTypeEnum.enum.video)
+    .describe(
+      "Type of input field - video for collecting a short recorded answer",
+    ),
+  inputConfiguration: videoInputConfigSchema.describe(
+    "Configuration options for the video field including duration, camera and quality",
+  ),
+});
+
+/**
  * Union schema for all field configurations
  * Allows for validation of any supported field type
  */
@@ -285,6 +301,7 @@ export const fieldConfigurationSchema = z
     ratingFieldConfigurationSchema,
     fileUploadFieldConfigurationSchema,
     repeatableGroupFieldConfigurationSchema,
+    videoFieldConfigurationSchema,
   ])
   .describe(
     "Complete configuration for a form field including type-specific settings",

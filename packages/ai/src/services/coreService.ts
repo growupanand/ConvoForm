@@ -46,6 +46,11 @@ export class CoreService {
      * not need the synthetic end message as chat text.
      */
     includeEndMessageInStream?: boolean;
+    /**
+     * Verifies a submitted video file belongs to this conversation and org.
+     * The web route and channel server inject a database-backed validator.
+     */
+    validateVideoAnswer?: ConversationServiceDeps["validateVideoAnswer"];
   }) {
     this.conversationManager = new ConversationManager({
       conversation: opts.conversation,
@@ -61,6 +66,7 @@ export class CoreService {
       opts.tracer,
       {
         includeEndMessageInStream: opts.includeEndMessageInStream,
+        validateVideoAnswer: opts.validateVideoAnswer,
       } satisfies ConversationServiceDeps,
     );
   }

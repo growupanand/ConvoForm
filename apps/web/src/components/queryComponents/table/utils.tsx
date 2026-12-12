@@ -3,6 +3,7 @@ import { formatDate, formatDateTime } from "@/lib/utils";
 import {
   type RepeatableGroupInputConfigSchema,
   getRepeatableGroupResponseEntries,
+  getVideoAnswerPath,
 } from "@convoform/db/src/schema";
 import type { RatingInputConfigSchema } from "@convoform/db/src/schema";
 import type {
@@ -71,6 +72,13 @@ export function getFlatConversationTableData(
         acc[data.fieldName] = includeTime
           ? formatDateTime(value)
           : formatDate(value);
+      } else if (config.inputType === "video" && value) {
+        // A stable link, never the raw FileUpload id.
+        const path = getVideoAnswerPath(value);
+        acc[data.fieldName] =
+          typeof window !== "undefined"
+            ? `${window.location.origin}${path}`
+            : path;
       } else {
         acc[data.fieldName] = value;
       }
@@ -147,10 +155,20 @@ export function renderCellValue(
   if (isFileUploadField(fieldConfig)) {
     // The value should be a file ID
     if (value && typeof value === "string") {
-      return <FileDisplay fileId={value} />;
+      return <FileDisplay fileId={value} kind="document" />;
     }
     return (
       <span className="text-muted-foreground italic">No file uploaded</span>
+    );
+  }
+
+  // Video answers are also FileUpload ids; FileDisplay renders the player.
+  if (isVideoField(fieldConfig)) {
+    if (value && typeof value === "string") {
+      return <FileDisplay fileId={value} kind="video" />;
+    }
+    return (
+      <span className="text-muted-foreground italic">No video recorded</span>
     );
   }
 
@@ -295,4 +313,13 @@ function isRepeatableGroupField(
   inputConfiguration: RepeatableGroupInputConfigSchema;
 } {
   return config?.inputType === "repeatableGroup";
+}
+
+function isVideoField(
+  config: FormFieldResponses["fieldConfiguration"],
+): config is {
+  inputType: "video";
+  inputConfiguration: any; // Video config is not needed to render the cell
+} {
+  return config?.inputType === "video";
 }

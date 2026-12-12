@@ -1,4 +1,4 @@
-import { and, eq, exists } from "@convoform/db";
+import { and, eq, exists, ne, sql } from "@convoform/db";
 import {
   form,
   formField,
@@ -7,6 +7,7 @@ import {
   updateFormFieldSchema,
 } from "@convoform/db/src/schema";
 
+import { featureFlagService } from "@convoform/feature-flags";
 import { enforceRateLimit } from "@convoform/rate-limiter";
 import { TRPCError } from "@trpc/server";
 import { formNotFoundError, formOrgWhere } from "../lib/formAccess";
@@ -16,6 +17,7 @@ import { type TRPCContext, createTRPCRouter } from "../trpc";
 type FormFieldAccessContext = {
   db: TRPCContext["db"];
   orgId: string;
+  userId: string;
 };
 
 function formFieldOrgWhere(ctx: FormFieldAccessContext, formFieldId: string) {
@@ -42,6 +44,87 @@ function formFieldNotFoundError() {
   });
 }
 
+async function assertVideoFeatureEnabled(
+  ctx: Pick<FormFieldAccessContext, "userId">,
+  organizationId: string,
+) {
+  const isEnabled = await featureFlagService.isFeatureEnabled(
+    "video-field-beta",
+    {
+      distinctId: ctx.userId,
+      organizationId,
+      groupType: "organization",
+      groupKey: organizationId,
+    },
+  );
+
+  if (!isEnabled) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Video fields are not enabled for this organization.",
+    });
+  }
+}
+
+/**
+ * Server-side version of the editor's one-video-per-form rule. The selector
+ * disables the option, but an API caller could still try to add a second one.
+ */
+async function assertVideoFieldAllowed(
+  ctx: FormFieldAccessContext,
+  opts: {
+    formId: string;
+    inputType: string;
+    excludeFieldId?: string;
+  },
+) {
+  if (opts.inputType !== "video") {
+    return;
+  }
+
+  await assertVideoFeatureEnabled(ctx, ctx.orgId);
+
+  const [existingVideoField] = await ctx.db
+    .select({ id: formField.id })
+    .from(formField)
+    .where(
+      and(
+        eq(formField.formId, opts.formId),
+        sql`${formField.fieldConfiguration}->>'inputType' = 'video'`,
+        opts.excludeFieldId ? ne(formField.id, opts.excludeFieldId) : undefined,
+      ),
+    )
+    .limit(1);
+
+  if (existingVideoField) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Only one video field is allowed per form.",
+    });
+  }
+}
+
+async function getFormFieldForUpdate(
+  ctx: FormFieldAccessContext,
+  formFieldId: string,
+) {
+  const [existingField] = await ctx.db
+    .select({
+      id: formField.id,
+      formId: formField.formId,
+      fieldConfiguration: formField.fieldConfiguration,
+    })
+    .from(formField)
+    .where(formFieldOrgWhere(ctx, formFieldId))
+    .limit(1);
+
+  if (!existingField) {
+    throw formFieldNotFoundError();
+  }
+
+  return existingField;
+}
+
 export const formFieldRouter = createTRPCRouter({
   // Create form field
   createFormField: orgProtectedProcedure
@@ -61,6 +144,11 @@ export const formFieldRouter = createTRPCRouter({
       if (!existForm) {
         throw formNotFoundError();
       }
+
+      await assertVideoFieldAllowed(ctx, {
+        formId: input.formId,
+        inputType: input.fieldConfiguration.inputType,
+      });
 
       // Save new form field in database
       const [savedFormField] = await ctx.db
@@ -110,6 +198,15 @@ export const formFieldRouter = createTRPCRouter({
 
       const { id, ...updatedData } = input;
 
+      const existingField = await getFormFieldForUpdate(ctx, id);
+      await assertVideoFieldAllowed(ctx, {
+        formId: existingField.formId,
+        inputType:
+          updatedData.fieldConfiguration?.inputType ??
+          existingField.fieldConfiguration.inputType,
+        excludeFieldId: id,
+      });
+
       const [updatedFormField] = await ctx.db
         .update(formField)
         .set({
@@ -135,6 +232,13 @@ export const formFieldRouter = createTRPCRouter({
       await enforceRateLimit.CORE_EDIT(ctx.userId);
 
       const { id, ...updatedData } = input;
+
+      const existingField = await getFormFieldForUpdate(ctx, id);
+      await assertVideoFieldAllowed(ctx, {
+        formId: existingField.formId,
+        inputType: updatedData.fieldConfiguration.inputType,
+        excludeFieldId: id,
+      });
 
       const [updatedFormField] = await ctx.db
         .update(formField)

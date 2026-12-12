@@ -37,6 +37,7 @@ export const eventObject = z.enum([
   "collectData",
   "organizationMember",
   "fileUpload",
+  "video",
   "mobileHandoff",
   "email",
 ]);

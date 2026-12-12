@@ -1,0 +1,132 @@
+# Video field rollout checklist
+
+The code for the Video field is additive, but these steps are owned by whoever
+operates the Cloudflare, PostHog and deployment accounts. Do them in order.
+
+## 1. Apply the database migration
+
+Migration `0043_harsh_the_anarchist.sql`:
+
+- makes `FileUpload.expiresAt` nullable (videos never expire), and
+- adds nullable `FileUpload.durationSeconds`.
+
+It is additive, so it is safe to apply before deploying the code.
+
+```bash
+pnpm drizzle:apply-migration
+```
+
+## 2. R2 bucket CORS
+
+The browser uploads directly to R2 with a presigned PUT and plays videos with a
+presigned GET. Configure CORS on every bucket used by the app.
+
+For the **dev bucket**, use the checked-in rule that allows localhost and
+Vercel previews:
+
+```bash
+# R2_TOKEN_VALUE must be a Cloudflare API token with R2 write access.
+curl -X PUT \
+  -H "Authorization: Bearer $R2_TOKEN_VALUE" \
+  -H "Content-Type: application/json" \
+  --data @docs/ops/r2-cors.dev.json \
+  "https://api.cloudflare.com/client/v4/accounts/$R2_ACCOUNT_ID/r2/buckets/$R2_BUCKET_NAME/cors"
+
+# Or with Wrangler:
+wrangler r2 bucket cors set "$R2_BUCKET_NAME" --file docs/ops/r2-cors.dev.json
+```
+
+Verify the preflight:
+
+```bash
+curl -i -X OPTIONS \
+  "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com/$R2_BUCKET_NAME/test" \
+  -H "Origin: http://localhost:3000" \
+  -H "Access-Control-Request-Method: PUT" \
+  -H "Access-Control-Request-Headers: content-type"
+# Expect: 204 with Access-Control-Allow-Origin and Access-Control-Allow-Methods
+```
+
+For **production**, use production origins only:
+
+```json
+{
+  "rules": [
+    {
+      "allowed": {
+        "origins": ["https://www.convoform.com", "https://convoform.com"],
+        "methods": ["PUT", "GET", "HEAD"],
+        "headers": ["content-type"]
+      },
+      "exposeHeaders": ["ETag"],
+      "maxAgeSeconds": 3600
+    }
+  ]
+}
+```
+
+Use a separate dev/preview bucket with a permissive-origin rule for localhost
+and Vercel previews, and point preview `R2_*` env vars at it. Verify whether the
+browser also needs `content-length` or `x-amz-*` in `allowed.headers` for the
+presigned PUT; browsers set `Content-Length` themselves.
+
+## 3. R2 lifecycle rule
+
+Delete incomplete uploads after one day:
+
+- prefix: `video-pending/`
+- action: delete object after 1 day
+- also abort incomplete multipart uploads (harmless; v1 uses one PUT)
+
+An uploaded but never-completed video only exists under `video-pending/`. There
+is no cron in this repository, so R2 lifecycle is the cleanup mechanism.
+
+## 4. PostHog
+
+Create the flag `video-field-beta` and release it to the owner organization
+only. Use the `organization` group type, the same grouping `file-upload-beta`
+uses.
+
+For local/e2e/self-hosted environments without PostHog, set:
+
+```bash
+FEATURE_VIDEO_FIELD_BETA=true
+```
+
+in `.env` (documented in `.env.example`).
+
+## 5. R2 credentials
+
+Reuse the existing `R2_*` credentials. Confirm the token has Object Read &
+Write on the bucket. CORS and lifecycle are set in the Cloudflare dashboard,
+not by the app.
+
+## 6. Channels server app URL
+
+The Telegram/WhatsApp video message links to `{NEXT_PUBLIC_APP_URL}/view/{formId}`.
+Confirm the channels-server deployment has `NEXT_PUBLIC_APP_URL` set. If it is
+missing, the message falls back to the Vercel URL or `https://www.convoform.com`.
+
+## 7. Permissions-Policy
+
+Confirm `/view/*` does not ship `Permissions-Policy: camera=(), microphone=()`.
+No such header was found in `apps/web/next.config.ts` or `apps/web/src/proxy.ts`.
+
+## 8. Real-device matrix
+
+Record, preview, retake, upload and view in the dashboard on:
+
+- iPhone Safari
+- iPhone Chrome
+- Android Chrome (Android 13 and 14/15 if possible)
+- desktop Chrome
+- desktop Safari
+- desktop Firefox
+- a link opened inside Instagram and WhatsApp in-app browsers
+
+Add the results to the PR.
+
+## 9. After rollout
+
+Watch R2 storage in Cloudflare and spot-check one uploaded object's size and
+content type.

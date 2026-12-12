@@ -120,7 +120,7 @@ export default function ConversationDetail({
               <ConversationDetailSectionHeading>
                 Collected information
               </ConversationDetailSectionHeading>
-              <div className="border rounded-lg">
+              <div className="collected-info-card border rounded-lg">
                 <FormFieldResponsesTable
                   formFieldResponses={conversation.formFieldResponses}
                 />

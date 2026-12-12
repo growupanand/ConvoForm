@@ -6,6 +6,7 @@ import { Schema } from "@convoform/db";
 import { GoogleSheetsProvider } from "@convoform/integration";
 import { and, eq } from "drizzle-orm";
 import { env } from "../env";
+import { formatFieldValueForExport } from "../lib/videoAnswer";
 import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
 import { internalProcedure } from "../procedures/internalProcedure";
 import { createTRPCRouter } from "../trpc";
@@ -248,7 +249,10 @@ export const integrationRouter = createTRPCRouter({
       // data supplied by the caller.
       const responseData: Record<string, unknown> = {};
       for (const field of response.formFieldResponses) {
-        responseData[field.fieldName] = field.fieldValue;
+        responseData[field.fieldName] = formatFieldValueForExport(
+          field.fieldValue,
+          field.fieldConfiguration?.inputType,
+        );
       }
       for (const [key, value] of Object.entries(response.metaData ?? {})) {
         if (

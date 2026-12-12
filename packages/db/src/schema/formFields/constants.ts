@@ -5,6 +5,7 @@ export const INPUT_TYPES = [
   "rating",
   "fileUpload",
   "repeatableGroup",
+  "video",
 ] as const;
 
 type InputTypeMap = Record<
@@ -49,6 +50,11 @@ export const INPUT_TYPES_MAP: InputTypeMap = {
   repeatableGroup: {
     name: "Repeatable group",
     description: "Respondent can add several entries of the same set of fields",
+    saveExactValue: true,
+  },
+  video: {
+    name: "Video",
+    description: "Respondent records a short video answer",
     saveExactValue: true,
   },
 };

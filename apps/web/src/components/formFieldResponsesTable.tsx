@@ -1,3 +1,4 @@
+import { FileDisplay } from "@/components/fileDisplay";
 import {
   RepeatableGroupCell,
   getConversationTableData,
@@ -24,6 +25,26 @@ export function FormFieldResponsesTable({
         {tableColumns.map((columnName, index) => {
           const value = tableData[columnName]?.value ?? "";
           const fieldConfig = tableData[columnName]?.config;
+
+          if (fieldConfig?.inputType === "video") {
+            return (
+              <TableRow
+                key={`${index}-${columnName}-${value}`}
+                className="video-response-row w-full"
+              >
+                <FormFieldResponsesTableCell className="text-subtle-foreground">
+                  {columnName}
+                </FormFieldResponsesTableCell>
+                <FormFieldResponsesTableCell className="font-medium">
+                  <FileDisplay
+                    fileId={value}
+                    kind="video"
+                    display="thumbnail"
+                  />
+                </FormFieldResponsesTableCell>
+              </TableRow>
+            );
+          }
 
           if (fieldConfig?.inputType === "repeatableGroup") {
             return (

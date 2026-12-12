@@ -12,6 +12,8 @@ type Props = {
   formHook: UseFormReturn<FormHookData>;
   isFormBusy: boolean;
   hasExistingFileUploadField: boolean;
+  hasExistingVideoField: boolean;
+  isVideoFieldEnabled: boolean;
   selectedInputType: InputTypeSchema;
   onInputTypeChange: (inputType: InputTypeSchema) => void;
   existingResponseCount: number;
@@ -21,6 +23,8 @@ export function FieldConfiguration({
   formHook,
   isFormBusy,
   hasExistingFileUploadField,
+  hasExistingVideoField,
+  isVideoFieldEnabled,
   selectedInputType,
   onInputTypeChange,
   existingResponseCount,
@@ -37,6 +41,8 @@ export function FieldConfiguration({
             formHook={formHook}
             isFormBusy={isFormBusy}
             hasExistingFileUploadField={hasExistingFileUploadField}
+            hasExistingVideoField={hasExistingVideoField}
+            isVideoFieldEnabled={isVideoFieldEnabled}
             onInputTypeChange={onInputTypeChange}
             existingResponseCount={existingResponseCount}
           />

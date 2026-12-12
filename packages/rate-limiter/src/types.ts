@@ -22,6 +22,8 @@ export enum RateLimitCategory {
   AI_CREDENTIAL_TEST = "ai:credential-test",
   /** File upload operations */
   FILE_UPLOAD = "file:upload",
+  /** Video upload operations */
+  VIDEO_UPLOAD = "video:upload",
   /** Continue-on-desktop email for a signed-in user */
   DESKTOP_HANDOFF = "email:desktop-handoff",
 }

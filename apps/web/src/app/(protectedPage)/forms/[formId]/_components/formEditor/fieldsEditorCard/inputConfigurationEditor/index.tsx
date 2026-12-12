@@ -9,6 +9,7 @@ import { MultiChoiceInputConfiguration } from "./multiChoiceInputConfiguration";
 import { RatingInputConfiguration } from "./ratingInputConfiguration";
 import { RepeatableGroupInputConfiguration } from "./repeatableGroupInputConfiguration";
 import { TextInputConfigurationEditor } from "./textInputConfigurationEditor";
+import { VideoInputConfiguration } from "./videoInputConfiguration";
 
 type Props = {
   inputType: InputTypeSchema;
@@ -33,6 +34,8 @@ export function InputConfigurationEditor({
         return <FileUploadInputConfiguration formHook={formHook} />;
       case "repeatableGroup":
         return <RepeatableGroupInputConfiguration formHook={formHook} />;
+      case "video":
+        return <VideoInputConfiguration formHook={formHook} />;
       default:
         return null;
     }

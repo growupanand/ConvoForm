@@ -14,6 +14,7 @@ import { metricsRouter } from "./metrics";
 import { organizationRouter } from "./organization";
 import { spreadsheetRouter } from "./spreadsheet";
 import { usageRouter } from "./usage";
+import { videoRouter } from "./video";
 import { webhookEndpointRouter } from "./webhookEndpoint";
 
 /**
@@ -26,6 +27,7 @@ export const appRouter = createTRPCRouter({
   conversation: conversationRouter,
   channelConnection: channelConnectionRouter,
   fileUpload: fileUploadRouter,
+  video: videoRouter,
   metrics: metricsRouter,
   webhookEndpoint: webhookEndpointRouter,
   organization: organizationRouter,

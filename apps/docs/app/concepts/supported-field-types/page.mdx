@@ -35,3 +35,28 @@ Upload documents or images.
   - `maxFileSize`: Limit in bytes (Default: 5MB).
   - `maxFiles`: Limit number of files (Default: 1).
   - `allowedFileTypes`: `image/jpeg`, `image/jpg`, `application/pdf`.
+
+## Video (`video`)
+Respondents record a short video answer in the browser, or use their phone's
+camera/file picker when recording is unavailable.
+- **Configuration**:
+  - `maxDurationSeconds`: 15-180 seconds (Default: 60). The recorder stops
+    automatically at this length.
+  - `camera`: `user` (front), `environment` (back), or `choice`.
+  - `allowGalleryUpload`: Let respondents pick an existing video. Off by
+    default because large gallery videos often exceed the size limit.
+  - `quality`: `standard` (480p) or `hd` (720p).
+  - `helpText`: Optional instructions.
+- **Limits**:
+  - Videos are capped at 50 MB each. Recording stops automatically at 90% of
+    the limit.
+  - Organizations can store up to 1 GB of video. This is separate from the
+    existing 100 MB document quota.
+  - Videos are kept until deleted (no retention expiry).
+  - One video field per form.
+- **Channels**: Telegram and WhatsApp respondents cannot record a video in
+  chat. They are asked to open the web form link to continue. Answers already
+  given in the chat are not carried over to the web conversation.
+- **Rollout**: Gated by the `video-field-beta` feature flag. The flag controls
+  adding and editing video fields; forms that already contain one keep
+  collecting videos.
