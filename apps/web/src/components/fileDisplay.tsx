@@ -71,6 +71,7 @@ export function FileDisplay({
       enabled: Boolean(fileId) && shouldCheckVideo,
       retry: false,
       staleTime: 30_000,
+      meta: { suppressErrorToast: true },
     },
   );
 
@@ -84,6 +85,7 @@ export function FileDisplay({
         (kind === "document" ||
           (shouldCheckVideo && videoMetadataQuery.isError)),
       retry: false,
+      meta: { suppressErrorToast: true },
     },
   );
 

@@ -9,12 +9,14 @@ type Props = {
   transcript: Transcript[];
   isBusy?: boolean;
   className?: HTMLElement["className"];
+  fileKinds?: Record<string, "video" | "document">;
 };
 
 export default function TranscriptCard({
   transcript,
   isBusy,
   className,
+  fileKinds,
 }: Props) {
   if (transcript.length === 0) {
     return <SystemMessageBox message="No messages yet" />;
@@ -33,7 +35,7 @@ export default function TranscriptCard({
             className="flex flex-col items-start"
           >
             {message.role === "user" ? (
-              <UserMessageBox message={message.content} />
+              <UserMessageBox message={message.content} fileKinds={fileKinds} />
             ) : (
               <SystemMessageBox
                 message={message.content}
@@ -66,15 +68,27 @@ const SystemMessageBox = ({
   </p>
 );
 
-const UserMessageBox = ({ message }: { message: string }) => {
+const UserMessageBox = ({
+  message,
+  fileKinds,
+}: {
+  message: string;
+  fileKinds?: Record<string, "video" | "document">;
+}) => {
   // Check if the message is a file ID (typical format: lowercase alphanumeric string)
   // File IDs are usually 24+ characters long and contain only lowercase letters and numbers
   const isFileId = /^[a-z0-9]{20,}$/.test(message.trim());
 
   if (isFileId) {
+    const fileId = message.trim();
+
     return (
       <div className="mb-4 pb-1">
-        <FileDisplay fileId={message.trim()} display="chat" />
+        <FileDisplay
+          fileId={fileId}
+          kind={fileKinds?.[fileId]}
+          display="chat"
+        />
       </div>
     );
   }
