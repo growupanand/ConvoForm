@@ -9,7 +9,6 @@ import {
 import { cn } from "@/lib/utils";
 import type { Conversation } from "@convoform/db/src/schema";
 
-import { Skeleton } from "@convoform/ui";
 import { Table, TableBody, TableCell, TableRow } from "@convoform/ui";
 import { CirclePlay } from "lucide-react";
 type Props = {
@@ -118,28 +117,6 @@ export function FormFieldResponsesTable({
     </Table>
   );
 }
-
-FormFieldResponsesTable.Skeleton = ({
-  rowsCount = 3,
-}: { rowsCount?: number }) => {
-  return (
-    <Table className="">
-      <TableBody>
-        {Array.from({ length: rowsCount }).map((_, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: <explanation>
-          <TableRow key={index}>
-            <FormFieldResponsesTableCell>
-              <Skeleton className="h-4 w-full bg-gray-200" />
-            </FormFieldResponsesTableCell>
-            <FormFieldResponsesTableCell>
-              <Skeleton className="h-4 w-full" />
-            </FormFieldResponsesTableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  );
-};
 
 function FormFieldResponsesTableCell({
   children,

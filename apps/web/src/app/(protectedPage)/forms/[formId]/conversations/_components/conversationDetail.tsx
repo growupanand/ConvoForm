@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@convoform/ui";
 import { ConversationStatusBadge } from "@/components/StatusBadge";
 import { ConversationLabelChips } from "@/components/conversationLabelChips";
 import { FormFieldResponsesTable } from "@/components/formFieldResponsesTable";
+import { FormFieldResponsesTableSkeleton } from "@/components/formFieldResponsesTableSkeleton";
 import { formatDuration } from "@/lib/utils";
 import { FileText, Globe, Info, Send, Timer } from "lucide-react";
 import {
@@ -201,7 +202,7 @@ const ConversationDetailSkeleton = () => {
                 Collected information
               </ConversationDetailSectionHeading>
               <div className="border rounded-lg">
-                <FormFieldResponsesTable.Skeleton />
+                <FormFieldResponsesTableSkeleton />
               </div>
             </div>
           </div>
