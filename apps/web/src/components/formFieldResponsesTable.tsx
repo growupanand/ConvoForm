@@ -9,6 +9,7 @@ import type { Conversation } from "@convoform/db/src/schema";
 
 import { Skeleton } from "@convoform/ui";
 import { Table, TableBody, TableCell, TableRow } from "@convoform/ui";
+import { Play } from "lucide-react";
 type Props = {
   formFieldResponses: Conversation["formFieldResponses"];
 };
@@ -38,7 +39,15 @@ export function FormFieldResponsesTable({
                 className="video-response-row w-full"
               >
                 <FormFieldResponsesTableCell className="text-subtle-foreground">
-                  {columnName}
+                  <span className="inline-flex items-center gap-1.5">
+                    {hasVideoAnswer(value) && (
+                      <Play
+                        aria-hidden="true"
+                        className="size-3.5 fill-current"
+                      />
+                    )}
+                    {columnName}
+                  </span>
                 </FormFieldResponsesTableCell>
                 <FormFieldResponsesTableCell className="font-medium">
                   {hasVideoAnswer(value) ? (

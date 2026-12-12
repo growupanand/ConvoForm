@@ -406,12 +406,6 @@ function VideoFileDisplay({
                   aria-hidden="true"
                   className="absolute inset-0 bg-gradient-to-t from-black/25 to-transparent"
                 />
-                <span
-                  aria-hidden="true"
-                  className="video-thumb-play absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-foreground shadow-md transition-transform duration-150 group-hover:scale-105"
-                >
-                  <Play className="size-4" />
-                </span>
               </span>
 
               <span className="min-w-0 flex-1">

@@ -210,12 +210,4 @@
   aspect-ratio: 1;
 }
 
-.video-thumb-play {
-  width: 1.125rem;
-  height: 1.125rem;
-}
 
-.video-thumb-play svg {
-  width: 0.5rem;
-  height: 0.5rem;
-}
