@@ -2,13 +2,23 @@
  * Format file size in human-readable format
  */
 export function formatFileSize(bytes: number): string {
-  if (bytes === 0) return "0 Bytes";
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 Bytes";
 
   const k = 1024;
   const sizes = ["Bytes", "KB", "MB", "GB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  let unitIndex = Math.min(
+    Math.floor(Math.log(bytes) / Math.log(k)),
+    sizes.length - 1,
+  );
+  let value = bytes / k ** unitIndex;
 
-  return `${Number.parseFloat((bytes / k ** i).toFixed(2))} ${sizes[i]}`;
+  // Rounding 1023.6 KB should read as 1 MB, not 1024 KB.
+  if (Math.round(value) >= k && unitIndex < sizes.length - 1) {
+    unitIndex += 1;
+    value = bytes / k ** unitIndex;
+  }
+
+  return `${Math.round(value)} ${sizes[unitIndex]}`;
 }
 
 export function bytesToMB(bytes: number): number {
