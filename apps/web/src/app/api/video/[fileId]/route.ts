@@ -3,11 +3,9 @@ import { isOrganizationMember } from "@convoform/api/src/actions/organization/is
 import { db } from "@convoform/db";
 import { fileStorageService } from "@convoform/file-storage";
 import type { NextRequest } from "next/server";
-import { z } from "zod/v4";
+import { handleVideoRedirect } from "./handleVideoRedirect";
 
 export const runtime = "nodejs";
-
-const paramsSchema = z.object({ fileId: z.string().min(1) });
 
 /**
  * Stable authenticated link used by CSV, spreadsheet, email and webhook
@@ -18,52 +16,31 @@ export async function GET(
   request: NextRequest,
   context: { params: Promise<{ fileId: string }> },
 ) {
-  const session = await auth.api.getSession({ headers: request.headers });
-  const userId = session?.user.id;
-  const orgId = session?.session.activeOrganizationId;
+  const { fileId } = await context.params;
 
-  if (!userId || !orgId) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  return handleVideoRedirect({
+    headers: request.headers,
+    fileId,
+    deps: {
+      getSession: (headers) => auth.api.getSession({ headers }),
+      isOrganizationMember: (organizationId, userId) =>
+        isOrganizationMember(organizationId, userId, { db }),
+      findFile: async ({ fileId, organizationId }) => {
+        const file = await db.query.fileUpload.findFirst({
+          where: (file, { and, eq, like }) =>
+            and(
+              eq(file.id, fileId),
+              eq(file.organizationId, organizationId),
+              eq(file.isDeleted, false),
+              like(file.mimeType, "video/%"),
+            ),
+          columns: { storedPath: true },
+        });
 
-  const hasOrganizationAccess = await isOrganizationMember(orgId, userId, {
-    db,
-  });
-  if (!hasOrganizationAccess) {
-    return Response.json({ error: "Forbidden" }, { status: 403 });
-  }
-
-  const parsed = paramsSchema.safeParse(await context.params);
-  if (!parsed.success) {
-    return Response.json({ error: "Not found" }, { status: 404 });
-  }
-
-  const fileRecord = await db.query.fileUpload.findFirst({
-    where: (file, { and, eq, like }) =>
-      and(
-        eq(file.id, parsed.data.fileId),
-        eq(file.organizationId, orgId),
-        eq(file.isDeleted, false),
-        like(file.mimeType, "video/%"),
-      ),
-    columns: { storedPath: true },
-  });
-
-  if (!fileRecord) {
-    return Response.json({ error: "Not found" }, { status: 404 });
-  }
-
-  const playbackUrl = await fileStorageService.getPlaybackUrl({
-    storedPath: fileRecord.storedPath,
-  });
-
-  // `Response.redirect()` returns a response with immutable headers, so build
-  // the redirect ourselves to attach Cache-Control.
-  return new Response(null, {
-    status: 302,
-    headers: {
-      Location: playbackUrl,
-      "Cache-Control": "private, no-store",
+        return file ?? null;
+      },
+      getPlaybackUrl: (storedPath) =>
+        fileStorageService.getPlaybackUrl({ storedPath }),
     },
   });
 }

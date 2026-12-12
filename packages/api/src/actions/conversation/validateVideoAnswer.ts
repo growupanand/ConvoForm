@@ -1,4 +1,6 @@
 import type { VideoAnswerValidationInput } from "@convoform/ai";
+import { eq } from "@convoform/db";
+import { fileUpload } from "@convoform/db/src/schema";
 import type { ActionContext } from "../../types/actionContextType";
 
 /**
@@ -30,6 +32,14 @@ export async function validateVideoAnswer(
       error: "That video could not be accepted. Please record the video again.",
     };
   }
+
+  // The upload gets a short retention window at completeUpload. Once the
+  // answer is actually saved, it becomes a permanent answer and must not be
+  // swept by the expired-file cleanup job.
+  await ctx.db
+    .update(fileUpload)
+    .set({ expiresAt: null })
+    .where(eq(fileUpload.id, input.fileId));
 
   return { valid: true };
 }

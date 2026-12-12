@@ -13,6 +13,11 @@ type Props = {
   formFieldResponses: Conversation["formFieldResponses"];
 };
 
+/** A video answer is stored as a FileUpload id; empty means unanswered. */
+export function hasVideoAnswer(value: string | null | undefined) {
+  return Boolean(value?.trim());
+}
+
 export function FormFieldResponsesTable({
   formFieldResponses,
 }: Readonly<Props>) {
@@ -36,11 +41,17 @@ export function FormFieldResponsesTable({
                   {columnName}
                 </FormFieldResponsesTableCell>
                 <FormFieldResponsesTableCell className="font-medium">
-                  <FileDisplay
-                    fileId={value}
-                    kind="video"
-                    display="thumbnail"
-                  />
+                  {hasVideoAnswer(value) ? (
+                    <FileDisplay
+                      fileId={value}
+                      kind="video"
+                      display="thumbnail"
+                    />
+                  ) : (
+                    <span className="text-muted-foreground italic">
+                      Not answered
+                    </span>
+                  )}
                 </FormFieldResponsesTableCell>
               </TableRow>
             );

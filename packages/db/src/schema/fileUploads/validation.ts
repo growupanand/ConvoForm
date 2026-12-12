@@ -1,6 +1,9 @@
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod/v4";
-import { VIDEO_ALLOWED_MIME_TYPES } from "../formFields/video";
+import {
+  VIDEO_ALLOWED_MIME_TYPES,
+  VIDEO_REPORTED_DURATION_MAX_SECONDS,
+} from "../formFields/video";
 import { fileUpload } from "./fileUpload";
 
 /**
@@ -28,7 +31,12 @@ export const insertFileUploadSchema = createInsertSchema(fileUpload, {
   formId: z.string().min(1),
   conversationId: z.string().min(1).optional(),
   expiresAt: z.coerce.date().nullable().optional(),
-  durationSeconds: z.number().int().min(0).max(300).optional(),
+  durationSeconds: z
+    .number()
+    .int()
+    .min(0)
+    .max(VIDEO_REPORTED_DURATION_MAX_SECONDS)
+    .optional(),
 });
 
 /**

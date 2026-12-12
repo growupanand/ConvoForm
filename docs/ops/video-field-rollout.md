@@ -5,15 +5,17 @@ operates the Cloudflare, PostHog and deployment accounts. Do them in order.
 
 ## 1. Apply the database migration
 
-Migration `0043_harsh_the_anarchist.sql`:
+Migrations `0043_harsh_the_anarchist.sql` and
+`0044_add_video_thumbnail.sql`:
 
-- makes `FileUpload.expiresAt` nullable (videos never expire), and
-- adds nullable `FileUpload.durationSeconds`.
+- make `FileUpload.expiresAt` nullable (answered videos do not expire),
+- add nullable `FileUpload.durationSeconds`, and
+- add nullable `FileUpload.thumbnailPath` for the browser-generated poster.
 
-It is additive, so it is safe to apply before deploying the code.
+They are additive, so they are safe to apply before deploying the code.
 
 ```bash
-pnpm drizzle:apply-migration
+pnpm --filter @convoform/db drizzle:apply-migration
 ```
 
 ## 2. R2 bucket CORS
@@ -26,6 +28,7 @@ Vercel previews:
 
 ```bash
 # R2_TOKEN_VALUE must be a Cloudflare API token with R2 write access.
+# R2_BUCKET_NAME must be the dev bucket here.
 curl -X PUT \
   -H "Authorization: Bearer $R2_TOKEN_VALUE" \
   -H "Content-Type: application/json" \
@@ -47,28 +50,25 @@ curl -i -X OPTIONS \
 # Expect: 204 with Access-Control-Allow-Origin and Access-Control-Allow-Methods
 ```
 
-For **production**, use production origins only:
+For the **production bucket**, use the production-only rule and point
+`R2_BUCKET_NAME` at the production bucket:
 
-```json
-{
-  "rules": [
-    {
-      "allowed": {
-        "origins": ["https://www.convoform.com", "https://convoform.com"],
-        "methods": ["PUT", "GET", "HEAD"],
-        "headers": ["content-type"]
-      },
-      "exposeHeaders": ["ETag"],
-      "maxAgeSeconds": 3600
-    }
-  ]
-}
+```bash
+# R2_BUCKET_NAME must be the production bucket here.
+curl -X PUT \
+  -H "Authorization: Bearer $R2_TOKEN_VALUE" \
+  -H "Content-Type: application/json" \
+  --data @docs/ops/r2-cors.prod.json \
+  "https://api.cloudflare.com/client/v4/accounts/$R2_ACCOUNT_ID/r2/buckets/$R2_BUCKET_NAME/cors"
+
+# Or with Wrangler:
+wrangler r2 bucket cors set "$R2_BUCKET_NAME" --file docs/ops/r2-cors.prod.json
 ```
 
-Use a separate dev/preview bucket with a permissive-origin rule for localhost
-and Vercel previews, and point preview `R2_*` env vars at it. Verify whether the
-browser also needs `content-length` or `x-amz-*` in `allowed.headers` for the
-presigned PUT; browsers set `Content-Length` themselves.
+Use a separate dev/preview bucket with `r2-cors.dev.json`, and point preview
+`R2_*` env vars at it. Verify whether the browser also needs `content-length`
+or `x-amz-*` in `allowed.headers` for the presigned PUT; browsers set
+`Content-Length` themselves.
 
 ## 3. R2 lifecycle rule
 
@@ -80,6 +80,11 @@ Delete incomplete uploads after one day:
 
 An uploaded but never-completed video only exists under `video-pending/`. There
 is no cron in this repository, so R2 lifecycle is the cleanup mechanism.
+
+A completed upload that is never submitted as an answer gets a 24-hour
+`FileUpload.expiresAt` value. `validateVideoAnswer` clears it once the answer is
+saved, so answered videos remain permanent. The existing expired-file cleanup
+job removes the abandoned row and both R2 objects.
 
 ## 4. PostHog
 

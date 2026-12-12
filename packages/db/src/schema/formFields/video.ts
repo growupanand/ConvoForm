@@ -11,6 +11,8 @@ import { z } from "zod/v4";
 export const VIDEO_MIN_DURATION_SECONDS = 15;
 export const VIDEO_MAX_DURATION_SECONDS = 180;
 export const VIDEO_DEFAULT_DURATION_SECONDS = 60;
+/** Sanity bound for client-reported duration; the snapshot max is enforced separately. */
+export const VIDEO_REPORTED_DURATION_MAX_SECONDS = 300;
 
 export const VIDEO_MIME_TYPE_MP4 = "video/mp4";
 export const VIDEO_MIME_TYPE_WEBM = "video/webm";
@@ -50,6 +52,11 @@ export const VIDEO_LIMITS = {
   MAX_THUMBNAIL_SIZE: 1024 * 1024,
   /** Presigned GET lifetime for the poster image. */
   THUMBNAIL_URL_EXPIRES_IN_SECONDS: 60 * 60,
+  /**
+   * An upload that is never submitted as an answer is removed after this
+   * window. `validateVideoAnswer` clears the expiry once the answer is saved.
+   */
+  UNANSWERED_VIDEO_RETENTION_MS: 24 * 60 * 60 * 1000,
   ALLOWED_MIME_TYPES: VIDEO_ALLOWED_MIME_TYPES,
 } as const;
 
