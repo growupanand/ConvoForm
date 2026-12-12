@@ -412,9 +412,6 @@ function VideoFileDisplay({
                 >
                   <Play className="size-4" />
                 </span>
-                <span className="video-thumb-duration absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white">
-                  {formatVideoDuration(metadata.durationSeconds)}
-                </span>
               </span>
 
               <span className="min-w-0 flex-1">
