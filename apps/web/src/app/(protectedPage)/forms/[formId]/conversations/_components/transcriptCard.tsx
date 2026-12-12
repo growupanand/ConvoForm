@@ -74,7 +74,7 @@ const UserMessageBox = ({ message }: { message: string }) => {
   if (isFileId) {
     return (
       <div className="mb-4 pb-1">
-        <FileDisplay fileId={message.trim()} className="" />
+        <FileDisplay fileId={message.trim()} display="chat" />
       </div>
     );
   }

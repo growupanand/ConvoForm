@@ -35,7 +35,7 @@ import { useEffect, useState } from "react";
 import Spinner from "./common/spinner";
 
 type FileDisplayKind = "video" | "document";
-type FileDisplayAppearance = "compact" | "thumbnail";
+type FileDisplayAppearance = "compact" | "thumbnail" | "chat";
 
 interface FileDisplayProps {
   fileId: string;
@@ -206,19 +206,56 @@ export function FileDisplay({
     <div className="flex items-center">
       <Popover>
         <PopoverTrigger asChild>
-          <div className="flex items-baseline gap-2 w-full cursor-pointer hover:bg-accent/50 rounded-md p-1 transition-colors">
-            <div className="flex-shrink-0">
-              {getFileIcon(fileMetadata.mimeType)}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium line-clamp-2">
-                {fileMetadata.originalName}
-              </p>
-              {isExpired && (
-                <p className="text-xs text-destructive-strong">Expired</p>
+          {display === "chat" ? (
+            <button
+              type="button"
+              data-chat-media="document"
+              className={cn(
+                "flex w-full max-w-[300px] items-center gap-3 rounded-xl border bg-card p-2.5 text-left shadow-sm transition-colors hover:bg-accent/30",
+                className,
               )}
+              aria-label={`Open file ${fileMetadata.originalName}`}
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted">
+                {getFileIcon(fileMetadata.mimeType, "h-5 w-5")}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">
+                  {fileMetadata.originalName}
+                </span>
+                <span
+                  className={cn(
+                    "block text-xs",
+                    isExpired
+                      ? "text-destructive-strong"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  {isExpired
+                    ? "Expired"
+                    : formatFileSize(fileMetadata.fileSize)}
+                </span>
+              </span>
+              <Download
+                className="size-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+            </button>
+          ) : (
+            <div className="flex items-baseline gap-2 w-full cursor-pointer hover:bg-accent/50 rounded-md p-1 transition-colors">
+              <div className="flex-shrink-0">
+                {getFileIcon(fileMetadata.mimeType)}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium line-clamp-2">
+                  {fileMetadata.originalName}
+                </p>
+                {isExpired && (
+                  <p className="text-xs text-destructive-strong">Expired</p>
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </PopoverTrigger>
         <PopoverContent className="w-60">
           <div className="space-y-4">
@@ -381,7 +418,60 @@ function VideoFileDisplay({
     <div className="flex items-center">
       <Popover open={isOpen} onOpenChange={setIsOpen}>
         <PopoverTrigger asChild>
-          {display === "thumbnail" ? (
+          {display === "chat" ? (
+            <button
+              id={triggerId}
+              type="button"
+              data-chat-media="video"
+              className={cn(
+                "group block w-full max-w-[280px] overflow-hidden rounded-xl border bg-card text-left shadow-sm transition-colors hover:bg-accent/30",
+                className,
+              )}
+              aria-label={`Play video ${metadata.originalName}`}
+            >
+              <span className="relative block aspect-video w-full overflow-hidden bg-emphasis">
+                {metadata.thumbnailUrl && !thumbnailFailed ? (
+                  <img
+                    src={metadata.thumbnailUrl}
+                    alt=""
+                    width={480}
+                    height={270}
+                    loading="eager"
+                    decoding="async"
+                    className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                    onError={() => setThumbnailFailed(true)}
+                  />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center bg-emphasis text-muted-foreground">
+                    <Video className="size-6" aria-hidden="true" />
+                  </span>
+                )}
+
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent"
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute left-1/2 top-1/2 flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-foreground shadow-md transition-transform duration-150 group-hover:scale-105"
+                >
+                  <Play className="size-5" />
+                </span>
+                <span className="absolute bottom-2 right-2 rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white">
+                  {formatVideoDuration(metadata.durationSeconds)}
+                </span>
+              </span>
+
+              <span className="flex items-center justify-between gap-2 border-t border-border/60 px-2.5 py-1.5">
+                <span className="truncate text-xs font-medium">
+                  {metadata.originalName}
+                </span>
+                <span className="shrink-0 text-[11px] text-muted-foreground">
+                  {formatFileSize(metadata.fileSize)}
+                </span>
+              </span>
+            </button>
+          ) : display === "thumbnail" ? (
             <button
               id={triggerId}
               type="button"
@@ -577,6 +667,15 @@ function FileDisplaySkeleton({
           <Skeleton className="h-4 w-32" />
           <Skeleton className="h-3 w-20" />
         </div>
+      </div>
+    );
+  }
+
+  if (display === "chat") {
+    return (
+      <div className="w-full max-w-[280px] space-y-2">
+        <Skeleton className="aspect-video w-full rounded-xl" />
+        <Skeleton className="h-3 w-32" />
       </div>
     );
   }
