@@ -24,9 +24,22 @@ const DatePickerInput = dynamic(
   },
 );
 
+// getUserMedia/MediaRecorder and the recorder UI stay out of every form load
+// until a video field is actually active.
+const VideoInput = dynamic(
+  () => import("./videoInput").then((module) => module.VideoInput),
+  {
+    ssr: false,
+    loading: () => (
+      <div aria-hidden="true" className="h-24 w-full rounded-xl bg-muted" />
+    ),
+  },
+);
+
 export type InputProps = {
   currentField: ExtraStreamData["currentField"];
   submitAnswer: UseConvoFormReturnType["submitAnswer"];
+  currentQuestion?: string | null;
 };
 
 type Props = InputProps & {
@@ -81,6 +94,14 @@ export function DynamicAnswerInput({
     case "repeatableGroup":
       return (
         <RepeatableGroupInput
+          inputConfiguration={fieldConfiguration.inputConfiguration}
+          {...inputProps}
+        />
+      );
+
+    case "video":
+      return (
+        <VideoInput
           inputConfiguration={fieldConfiguration.inputConfiguration}
           {...inputProps}
         />

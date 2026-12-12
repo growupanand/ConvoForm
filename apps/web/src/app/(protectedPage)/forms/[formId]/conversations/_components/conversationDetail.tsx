@@ -17,6 +17,7 @@ import type { ConversationJourneyData } from "./conversationJourney.utils";
 import InsightsCard from "./insightsCard";
 import MetadataCard from "./metadataCard";
 import TranscriptCard from "./transcriptCard";
+import { buildTranscriptFileKinds } from "./transcriptFileKinds";
 
 type Props = {
   conversation: Conversation;
@@ -28,6 +29,7 @@ export default function ConversationDetail({
   journeyData,
 }: Readonly<Props>) {
   const transcript: Transcript[] = conversation.transcript ?? [];
+  const fileKinds = buildTranscriptFileKinds(conversation.formFieldResponses);
   const trackingParams = conversation.metaData?.trackingParams ?? {};
   const trackingEntries = Object.entries(trackingParams);
   const timeTaken = conversation.finishedAt
@@ -162,6 +164,7 @@ export default function ConversationDetail({
               <TranscriptCard
                 isBusy={conversation.isInProgress}
                 transcript={transcript}
+                fileKinds={fileKinds}
               />
             </div>
           </div>

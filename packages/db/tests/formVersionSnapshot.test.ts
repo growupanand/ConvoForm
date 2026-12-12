@@ -219,4 +219,53 @@ describe("form version snapshots", () => {
       ),
     ).not.toBe(hashFormVersionSnapshot(snapshot));
   });
+
+  it("includes video configuration in the snapshot and hash", () => {
+    const videoField: FormField = {
+      id: "field_video",
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+      fieldName: "Intro video",
+      fieldDescription: "Record a short introduction",
+      fieldConfiguration: {
+        inputType: "video",
+        inputConfiguration: {
+          helpText: "Keep it under a minute",
+          maxDurationSeconds: 60,
+          camera: "choice",
+          allowGalleryUpload: false,
+          quality: "standard",
+        },
+      },
+      formId: "form_1",
+    };
+    const formWithVideo = createForm({
+      formFieldsOrders: [videoField.id],
+    });
+
+    const snapshot = buildFormVersionSnapshot(formWithVideo, [videoField]);
+    expect(snapshot.formFields[0]?.fieldConfiguration).toEqual(
+      videoField.fieldConfiguration,
+    );
+
+    const editedVideoField: FormField = {
+      ...videoField,
+      fieldConfiguration: {
+        inputType: "video",
+        inputConfiguration: {
+          helpText: "Keep it under a minute",
+          maxDurationSeconds: 120,
+          camera: "choice",
+          allowGalleryUpload: false,
+          quality: "standard",
+        },
+      },
+    };
+
+    expect(
+      hashFormVersionSnapshot(
+        buildFormVersionSnapshot(formWithVideo, [editedVideoField]),
+      ),
+    ).not.toBe(hashFormVersionSnapshot(snapshot));
+  });
 });

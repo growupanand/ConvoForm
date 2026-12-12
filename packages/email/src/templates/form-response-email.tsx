@@ -279,6 +279,14 @@ function renderFieldValue(field: {
     fieldValue: string | null;
     inputType?: string;
 }) {
+    if (field.inputType === "video" && field.fieldValue) {
+        return (
+            <Link href={field.fieldValue} className="text-gray-900 underline">
+                Watch video
+            </Link>
+        );
+    }
+
     if (field.inputType !== "repeatableGroup" || !field.fieldValue) {
         return field.fieldValue || "-";
     }

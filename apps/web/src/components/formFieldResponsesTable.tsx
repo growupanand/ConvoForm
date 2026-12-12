@@ -1,3 +1,6 @@
+"use client";
+
+import { FileDisplay } from "@/components/fileDisplay";
 import {
   RepeatableGroupCell,
   getConversationTableData,
@@ -8,9 +11,15 @@ import type { Conversation } from "@convoform/db/src/schema";
 
 import { Skeleton } from "@convoform/ui";
 import { Table, TableBody, TableCell, TableRow } from "@convoform/ui";
+import { CirclePlay } from "lucide-react";
 type Props = {
   formFieldResponses: Conversation["formFieldResponses"];
 };
+
+/** A video answer is stored as a FileUpload id; empty means unanswered. */
+export function hasVideoAnswer(value: string | null | undefined) {
+  return Boolean(value?.trim());
+}
 
 export function FormFieldResponsesTable({
   formFieldResponses,
@@ -24,6 +33,54 @@ export function FormFieldResponsesTable({
         {tableColumns.map((columnName, index) => {
           const value = tableData[columnName]?.value ?? "";
           const fieldConfig = tableData[columnName]?.config;
+
+          if (fieldConfig?.inputType === "video") {
+            const videoTriggerId = `video-play-${index}-${columnName
+              .replace(/\s+/g, "-")
+              .toLowerCase()}`;
+
+            return (
+              <TableRow
+                key={`${index}-${columnName}-${value}`}
+                className="video-response-row w-full"
+              >
+                <FormFieldResponsesTableCell className="text-subtle-foreground">
+                  {hasVideoAnswer(value) ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        document.getElementById(videoTriggerId)?.click()
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-sm text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      aria-label={`Play video answer for ${columnName}`}
+                    >
+                      <CirclePlay
+                        aria-hidden="true"
+                        className="size-4 shrink-0"
+                      />
+                      {columnName}
+                    </button>
+                  ) : (
+                    columnName
+                  )}
+                </FormFieldResponsesTableCell>
+                <FormFieldResponsesTableCell className="font-medium">
+                  {hasVideoAnswer(value) ? (
+                    <FileDisplay
+                      fileId={value}
+                      kind="video"
+                      display="thumbnail"
+                      triggerId={videoTriggerId}
+                    />
+                  ) : (
+                    <span className="text-muted-foreground italic">
+                      Not answered
+                    </span>
+                  )}
+                </FormFieldResponsesTableCell>
+              </TableRow>
+            );
+          }
 
           if (fieldConfig?.inputType === "repeatableGroup") {
             return (

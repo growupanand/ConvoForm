@@ -269,6 +269,7 @@ export const formRouter = createTRPCRouter({
             columns: {
               id: true,
               storedPath: true,
+              thumbnailPath: true,
               originalName: true,
             },
           });
@@ -310,6 +311,16 @@ export const formRouter = createTRPCRouter({
             const errorMsg = `Failed to delete file from storage: ${file.originalName} (${file.id}) - ${storageError instanceof Error ? storageError.message : "Unknown error"}`;
             console.error(errorMsg);
             fileCleanupErrors.push(errorMsg);
+          }
+
+          if (file.thumbnailPath) {
+            try {
+              await fileStorageService.deleteFile(file.thumbnailPath);
+            } catch (storageError) {
+              const errorMsg = `Failed to delete thumbnail for: ${file.originalName} (${file.id}) - ${storageError instanceof Error ? storageError.message : "Unknown error"}`;
+              console.error(errorMsg);
+              fileCleanupErrors.push(errorMsg);
+            }
           }
         }
 

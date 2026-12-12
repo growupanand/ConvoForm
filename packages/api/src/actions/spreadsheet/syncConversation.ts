@@ -14,6 +14,7 @@ import {
 } from "../../lib/google";
 import { appendGoogleSheetRow } from "../../lib/spreadsheet/google";
 import { resolveTrackingColumns } from "../../lib/spreadsheet/tracking";
+import { formatFieldValueForExport } from "../../lib/videoAnswer";
 import type { ActionContext } from "../../types/actionContextType";
 
 const MAX_STORED_ERROR_LENGTH = 2000;
@@ -153,7 +154,10 @@ export async function syncConversationToSpreadsheet(
     const answerByFieldId = Object.fromEntries(
       conversation.formFieldResponses.map((field) => [
         field.id,
-        field.fieldValue ?? "",
+        formatFieldValueForExport(
+          field.fieldValue,
+          field.fieldConfiguration?.inputType,
+        ),
       ]),
     );
 

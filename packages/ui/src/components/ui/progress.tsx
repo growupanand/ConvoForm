@@ -19,6 +19,7 @@ const progressVariants = cva(
           "bg-white transition-[border] duration-300 border border-transparent outline-muted-foreground/30 group-hover:border-muted",
       },
       size: {
+        "2xs": "h-1.5",
         xs: "h-4 text-xs",
         sm: "h-6 text-xs",
         md: "h-10 text-sm",

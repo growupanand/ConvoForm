@@ -1,0 +1,1 @@
+ALTER TABLE "FileUpload" ADD COLUMN "thumbnailPath" text;

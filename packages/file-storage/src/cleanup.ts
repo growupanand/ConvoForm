@@ -1,4 +1,4 @@
-import { and, count, eq, lt, sum } from "@convoform/db";
+import { and, count, eq, isNotNull, lt, sum } from "@convoform/db";
 import { db } from "@convoform/db/src/db";
 import { fileUpload } from "@convoform/db/src/schema";
 import { fileStorageService } from "./service";
@@ -22,12 +22,14 @@ export class FileCleanupService {
       // Find all files that have expired and are not already marked as deleted
       const expiredFiles = await db.query.fileUpload.findMany({
         where: and(
+          isNotNull(fileUpload.expiresAt),
           lt(fileUpload.expiresAt, new Date()),
           eq(fileUpload.isDeleted, false),
         ),
         columns: {
           id: true,
           storedPath: true,
+          thumbnailPath: true,
           originalName: true,
           organizationId: true,
         },
@@ -60,6 +62,16 @@ export class FileCleanupService {
               console.error(errorMsg);
               errors.push(errorMsg);
               // File is marked as deleted in DB, so this is not critical
+            }
+
+            if (file.thumbnailPath) {
+              try {
+                await fileStorageService.deleteFile(file.thumbnailPath);
+              } catch (storageError) {
+                const errorMsg = `Failed to delete thumbnail: ${file.originalName} (${file.id}) - ${storageError instanceof Error ? storageError.message : "Unknown error"}`;
+                console.error(errorMsg);
+                errors.push(errorMsg);
+              }
             }
           } else {
             const errorMsg = `Failed to mark file as deleted in database: ${file.id}`;
@@ -113,6 +125,7 @@ export class FileCleanupService {
         columns: {
           id: true,
           storedPath: true,
+          thumbnailPath: true,
           originalName: true,
         },
       });
@@ -138,6 +151,24 @@ export class FileCleanupService {
               );
             } catch (deleteError) {
               const errorMsg = `Failed to delete orphaned file: ${file.originalName} (${file.id}) - ${deleteError instanceof Error ? deleteError.message : "Unknown error"}`;
+              console.error(errorMsg);
+              errors.push(errorMsg);
+            }
+          }
+
+          if (file.thumbnailPath) {
+            try {
+              const thumbnailExists = await fileStorageService.fileExists(
+                file.thumbnailPath,
+              );
+              if (thumbnailExists) {
+                await fileStorageService.deleteFile(file.thumbnailPath);
+                console.log(
+                  `Cleaned up orphaned thumbnail: ${file.originalName} (${file.id})`,
+                );
+              }
+            } catch (thumbnailError) {
+              const errorMsg = `Failed to delete orphaned thumbnail: ${file.originalName} (${file.id}) - ${thumbnailError instanceof Error ? thumbnailError.message : "Unknown error"}`;
               console.error(errorMsg);
               errors.push(errorMsg);
             }
@@ -187,6 +218,7 @@ export class FileCleanupService {
         .from(fileUpload)
         .where(
           and(
+            isNotNull(fileUpload.expiresAt),
             lt(fileUpload.expiresAt, new Date()),
             eq(fileUpload.isDeleted, false),
           ),

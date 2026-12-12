@@ -1,15 +1,51 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
 import {
+  CopyObjectCommand,
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import {
+  VIDEO_LIMITS,
+  getThumbnailFileExtension,
+  getVideoFileExtension,
+  isAllowedThumbnailMimeType,
+  isAllowedVideoMimeType,
+  normalizeVideoMimeType,
+} from "@convoform/db/src/schema/formFields/video";
 import { z } from "zod/v4";
 import { getR2Client } from "./client";
 import { BETA_LIMITS, getR2Config } from "./config";
+
+export const VIDEO_PENDING_PREFIX = "video-pending";
+export const VIDEO_FINAL_PREFIX = "videos";
+
+export type VideoUploadUrlInput = {
+  organizationId: string;
+  formId: string;
+  conversationId: string;
+  mimeType: string;
+  sizeBytes: number;
+};
+
+export type VideoUploadUrlResult = {
+  key: string;
+  url: string;
+  headers: Record<string, string>;
+  expiresInSeconds: number;
+};
+
+export type VideoThumbnailUploadUrlInput = {
+  organizationId: string;
+  formId: string;
+  conversationId: string;
+  mimeType: string;
+  sizeBytes: number;
+};
 
 /**
  * File upload input schema
@@ -197,6 +233,208 @@ export class FileStorageService {
         `Failed to generate download URL: ${error instanceof Error ? error.message : "Unknown error"}`,
       );
     }
+  }
+
+  /**
+   * Build the prefix every pending video key for a conversation must use.
+   * `completeUpload` derives this server-side and never trusts client input.
+   */
+  getVideoPendingPrefix(input: {
+    organizationId: string;
+    formId: string;
+    conversationId: string;
+  }) {
+    return `${VIDEO_PENDING_PREFIX}/${input.organizationId}/${input.formId}/${input.conversationId}`;
+  }
+
+  /** Deterministic final key for a pending video key. */
+  getFinalVideoKey(pendingKey: string) {
+    return pendingKey.replace(
+      new RegExp(`^${VIDEO_PENDING_PREFIX}/`),
+      `${VIDEO_FINAL_PREFIX}/`,
+    );
+  }
+
+  /**
+   * Create a presigned PUT for a direct browser-to-R2 video upload.
+   *
+   * Content-Type and Content-Length are signed, so the browser must send the
+   * same values. Size is re-checked after the upload with HeadObject because
+   * R2 does not support presigned POST size policies.
+   */
+  async createVideoUploadUrl(
+    input: VideoUploadUrlInput,
+  ): Promise<VideoUploadUrlResult> {
+    if (!isAllowedVideoMimeType(input.mimeType)) {
+      throw new Error("Unsupported video type");
+    }
+
+    if (
+      !Number.isInteger(input.sizeBytes) ||
+      input.sizeBytes < 1 ||
+      input.sizeBytes > VIDEO_LIMITS.MAX_FILE_SIZE
+    ) {
+      throw new Error("Video size is outside the allowed limit");
+    }
+
+    const mimeType = normalizeVideoMimeType(input.mimeType);
+    const prefix = this.getVideoPendingPrefix(input);
+    const extension = getVideoFileExtension(mimeType);
+    const key = `${prefix}/${randomUUID().replaceAll("-", "")}.${extension}`;
+
+    const command = new PutObjectCommand({
+      Bucket: this.config.R2_BUCKET_NAME,
+      Key: key,
+      ContentType: mimeType,
+      ContentLength: input.sizeBytes,
+    });
+
+    const url = await getSignedUrl(this.client, command, {
+      expiresIn: VIDEO_LIMITS.UPLOAD_URL_EXPIRES_IN_SECONDS,
+    });
+
+    return {
+      key,
+      url,
+      headers: { "Content-Type": mimeType },
+      expiresInSeconds: VIDEO_LIMITS.UPLOAD_URL_EXPIRES_IN_SECONDS,
+    };
+  }
+
+  /**
+   * Presigned PUT for a small poster image. The browser generates this from
+   * the local recording, so the video itself is never downloaded again.
+   */
+  async createVideoThumbnailUploadUrl(
+    input: VideoThumbnailUploadUrlInput,
+  ): Promise<VideoUploadUrlResult> {
+    if (!isAllowedThumbnailMimeType(input.mimeType)) {
+      throw new Error("Unsupported thumbnail type");
+    }
+
+    if (
+      !Number.isInteger(input.sizeBytes) ||
+      input.sizeBytes < 1 ||
+      input.sizeBytes > VIDEO_LIMITS.MAX_THUMBNAIL_SIZE
+    ) {
+      throw new Error("Thumbnail size is outside the allowed limit");
+    }
+
+    const mimeType = normalizeVideoMimeType(input.mimeType);
+    const prefix = this.getVideoPendingPrefix(input);
+    const extension = getThumbnailFileExtension(mimeType);
+    const key = `${prefix}/${randomUUID().replaceAll("-", "")}.${extension}`;
+
+    const command = new PutObjectCommand({
+      Bucket: this.config.R2_BUCKET_NAME,
+      Key: key,
+      ContentType: mimeType,
+      ContentLength: input.sizeBytes,
+      CacheControl: "public, max-age=31536000, immutable",
+    });
+
+    const url = await getSignedUrl(this.client, command, {
+      expiresIn: VIDEO_LIMITS.UPLOAD_URL_EXPIRES_IN_SECONDS,
+    });
+
+    return {
+      key,
+      url,
+      headers: { "Content-Type": mimeType },
+      expiresInSeconds: VIDEO_LIMITS.UPLOAD_URL_EXPIRES_IN_SECONDS,
+    };
+  }
+
+  /**
+   * Read object metadata. Returns null when the object does not exist.
+   */
+  async headObject(storedPath: string) {
+    try {
+      const response = await this.client.send(
+        new HeadObjectCommand({
+          Bucket: this.config.R2_BUCKET_NAME,
+          Key: storedPath,
+        }),
+      );
+
+      return {
+        contentLength: response.ContentLength ?? 0,
+        contentType: response.ContentType ?? "",
+      };
+    } catch (error) {
+      if (
+        error &&
+        typeof error === "object" &&
+        ("$metadata" in error || "name" in error)
+      ) {
+        const status = (error as { $metadata?: { httpStatusCode?: number } })
+          .$metadata?.httpStatusCode;
+        if (
+          status === 404 ||
+          (error as { name?: string }).name === "NotFound"
+        ) {
+          return null;
+        }
+      }
+      throw error;
+    }
+  }
+
+  /** Read the first bytes of an object for magic-byte sniffing. */
+  async readObjectPrefix(storedPath: string, byteCount = 32) {
+    const response = await this.client.send(
+      new GetObjectCommand({
+        Bucket: this.config.R2_BUCKET_NAME,
+        Key: storedPath,
+        Range: `bytes=0-${Math.max(byteCount - 1, 0)}`,
+      }),
+    );
+
+    if (!response.Body) {
+      throw new Error("Object body is empty");
+    }
+
+    const bytes = await response.Body.transformToByteArray();
+    return Buffer.from(bytes);
+  }
+
+  /** Copy a verified pending object to its final videos/ key. */
+  async copyObject(sourceKey: string, destinationKey: string) {
+    await this.client.send(
+      new CopyObjectCommand({
+        Bucket: this.config.R2_BUCKET_NAME,
+        Key: destinationKey,
+        CopySource: `${this.config.R2_BUCKET_NAME}/${sourceKey}`,
+        MetadataDirective: "COPY",
+      }),
+    );
+  }
+
+  /**
+   * Presigned playback URL. Deliberately omits `Content-Disposition`, so the
+   * browser can stream the video inline instead of downloading it.
+   */
+  async getPlaybackUrl(input: {
+    storedPath: string;
+    expiresInSeconds?: number;
+  }): Promise<string> {
+    const command = new GetObjectCommand({
+      Bucket: this.config.R2_BUCKET_NAME,
+      Key: input.storedPath,
+    });
+
+    return await getSignedUrl(this.client, command, {
+      expiresIn:
+        input.expiresInSeconds ?? VIDEO_LIMITS.PLAYBACK_URL_EXPIRES_IN_SECONDS,
+    });
+  }
+
+  /** Presigned inline URL for a poster image. */
+  async getThumbnailUrl(storedPath: string): Promise<string> {
+    return this.getPlaybackUrl({
+      storedPath,
+      expiresInSeconds: VIDEO_LIMITS.THUMBNAIL_URL_EXPIRES_IN_SECONDS,
+    });
   }
 
   /**

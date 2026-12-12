@@ -4,6 +4,7 @@ import { sendFormResponseEmail } from "@convoform/email";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { sendContinueOnDesktopLink } from "../actions/email/sendContinueOnDesktopLink";
+import { formatFieldValueForExport } from "../lib/videoAnswer";
 import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
 import { internalProcedure } from "../procedures/internalProcedure";
 import { createTRPCRouter } from "../trpc";
@@ -54,8 +55,11 @@ export const emailRouter = createTRPCRouter({
         responseId: result.id,
         currentFieldResponses: result.formFieldResponses.map((field) => ({
           fieldName: field.fieldName,
-          fieldValue: field.fieldValue,
-          inputType: field.fieldConfiguration.inputType,
+          fieldValue: formatFieldValueForExport(
+            field.fieldValue,
+            field.fieldConfiguration?.inputType,
+          ),
+          inputType: field.fieldConfiguration?.inputType,
         })),
         transcript: result.transcript.map((message) => ({
           role: message.role,

@@ -24,6 +24,8 @@ const getFieldTypeIcon = (inputType: string) => {
       return "⭐";
     case "fileUpload":
       return "📎";
+    case "video":
+      return "🎥";
     default:
       return "❓";
   }
@@ -41,6 +43,8 @@ const getFieldTypeLabel = (inputType: string) => {
       return "Rating";
     case "fileUpload":
       return "File Upload";
+    case "video":
+      return "Video";
     default:
       return inputType;
   }

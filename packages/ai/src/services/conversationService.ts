@@ -27,6 +27,10 @@ import type { ConversationManager } from "../managers/conversationManager";
 import { extractFieldInputType } from "../utils";
 import type { ConversationAIMetadata } from "../utils/llmAnalyticsUtils";
 import { validateSaveExactRatingAnswer } from "../utils/validateRatingAnswer";
+import {
+  formatVideoChannelQuestion,
+  formatVideoReprompt,
+} from "../utils/videoField";
 
 export type ConversationServiceUIMessage = UIMessage<
   never, // metadata type
@@ -68,6 +72,12 @@ export const MAX_INSUFFICIENT_FOLLOWUPS = 2;
 export type ConversationServiceDeps = {
   checkAnswerSufficiency?: typeof checkAnswerSufficiency;
   /**
+   * Verifies that a submitted video file belongs to this conversation and
+   * organization, is not deleted, and is actually a video. Injected so the
+   * engine stays independent of the database layer.
+   */
+  validateVideoAnswer?: VideoAnswerValidator;
+  /**
    * Web clients render the end screen from the conversation snapshot, so the
    * synthetic end message must not be streamed into the question UI. Channel
    * clients still need the message as plain text.
@@ -77,6 +87,22 @@ export type ConversationServiceDeps = {
   includeEndMessageInStream?: boolean;
 };
 
+export type VideoAnswerValidationInput = {
+  conversationId: string;
+  organizationId: string;
+  fieldId: string;
+  fileId: string;
+};
+
+export type VideoAnswerValidationResult = {
+  valid: boolean;
+  error?: string;
+};
+
+export type VideoAnswerValidator = (
+  input: VideoAnswerValidationInput,
+) => Promise<VideoAnswerValidationResult>;
+
 export class ConversationService {
   private conversationManager: ConversationManager;
   private streamId: string;
@@ -85,6 +111,7 @@ export class ConversationService {
   private tracer?: EdgeTracer;
   private checkAnswerSufficiency: typeof checkAnswerSufficiency;
   private includeEndMessageInStream: boolean;
+  private validateVideoAnswer: VideoAnswerValidator;
 
   constructor(
     conversationManager: ConversationManager,
@@ -98,6 +125,12 @@ export class ConversationService {
     this.checkAnswerSufficiency =
       deps.checkAnswerSufficiency ?? checkAnswerSufficiency;
     this.includeEndMessageInStream = deps.includeEndMessageInStream ?? true;
+    this.validateVideoAnswer =
+      deps.validateVideoAnswer ??
+      (async () => ({
+        valid: false,
+        error: "Video answers are not available right now.",
+      }));
 
     const conversation = conversationManager.getConversation();
 
@@ -265,6 +298,32 @@ export class ConversationService {
             answer: ratingValidation.isValid
               ? ratingValidation.answer
               : sanitizedAnswerText,
+          },
+        };
+      } else if (fieldConfig.inputType === inputTypeEnum.enum.video) {
+        const videoValidation = await this.validateVideoAnswer({
+          conversationId: this.conversationManager.getConversation().id,
+          organizationId:
+            this.conversationManager.getConversation().organizationId,
+          fieldId: currentField.id,
+          fileId: sanitizedAnswerText,
+        });
+
+        if (!videoValidation.valid) {
+          this.logger.info("Video answer rejected", {
+            fieldId: currentField.id,
+            reason: videoValidation.error,
+          });
+          return await this.generateFollowupQuestionStream(
+            currentField,
+            videoValidation.error,
+          );
+        }
+
+        validatedAnswer = {
+          object: {
+            isValid: true,
+            answer: sanitizedAnswerText,
           },
         };
       } else {
@@ -445,6 +504,21 @@ export class ConversationService {
       return this.createFixedTextStream(question);
     }
 
+    if (
+      currentField.fieldConfiguration.inputType === inputTypeEnum.enum.video
+    ) {
+      const conversation = this.conversationManager.getConversation();
+      const question = formatVideoReprompt({
+        field: currentField,
+        formId: conversation.formId,
+        isChannel: conversation.channelType !== null,
+        error: validationError,
+      });
+
+      await this.conversationManager.addAIMessage(question);
+      return this.createFixedTextStream(question);
+    }
+
     const streamTextResult = streamFieldQuestion(
       {
         ...this.conversationManager.getConversation(),
@@ -488,6 +562,19 @@ export class ConversationService {
         fieldDescription: nextField.fieldDescription,
         config: nextField.fieldConfiguration.inputConfiguration,
       });
+
+      await this.conversationManager.addAIMessage(question);
+      return this.createFixedTextStream(question);
+    }
+
+    if (
+      nextField.fieldConfiguration.inputType === inputTypeEnum.enum.video &&
+      this.conversationManager.getConversation().channelType !== null
+    ) {
+      const question = formatVideoChannelQuestion(
+        nextField,
+        this.conversationManager.getConversation().formId,
+      );
 
       await this.conversationManager.addAIMessage(question);
       return this.createFixedTextStream(question);

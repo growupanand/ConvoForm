@@ -1,6 +1,7 @@
 import type { Conversation } from "@convoform/db/src/schema";
 import type { SpreadsheetColumnMapping } from "@convoform/db/src/schema";
 
+import { formatFieldValueForExport } from "../videoAnswer";
 import { normalizeCell } from "./columns";
 import { getTrackingValueKey, resolveTrackingColumns } from "./tracking";
 
@@ -34,7 +35,12 @@ export function buildExcelRows(
       const values: Record<string, string> = {};
       for (const field of conversation.formFieldResponses) {
         if (!selectedFieldIds.has(field.id)) continue;
-        values[field.id] = normalizeCell(field.fieldValue);
+        values[field.id] = normalizeCell(
+          formatFieldValueForExport(
+            field.fieldValue,
+            field.fieldConfiguration?.inputType,
+          ),
+        );
       }
 
       const trackingParams = conversation.metaData?.trackingParams ?? {};

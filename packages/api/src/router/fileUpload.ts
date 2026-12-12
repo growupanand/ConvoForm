@@ -1,5 +1,5 @@
 import { analytics } from "@convoform/analytics";
-import { and, eq, gte, lt, sql, sum } from "@convoform/db";
+import { and, eq, gte, lt, notLike, sql, sum } from "@convoform/db";
 import { fileUpload } from "@convoform/db/src/schema";
 import { featureFlagService } from "@convoform/feature-flags";
 import { BETA_LIMITS, fileStorageService } from "@convoform/file-storage";
@@ -92,6 +92,7 @@ export const fileUploadRouter = createTRPCRouter({
             eq(fileUpload.organizationId, organizationId),
             eq(fileUpload.isDeleted, false),
             gte(fileUpload.createdAt, currentMonth),
+            notLike(fileUpload.mimeType, "video/%"),
           ),
         );
 
@@ -115,6 +116,7 @@ export const fileUploadRouter = createTRPCRouter({
             and(
               eq(fileUpload.conversationId, conversationId),
               eq(fileUpload.isDeleted, false),
+              notLike(fileUpload.mimeType, "video/%"),
             ),
           );
 
@@ -253,6 +255,7 @@ export const fileUploadRouter = createTRPCRouter({
             eq(fileUpload.organizationId, ctx.auth.orgId),
             gte(fileUpload.lastDownloadedAt, currentMonth),
             lt(fileUpload.lastDownloadedAt, nextMonth),
+            notLike(fileUpload.mimeType, "video/%"),
           ),
         );
 
@@ -439,6 +442,7 @@ export const fileUploadRouter = createTRPCRouter({
           and(
             eq(fileUpload.organizationId, organizationId),
             eq(fileUpload.isDeleted, false),
+            notLike(fileUpload.mimeType, "video/%"),
           ),
         );
 
@@ -455,6 +459,7 @@ export const fileUploadRouter = createTRPCRouter({
           and(
             eq(fileUpload.organizationId, organizationId),
             gte(fileUpload.lastDownloadedAt, currentMonth),
+            notLike(fileUpload.mimeType, "video/%"),
           ),
         );
 

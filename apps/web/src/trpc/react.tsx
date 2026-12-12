@@ -31,7 +31,13 @@ export function makeQueryClient() {
       },
     },
     queryCache: new QueryCache({
-      onError: (err) => {
+      onError: (err, query) => {
+        // Metadata probes render their own error state; a toast would be
+        // noise (for example probing a document id with the video query).
+        if (query.meta?.suppressErrorToast === true) {
+          return;
+        }
+
         if (err instanceof TRPCClientError) {
           toast.error(getTRPCErrorMessage(err));
           return;

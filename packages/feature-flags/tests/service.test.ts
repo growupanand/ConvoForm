@@ -114,5 +114,36 @@ describe("FeatureFlagService", () => {
     expect(flags["file-upload-beta"]).toBe(false);
     expect(flags["file-upload-admin"]).toBe(true);
     expect(flags["increased-storage-limits"]).toBe(false); // Default
+    expect(flags["video-field-beta"]).toBe(false); // Default off
+  });
+
+  it("defaults the video field flag to false", async () => {
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = "";
+    const localService = new FeatureFlagService();
+
+    const result = await localService.isFeatureEnabled("video-field-beta", {
+      distinctId: "user-123",
+    });
+
+    expect(result).toBe(false);
+  });
+
+  it("honors the FEATURE_VIDEO_FIELD_BETA environment override", async () => {
+    process.env.FEATURE_VIDEO_FIELD_BETA = "true";
+
+    const enabled = await service.isFeatureEnabled("video-field-beta", {
+      distinctId: "user-123",
+    });
+    expect(enabled).toBe(true);
+    expect(mockIsFeatureEnabled).not.toHaveBeenCalled();
+
+    process.env.FEATURE_VIDEO_FIELD_BETA = "false";
+    const disabled = await service.isFeatureEnabled("video-field-beta", {
+      distinctId: "user-123",
+    });
+    expect(disabled).toBe(false);
+
+    const flags = await service.getAllFeatureFlags({ distinctId: "user-123" });
+    expect(flags["video-field-beta"]).toBe(false);
   });
 });

@@ -58,6 +58,7 @@
 
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
+    --destructive-strong: 0 72% 42%;
 
     --emphasis: 220 13% 91%;
     --emphasis-foreground: 222 56% 12%;
@@ -127,6 +128,7 @@
 
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 40% 98%;
+    --destructive-strong: 0 84% 72%;
 
     --emphasis: 217.2 32.6% 17.5%;
     --emphasis-foreground: 210 40% 98%;
@@ -183,3 +185,29 @@
 .demo-responses .text-muted-foreground {
   color: var(--marketing-text);
 }
+
+/* Keep the idle/review video states in the normal thumb zone; only the live
+   camera preview is vertically centred in the available mobile viewport. */
+@media (max-width: 1023.98px) {
+  .video-field-wrapper:has([data-video-state="preview"]),
+  .video-field-wrapper:has([data-video-state="recording"]) {
+    margin-block: auto;
+    padding-bottom: 0;
+  }
+}
+
+/* Video answers in "Collected information" stay on the same label/value line
+   as every other answer. The poster lives inside the compact play tile. */
+.video-response-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.video-thumb-image {
+  width: 2.25rem;
+  aspect-ratio: 1;
+}
+
+

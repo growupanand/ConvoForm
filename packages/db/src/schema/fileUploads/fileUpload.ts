@@ -14,6 +14,8 @@ export const fileUpload = pgTable("FileUpload", {
   originalName: text("originalName").notNull(),
   storedName: text("storedName").notNull(),
   storedPath: text("storedPath").notNull(),
+  /** Browser-generated poster image. Null for older videos. */
+  thumbnailPath: text("thumbnailPath"),
   mimeType: text("mimeType").notNull(),
   fileSize: integer("fileSize").notNull(), // in bytes
 
@@ -23,8 +25,15 @@ export const fileUpload = pgTable("FileUpload", {
   conversationId: text("conversationId"), // nullable - file might be uploaded before conversation is created
 
   // Expiry and status
-  expiresAt: timestamp("expiresAt").notNull(), // 30 days from upload
+  /**
+   * Documents expire after 30 days. Answered videos are kept until deleted
+   * (NULL); uploads that are never submitted get a short retention window.
+   */
+  expiresAt: timestamp("expiresAt"),
   isDeleted: boolean("isDeleted").default(false).notNull(),
+
+  /** Client-reported video duration. Informational; never trusted as a limit. */
+  durationSeconds: integer("durationSeconds"),
 
   // Download tracking
   downloadCount: integer("downloadCount").default(0).notNull(),

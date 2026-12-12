@@ -1,6 +1,7 @@
 import { FEATURE_NAMES, formatFileSize, getPlanLimit } from "@convoform/common";
-import { and, count, eq, gte, sum } from "@convoform/db";
+import { and, count, eq, gte, like, notLike, sum } from "@convoform/db";
 import { conversation, fileUpload } from "@convoform/db/src/schema";
+import { VIDEO_LIMITS } from "@convoform/db/src/schema/formFields/video";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { createTRPCRouter } from "../trpc";
 
@@ -19,7 +20,8 @@ export const usageRouter = createTRPCRouter({
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
-    // Get file storage usage for current month only (sum of file sizes in bytes)
+    // Get file storage usage for current month only, excluding videos.
+    // Videos have their own all-time quota below.
     const [storageResult] = await ctx.db
       .select({ value: sum(fileUpload.fileSize) })
       .from(fileUpload)
@@ -27,11 +29,25 @@ export const usageRouter = createTRPCRouter({
         and(
           eq(fileUpload.organizationId, ctx.orgId),
           gte(fileUpload.createdAt, startOfMonth),
+          notLike(fileUpload.mimeType, "video/%"),
+        ),
+      );
+
+    // Video storage is all-time and only counts non-deleted rows.
+    const [videoStorageResult] = await ctx.db
+      .select({ value: sum(fileUpload.fileSize) })
+      .from(fileUpload)
+      .where(
+        and(
+          eq(fileUpload.organizationId, ctx.orgId),
+          eq(fileUpload.isDeleted, false),
+          like(fileUpload.mimeType, "video/%"),
         ),
       );
 
     const conversationsCount = conversationsResult.value;
     const storageUsed = Number(storageResult?.value || 0); // Convert to number, default to 0
+    const videoStorageUsed = Number(videoStorageResult?.value || 0);
 
     return [
       {
@@ -49,6 +65,14 @@ export const usageRouter = createTRPCRouter({
           getPlanLimit("free", FEATURE_NAMES.FILE_STORAGE),
         ),
         limitPeriod: "monthly",
+      },
+      {
+        label: "Video Storage",
+        value: videoStorageUsed,
+        readableValue: formatFileSize(videoStorageUsed),
+        limit: VIDEO_LIMITS.MAX_STORAGE_PER_ORG,
+        readableLimit: formatFileSize(VIDEO_LIMITS.MAX_STORAGE_PER_ORG),
+        limitPeriod: "total",
       },
     ];
   }),

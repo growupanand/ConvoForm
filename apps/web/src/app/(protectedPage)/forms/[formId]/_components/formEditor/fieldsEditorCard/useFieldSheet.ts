@@ -3,6 +3,7 @@ import {
   type InputTypeSchema,
   getRepeatableGroupDefaultConfig,
   updateFormFieldSchema,
+  videoInputConfigSchema,
 } from "@convoform/db/src/schema";
 import { toast } from "@convoform/ui";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -31,6 +32,10 @@ type UseFieldSheetProps = {
 function getDefaultInputConfiguration(inputType: InputTypeSchema) {
   if (inputType === "repeatableGroup") {
     return getRepeatableGroupDefaultConfig();
+  }
+
+  if (inputType === "video") {
+    return videoInputConfigSchema.parse({});
   }
 
   return {};
@@ -92,6 +97,12 @@ export function useFieldSheet({
   const selectedInputType = formHook.watch("fieldConfiguration.inputType");
   const fieldDescription = formHook.watch("fieldDescription");
 
+  const { data: featureFlags } = api.organization.getFeatureFlags.useQuery(
+    undefined,
+    { staleTime: 5 * 60 * 1000 },
+  );
+  const isVideoFieldEnabled = featureFlags?.videoFieldBeta === true;
+
   const { data: existingResponseCount = 0 } =
     api.conversation.getFormFieldResponseCount.useQuery(
       { formId: formField.formId, fieldId: formField.id },
@@ -113,19 +124,22 @@ export function useFieldSheet({
       return;
     }
 
-    if (inputType === "repeatableGroup") {
+    if (inputType === "repeatableGroup" || inputType === "video") {
       formHook.setValue(
         "fieldConfiguration",
         {
           inputType,
-          inputConfiguration: getRepeatableGroupDefaultConfig(),
+          inputConfiguration: getDefaultInputConfiguration(inputType),
         } as FormHookData["fieldConfiguration"],
         { shouldDirty: true },
       );
       return;
     }
 
-    if (currentConfiguration.inputType === "repeatableGroup") {
+    if (
+      currentConfiguration.inputType === "repeatableGroup" ||
+      currentConfiguration.inputType === "video"
+    ) {
       formHook.setValue(
         "fieldConfiguration",
         {
@@ -154,6 +168,12 @@ export function useFieldSheet({
       field.id !== formField.id,
   );
 
+  const hasExistingVideoField = formFields.some(
+    (field) =>
+      field.fieldConfiguration.inputType === "video" &&
+      field.id !== formField.id,
+  );
+
   const { inputRef } = useAutoHeightHook({ value: fieldDescription });
 
   const onSubmit = (formData: FormHookData) => {
@@ -179,6 +199,8 @@ export function useFieldSheet({
     handleDeleteField,
     onSubmit,
     hasExistingFileUploadField,
+    hasExistingVideoField,
+    isVideoFieldEnabled,
     inputRef,
     selectedInputType,
     handleInputTypeChange,

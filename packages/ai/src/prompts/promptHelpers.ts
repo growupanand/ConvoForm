@@ -53,5 +53,9 @@ function getPromptFieldValue(field: FormFieldResponses) {
     return `[${entries?.length ?? 0} entries]`;
   }
 
+  if (field.fieldConfiguration.inputType === "video") {
+    return "[video recorded]";
+  }
+
   return field.fieldValue || "[not provided]";
 }

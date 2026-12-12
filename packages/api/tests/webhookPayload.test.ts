@@ -68,6 +68,27 @@ describe("webhook payload", () => {
     expect(payload.data.metadata.source).toBe("telegram");
   });
 
+  it("renders video answers as a stable link, not the raw file id", () => {
+    const payload = buildResponseCompletedPayload({
+      conversation: {
+        ...conversation,
+        formFieldResponses: [
+          {
+            fieldName: "Intro video",
+            fieldValue: "video_file_123",
+            fieldConfiguration: { inputType: "video" },
+          },
+        ],
+      },
+      formName: "Video form",
+    });
+
+    expect(payload.data.fields[0]?.fieldValue).toMatch(
+      /\/api\/video\/video_file_123$/,
+    );
+    expect(payload.data.fields[0]?.inputType).toBe("video");
+  });
+
   it("includes captured tracking params in metadata", () => {
     const payload = buildResponseCompletedPayload({
       conversation: {
