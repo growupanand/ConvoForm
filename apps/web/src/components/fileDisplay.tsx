@@ -50,6 +50,8 @@ interface FileDisplayProps {
    * still fetched only when the popover player opens.
    */
   display?: FileDisplayAppearance;
+  /** Lets a sibling control (for example the field label) open the player. */
+  triggerId?: string;
 }
 
 export function FileDisplay({
@@ -57,6 +59,7 @@ export function FileDisplay({
   className,
   kind,
   display = "compact",
+  triggerId,
 }: FileDisplayProps) {
   const [isDownloading, setIsDownloading] = useState(false);
   const [isDeletedLocally, setIsDeletedLocally] = useState(false);
@@ -136,6 +139,7 @@ export function FileDisplay({
         metadata={videoMetadata}
         className={className}
         display={display}
+        triggerId={triggerId}
         onDeleted={() => setIsDeletedLocally(true)}
       />
     );
@@ -306,12 +310,14 @@ function VideoFileDisplay({
   metadata,
   className,
   display,
+  triggerId,
   onDeleted,
 }: {
   fileId: string;
   metadata: VideoMetadata;
   className?: string;
   display: FileDisplayAppearance;
+  triggerId?: string;
   onDeleted: () => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -377,6 +383,7 @@ function VideoFileDisplay({
         <PopoverTrigger asChild>
           {display === "thumbnail" ? (
             <button
+              id={triggerId}
               type="button"
               className={cn(
                 "group flex w-full items-center gap-3 rounded-lg p-0 text-left",
@@ -420,6 +427,7 @@ function VideoFileDisplay({
             </button>
           ) : (
             <button
+              id={triggerId}
               type="button"
               className={cn(
                 "flex w-full items-center gap-2 rounded-md p-1 text-left transition-colors hover:bg-accent/50",
