@@ -393,7 +393,7 @@ function VideoFileDisplay({
                     height={270}
                     loading="lazy"
                     decoding="async"
-                    className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                    className="video-thumb-poster h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
                     onError={() => setThumbnailFailed(true)}
                   />
                 ) : (
@@ -408,11 +408,11 @@ function VideoFileDisplay({
                 />
                 <span
                   aria-hidden="true"
-                  className="absolute left-1/2 top-1/2 flex size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-foreground shadow-md transition-transform duration-150 group-hover:scale-105"
+                  className="video-thumb-play absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-foreground shadow-md transition-transform duration-150 group-hover:scale-105"
                 >
                   <Play className="size-4" />
                 </span>
-                <span className="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white">
+                <span className="video-thumb-duration absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white">
                   {formatVideoDuration(metadata.durationSeconds)}
                 </span>
               </span>

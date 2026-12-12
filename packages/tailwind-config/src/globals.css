@@ -196,9 +196,9 @@
   }
 }
 
-/* Video answers in "Collected information". The card is often only ~260px
-   wide inside the conversation detail panel, so the thumbnail starts as a
-   full-width row and only moves into the value column when there is room. */
+/* Video answers in "Collected information" stay on the same label/value line
+   as every other answer. The poster shrinks to a play tile when the card is
+   narrow and expands to a 16:9 thumbnail when there is room. */
 .collected-info-card {
   container-type: inline-size;
 }
@@ -206,22 +206,57 @@
 .video-response-row {
   display: grid;
   width: 100%;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
 }
 
 .video-thumb-image {
-  width: 6rem;
-  aspect-ratio: 16 / 9;
+  width: 2.25rem;
+  aspect-ratio: 1;
+}
+
+.video-thumb-image .video-thumb-poster,
+.video-thumb-image .video-thumb-duration {
+  display: none;
+}
+
+.video-thumb-play {
+  width: 1.75rem;
+  height: 1.75rem;
 }
 
 @container (min-width: 620px) {
-  .video-response-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 1rem;
-  }
-
   .video-thumb-image {
     width: 10rem;
+    aspect-ratio: 16 / 9;
+  }
+
+  .video-thumb-image .video-thumb-poster,
+  .video-thumb-image .video-thumb-duration {
+    display: block;
+  }
+
+  .video-thumb-play {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+}
+
+/* Fallback for surfaces that do not opt into the container (for example a
+   standalone response card): large screens have room for the poster. */
+@media (min-width: 1800px) {
+  .video-thumb-image {
+    width: 10rem;
+    aspect-ratio: 16 / 9;
+  }
+
+  .video-thumb-image .video-thumb-poster,
+  .video-thumb-image .video-thumb-duration {
+    display: block;
+  }
+
+  .video-thumb-play {
+    width: 2.25rem;
+    height: 2.25rem;
   }
 }
