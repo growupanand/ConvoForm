@@ -36,7 +36,6 @@ type Props = {
   isFormBusy: boolean;
   hasExistingFileUploadField: boolean;
   hasExistingVideoField: boolean;
-  isVideoFieldEnabled: boolean;
   onInputTypeChange: (inputType: InputTypeSchema) => void;
   existingResponseCount: number;
 };
@@ -46,7 +45,6 @@ export function InputTypeSelector({
   isFormBusy,
   hasExistingFileUploadField,
   hasExistingVideoField,
-  isVideoFieldEnabled,
   onInputTypeChange,
   existingResponseCount,
 }: Props) {
@@ -90,8 +88,7 @@ export function InputTypeSelector({
                             field.value as keyof typeof INPUT_TYPES_MAP
                           ].name
                         }
-                        {(field.value === "fileUpload" ||
-                          field.value === "video") && (
+                        {field.value === "fileUpload" && (
                           <Badge variant="secondary">Beta</Badge>
                         )}
                       </span>
@@ -101,50 +98,40 @@ export function InputTypeSelector({
               </FormControl>
 
               <SelectContent>
-                {inputTypeEnum.options
-                  .filter(
-                    (inputType) =>
-                      inputType !== "video" ||
-                      isVideoFieldEnabled ||
-                      field.value === "video",
-                  )
-                  .map((inputType) => {
-                    const isVideo = inputType === "video";
-                    const isDisabled = isVideo
-                      ? hasExistingVideoField || !isVideoFieldEnabled
-                      : inputType === "fileUpload" &&
-                        hasExistingFileUploadField;
-                    const disabledMessage = isVideo
-                      ? hasExistingVideoField
-                        ? "Only one video field allowed"
-                        : "Video fields are not enabled for this organization"
-                      : "Only one file upload field allowed";
+                {inputTypeEnum.options.map((inputType) => {
+                  const isVideo = inputType === "video";
+                  const isDisabled = isVideo
+                    ? hasExistingVideoField
+                    : inputType === "fileUpload" && hasExistingFileUploadField;
+                  const disabledMessage = isVideo
+                    ? "Only one video field allowed"
+                    : "Only one file upload field allowed";
 
-                    return (
-                      <SelectItem
-                        key={inputType}
-                        value={inputType}
-                        disabled={isDisabled}
-                        className={
-                          isDisabled ? "opacity-50 cursor-not-allowed" : ""
-                        }
-                      >
+                  return (
+                    <SelectItem
+                      key={inputType}
+                      value={inputType}
+                      disabled={isDisabled}
+                      className={
+                        isDisabled ? "opacity-50 cursor-not-allowed" : ""
+                      }
+                    >
+                      <div>
                         <div>
-                          <div>
-                            {INPUT_TYPES_MAP[inputType].name}
-                            {(inputType === "fileUpload" || isVideo) && (
-                              <Badge variant="secondary" className="ms-2">
-                                Beta
-                              </Badge>
-                            )}
-                          </div>
-                          {isDisabled && (
-                            <div className="text-xs">{disabledMessage}</div>
+                          {INPUT_TYPES_MAP[inputType].name}
+                          {inputType === "fileUpload" && (
+                            <Badge variant="secondary" className="ms-2">
+                              Beta
+                            </Badge>
                           )}
                         </div>
-                      </SelectItem>
-                    );
-                  })}
+                        {isDisabled && (
+                          <div className="text-xs">{disabledMessage}</div>
+                        )}
+                      </div>
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
               <FormMessage />
             </Select>

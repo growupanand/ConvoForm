@@ -7,7 +7,6 @@ import {
   updateFormFieldSchema,
 } from "@convoform/db/src/schema";
 
-import { featureFlagService } from "@convoform/feature-flags";
 import { enforceRateLimit } from "@convoform/rate-limiter";
 import { TRPCError } from "@trpc/server";
 import { formNotFoundError, formOrgWhere } from "../lib/formAccess";
@@ -44,28 +43,6 @@ function formFieldNotFoundError() {
   });
 }
 
-async function assertVideoFeatureEnabled(
-  ctx: Pick<FormFieldAccessContext, "userId">,
-  organizationId: string,
-) {
-  const isEnabled = await featureFlagService.isFeatureEnabled(
-    "video-field-beta",
-    {
-      distinctId: ctx.userId,
-      organizationId,
-      groupType: "organization",
-      groupKey: organizationId,
-    },
-  );
-
-  if (!isEnabled) {
-    throw new TRPCError({
-      code: "FORBIDDEN",
-      message: "Video fields are not enabled for this organization.",
-    });
-  }
-}
-
 /**
  * Server-side version of the editor's one-video-per-form rule. The selector
  * disables the option, but an API caller could still try to add a second one.
@@ -81,8 +58,6 @@ async function assertVideoFieldAllowed(
   if (opts.inputType !== "video") {
     return;
   }
-
-  await assertVideoFeatureEnabled(ctx, ctx.orgId);
 
   const [existingVideoField] = await ctx.db
     .select({ id: formField.id })

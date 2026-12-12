@@ -12,7 +12,6 @@ interface FeatureFlags {
   "file-upload-beta": boolean;
   "file-upload-admin": boolean;
   "increased-storage-limits": boolean;
-  "video-field-beta": boolean;
 }
 
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
@@ -43,11 +42,6 @@ export class FeatureFlagService {
     flag: K,
     config: FeatureFlagConfig,
   ): Promise<boolean> {
-    const override = this.getEnvOverride(flag);
-    if (override !== undefined) {
-      return override;
-    }
-
     const cacheKey = `${flag}:${config.distinctId}`;
     const cached = this.cache.get(cacheKey);
 
@@ -102,7 +96,6 @@ export class FeatureFlagService {
           "file-upload-beta",
           "file-upload-admin",
           "increased-storage-limits",
-          "video-field-beta",
         ];
 
         for (const key of knownFlags) {
@@ -115,44 +108,12 @@ export class FeatureFlagService {
         return {
           ...this.getDefaultFlags(),
           ...result,
-          ...this.getEnvOverrides(),
         };
       }
     } catch (error) {
       console.error("Error getting all feature flags:", error);
     }
-    return {
-      ...this.getDefaultFlags(),
-      ...this.getEnvOverrides(),
-    };
-  }
-
-  /**
-   * Self-hosted and e2e environments do not have PostHog configured. The
-   * `FEATURE_VIDEO_FIELD_BETA=true|false` environment variable overrides the
-   * PostHog value so the video field can be exercised end to end.
-   */
-  private getEnvOverride<K extends keyof FeatureFlags>(
-    flag: K,
-  ): boolean | undefined {
-    if (flag !== "video-field-beta") {
-      return undefined;
-    }
-
-    const value = process.env.FEATURE_VIDEO_FIELD_BETA?.trim().toLowerCase();
-    if (value === "true" || value === "1") {
-      return true;
-    }
-    if (value === "false" || value === "0") {
-      return false;
-    }
-
-    return undefined;
-  }
-
-  private getEnvOverrides(): Partial<FeatureFlags> {
-    const override = this.getEnvOverride("video-field-beta");
-    return override === undefined ? {} : { "video-field-beta": override };
+    return this.getDefaultFlags();
   }
 
   private getDefaultValue<K extends keyof FeatureFlags>(flag: K): boolean {
@@ -160,7 +121,6 @@ export class FeatureFlagService {
       "file-upload-beta": true, // Default to true as per original code
       "file-upload-admin": false,
       "increased-storage-limits": false,
-      "video-field-beta": false,
     };
 
     return defaults[flag];
@@ -171,7 +131,6 @@ export class FeatureFlagService {
       "file-upload-beta": true,
       "file-upload-admin": false,
       "increased-storage-limits": false,
-      "video-field-beta": false,
     };
   }
 
