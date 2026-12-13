@@ -50,6 +50,10 @@ curl -i -X OPTIONS \
 # Expect: 204 with Access-Control-Allow-Origin and Access-Control-Allow-Methods
 ```
 
+A `403` without `Access-Control-Allow-Origin` means the bucket has no matching
+CORS rule. The checked-in rules allow localhost and Vercel previews on the dev
+bucket, and `www`, the apex domain and `staging.convoform.com` on production.
+
 For the **production bucket**, use the production-only rule and point
 `R2_BUCKET_NAME` at the production bucket:
 

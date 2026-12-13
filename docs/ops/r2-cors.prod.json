@@ -2,7 +2,11 @@
   "rules": [
     {
       "allowed": {
-        "origins": ["https://www.convoform.com", "https://convoform.com"],
+        "origins": [
+          "https://www.convoform.com",
+          "https://convoform.com",
+          "https://staging.convoform.com"
+        ],
         "methods": ["PUT", "GET", "HEAD"],
         "headers": ["content-type"]
       },
