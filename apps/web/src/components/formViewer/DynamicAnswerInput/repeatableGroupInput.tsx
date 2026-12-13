@@ -1,10 +1,12 @@
 "use client";
 
+import { createRepeatableGroupMessages } from "@convoform/common";
 import type {
   RepeatableGroupEntry,
   RepeatableGroupInputConfigSchema,
 } from "@convoform/db/src/schema";
 import {
+  type RepeatableGroupMessages,
   formatRepeatableGroupEntryCount,
   validateRepeatableGroupEntries,
 } from "@convoform/db/src/schema";
@@ -13,6 +15,7 @@ import { Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
+import { useFormContext } from "../formContext";
 import type { InputProps } from "./";
 
 type Props = InputProps & {
@@ -45,9 +48,10 @@ function getInitials(value: string) {
 function getEntryTitle(
   entry: RepeatableGroupEntry,
   childFields: RepeatableGroupInputConfigSchema["childFields"],
+  fallback: string,
 ) {
   const firstValue = entry[childFields[0]?.name ?? ""];
-  return firstValue?.trim() || "Entry";
+  return firstValue?.trim() || fallback;
 }
 
 function getEntrySubtitle(
@@ -64,6 +68,17 @@ export function RepeatableGroupInput({
   inputConfiguration,
   submitAnswer,
 }: Readonly<Props>) {
+  const { t, tPlural, translator, resolveField } = useFormContext();
+  const messages = useMemo(
+    () =>
+      createRepeatableGroupMessages(
+        translator,
+      ) as unknown as RepeatableGroupMessages,
+    [translator],
+  );
+  const resolvedField = currentField ? resolveField(currentField) : undefined;
+  const displayChildLabels = resolvedField?.childFields;
+
   const childFields = inputConfiguration.childFields;
   const maxEntries = inputConfiguration.maxEntries;
   const minEntries = inputConfiguration.minEntries;
@@ -114,8 +129,13 @@ export function RepeatableGroupInput({
 
   const fixedHelperText = useMemo(
     () =>
-      `Add ${formatRepeatableGroupEntryCount(inputConfiguration)}. Every field is required.`,
-    [inputConfiguration],
+      t("group.helper", {
+        entryCount: formatRepeatableGroupEntryCount(
+          inputConfiguration,
+          messages,
+        ),
+      }),
+    [inputConfiguration, messages, t],
   );
 
   const validateDraft = () => {
@@ -124,6 +144,8 @@ export function RepeatableGroupInput({
     const result = validateRepeatableGroupEntries(
       { ...inputConfiguration, minEntries: 1, maxEntries },
       [draft],
+      messages,
+      displayChildLabels,
     );
 
     if (result.isValid) {
@@ -139,9 +161,7 @@ export function RepeatableGroupInput({
     }
     setErrors(nextErrors);
     setStatusMessage(
-      `${Object.keys(nextErrors).length} ${
-        Object.keys(nextErrors).length === 1 ? "field needs" : "fields need"
-      } attention.`,
+      tPlural("group.fieldsNeedAttention", Object.keys(nextErrors).length),
     );
     focusFirstInvalidInput();
     return false;
@@ -149,9 +169,7 @@ export function RepeatableGroupInput({
 
   const enterReview = (entryCount: number) => {
     setIsReviewing(true);
-    setStatusMessage(
-      `Reviewing ${entryCount} ${entryCount === 1 ? "entry" : "entries"}.`,
-    );
+    setStatusMessage(tPlural("group.reviewingEntries", entryCount));
   };
 
   const handleSaveEntry = () => {
@@ -182,7 +200,9 @@ export function RepeatableGroupInput({
       return;
     }
 
-    setStatusMessage(editingIndex !== null ? "Entry updated." : "Entry added.");
+    setStatusMessage(
+      editingIndex !== null ? t("group.entryUpdated") : t("group.entryAdded"),
+    );
   };
 
   const handleEditEntry = (index: number) => {
@@ -193,7 +213,7 @@ export function RepeatableGroupInput({
     setEditingIndex(index);
     setErrors({});
     setIsReviewing(false);
-    setStatusMessage(`Editing entry ${index + 1}.`);
+    setStatusMessage(t("group.editingEntry", { number: index + 1 }));
     focusDraftInput();
   };
 
@@ -211,11 +231,7 @@ export function RepeatableGroupInput({
       setEditingIndex(editingIndex - 1);
     }
 
-    setStatusMessage(
-      `Entry removed. ${remainingEntries} ${
-        remainingEntries === 1 ? "entry" : "entries"
-      } remaining.`,
-    );
+    setStatusMessage(tPlural("group.entryRemoved", remainingEntries));
 
     if (remainingEntries === 0) {
       setIsReviewing(false);
@@ -237,7 +253,7 @@ export function RepeatableGroupInput({
       enterReview(entries.length);
       return;
     }
-    setStatusMessage("Changes discarded.");
+    setStatusMessage(t("group.changesDiscarded"));
     focusDraftInput();
   };
 
@@ -270,10 +286,13 @@ export function RepeatableGroupInput({
       <div className="mb-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h2 className="break-words text-xl font-semibold text-foreground lg:text-2xl">
-            {currentField?.fieldDescription || currentField?.fieldName}
+            {resolvedField?.fieldDescription || resolvedField?.fieldName}
           </h2>
           <span className="shrink-0 text-sm font-medium tabular-nums text-muted-foreground">
-            {currentEntryNumber} of up to {maxEntries}
+            {t("group.currentEntryOfMax", {
+              current: currentEntryNumber,
+              max: maxEntries,
+            })}
           </span>
         </div>
         <p className="mt-1 text-sm leading-5 text-muted-foreground">
@@ -284,7 +303,7 @@ export function RepeatableGroupInput({
       {entries.length > 0 && (
         <ul className="mb-4 divide-y divide-border overflow-hidden rounded-lg border bg-card">
           {entries.map((entry, index) => {
-            const title = getEntryTitle(entry, childFields);
+            const title = getEntryTitle(entry, childFields, t("group.entry"));
             const subtitle = getEntrySubtitle(entry, childFields);
 
             return (
@@ -314,7 +333,7 @@ export function RepeatableGroupInput({
                     className="size-10 text-muted-foreground hover:text-foreground"
                     data-edit-entry-index={index}
                     onClick={() => handleEditEntry(index)}
-                    aria-label={`Edit ${title}`}
+                    aria-label={t("group.editAria", { title })}
                   >
                     <Pencil className="size-4" />
                   </Button>
@@ -324,7 +343,7 @@ export function RepeatableGroupInput({
                     size="icon"
                     className="size-10 text-muted-foreground hover:text-destructive"
                     onClick={() => handleRemoveEntry(index)}
-                    aria-label={`Remove ${title}`}
+                    aria-label={t("group.removeAria", { title })}
                   >
                     <Trash2 className="size-4" />
                   </Button>
@@ -339,7 +358,9 @@ export function RepeatableGroupInput({
         <div>
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {isEditing ? `Editing entry ${currentEntryNumber}` : "New entry"}
+              {isEditing
+                ? t("group.editingEntry", { number: currentEntryNumber })
+                : t("group.newEntry")}
             </h3>
             {isEditing && (
               <Button
@@ -349,7 +370,7 @@ export function RepeatableGroupInput({
                 className="-my-1 h-8"
                 onClick={handleCancelEdit}
               >
-                Cancel
+                {t("common.cancel")}
               </Button>
             )}
           </div>
@@ -365,7 +386,7 @@ export function RepeatableGroupInput({
                     htmlFor={inputId}
                     className="text-sm font-medium text-foreground"
                   >
-                    {childField.name}
+                    {displayChildLabels?.[childField.name] ?? childField.name}
                   </label>
                   <Input
                     id={inputId}
@@ -426,7 +447,7 @@ export function RepeatableGroupInput({
               onClick={handleSaveEntry}
             >
               <Check className="mr-1.5 size-4 shrink-0" />
-              {isEditing ? "Save changes" : "Save entry"}
+              {isEditing ? t("group.saveChanges") : t("group.saveEntry")}
             </Button>
             {hasMetMinimum && !isEditing && (
               <Button
@@ -435,7 +456,7 @@ export function RepeatableGroupInput({
                 className="h-auto min-h-10 w-full whitespace-normal py-2 sm:w-auto"
                 onClick={() => enterReview(entries.length)}
               >
-                I'm done adding
+                {t("group.doneAdding")}
               </Button>
             )}
           </div>
@@ -447,7 +468,7 @@ export function RepeatableGroupInput({
           ref={reviewRef}
           tabIndex={-1}
           role="group"
-          aria-label="Review entries"
+          aria-label={t("group.reviewAria")}
           className="outline-none"
         >
           <div className="grid gap-2 sm:flex sm:items-center sm:justify-end">
@@ -458,11 +479,12 @@ export function RepeatableGroupInput({
                 className="h-auto min-h-10 w-full whitespace-normal py-2 sm:w-auto"
                 onClick={() => {
                   setIsReviewing(false);
-                  setStatusMessage("Adding another entry.");
+                  setStatusMessage(t("group.addingAnother"));
                   focusDraftInput();
                 }}
               >
-                <Plus className="mr-1.5 size-4 shrink-0" /> Add another
+                <Plus className="mr-1.5 size-4 shrink-0" />{" "}
+                {t("group.addAnother")}
               </Button>
             )}
             <Button
@@ -471,18 +493,17 @@ export function RepeatableGroupInput({
               disabled={!hasMetMinimum || isSubmitting}
               onClick={() => void handleContinue()}
             >
-              {isSubmitting ? "Sending..." : "Continue"}
+              {isSubmitting ? t("group.sending") : t("group.continue")}
             </Button>
           </div>
           {!hasMetMinimum && (
             <p className={`mt-2 ${ERROR_TEXT_CLASS}`}>
-              Add at least {minEntries} {minEntries === 1 ? "entry" : "entries"}{" "}
-              to continue.
+              {tPlural("group.minEntries", minEntries)}
             </p>
           )}
           {hasReachedMax && (
             <p className="mt-2 text-xs text-muted-foreground sm:text-right">
-              You've reached the maximum of {maxEntries} entries.
+              {t("group.maxReached", { count: maxEntries })}
             </p>
           )}
         </div>
@@ -490,8 +511,7 @@ export function RepeatableGroupInput({
 
       {hasReachedMax && !isReviewing && (
         <p className="mt-3 text-xs text-muted-foreground">
-          You've reached the maximum of {maxEntries} entries. Continue when you
-          are ready.
+          {t("group.maxReachedContinue", { count: maxEntries })}
         </p>
       )}
     </section>

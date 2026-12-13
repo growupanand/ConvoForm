@@ -4,6 +4,7 @@ import { Button } from "@convoform/ui";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { BrandLogo } from "../common/brandLogo";
+import { useFormContext } from "./formContext";
 
 type Props = {
   endScreenMessage: string;
@@ -13,9 +14,10 @@ type Props = {
 };
 
 export const EndScreen = (props: Props) => {
+  const { t } = useFormContext();
   const { fontColor } = props;
   const message = props.endScreenMessage;
-  const ctaButtonLabel = props.endScreenCTALabel || "Close window";
+  const ctaButtonLabel = props.endScreenCTALabel || t("common.closeWindow");
   const showCTAButton =
     props.endScreenCTAUrl && props.endScreenCTAUrl.trim().length > 0;
   return (
@@ -50,7 +52,7 @@ export const EndScreen = (props: Props) => {
                   href={props.endScreenCTAUrl!}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
-                  aria-label="Form submission completed"
+                  aria-label={t("common.formCompletedAria")}
                 >
                   {ctaButtonLabel}
                 </Link>
@@ -64,7 +66,7 @@ export const EndScreen = (props: Props) => {
             transition={{ duration: 0.5, delay: 0.6 }}
           >
             <p className="text-muted-foreground text-center text-lg mt-6">
-              You can now close this window.
+              {t("common.youCanCloseWindow")}
             </p>
           </motion.div>
         )}
@@ -72,12 +74,14 @@ export const EndScreen = (props: Props) => {
       <div className="relative mt-10 h-[200px] w-full">
         <Image
           src="/images/GroovySittingDoodle.svg"
-          alt="thank you image"
+          alt={t("common.thankYouImageAlt")}
           fill
         />
       </div>
       <div className="mt-2 flex items-center rounded-full bg-white/90 px-2.5 py-1">
-        <p className="mr-2 text-sm text-marketing-muted">Powered by</p>
+        <p className="mr-2 text-sm text-marketing-muted">
+          {t("common.poweredBy")}
+        </p>
         <BrandLogo variant="lockup" size={16} href="/" className="min-h-0" />
       </div>
     </div>

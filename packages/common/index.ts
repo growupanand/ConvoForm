@@ -4,4 +4,6 @@ export * from "./src/utils";
 export * from "./src/aiCredentialCrypto";
 export * from "./src/conversationToken";
 export * from "./src/crypto";
+export * from "./src/i18n";
+export * from "./src/i18n/formMessages";
 export * from "./src/webhooks";

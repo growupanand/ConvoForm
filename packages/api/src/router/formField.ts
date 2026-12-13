@@ -4,6 +4,7 @@ import {
   formField,
   insertFormFieldSchema,
   patchFormFieldSchema,
+  pruneTranslations,
   updateFormFieldSchema,
 } from "@convoform/db/src/schema";
 
@@ -98,6 +99,32 @@ async function getFormFieldForUpdate(
   }
 
   return existingField;
+}
+
+/**
+ * Remove translations for fields, options and child fields that no longer
+ * exist. Reads already ignore orphans, but pruning keeps the draft's stored
+ * translations small and its JSON easy to inspect.
+ */
+async function pruneFormTranslations(
+  ctx: FormFieldAccessContext,
+  formId: string,
+) {
+  const formWithFields = await ctx.db.query.form.findFirst({
+    where: formOrgWhere(ctx, formId),
+    with: { formFields: true },
+  });
+
+  if (!formWithFields) return;
+
+  const { formFields, ...formRow } = formWithFields;
+  const translations = pruneTranslations(formRow, formFields);
+
+  if (JSON.stringify(translations) === JSON.stringify(formRow.translations)) {
+    return;
+  }
+
+  await ctx.db.update(form).set({ translations }).where(eq(form.id, formId));
 }
 
 export const formFieldRouter = createTRPCRouter({
@@ -198,6 +225,8 @@ export const formFieldRouter = createTRPCRouter({
         distinctId: ctx.userId,
         properties: input,
       });
+
+      await pruneFormTranslations(ctx, existingField.formId);
     }),
 
   // Update the whole form field
@@ -230,6 +259,8 @@ export const formFieldRouter = createTRPCRouter({
         distinctId: ctx.userId,
         properties: input,
       });
+
+      await pruneFormTranslations(ctx, updatedFormField.formId);
     }),
 
   // Delete form field
@@ -278,6 +309,8 @@ export const formFieldRouter = createTRPCRouter({
       if (!updatedForm) {
         throw new Error("Failed to update form fields orders");
       }
+
+      await pruneFormTranslations(ctx, deletedFormField.formId);
 
       return deletedFormField;
     }),

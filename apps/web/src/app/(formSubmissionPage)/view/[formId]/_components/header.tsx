@@ -1,3 +1,6 @@
+"use client";
+
+import { useFormContext } from "@/components/formViewer/formContext";
 import type { Form } from "@convoform/db/src/schema";
 import Image from "next/image";
 
@@ -12,12 +15,11 @@ export function FormSubmissionPageHeader({
     | "showOrganizationName"
   >;
 }) {
-  const {
-    showOrganizationName,
-    organizationName,
-    showOrganizationLogo,
-    organizationLogoUrl,
-  } = form;
+  const { formText } = useFormContext();
+  const { showOrganizationName, showOrganizationLogo, organizationLogoUrl } =
+    form;
+  const organizationName = formText.organizationName;
+
   return (
     <header className="border-b bg-white/80 shadow-sm backdrop-blur-2xl ">
       <div className=" flex items-center justify-start gap-3 p-3 lg:container">

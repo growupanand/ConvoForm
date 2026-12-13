@@ -4,6 +4,7 @@ import {
   type FormFieldResponses,
   type Transcript,
   conversationInsightsSchema,
+  getLanguageInfo,
 } from "@convoform/db/src/schema";
 import { generateObject } from "ai";
 
@@ -15,7 +16,11 @@ export async function generateConversationInsights(
   transcript: Transcript[],
   formFieldResponses: FormFieldResponses[],
   metadata?: LLMAnalyticsMetadata,
-  options?: { isPartial?: boolean },
+  options?: {
+    isPartial?: boolean;
+    /** Admin-facing output language; defaults to the form's default language. */
+    outputLanguage?: string;
+  },
 ) {
   // Format the conversation data
   const formattedTranscript = transcript
@@ -24,6 +29,12 @@ export async function generateConversationInsights(
 
   // Extract form questions for context
   const formQuestions = formFieldResponses.map((field) => field.fieldName);
+
+  const outputLanguage = getLanguageInfo(options?.outputLanguage ?? "");
+  const languageInstruction =
+    outputLanguage && outputLanguage.code !== "en"
+      ? `\nWrite the TLDR in ${outputLanguage.name} (${outputLanguage.code}).`
+      : "";
 
   // Use generateObject with our schema for structured output
   const result = await generateObject({
@@ -47,7 +58,7 @@ ${
     : "The form was completed successfully. Summarize the full conversation including all answers collected."
 }
 
-Generate insights about the conversation including a brief summary (TLDR) and any external queries outside the form questions.
+Generate insights about the conversation including a brief summary (TLDR) and any external queries outside the form questions.${languageInstruction}
 `,
     schema: conversationInsightsSchema,
   });

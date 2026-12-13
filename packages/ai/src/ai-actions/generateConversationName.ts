@@ -1,5 +1,6 @@
 import type { LLMAnalyticsMetadata } from "@convoform/analytics";
 import type { FormFieldResponses, Transcript } from "@convoform/db/src/schema";
+import { getLanguageInfo } from "@convoform/db/src/schema";
 import { getLogger } from "@convoform/logger";
 import type { EdgeTracer } from "@convoform/tracing";
 import { type LanguageModel, generateObject } from "ai";
@@ -14,6 +15,8 @@ export interface GenerateConversationNameParams {
   formOverview: string;
   transcript: Transcript[];
   formFieldResponses: FormFieldResponses[];
+  /** Admin-facing output language (the form's default language). */
+  outputLanguage?: string;
   metadata?: LLMAnalyticsMetadata;
   model?: LanguageModel;
   tracer?: EdgeTracer;
@@ -126,6 +129,11 @@ export function getGenerateConversationNameSystemPrompt(
   const collectedFieldsContext = buildCollectedFieldsContextPrompt(
     params.formFieldResponses,
   );
+  const outputLanguage = getLanguageInfo(params.outputLanguage ?? "");
+  const languageInstruction =
+    outputLanguage && outputLanguage.code !== "en"
+      ? `\n8. Write the name in ${outputLanguage.name} (${outputLanguage.code}).`
+      : "";
 
   return `You are an expert at creating concise, descriptive names for conversations based on their content and context. Your names should be informative, professional, and help users quickly identify conversations.
 
@@ -142,7 +150,7 @@ Instructions:
 4. Avoid generic terms like "conversation" or "form"
 5. Use natural language, not technical jargon
 6. Consider the form type and collected data
-7. Should be in slug format
+7. Should be in slug format${languageInstruction}
 
 Respond with a JSON object containing:
 - "name": the generated conversation name

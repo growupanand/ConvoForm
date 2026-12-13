@@ -5,6 +5,7 @@ import { useCallback } from "react";
 import { AskScreen } from "@/components/formViewer/askScreen";
 import { EndScreen } from "@/components/formViewer/endScreen";
 import { ErrorDisplay } from "@/components/formViewer/errorDisplay";
+import { LanguageSwitcher } from "@/components/formViewer/languageSwitcher";
 import { TopProgressBar } from "@/components/formViewer/topProgressBar";
 import { WelcomeScreen } from "@/components/formViewer/welcomeScreen";
 import { useFormContext } from "./formContext";
@@ -20,6 +21,7 @@ export function FormViewer() {
     form,
     error,
     clearError,
+    formText,
   } = useFormContext();
 
   const {
@@ -43,7 +45,7 @@ export function FormViewer() {
     } catch (error) {
       console.log({ error });
     }
-  }, []);
+  }, [initializeConversation]);
 
   const handlePostCTAClick = useCallback(
     () => setCurrentSection("questions-screen"),
@@ -57,6 +59,7 @@ export function FormViewer() {
 
   return (
     <div className="relative w-full h-full  flex flex-col">
+      <LanguageSwitcher />
       {shouldShowProgressBar && (
         <TopProgressBar
           totalProgressPercentage={totalSubmissionProgress * 100}
@@ -79,9 +82,9 @@ export function FormViewer() {
               <WelcomeScreen
                 onCTAClick={handleCTAClick}
                 postCTAClick={handlePostCTAClick}
-                title={form.welcomeScreenTitle}
-                message={form.welcomeScreenMessage}
-                CTALabel={form.welcomeScreenCTALabel}
+                title={formText.welcomeScreenTitle}
+                message={formText.welcomeScreenMessage}
+                CTALabel={formText.welcomeScreenCTALabel}
                 fontColor={currentFormDesign.fontColor}
               />
             )}
@@ -98,7 +101,7 @@ export function FormViewer() {
             {currentSection === "ending-screen" && (
               <EndScreen
                 endScreenMessage={endScreenMessage}
-                endScreenCTALabel={form.endScreenCTALabel || undefined}
+                endScreenCTALabel={formText.endScreenCTALabel || undefined}
                 endScreenCTAUrl={form.endScreenCTAUrl || undefined}
                 fontColor={currentFormDesign.fontColor}
               />

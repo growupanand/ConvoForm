@@ -35,3 +35,15 @@ _Avoid_: Lead score, priority
 **Auto-tag**:
 An owner-defined response tag, such as Country or Budget. Each tag has up to six choices and is enabled per form under Settings → General.
 _Avoid_: Custom category, custom field, segment
+
+**Default language**:
+The language the owner wrote a form's content in. Stored content and answers stay in this language; changing it is blocked while any additional language is enabled.
+_Avoid_: Source locale, primary language
+
+**Language translation**:
+Owner-editable per-string translations of a form's content for one additional language, stored on the `Form` row and published with the form version. Missing translations fall back to the default-language string; stale translations are served but flagged “Outdated”.
+_Avoid_: Locale, localization file, runtime translation
+
+**Stable option id**:
+An optional id on a multiple-choice option that survives label edits and language switches. Answers are always stored as the default-language option value, keyed by this id when present.
+_Avoid_: Option key, translated value

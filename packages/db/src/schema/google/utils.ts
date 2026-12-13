@@ -153,6 +153,9 @@ export const convertGoogleFormToNewForm = (googleForm: GoogleForm): NewForm => {
     formFields: newFormFields,
     formFieldsOrders: [],
     hiddenFields: [],
+    defaultLanguage: "en",
+    enabledLanguages: [],
+    translations: {},
   };
 };
 

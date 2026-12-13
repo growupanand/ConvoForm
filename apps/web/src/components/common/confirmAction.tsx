@@ -16,6 +16,7 @@ type Props = {
   title: string;
   description?: string;
   confirmText?: string;
+  cancelText?: string;
 };
 
 export function ConfirmAction({
@@ -24,6 +25,7 @@ export function ConfirmAction({
   title,
   description,
   confirmText,
+  cancelText,
 }: Readonly<Props>) {
   return (
     <AlertDialog>
@@ -36,7 +38,7 @@ export function ConfirmAction({
           )}
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{cancelText ?? "Cancel"}</AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm}>
             {confirmText ?? "Confirm"}
           </AlertDialogAction>

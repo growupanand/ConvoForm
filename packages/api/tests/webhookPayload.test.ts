@@ -107,6 +107,24 @@ describe("webhook payload", () => {
     });
   });
 
+  it("includes the respondent language in metadata", () => {
+    const payload = buildResponseCompletedPayload({
+      conversation: {
+        ...conversation,
+        metaData: {
+          submittedAt: new Date("2026-01-01T10:00:00.000Z"),
+          language: "hi",
+        },
+      },
+      formName: "Contact form",
+    });
+
+    expect(payload.data.metadata).toEqual({
+      source: "web",
+      language: "hi",
+    });
+  });
+
   it("includes visible response labels and drops low-confidence ones", () => {
     const timestamp = new Date("2026-01-01T10:00:00.000Z");
     const payload = buildResponseCompletedPayload({

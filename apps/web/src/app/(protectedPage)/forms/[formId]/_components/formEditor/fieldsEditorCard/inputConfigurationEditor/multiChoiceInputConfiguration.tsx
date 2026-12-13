@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { type UseFormReturn, useFieldArray } from "react-hook-form";
 
 import { ToggleButton } from "@/components/common/toggleButton";
+import { createOptionId } from "@/lib/createId";
 import { cn } from "@/lib/utils";
 import type { FormHookData } from "../useFieldSheet";
 
@@ -19,6 +20,9 @@ export function MultiChoiceInputConfiguration({ formHook }: Readonly<Props>) {
   const { fields, append, remove } = useFieldArray({
     control: formHook.control,
     name: "fieldConfiguration.inputConfiguration.options",
+    // `id` is a data property used as the stable translation key. RHF's
+    // default key name would shadow it, so keep its own internal key instead.
+    keyName: "_rhfKey",
   });
 
   const hasMinimumRequiredChoices = fields.length <= 2;
@@ -36,8 +40,8 @@ export function MultiChoiceInputConfiguration({ formHook }: Readonly<Props>) {
 
   useEffect(() => {
     if (fields && fields.length === 0) {
-      append({ value: "" });
-      append({ value: "" });
+      append({ value: "", id: createOptionId() });
+      append({ value: "", id: createOptionId() });
     }
   }, [fields]);
 
@@ -59,7 +63,7 @@ export function MultiChoiceInputConfiguration({ formHook }: Readonly<Props>) {
 
     if (enabled) {
       // Add an "Other" option
-      append({ value: "Other", isOther: true });
+      append({ value: "Other", isOther: true, id: createOptionId() });
     } else {
       // Remove any "Other" option
       const otherIndex = fields.findIndex((field) => field.isOther);
@@ -77,7 +81,7 @@ export function MultiChoiceInputConfiguration({ formHook }: Readonly<Props>) {
         render={() => (
           <FormItem className="space-y-6">
             {fields.map((field, index) => (
-              <div key={field.id} className="mb-2">
+              <div key={field._rhfKey} className="mb-2">
                 <FormField
                   control={formHook.control}
                   name={`fieldConfiguration.inputConfiguration.options.${index}.value`}
@@ -131,7 +135,7 @@ export function MultiChoiceInputConfiguration({ formHook }: Readonly<Props>) {
           size="sm"
           variant="outline"
           type="button"
-          onClick={() => append({ value: "" })}
+          onClick={() => append({ value: "", id: createOptionId() })}
         >
           <Plus className="mr-2 size-4" /> Add choice
         </Button>

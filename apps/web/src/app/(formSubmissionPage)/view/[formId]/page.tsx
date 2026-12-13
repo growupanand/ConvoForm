@@ -1,5 +1,14 @@
 import { formSubmissionSchema } from "@convoform/db/src/schema";
+import {
+  DEFAULT_LANGUAGE,
+  type LanguageCode,
+  SUPPORTED_LANGUAGES,
+  getFormLanguages,
+  matchAcceptLanguage,
+  normalizeLanguageCode,
+} from "@convoform/db/src/schema";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
@@ -15,6 +24,50 @@ import { FormSubmissionPageHeader } from "./_components/header";
 
 interface FormViewerPageProps {
   params: Promise<{ formId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+function resolveRequestedLanguage(
+  requested: string | string[] | undefined,
+): string | null {
+  const value = Array.isArray(requested) ? requested[0] : requested;
+  return value ?? null;
+}
+
+function resolveInitialLanguage(
+  form: { defaultLanguage?: string | null; enabledLanguages?: string[] | null },
+  searchParams: Record<string, string | string[] | undefined>,
+  acceptLanguage: string | null,
+): LanguageCode {
+  const languages = getFormLanguages(form);
+  const queryLanguage = normalizeLanguageCode(
+    resolveRequestedLanguage(searchParams.lang),
+  );
+
+  if (queryLanguage && languages.includes(queryLanguage)) {
+    return queryLanguage;
+  }
+
+  return (
+    matchAcceptLanguage(acceptLanguage, languages) ??
+    languages[0] ??
+    DEFAULT_LANGUAGE
+  );
+}
+
+function resolveNotPublishedLanguage(
+  searchParams: Record<string, string | string[] | undefined>,
+  acceptLanguage: string | null,
+): LanguageCode {
+  const queryLanguage = normalizeLanguageCode(
+    resolveRequestedLanguage(searchParams.lang),
+  );
+  if (queryLanguage) return queryLanguage;
+
+  const allLanguages = SUPPORTED_LANGUAGES.map(
+    (language) => language.code,
+  ) as LanguageCode[];
+  return matchAcceptLanguage(acceptLanguage, allLanguages) ?? DEFAULT_LANGUAGE;
 }
 
 const getFormStatus = cache((formId: string) =>
@@ -63,6 +116,9 @@ export default async function FormViewPage(
   props: Readonly<FormViewerPageProps>,
 ) {
   const params = await props.params;
+  const searchParams = await props.searchParams;
+  const requestHeaders = await headers();
+  const acceptLanguage = requestHeaders.get("accept-language");
   const { formId } = params;
   const status = await getFormStatus(formId);
 
@@ -71,7 +127,11 @@ export default async function FormViewPage(
   }
 
   if (!status.isPublished) {
-    return <FormNotPublishedScreen />;
+    return (
+      <FormNotPublishedScreen
+        language={resolveNotPublishedLanguage(searchParams, acceptLanguage)}
+      />
+    );
   }
 
   const formData = await getFormById(formId);
@@ -91,9 +151,18 @@ export default async function FormViewPage(
     session?.user.id,
     { db },
   );
+  const initialLanguage = resolveInitialLanguage(
+    formData,
+    searchParams,
+    acceptLanguage,
+  );
 
   return (
-    <FormContextProvider form={formData} isOwnerPreview={isOwnerPreview}>
+    <FormContextProvider
+      form={formData}
+      isOwnerPreview={isOwnerPreview}
+      initialLanguage={initialLanguage}
+    >
       <FormDesignLayout>
         {showHeader && <FormSubmissionPageHeader form={formData} />}
         <div

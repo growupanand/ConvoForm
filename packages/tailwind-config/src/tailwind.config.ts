@@ -124,14 +124,25 @@ const config: Config = {
         "bounce-lg": "bounce-lg 1s ease-out infinite",
       },
       fontFamily: {
-        sans: ["var(--font-geist-sans)", "system-ui", "sans-serif"],
-        display: [
-          "var(--font-bricolage)",
-          "var(--font-inter)",
+        sans: [
+          "var(--font-geist-sans)",
+          "var(--font-noto-devanagari)",
           "system-ui",
           "sans-serif",
         ],
-        body: ["var(--font-inter)", "system-ui", "sans-serif"],
+        display: [
+          "var(--font-bricolage)",
+          "var(--font-inter)",
+          "var(--font-noto-devanagari)",
+          "system-ui",
+          "sans-serif",
+        ],
+        body: [
+          "var(--font-inter)",
+          "var(--font-noto-devanagari)",
+          "system-ui",
+          "sans-serif",
+        ],
         mono: [
           "var(--font-jetbrains-mono)",
           "ui-monospace",

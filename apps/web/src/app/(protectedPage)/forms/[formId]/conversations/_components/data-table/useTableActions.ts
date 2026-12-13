@@ -4,6 +4,7 @@ import {
 } from "@/components/queryComponents/table/utils";
 import { isConversationInProgress } from "@/lib/conversationStatus";
 import type { Conversation, FormLabelCategory } from "@convoform/db/src/schema";
+import { getLanguageInfo } from "@convoform/db/src/schema";
 import { getVisibleConversationLabels } from "@convoform/db/src/schema/conversations/conversationLabels";
 import { useEffect, useMemo, useState } from "react";
 
@@ -17,6 +18,7 @@ const BASE_CSV_HEADERS: CsvHeader[] = [
   { label: "name", key: "name" },
   { label: "createdAt", key: "createdAt" },
   { label: "channelType", key: "channelType" },
+  { label: "language", key: "language" },
   { label: "status", key: "status" },
   { label: "Tone", key: "Tone" },
   { label: "Sentiment", key: "Sentiment" },
@@ -119,6 +121,10 @@ export function useTableActions(
           ? "In Progress"
           : "Abandoned";
       const labels = getVisibleConversationLabels(metaData);
+      const languageCode = metaData?.language;
+      const languageDisplay = languageCode
+        ? getLanguageInfo(languageCode)?.nativeName ?? languageCode
+        : "";
 
       // Data for table display (with nested objects for proper rendering)
       tableData.push({
@@ -126,6 +132,7 @@ export function useTableActions(
         name,
         createdAt,
         channelType: channelType ?? "web",
+        language: languageDisplay,
         status,
         labels,
         ...namespacedTableFields,
@@ -139,6 +146,7 @@ export function useTableActions(
         name,
         createdAt: createdAt.toLocaleString(),
         channelType: channelType ?? "web",
+        language: languageCode ?? "",
         status,
         Tone: labels.tone?.value ?? "",
         Sentiment: labels.sentiment?.value ?? "",

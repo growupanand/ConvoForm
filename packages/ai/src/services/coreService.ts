@@ -1,4 +1,5 @@
 import type { CoreConversation } from "@convoform/db/src/schema";
+import type { LanguageCode } from "@convoform/db/src/schema";
 import type { EdgeTracer } from "@convoform/tracing";
 import { ConversationManager } from "../managers/conversationManager";
 import {
@@ -80,6 +81,14 @@ export class CoreService {
     currentFieldId: CoreConversation["formFieldResponses"][number]["id"],
   ) {
     return await this.conversationService.process(answerText, currentFieldId);
+  }
+
+  /**
+   * Switch the respondent language and re-ask the pending question without
+   * advancing the field.
+   */
+  public async switchLanguage(language: LanguageCode) {
+    return await this.conversationService.switchLanguage(language);
   }
 
   public isConversationComplete() {

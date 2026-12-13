@@ -53,6 +53,11 @@ export type Methods = {
    * @returns Promise<void> this promise will resolve when the conversation is reset
    */
   resetConversation: () => Promise<void>;
+  /**
+   * Re-ask the current question in another language without advancing the
+   * field. Local-only before the conversation starts or after it finishes.
+   */
+  switchLanguage: (language: string) => Promise<void>;
 };
 
 export type EventHandlers = {
@@ -66,6 +71,8 @@ export type UseConvoFormProps = EventHandlers & {
   isOwnerPreview?: boolean;
   /** Ask the server for the editor draft instead of the published version. */
   isDraftPreview?: boolean;
+  /** The respondent language, sent with new/existing conversation requests. */
+  language?: string;
   apiDomain?: string;
   /**
    * URL parameters declared as hidden fields on the form, captured when the

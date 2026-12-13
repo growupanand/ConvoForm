@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { api } from "@/trpc/react";
-import { formatFileSize } from "@convoform/common";
+import { type ViewerTranslator, formatFileSize } from "@convoform/common";
 import {
   VIDEO_LIMITS,
   type VideoInputConfigSchema,
@@ -37,6 +37,8 @@ type Props = InputProps & {
   inputConfiguration: VideoInputConfigSchema;
 };
 
+type Translate = ViewerTranslator["t"];
+
 type RecorderState =
   | "idle"
   | "requesting-permission"
@@ -67,12 +69,22 @@ class VideoUploadCancelledError extends Error {
   }
 }
 
-function mapCameraError(error: unknown) {
+class VideoStorageError extends Error {
+  code: "tooLargeForStorage" | "storageUnreachable" | "uploadFailed";
+
+  constructor(code: VideoStorageError["code"], message: string) {
+    super(message);
+    this.name = "VideoStorageError";
+    this.code = code;
+  }
+}
+
+function mapCameraError(error: unknown, t: Translate) {
   const name = error instanceof Error ? error.name : "";
   const message = error instanceof Error ? error.message : "";
 
   if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-    return "Camera or microphone access was blocked. Check this site's permissions in your browser settings, then try again. If this page opened inside another app, open it in Safari or Chrome.";
+    return t("video.error.permissionBlocked");
   }
 
   if (
@@ -80,51 +92,91 @@ function mapCameraError(error: unknown) {
     name === "DevicesNotFoundError" ||
     name === "OverconstrainedError"
   ) {
-    return "No camera or microphone was found. You can still record with your phone's camera or upload a video below.";
+    return t("video.error.notFound");
   }
 
   if (name === "NotReadableError" || name === "TrackStartError") {
-    return "The camera is being used by another app. Close the other app and try again, or use the fallback below.";
+    return t("video.error.cameraBusy");
   }
 
   if (name === "SecurityError" || message.includes("secure context")) {
-    return "Camera access needs a secure (https) connection. Open this form in your browser and try again.";
+    return t("video.error.insecure");
   }
 
   if (message.includes("microphone")) {
-    return message;
+    return t("video.error.microphoneRequired");
   }
 
-  return "We could not start the camera. Try again, or use the fallback below.";
+  return t("video.error.startFailed");
 }
 
-function mapUploadError(error: unknown) {
-  const message = error instanceof Error ? error.message : "";
-
+function mapUploadError(error: unknown, t: Translate) {
   if (error instanceof VideoUploadCancelledError) {
-    return "Upload cancelled. Your video is still here, so you can retry without recording again.";
+    return t("video.error.uploadCancelled");
   }
 
+  if (error instanceof VideoStorageError) {
+    if (error.code === "tooLargeForStorage") {
+      return t("video.error.storageTooLarge");
+    }
+    if (error.code === "storageUnreachable") {
+      return t("video.error.storageUnreachable");
+    }
+    return t("video.error.uploadFailed");
+  }
+
+  const message = error instanceof Error ? error.message : "";
+
   if (message.toLowerCase().includes("longer than")) {
-    return "This video is longer than the form allows. Try a shorter clip.";
+    return t("video.error.tooLongUpload");
   }
 
   if (message.toLowerCase().includes("too large")) {
-    return `This video is too large. The limit is ${formatFileSize(VIDEO_LIMITS.MAX_FILE_SIZE)}.`;
+    return t("video.error.tooLarge", {
+      limit: formatFileSize(VIDEO_LIMITS.MAX_FILE_SIZE),
+    });
   }
 
   if (
     message.toLowerCase().includes("can't accept videos") ||
     message.toLowerCase().includes("quota")
   ) {
-    return "This form can't accept videos right now. Please try again later or contact the form owner.";
+    return t("video.error.quota");
   }
 
   if (message.toLowerCase().includes("unsupported")) {
-    return "That video format is not supported. Please record again or upload an MP4, WebM or MOV file.";
+    return t("video.error.unsupported");
   }
 
-  return "Upload failed. Check your connection and try again. Your video is still here.";
+  return t("video.error.uploadFailed");
+}
+
+type VideoFileValidationFailure = Extract<
+  Awaited<ReturnType<typeof validateVideoFile>>,
+  { isValid: false }
+>;
+
+function mapFileValidationError(
+  result: VideoFileValidationFailure,
+  t: Translate,
+  config: VideoInputConfigSchema,
+) {
+  switch (result.code) {
+    case "unsupported":
+      return t("video.error.fileUnsupported");
+    case "tooLarge":
+      return t("video.error.fileTooLarge", {
+        size: formatFileSize(result.sizeBytes ?? 0),
+        limit: formatFileSize(VIDEO_LIMITS.MAX_FILE_SIZE),
+      });
+    case "unreadable":
+      return t("video.error.fileUnreadable");
+    case "tooLong":
+      return t("video.error.fileTooLong", {
+        duration: Math.ceil(result.durationSeconds ?? 0),
+        limit: config.maxDurationSeconds,
+      });
+  }
 }
 
 const stopShellMotion = {
@@ -180,7 +232,8 @@ function uploadBlobWithProgress(options: {
       }
 
       reject(
-        new Error(
+        new VideoStorageError(
+          xhr.status === 413 ? "tooLargeForStorage" : "uploadFailed",
           xhr.status === 413
             ? "This video is too large for storage."
             : "Upload failed. Check your connection and try again.",
@@ -195,7 +248,8 @@ function uploadBlobWithProgress(options: {
         url: options.url.split("?")[0],
       });
       reject(
-        new Error(
+        new VideoStorageError(
+          "storageUnreachable",
           "Video storage is not reachable. Check your connection and try again.",
         ),
       );
@@ -213,8 +267,10 @@ export function VideoInput({
   currentField,
   currentQuestion,
 }: Readonly<Props>) {
-  const { convoFormHook } = useFormContext();
+  const { convoFormHook, t, resolveField } = useFormContext();
   const { conversation } = convoFormHook;
+  const resolvedField = currentField ? resolveField(currentField) : undefined;
+  const helpText = resolvedField?.helpText ?? inputConfiguration.helpText;
   const conversationId = conversation?.id;
   const fieldId = currentField?.id;
   const maxDurationSeconds = inputConfiguration.maxDurationSeconds ?? 60;
@@ -331,10 +387,10 @@ export function VideoInput({
 
       const roundedRemaining = Math.ceil(remaining);
       if (roundedRemaining <= 30 && lastAnnouncedRemainingRef.current > 30) {
-        setAnnouncement("30 seconds remaining");
+        setAnnouncement(t("video.announcement.remaining.30"));
       }
       if (roundedRemaining <= 10 && lastAnnouncedRemainingRef.current > 10) {
-        setAnnouncement("10 seconds remaining");
+        setAnnouncement(t("video.announcement.remaining.10"));
       }
       lastAnnouncedRemainingRef.current = roundedRemaining;
 
@@ -344,7 +400,7 @@ export function VideoInput({
     }, 1000);
 
     return () => window.clearInterval(interval);
-  }, [maxDurationSeconds, state]);
+  }, [maxDurationSeconds, state, t]);
 
   useEffect(() => {
     if (state !== "uploading") {
@@ -464,19 +520,19 @@ export function VideoInput({
 
   useEffect(() => {
     if (state === "requesting-permission") {
-      setAnnouncement("Requesting camera and microphone access.");
+      setAnnouncement(t("video.announcement.requesting"));
     } else if (state === "validating") {
-      setAnnouncement("Checking the selected video.");
+      setAnnouncement(t("video.announcement.checking"));
     } else if (state === "review") {
-      setAnnouncement("Video ready to review. Retake it or use it.");
+      setAnnouncement(t("video.announcement.readyReview"));
     } else if (state === "uploading") {
-      setAnnouncement("Uploading video. Keep this page open.");
+      setAnnouncement(t("video.announcement.uploading"));
     } else if (state === "upload-failed") {
-      setAnnouncement("Video upload failed. Retry or record again.");
+      setAnnouncement(t("video.announcement.uploadFailed"));
     } else if (state === "submitted") {
-      setAnnouncement("Video submitted.");
+      setAnnouncement(t("video.announcement.submitted"));
     }
-  }, [state]);
+  }, [state, t]);
 
   const discardCapture = useCallback(() => {
     if (objectUrlRef.current) {
@@ -507,15 +563,13 @@ export function VideoInput({
 
         if (stream.getAudioTracks().length === 0) {
           stream.getTracks().forEach((track) => track.stop());
-          throw new Error(
-            "Your microphone is required for video answers. Allow microphone access and try again.",
-          );
+          throw new Error("microphone");
         }
 
         streamRef.current = stream;
         setFacingMode(effectiveFacingMode);
         setState("preview");
-        setAnnouncement("Camera ready. Start recording when you are ready.");
+        setAnnouncement(t("video.announcement.cameraReady"));
 
         try {
           const devices = await navigator.mediaDevices.enumerateDevices();
@@ -527,11 +581,11 @@ export function VideoInput({
         }
       } catch (error) {
         releaseStream();
-        setErrorMessage(mapCameraError(error));
+        setErrorMessage(mapCameraError(error, t));
         setState("permission-error");
       }
     },
-    [cameraSetting, quality, releaseStream],
+    [cameraSetting, quality, releaseStream, t],
   );
 
   const stopRecording = useCallback(
@@ -587,8 +641,8 @@ export function VideoInput({
       recordedBytesRef.current = 0;
       setErrorMessage(
         reason === "hidden"
-          ? "Recording stopped when you left the page. Please record again."
-          : "The recording was too short. Please try again.",
+          ? t("video.error.recordingLeftPage")
+          : t("video.error.tooShort"),
       );
       setState("permission-error");
       return;
@@ -603,18 +657,20 @@ export function VideoInput({
 
     if (reason === "size") {
       setErrorMessage(
-        `Recording stopped at the ${formatFileSize(getVideoSizeSoftStopBytes())} size limit.`,
+        t("video.error.sizeLimit", {
+          limit: formatFileSize(getVideoSizeSoftStopBytes()),
+        }),
       );
     } else if (reason === "duration") {
       setErrorMessage(
-        `Recording stopped at the ${maxDurationSeconds} second limit.`,
+        t("video.error.durationLimit", { seconds: maxDurationSeconds }),
       );
     } else {
       setErrorMessage(null);
     }
 
     setState("review");
-  }, [maxDurationSeconds, releaseStream, supportedMimeType]);
+  }, [maxDurationSeconds, releaseStream, supportedMimeType, t]);
 
   const startRecording = useCallback(() => {
     const stream = streamRef.current;
@@ -630,9 +686,7 @@ export function VideoInput({
         getRecorderOptions({ quality, mimeType: supportedMimeType }),
       );
     } catch {
-      setErrorMessage(
-        "This browser could not start recording with the selected quality. Try the fallback below.",
-      );
+      setErrorMessage(t("video.error.recorderStart"));
       setState("permission-error");
       return;
     }
@@ -646,7 +700,7 @@ export function VideoInput({
     setRemainingSeconds(maxDurationSeconds);
     setElapsedSeconds(0);
     setErrorMessage(null);
-    setAnnouncement("Recording started.");
+    setAnnouncement(t("video.announcement.recordingStarted"));
     setState("recording");
 
     recorder.ondataavailable = (event) => {
@@ -667,7 +721,7 @@ export function VideoInput({
 
     recorder.onstop = handleRecorderStop;
     recorder.onerror = () => {
-      setErrorMessage("Recording stopped unexpectedly. Please record again.");
+      setErrorMessage(t("video.error.recordingUnexpected"));
       if (recorder.state === "inactive") {
         handleRecorderStop();
       } else {
@@ -694,6 +748,7 @@ export function VideoInput({
     quality,
     stopRecording,
     supportedMimeType,
+    t,
   ]);
 
   const retake = useCallback(() => {
@@ -716,11 +771,11 @@ export function VideoInput({
 
       discardCapture();
       setState("validating");
-      setAnnouncement("Checking the selected video.");
+      setAnnouncement(t("video.announcement.checking"));
 
       const result = await validateVideoFile(file, inputConfiguration);
       if (!result.isValid) {
-        setErrorMessage(result.message);
+        setErrorMessage(mapFileValidationError(result, t, inputConfiguration));
         setState("idle");
         return;
       }
@@ -734,7 +789,7 @@ export function VideoInput({
       setErrorMessage(null);
       setState("review");
     },
-    [discardCapture, inputConfiguration],
+    [discardCapture, inputConfiguration, t],
   );
 
   const uploadVideo = useCallback(async () => {
@@ -814,7 +869,7 @@ export function VideoInput({
       setState("submitted");
     } catch (error) {
       console.error("Video upload failed:", error);
-      setErrorMessage(mapUploadError(error));
+      setErrorMessage(mapUploadError(error, t));
       setState("upload-failed");
     } finally {
       abortUploadRef.current = null;
@@ -829,6 +884,7 @@ export function VideoInput({
     fieldId,
     submitAnswer,
     supportedMimeType,
+    t,
   ]);
 
   const cancelUpload = () => {
@@ -857,7 +913,7 @@ export function VideoInput({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Recording video"
+            aria-label={t("video.overlay.recording")}
             className="fixed left-0 top-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-black text-white"
           >
             <p role="status" aria-live="polite" className="sr-only">
@@ -868,7 +924,7 @@ export function VideoInput({
               autoPlay
               muted
               playsInline
-              aria-label="Live camera preview"
+              aria-label={t("video.overlay.liveAria")}
               className={cn(
                 "absolute inset-0 h-full w-full object-contain",
                 cameraSetting === "choice" &&
@@ -887,22 +943,20 @@ export function VideoInput({
                     aria-hidden="true"
                     className="size-2 animate-pulse rounded-full bg-destructive motion-reduce:animate-none"
                   />
-                  Recording
+                  {t("video.overlay.recordingBadge")}
                 </span>
               </div>
 
-              {(currentQuestion ||
-                currentField?.fieldName ||
-                inputConfiguration.helpText) && (
+              {(currentQuestion || resolvedField?.fieldName || helpText) && (
                 <div className="max-w-[65ch] space-y-1">
-                  {(currentQuestion || currentField?.fieldName) && (
+                  {(currentQuestion || resolvedField?.fieldName) && (
                     <p className="line-clamp-2 text-sm font-medium text-white/90 [text-shadow:0_1px_6px_rgba(0,0,0,0.75)]">
-                      {currentQuestion || currentField?.fieldName}
+                      {currentQuestion || resolvedField?.fieldName}
                     </p>
                   )}
-                  {inputConfiguration.helpText && (
+                  {helpText && (
                     <p className="line-clamp-2 text-xs text-white/75 [text-shadow:0_1px_4px_rgba(0,0,0,0.75)]">
-                      {inputConfiguration.helpText}
+                      {helpText}
                     </p>
                   )}
                 </div>
@@ -931,7 +985,7 @@ export function VideoInput({
                     {...startNoteMotion}
                     className="whitespace-nowrap rounded-full bg-destructive px-3 py-1.5 text-xs font-semibold text-white shadow-lg"
                   >
-                    Recording started
+                    {t("video.overlay.recordingStarted")}
                   </motion.p>
                 </div>
 
@@ -941,7 +995,10 @@ export function VideoInput({
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={Math.round(recordingProgress)}
-                  aria-label={`Recording time used: ${elapsedSeconds} of ${maxDurationSeconds} seconds`}
+                  aria-label={t("video.overlay.recordingProgressAria", {
+                    elapsed: elapsedSeconds,
+                    max: maxDurationSeconds,
+                  })}
                 >
                   <svg
                     aria-hidden="true"
@@ -976,7 +1033,9 @@ export function VideoInput({
                   ref={focusRef}
                   type="button"
                   onClick={() => stopRecording("manual")}
-                  aria-label={`Stop recording, ${formatRemainingTime(remainingSeconds)} remaining`}
+                  aria-label={t("video.overlay.stopAria", {
+                    remaining: formatRemainingTime(remainingSeconds),
+                  })}
                   className="group/stop relative z-10 flex size-28 flex-col items-center justify-center gap-1.5 rounded-full bg-black/60 text-white shadow-2xl backdrop-blur-md transition-[background-color,box-shadow,transform] duration-150 hover:bg-black/75 hover:shadow-[0_0_0_1px_rgba(255,255,255,0.2),0_10px_30px_rgba(0,0,0,0.45)] focus-visible:bg-black/75 focus-visible:shadow-[0_0_0_1px_rgba(255,255,255,0.2),0_10px_30px_rgba(0,0,0,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-95"
                 >
                   <span className="relative block h-[26px] w-full">
@@ -987,7 +1046,7 @@ export function VideoInput({
                       aria-hidden="true"
                       className="absolute inset-0 flex translate-y-1 items-center justify-center text-[18px] font-semibold tracking-[0.01em] text-white opacity-0 transition-[opacity,transform] duration-150 group-hover/stop:translate-y-0 group-hover/stop:opacity-100 group-focus-visible/stop:translate-y-0 group-focus-visible/stop:opacity-100"
                     >
-                      Stop
+                      {t("video.overlay.stop")}
                     </span>
                   </span>
                   <span
@@ -998,8 +1057,10 @@ export function VideoInput({
               </motion.div>
 
               <p className="text-xs text-white/80">
-                Auto-stops at {maxDurationSeconds}s or{" "}
-                {formatFileSize(getVideoSizeSoftStopBytes())}
+                {t("video.overlay.autoStop", {
+                  seconds: maxDurationSeconds,
+                  size: formatFileSize(getVideoSizeSoftStopBytes()),
+                })}
               </p>
             </div>
           </div>,
@@ -1019,10 +1080,10 @@ export function VideoInput({
             aria-modal="true"
             aria-label={
               state === "uploading"
-                ? "Uploading video"
+                ? t("video.overlay.uploadingAria")
                 : state === "upload-failed"
-                  ? "Video upload failed"
-                  : "Review recorded video"
+                  ? t("video.overlay.uploadFailedAria")
+                  : t("video.overlay.reviewAria")
             }
             className="fixed left-0 top-0 z-50 flex h-[100dvh] w-full flex-col bg-black text-white"
           >
@@ -1036,10 +1097,10 @@ export function VideoInput({
               <div>
                 <p className="text-sm font-medium">
                   {state === "uploading"
-                    ? "Uploading your video"
+                    ? t("video.review.uploadingTitle")
                     : state === "upload-failed"
-                      ? "Upload failed"
-                      : "Review your video"}
+                      ? t("video.review.failedTitle")
+                      : t("video.review.title")}
                 </p>
                 <p className="text-xs text-white/60">
                   {formatRemainingTime(Math.round(capturedDuration))} ·{" "}
@@ -1057,7 +1118,7 @@ export function VideoInput({
                 controls
                 playsInline
                 preload="metadata"
-                aria-label="Recorded video preview"
+                aria-label={t("video.overlay.recordedAria")}
                 className="max-h-full max-w-full rounded-xl bg-black object-contain"
               />
               {state === "uploading" && (
@@ -1066,7 +1127,7 @@ export function VideoInput({
                     aria-hidden="true"
                     className="size-3 animate-spin rounded-full border-2 border-white/30 border-t-white motion-reduce:animate-none"
                   />
-                  Uploading
+                  {t("video.review.uploadingBadge")}
                 </span>
               )}
             </div>
@@ -1082,8 +1143,8 @@ export function VideoInput({
                   <div className="flex items-center justify-between gap-3 text-sm">
                     <span>
                       {uploadProgress >= 100
-                        ? "Finishing your answer…"
-                        : "Uploading video…"}
+                        ? t("video.review.finishing")
+                        : t("video.review.uploading")}
                     </span>
                     <span className="tabular-nums text-white/70">
                       {uploadProgress}%
@@ -1095,7 +1156,9 @@ export function VideoInput({
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={uploadProgress}
-                    aria-label={`Upload progress: ${uploadProgress}%`}
+                    aria-label={t("video.review.uploadProgressAria", {
+                      percent: uploadProgress,
+                    })}
                   >
                     <div
                       className={cn(
@@ -1106,7 +1169,7 @@ export function VideoInput({
                     />
                   </div>
                   <p className="text-center text-xs text-white/60">
-                    Keep this page open until it finishes.
+                    {t("video.review.keepOpen")}
                   </p>
                   <Button
                     ref={focusRef}
@@ -1115,7 +1178,7 @@ export function VideoInput({
                     onClick={cancelUpload}
                     className="min-h-11 w-full border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
                   >
-                    Cancel upload
+                    {t("video.review.cancelUpload")}
                   </Button>
                 </>
               ) : state === "upload-failed" ? (
@@ -1132,7 +1195,7 @@ export function VideoInput({
                       onClick={() => void uploadVideo()}
                       className="min-h-12 flex-1 bg-white text-foreground hover:bg-white/90 focus-visible:ring-white focus-visible:ring-offset-black"
                     >
-                      Retry upload
+                      {t("video.review.retryUpload")}
                     </Button>
                     <Button
                       type="button"
@@ -1140,7 +1203,7 @@ export function VideoInput({
                       onClick={startOver}
                       className="min-h-12 flex-1 border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
                     >
-                      Record again
+                      {t("video.review.recordAgain")}
                     </Button>
                   </div>
                 </>
@@ -1159,7 +1222,7 @@ export function VideoInput({
                       disabled={!conversationId || !fieldId}
                       className="min-h-12 flex-1 bg-white text-foreground hover:bg-white/90 focus-visible:ring-white focus-visible:ring-offset-black"
                     >
-                      Use this video
+                      {t("video.review.useVideo")}
                     </Button>
                     <Button
                       type="button"
@@ -1167,7 +1230,7 @@ export function VideoInput({
                       onClick={retake}
                       className="min-h-12 flex-1 border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
                     >
-                      Retake
+                      {t("video.review.retake")}
                     </Button>
                   </div>
                 </>
@@ -1186,10 +1249,8 @@ export function VideoInput({
         </p>
       )}
 
-      {!isVideoOverlayState(state) && inputConfiguration.helpText && (
-        <p className="text-sm text-muted-foreground">
-          {inputConfiguration.helpText}
-        </p>
+      {!isVideoOverlayState(state) && helpText && (
+        <p className="text-sm text-muted-foreground">{helpText}</p>
       )}
 
       {state === "idle" && (
@@ -1203,7 +1264,7 @@ export function VideoInput({
               className="h-12 w-full gap-2 px-6 text-base sm:w-auto"
             >
               <Video className="size-4" />
-              Record video
+              {t("video.idle.recordVideo")}
             </Button>
           ) : (
             <Button
@@ -1213,19 +1274,20 @@ export function VideoInput({
               className="h-12 w-full gap-2 px-6 text-base sm:w-auto"
             >
               <Camera className="size-4" />
-              Record with camera
+              {t("video.idle.recordWithCamera")}
             </Button>
           )}
 
           <div className="max-w-prose space-y-1">
             <p className="text-sm">
               {canRecord
-                ? `Record a video up to ${maxDurationSeconds} seconds. Recording stops automatically at the limit.`
-                : "This browser cannot record a video here. Use your phone's camera or upload an existing video below."}
+                ? t("video.idle.recordHint", { seconds: maxDurationSeconds })
+                : t("video.idle.recordHintNoSupport")}
             </p>
             <p className="text-xs text-muted-foreground">
-              Videos are limited to {formatFileSize(VIDEO_LIMITS.MAX_FILE_SIZE)}
-              . Keep this page open while uploading.
+              {t("video.idle.sizeHint", {
+                limit: formatFileSize(VIDEO_LIMITS.MAX_FILE_SIZE),
+              })}
             </p>
             {errorMessage && <ErrorMessage message={errorMessage} />}
           </div>
@@ -1238,7 +1300,7 @@ export function VideoInput({
                 className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <Upload className="size-4" />
-                Upload a video
+                {t("video.idle.uploadVideo")}
               </button>
             )}
             {canRecord && (
@@ -1248,7 +1310,7 @@ export function VideoInput({
                 className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <Camera className="size-4" />
-                Record with camera
+                {t("video.idle.recordWithCamera")}
               </button>
             )}
           </div>
@@ -1262,7 +1324,7 @@ export function VideoInput({
           className="flex min-h-11 items-center gap-2 rounded-xl border p-4 text-sm focus:outline-none"
         >
           <span className="size-2 animate-pulse rounded-full bg-foreground motion-reduce:animate-none" />
-          Getting the camera and microphone ready…
+          {t("video.state.requesting")}
         </div>
       )}
 
@@ -1273,7 +1335,7 @@ export function VideoInput({
           className="flex min-h-11 items-center gap-2 rounded-xl border p-4 text-sm focus:outline-none"
         >
           <span className="size-2 animate-pulse rounded-full bg-foreground motion-reduce:animate-none" />
-          Checking the selected video…
+          {t("video.state.validating")}
         </div>
       )}
 
@@ -1290,7 +1352,7 @@ export function VideoInput({
                 className="min-h-11 gap-2"
               >
                 <RefreshCw className="size-4" />
-                Try camera again
+                {t("video.state.retryCamera")}
               </Button>
             )}
 
@@ -1302,7 +1364,7 @@ export function VideoInput({
               className="min-h-11 gap-2"
             >
               <Camera className="size-4" />
-              Record with camera
+              {t("video.idle.recordWithCamera")}
             </Button>
 
             {allowGalleryUpload(inputConfiguration) && (
@@ -1313,7 +1375,7 @@ export function VideoInput({
                 className="min-h-11 gap-2"
               >
                 <Upload className="size-4" />
-                Upload a video
+                {t("video.idle.uploadVideo")}
               </Button>
             )}
           </div>
@@ -1327,7 +1389,7 @@ export function VideoInput({
             autoPlay
             muted
             playsInline
-            aria-label="Live camera preview"
+            aria-label={t("video.overlay.liveAria")}
             className={cn(
               "aspect-video w-full max-w-full rounded-xl bg-black object-cover",
               cameraSetting === "choice" &&
@@ -1348,7 +1410,7 @@ export function VideoInput({
               }}
               type="button"
               onClick={startRecording}
-              aria-label="Start recording"
+              aria-label={t("video.preview.startAria")}
               className="flex size-[4.5rem] shrink-0 items-center justify-center rounded-full border-4 border-border bg-background transition-transform hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-95"
             >
               <motion.span
@@ -1367,7 +1429,7 @@ export function VideoInput({
                   setState("idle");
                 }}
               >
-                Cancel
+                {t("video.preview.cancel")}
               </Button>
 
               {hasMultipleCameras && (
@@ -1382,7 +1444,7 @@ export function VideoInput({
                   }
                 >
                   <RefreshCw className="size-4" />
-                  Switch camera
+                  {t("video.preview.switchCamera")}
                 </Button>
               )}
             </div>
@@ -1396,7 +1458,7 @@ export function VideoInput({
       {state === "submitted" && (
         <div className="flex items-center gap-2 rounded-xl border p-4 text-sm">
           <Video className="size-4" />
-          Video submitted.
+          {t("video.submitted")}
         </div>
       )}
 

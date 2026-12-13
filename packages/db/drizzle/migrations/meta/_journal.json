@@ -316,6 +316,13 @@
       "when": 1797073527588,
       "tag": "0044_add_video_thumbnail",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797161439914,
+      "tag": "0045_curved_screwball",
+      "breakpoints": true
     }
   ]
 }

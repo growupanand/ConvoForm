@@ -13,6 +13,10 @@ export type ExtractFieldAnswerParams = {
   formOverview: string;
   transcript: Transcript[];
   currentField: FormFieldResponses;
+  /** The language the respondent is currently answering in. */
+  language?: string;
+  /** The form's default language; no note is added for this language. */
+  defaultLanguage?: string;
   metadata?: LLMAnalyticsMetadata;
   model?: LanguageModel;
   tracer?: EdgeTracer;
@@ -195,7 +199,27 @@ Field Type: ${fieldConfig.inputType}${ratingRangeHint}
 
 ### CONVERSATION TRANSCRIPT
 ${conversationContext}
-
+${buildAnswerLanguagePrompt(params)}
 ### INSTRUCTIONS
 Extract the user's answer for the field "${params.currentField.fieldName}" from the conversation above.`;
+}
+
+/**
+ * Appended only when the respondent switched languages, so default-language
+ * prompts remain byte-identical.
+ */
+export function buildAnswerLanguagePrompt(
+  params: Pick<ExtractFieldAnswerParams, "language" | "defaultLanguage">,
+): string {
+  if (
+    !params.language ||
+    !params.defaultLanguage ||
+    params.language === params.defaultLanguage
+  ) {
+    return "";
+  }
+
+  return `\n### ANSWER LANGUAGE
+The respondent is answering in ${params.language}, but may use English or Hinglish too. Return the answer exactly as the respondent wrote it; do not translate or transliterate it.
+`;
 }

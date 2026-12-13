@@ -3,6 +3,10 @@
 import Spinner from "@/components/common/spinner";
 import { api } from "@/trpc/react";
 import {
+  getLanguageName,
+  getTranslationStatus,
+} from "@convoform/db/src/schema";
+import {
   Badge,
   Button,
   Popover,
@@ -11,8 +15,8 @@ import {
   toast,
 } from "@convoform/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { History, Upload } from "lucide-react";
-import { useState } from "react";
+import { History, Languages, Upload } from "lucide-react";
+import { useMemo, useState } from "react";
 
 type Props = {
   formId: string;
@@ -25,6 +29,10 @@ export function FormPublishControls({ formId }: Readonly<Props>) {
   const { data: publishState, isLoading: isLoadingPublishState } =
     api.form.getPublishState.useQuery({ formId });
 
+  const { data: draftForm } = api.form.getDraftWithFields.useQuery({
+    id: formId,
+  });
+
   const { data: versions, isLoading: isLoadingVersions } =
     api.form.getVersions.useQuery(
       { formId },
@@ -32,6 +40,27 @@ export function FormPublishControls({ formId }: Readonly<Props>) {
         enabled: isHistoryOpen,
       },
     );
+
+  const translationWarning = useMemo(() => {
+    if (!draftForm) return null;
+
+    const warnings = (draftForm.enabledLanguages ?? []).flatMap((language) => {
+      const status = getTranslationStatus(
+        draftForm,
+        draftForm.formFields,
+        language,
+      );
+      const count = status.counts.missing + status.counts.outdated;
+      if (count === 0) return [];
+      return [
+        `${count} ${getLanguageName(language)} ${
+          count === 1 ? "translation needs" : "translations need"
+        } attention`,
+      ];
+    });
+
+    return warnings.length > 0 ? warnings.join(", ") : null;
+  }, [draftForm]);
 
   const publishForm = api.form.publish.useMutation({
     onSuccess: async () => {
@@ -60,6 +89,17 @@ export function FormPublishControls({ formId }: Readonly<Props>) {
         <Badge variant="customWarning" data-testid="unpublished-changes-badge">
           Unpublished changes
         </Badge>
+      )}
+
+      {translationWarning && (
+        <span
+          className="hidden items-center gap-1 text-xs text-muted-foreground lg:flex"
+          title={translationWarning}
+          data-testid="translation-warning"
+        >
+          <Languages className="size-3.5" />
+          {translationWarning}
+        </span>
       )}
 
       <Popover open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>

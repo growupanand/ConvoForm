@@ -5,6 +5,7 @@ import { Button } from "@convoform/ui";
 import { Heart, Star, ThumbsUp } from "lucide-react";
 import { motion } from "motion/react";
 import { cloneElement, useState } from "react";
+import { useFormContext } from "../formContext";
 import type { InputProps } from "./";
 
 type Props = InputProps & {
@@ -14,13 +15,16 @@ type Props = InputProps & {
 export function RatingInput({
   inputConfiguration,
   submitAnswer,
+  currentField,
 }: Readonly<Props>) {
+  const { t, resolveField } = useFormContext();
   const [rating, setRating] = useState<number | null>(null);
   const [hoveredRating, setHoveredRating] = useState<number | null>(null);
 
+  const resolvedField = currentField ? resolveField(currentField) : undefined;
   const maxRating = inputConfiguration.maxRating || 5;
-  const lowLabel = inputConfiguration.lowLabel || "Poor";
-  const highLabel = inputConfiguration.highLabel || "Excellent";
+  const lowLabel = resolvedField?.lowLabel || t("ask.rating.low");
+  const highLabel = resolvedField?.highLabel || t("ask.rating.high");
 
   const handleRatingSelect = (value: number) => {
     setRating(value);
@@ -71,6 +75,10 @@ export function RatingInput({
               className="relative focus:outline-none"
               onClick={() => handleRatingSelect(index + 1)}
               onMouseEnter={() => setHoveredRating(index + 1)}
+              aria-label={t("ask.rating.aria", {
+                value: index + 1,
+                max: maxRating,
+              })}
             >
               {cloneElement(getIcon(), {
                 className: `
@@ -98,7 +106,7 @@ export function RatingInput({
             onClick={handleSubmit}
             disabled={rating === null}
           >
-            Confirm Rating
+            {t("ask.rating.confirm")}
           </Button>
         )}
       </div>

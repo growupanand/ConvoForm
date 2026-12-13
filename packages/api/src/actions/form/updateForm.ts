@@ -10,6 +10,10 @@ type Analytics = typeof analytics;
 export const updateFormInputSchema = updateFormSchema.omit({
   formFields: true,
   hiddenFields: true,
+  // Language settings have dedicated procedures with their own validation.
+  defaultLanguage: true,
+  enabledLanguages: true,
+  translations: true,
 });
 
 type UpdateFormInput = z.infer<typeof updateFormInputSchema>;

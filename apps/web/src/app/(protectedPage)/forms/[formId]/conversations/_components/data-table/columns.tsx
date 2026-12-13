@@ -22,6 +22,8 @@ export type ConversationTableData = Omit<
 > & {
   status: string;
   channelType: string;
+  /** Native language name; empty for conversations created before language support. */
+  language: string;
   labels: VisibleConversationLabels;
 };
 
@@ -93,6 +95,15 @@ export function useConversationColumns(
             </div>
           );
         },
+      },
+      {
+        accessorKey: "language",
+        header: "Language",
+        cell: (info) => (
+          <span className="text-muted-foreground">
+            {info.row.original.language || "–"}
+          </span>
+        ),
       },
       {
         id: "labels",

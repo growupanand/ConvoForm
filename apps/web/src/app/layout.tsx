@@ -11,7 +11,12 @@ import { GoogleAuthProvider } from "@/contexts/GoogleAuthContext";
 import { cn } from "@/lib/utils";
 // TODO: Disabled because getting some unexpected transitions when switching any page
 // import { unstable_ViewTransition as ViewTransition } from "react";
-import { bricolageGrotesque, inter, jetBrainsMono } from "./fonts";
+import {
+  bricolageGrotesque,
+  inter,
+  jetBrainsMono,
+  notoSansDevanagari,
+} from "./fonts";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -87,6 +92,7 @@ export default function RootLayout({
         bricolageGrotesque.variable,
         inter.variable,
         jetBrainsMono.variable,
+        notoSansDevanagari.variable,
       )}
       suppressHydrationWarning
     >

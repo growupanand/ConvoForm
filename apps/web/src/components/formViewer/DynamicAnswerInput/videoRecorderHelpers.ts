@@ -1,4 +1,3 @@
-import { formatFileSize } from "@convoform/common";
 import {
   VIDEO_LIMITS,
   type VideoCamera,
@@ -83,9 +82,20 @@ export function formatRemainingTime(remainingSeconds: number) {
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
+export type VideoFileValidationErrorCode =
+  | "unsupported"
+  | "tooLarge"
+  | "unreadable"
+  | "tooLong";
+
 type VideoFileValidationResult =
   | { isValid: true; durationSeconds: number }
-  | { isValid: false; message: string };
+  | {
+      isValid: false;
+      code: VideoFileValidationErrorCode;
+      sizeBytes?: number;
+      durationSeconds?: number;
+    };
 
 /**
  * Validate a file picked from the native camera/gallery. Duration cannot be
@@ -105,15 +115,15 @@ export async function validateVideoFile(
   ) {
     return {
       isValid: false,
-      message:
-        "That file is not a supported video. Use an MP4, WebM or MOV file.",
+      code: "unsupported",
     };
   }
 
   if (file.size > VIDEO_LIMITS.MAX_FILE_SIZE) {
     return {
       isValid: false,
-      message: `This video is ${formatFileSize(file.size)}; the limit is ${formatFileSize(VIDEO_LIMITS.MAX_FILE_SIZE)}. Try a shorter clip or record it here instead.`,
+      code: "tooLarge",
+      sizeBytes: file.size,
     };
   }
 
@@ -123,15 +133,15 @@ export async function validateVideoFile(
   } catch {
     return {
       isValid: false,
-      message:
-        "We could not read that video. Try a different file or record it here instead.",
+      code: "unreadable",
     };
   }
 
   if (durationSeconds > config.maxDurationSeconds + 1) {
     return {
       isValid: false,
-      message: `This video is ${Math.ceil(durationSeconds)} seconds long; the limit is ${config.maxDurationSeconds} seconds. Try a shorter clip or record it here instead.`,
+      code: "tooLong",
+      durationSeconds,
     };
   }
 

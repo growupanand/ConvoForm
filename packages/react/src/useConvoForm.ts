@@ -46,6 +46,10 @@ export function useConvoForm(props: UseConvoFormProps): UseConvoFormReturnType {
   } | null>(null);
   // Hold the completed conversation until the stream closes cleanly.
   const pendingFinalConversationRef = useRef<CoreConversation | null>(null);
+  // Language switches need to reject on a stream error so the viewer can
+  // restore the previous language.
+  const isSwitchLanguageRequestRef = useRef(false);
+  const switchLanguageFailedRef = useRef(false);
 
   // TTFB tracking
   const requestStartTimeRef = useRef<number | null>(null);
@@ -106,6 +110,10 @@ export function useConvoForm(props: UseConvoFormProps): UseConvoFormReturnType {
         const requestSnapshot = requestSnapshotRef.current;
         requestSnapshotRef.current = null;
         pendingFinalConversationRef.current = null;
+
+        if (isSwitchLanguageRequestRef.current) {
+          switchLanguageFailedRef.current = true;
+        }
 
         if (requestSnapshot) {
           setConversation(requestSnapshot.conversation);
@@ -244,6 +252,7 @@ export function useConvoForm(props: UseConvoFormProps): UseConvoFormReturnType {
     return {
       formId: props.formId,
       type: conversation ? "existing" : "new",
+      ...(props.language ? { language: props.language } : {}),
       coreConversation: conversation
         ? {
             id: conversation.id,
@@ -255,7 +264,13 @@ export function useConvoForm(props: UseConvoFormProps): UseConvoFormReturnType {
         : {}),
       ...(!conversation && props.isDraftPreview ? { previewDraft: true } : {}),
     };
-  }, [conversation, props.formId, props.trackingParams, props.isDraftPreview]);
+  }, [
+    conversation,
+    props.formId,
+    props.language,
+    props.trackingParams,
+    props.isDraftPreview,
+  ]);
 
   const submitAnswer = useCallback(
     async (answerText: string) => {
@@ -333,6 +348,66 @@ export function useConvoForm(props: UseConvoFormProps): UseConvoFormReturnType {
     await submitAnswer("answer text in body");
   };
 
+  /**
+   * Ask the server to re-ask the pending question in another language.
+   *
+   * Before the conversation starts and after it finishes this is a local-only
+   * no-op: the next `new` request carries the language, and a finished
+   * conversation cannot be changed. The current messages are kept on screen so
+   * the answer input never unmounts while the new question streams in; an
+   * error restores the snapshot through `onError`.
+   */
+  const switchLanguage = useCallback(
+    async (language: string) => {
+      if (!conversation || conversation.finishedAt) {
+        return;
+      }
+
+      requestStartTimeRef.current = Date.now();
+      firstByteReceivedRef.current = false;
+      requestSnapshotRef.current = {
+        conversation,
+        messages: [...messages],
+      };
+      pendingFinalConversationRef.current = null;
+
+      if (!tracerRef.current?.getTraceId()) {
+        tracerRef.current?.startTrace();
+      }
+
+      const traceHeaders: Record<string, string> = {};
+      const traceparent = tracerRef.current?.getTraceparent();
+      if (traceparent) {
+        traceHeaders.traceparent = traceparent;
+      }
+
+      isSwitchLanguageRequestRef.current = true;
+      switchLanguageFailedRef.current = false;
+
+      try {
+        await sendMessage(undefined, {
+          body: {
+            formId: props.formId,
+            type: "switchLanguage",
+            language,
+            coreConversation: {
+              id: conversation.id,
+              currentFieldId: conversation.currentFieldId,
+            },
+          },
+          headers: traceHeaders,
+        });
+      } finally {
+        isSwitchLanguageRequestRef.current = false;
+      }
+
+      if (switchLanguageFailedRef.current) {
+        throw new Error("Failed to switch language");
+      }
+    },
+    [conversation, messages, sendMessage, props.formId],
+  );
+
   const clearConversationTokenCookie = useCallback(
     async (finishedConversationId: string) => {
       try {
@@ -408,6 +483,7 @@ export function useConvoForm(props: UseConvoFormProps): UseConvoFormReturnType {
     initializeConversation,
     resetConversation,
     submitAnswer,
+    switchLanguage,
     // States
     conversation,
     messages,
