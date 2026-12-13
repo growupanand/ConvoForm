@@ -1,8 +1,6 @@
 import { createTraceIngestHandler } from "@convoform/tracing";
 import { type NextRequest, NextResponse } from "next/server";
 
-export const runtime = "edge";
-
 const handler = createTraceIngestHandler({
   // biome-ignore lint/style/noNonNullAssertion: reason
   axiomToken: process.env.AXIOM_TOKEN!,

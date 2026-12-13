@@ -1,8 +1,6 @@
 import { loadFonts } from "@/components/marketing/ogImage";
 import { ImageResponse } from "next/og";
 
-export const runtime = "edge";
-
 /**
  * Social share card. Mirrors brand/social/og-1200x630.svg — edit the brand
  * artwork first, then keep this route in sync.

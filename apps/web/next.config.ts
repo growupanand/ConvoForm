@@ -45,7 +45,6 @@ const nextConfig = {
       "zod",
       "@convoform/file-storage",
     ],
-    viewTransition: true,
     // ppr: true,
   },
   // Configure `pageExtensions` to include MDX files
