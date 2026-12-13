@@ -89,7 +89,7 @@
     "husky": "^8.0.0",
     "inquirer": "^8.2.6",
     "release-it": "^17.0.1",
-    "sharp": "0.34.5",
+    "sharp": "^0.35.6",
     "turbo": "^2.1.1"
   },
   "volta": {
