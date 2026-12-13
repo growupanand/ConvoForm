@@ -2,14 +2,36 @@
 
 import { createNextjsLogger, createNextjsTracer } from "@/lib/logger";
 import { readTrackingParamsFromLocation } from "@/lib/trackingParams";
-import { CONVERSATION_END_MESSAGE } from "@convoform/common";
-import type { Form, FormDesignRenderSchema } from "@convoform/db/src/schema";
+import { type ViewerTranslator, createTranslator } from "@convoform/common";
+import type {
+  Form,
+  FormDesignRenderSchema,
+  LanguageCode,
+  ResolvedFieldText,
+  ResolvedFormText,
+  TranslationField,
+} from "@convoform/db/src/schema";
 import {
   DEFAULT_FORM_SECTION,
   type FormSections,
 } from "@convoform/db/src/schema/formDesigns/constants";
+import {
+  getFormLanguages,
+  getLanguageInfo,
+} from "@convoform/db/src/schema/forms/languages";
+import {
+  resolveFieldText,
+  resolveFormText,
+} from "@convoform/db/src/schema/forms/translations";
 import { type UseConvoFormReturnType, useConvoForm } from "@convoform/react";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { FormDesignProvider, useFormDesign } from "./formDesignContext";
 
 type FormContext = {
@@ -24,6 +46,18 @@ type FormContext = {
   error: Error | undefined;
   /** Clear the current error */
   clearError: () => void;
+  /** Current respondent language. */
+  language: LanguageCode;
+  /** Change the viewer language. Only possible before the conversation starts. */
+  setLanguage: (language: LanguageCode) => Promise<void>;
+  /** Languages the respondent may choose, default first. */
+  languages: LanguageCode[];
+  dir: "ltr" | "rtl";
+  t: ViewerTranslator["t"];
+  tPlural: ViewerTranslator["tPlural"];
+  translator: ViewerTranslator;
+  formText: ResolvedFormText;
+  resolveField: (field: TranslationField) => ResolvedFieldText;
 };
 
 const formContext = createContext<FormContext | undefined>(undefined);
@@ -35,6 +69,8 @@ type ContextProps = {
   isOwnerPreview?: boolean;
   /** Editor preview only: server reads the draft instead of the published version. */
   isDraftPreview?: boolean;
+  /** Language resolved on the server from `?lang` / `Accept-Language`. */
+  initialLanguage?: LanguageCode;
 };
 
 function FormContextProviderInner({
@@ -42,9 +78,13 @@ function FormContextProviderInner({
   form,
   isOwnerPreview,
   isDraftPreview,
+  initialLanguage,
 }: Readonly<ContextProps>) {
   const [currentSection, setCurrentSection] =
     useState<FormSections>(DEFAULT_FORM_SECTION);
+  const [language, setLanguageState] = useState<LanguageCode>(
+    initialLanguage ?? form.defaultLanguage ?? "en",
+  );
 
   // Create client-side logger and tracer instances
   const logger = useMemo(() => createNextjsLogger(), []);
@@ -65,6 +105,7 @@ function FormContextProviderInner({
     formId: form.id,
     isOwnerPreview,
     isDraftPreview,
+    language,
     trackingParams,
     logger, // Pass logger for client-side TTFB tracking
     tracer, // Pass tracer for distributed tracing
@@ -84,10 +125,35 @@ function FormContextProviderInner({
 
   const currentFormDesign = getCurrentSectionFormDesign(currentSection);
 
+  const translator = useMemo(() => createTranslator(language), [language]);
+  const formText = useMemo(
+    () => resolveFormText(form, language),
+    [form, language],
+  );
+  const resolveField = useCallback(
+    (field: TranslationField) => resolveFieldText(form, language, field),
+    [form, language],
+  );
+  const languages = useMemo(() => getFormLanguages(form), [form]);
+  const dir = getLanguageInfo(language)?.dir ?? "ltr";
+
   const endScreenMessage =
-    form.showCustomEndScreenMessage && form.customEndScreenMessage
-      ? form.customEndScreenMessage
-      : CONVERSATION_END_MESSAGE;
+    form.showCustomEndScreenMessage && formText.customEndScreenMessage
+      ? formText.customEndScreenMessage
+      : translator.t("end.defaultMessage");
+
+  const setLanguage = useCallback(
+    async (nextLanguage: LanguageCode) => {
+      if (nextLanguage === language) return;
+
+      // The language is part of the conversation. It is chosen on the welcome
+      // screen and then fixed, so a question can never be re-asked mid-form.
+      if (convoFormHook.conversation) return;
+
+      setLanguageState(nextLanguage);
+    },
+    [convoFormHook.conversation, language],
+  );
 
   // In form editor when user click on questions section, we should start conversation
   useEffect(() => {
@@ -126,6 +192,15 @@ function FormContextProviderInner({
         form,
         error,
         clearError: resetConversation,
+        language,
+        setLanguage,
+        languages,
+        dir,
+        t: translator.t,
+        tPlural: translator.tPlural,
+        translator,
+        formText,
+        resolveField,
       }}
     >
       {children}
@@ -139,6 +214,7 @@ export function FormContextProvider({
   disableFetchFormDesign,
   isOwnerPreview,
   isDraftPreview,
+  initialLanguage,
 }: Readonly<ContextProps>) {
   return (
     <FormDesignProvider
@@ -149,6 +225,7 @@ export function FormContextProvider({
         form={form}
         isOwnerPreview={isOwnerPreview}
         isDraftPreview={isDraftPreview}
+        initialLanguage={initialLanguage}
       >
         {children}
       </FormContextProviderInner>

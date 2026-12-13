@@ -1,5 +1,17 @@
-import type { CoreConversation } from "@convoform/db/src/schema";
 import {
+  type ViewerTranslator,
+  createRepeatableGroupMessages,
+  createTranslator,
+  createVideoFieldMessages,
+} from "@convoform/common";
+import type {
+  CoreConversation,
+  FormFieldResponses,
+  LanguageCode,
+} from "@convoform/db/src/schema";
+import { languageCodeSchema } from "@convoform/db/src/schema";
+import {
+  type RepeatableGroupMessages,
   formatRepeatableGroupEntriesForTranscript,
   formatRepeatableGroupQuestion,
   formatRepeatableGroupReprompt,
@@ -7,6 +19,11 @@ import {
 } from "@convoform/db/src/schema/formFields/repeatableGroup";
 import { shouldSkipValidation } from "@convoform/db/src/schema/formFields/utils";
 import { inputTypeEnum } from "@convoform/db/src/schema/formFields/validation";
+import {
+  normalizeMultipleChoiceAnswer,
+  resolveFieldText,
+  resolveFormText,
+} from "@convoform/db/src/schema/forms/translations";
 import { type ILogger, createConversationLogger } from "@convoform/logger";
 import type { EdgeTracer } from "@convoform/tracing";
 import {
@@ -28,6 +45,7 @@ import { extractFieldInputType } from "../utils";
 import type { ConversationAIMetadata } from "../utils/llmAnalyticsUtils";
 import { validateSaveExactRatingAnswer } from "../utils/validateRatingAnswer";
 import {
+  type VideoFieldMessages,
   formatVideoChannelQuestion,
   formatVideoReprompt,
 } from "../utils/videoField";
@@ -112,6 +130,8 @@ export class ConversationService {
   private checkAnswerSufficiency: typeof checkAnswerSufficiency;
   private includeEndMessageInStream: boolean;
   private validateVideoAnswer: VideoAnswerValidator;
+  private defaultLanguage: LanguageCode;
+  private translator: ViewerTranslator;
 
   constructor(
     conversationManager: ConversationManager,
@@ -141,10 +161,18 @@ export class ConversationService {
       organizationId: conversation.organizationId,
     });
 
-    const customEndScreenMessage = conversation.form.customEndScreenMessage;
-    if (customEndScreenMessage) {
-      this.endMessage = customEndScreenMessage;
-    }
+    this.defaultLanguage = languageCodeSchema.safeParse(
+      conversation.form.defaultLanguage,
+    ).success
+      ? (conversation.form.defaultLanguage as LanguageCode)
+      : "en";
+    this.translator = createTranslator(this.getLanguage());
+
+    const formText = resolveFormText(conversation.form, this.getLanguage());
+    this.endMessage =
+      (conversation.form.showCustomEndScreenMessage
+        ? formText.customEndScreenMessage
+        : null) ?? this.translator.t("end.completedMessage");
   }
 
   /**
@@ -159,6 +187,54 @@ export class ConversationService {
       // Conversations are anonymous (no userId), only organization-level tracking
       userId: undefined,
     };
+  }
+
+  private getLanguage(): LanguageCode {
+    const parsed = languageCodeSchema.safeParse(
+      this.conversationManager.getConversation().metaData?.language,
+    );
+    return parsed.success ? parsed.data : this.defaultLanguage;
+  }
+
+  private getDefaultLanguage(): LanguageCode {
+    return this.defaultLanguage;
+  }
+
+  /** A display-only copy; stored answers stay keyed by default-language text. */
+  private getDisplayField(field: FormFieldResponses): FormFieldResponses {
+    const resolved = resolveFieldText(
+      this.conversationManager.getConversation().form,
+      this.getLanguage(),
+      field,
+    );
+
+    return {
+      ...field,
+      fieldName: resolved.fieldName,
+      fieldDescription: resolved.fieldDescription,
+    };
+  }
+
+  private getRepeatableGroupMessages(): RepeatableGroupMessages {
+    return createRepeatableGroupMessages(
+      this.translator,
+    ) as unknown as RepeatableGroupMessages;
+  }
+
+  private getVideoFieldMessages(): VideoFieldMessages {
+    return createVideoFieldMessages(
+      this.translator,
+    ) as unknown as VideoFieldMessages;
+  }
+
+  private getRepeatableGroupDisplayChildLabels(
+    field: FormFieldResponses,
+  ): Record<string, string> {
+    return resolveFieldText(
+      this.conversationManager.getConversation().form,
+      this.getLanguage(),
+      field,
+    ).childFields;
   }
 
   public async initialize(): Promise<
@@ -196,6 +272,9 @@ export class ConversationService {
       throw new Error("Conversation is already complete");
     }
 
+    // An existing request may have switched language before processing.
+    this.refreshLanguageContext();
+
     let validatedAnswer: {
       object: { isValid: boolean; answer: string | null };
     };
@@ -213,12 +292,24 @@ export class ConversationService {
       throw new Error("Current field not found");
     }
 
+    const displayField = this.getDisplayField(currentField);
+    const groupMessages = this.getRepeatableGroupMessages();
+    const groupDisplayLabels =
+      currentField.fieldConfiguration.inputType ===
+      inputTypeEnum.enum.repeatableGroup
+        ? this.getRepeatableGroupDisplayChildLabels(currentField)
+        : undefined;
+
     const groupAnswer =
       currentField.fieldConfiguration.inputType ===
       inputTypeEnum.enum.repeatableGroup
         ? parseRepeatableGroupAnswer(
             sanitizedAnswerText,
             currentField.fieldConfiguration.inputConfiguration,
+            {
+              messages: groupMessages,
+              displayChildLabels: groupDisplayLabels,
+            },
           )
         : null;
     const groupInputConfiguration =
@@ -236,6 +327,8 @@ export class ConversationService {
         ? formatRepeatableGroupEntriesForTranscript(
             groupAnswer.entries,
             groupInputConfiguration,
+            groupMessages,
+            groupDisplayLabels,
           )
         : sanitizedAnswerText;
 
@@ -244,7 +337,7 @@ export class ConversationService {
     await this.conversationManager.addUserMessage(answerForTranscript);
 
     const sufficiency = await this.checkAnswerSufficiencyForField(
-      currentField,
+      displayField,
       sanitizedAnswerText,
     );
     if (sufficiency && !sufficiency.fallbackReason && !sufficiency.sufficient) {
@@ -337,7 +430,9 @@ export class ConversationService {
     } else {
       validatedAnswer = await extractFieldAnswer({
         ...this.conversationManager.getConversation(),
-        currentField,
+        currentField: displayField,
+        language: this.getLanguage(),
+        defaultLanguage: this.getDefaultLanguage(),
         metadata: {
           ...this.getAnalyticsMetadata(),
           fieldType: extractFieldInputType(currentField) as any,
@@ -351,10 +446,22 @@ export class ConversationService {
       return await this.generateFollowupQuestionStream(currentField);
     }
 
+    // Multiple-choice answers are always stored as the default-language value,
+    // whatever language the respondent saw the label in.
+    const answerToSave =
+      currentField.fieldConfiguration.inputType ===
+      inputTypeEnum.enum.multipleChoice
+        ? normalizeMultipleChoiceAnswer(
+            this.conversationManager.getConversation().form,
+            currentField,
+            validatedAnswer.object.answer,
+          )
+        : validatedAnswer.object.answer;
+
     // 2. Valid answer and next field exists: Save answer and generate and stream question for next field
     await this.conversationManager.saveFieldAnswer(
       currentField.id,
-      validatedAnswer.object.answer,
+      answerToSave,
     );
 
     const nextField = this.conversationManager.getNextEmptyField();
@@ -378,6 +485,185 @@ export class ConversationService {
   }
 
   /**
+   * Switches the respondent language without advancing the field or touching
+   * earlier answers. Idempotent for the current language.
+   */
+  public async switchLanguage(
+    language: LanguageCode,
+  ): Promise<
+    AsyncIterableStream<InferUIMessageChunk<ConversationServiceUIMessage>>
+  > {
+    if (this.getLanguage() === language) {
+      return this.generateEmptyConversationStream();
+    }
+
+    await this.conversationManager.setLanguage(language);
+    this.refreshLanguageContext();
+    return this.reaskCurrentQuestion();
+  }
+
+  /**
+   * Re-asks the pending question in the current language. Never runs answer
+   * extraction, never advances the field and never adds a new user message.
+   */
+  public async reaskCurrentQuestion(): Promise<
+    AsyncIterableStream<InferUIMessageChunk<ConversationServiceUIMessage>>
+  > {
+    if (this.conversationManager.checkConversationIsComplete()) {
+      return this.generateEmptyConversationStream();
+    }
+
+    const conversation = this.conversationManager.getConversation();
+    const currentFieldId =
+      conversation.currentFieldId ??
+      this.conversationManager.getNextEmptyField()?.id;
+    const currentField = currentFieldId
+      ? this.conversationManager.getFieldById(currentFieldId)
+      : undefined;
+
+    if (!currentField || currentField.fieldValue) {
+      return this.generateEmptyConversationStream();
+    }
+
+    this.refreshLanguageContext();
+    const displayField = this.getDisplayField(currentField);
+    const language = this.getLanguage();
+
+    this.logger.info("Re-asking current question", {
+      fieldId: currentField.id,
+      language,
+      fieldType: currentField.fieldConfiguration.inputType,
+    });
+
+    if (
+      currentField.fieldConfiguration.inputType ===
+      inputTypeEnum.enum.repeatableGroup
+    ) {
+      const question = formatRepeatableGroupQuestion({
+        fieldName: displayField.fieldName,
+        fieldDescription: displayField.fieldDescription,
+        config: currentField.fieldConfiguration.inputConfiguration,
+        messages: this.getRepeatableGroupMessages(),
+        displayChildLabels:
+          this.getRepeatableGroupDisplayChildLabels(currentField),
+      });
+
+      await this.conversationManager.replaceLastAIMessage(question, language);
+      return this.createFixedTextStream(question);
+    }
+
+    if (
+      currentField.fieldConfiguration.inputType === inputTypeEnum.enum.video &&
+      conversation.channelType !== null
+    ) {
+      const question = formatVideoChannelQuestion(
+        displayField,
+        conversation.formId,
+        this.getVideoFieldMessages(),
+      );
+
+      await this.conversationManager.replaceLastAIMessage(question, language);
+      return this.createFixedTextStream(question);
+    }
+
+    const streamTextResult = streamFieldQuestion(
+      {
+        ...conversation,
+        currentField: displayField,
+        isFirstQuestion: this.countConsecutiveInsufficientAnswers(true) === 0,
+        language,
+        defaultLanguage: this.getDefaultLanguage(),
+        metadata: {
+          ...this.getAnalyticsMetadata(),
+          fieldType: extractFieldInputType(currentField) as any,
+        },
+        tracer: this.tracer,
+      },
+      this.createTextStreamFinishHandler(),
+    );
+
+    return this.createStreamingQuestionStream(
+      streamTextResult,
+      this.getFallbackQuestion(displayField),
+      (text) => this.conversationManager.replaceLastAIMessage(text, language),
+    );
+  }
+
+  private refreshLanguageContext() {
+    this.translator = createTranslator(this.getLanguage());
+    const formText = resolveFormText(
+      this.conversationManager.getConversation().form,
+      this.getLanguage(),
+    );
+    this.endMessage =
+      (this.conversationManager.getConversation().form
+        .showCustomEndScreenMessage
+        ? formText.customEndScreenMessage
+        : null) ?? this.translator.t("end.completedMessage");
+  }
+
+  private getFallbackQuestion(field: FormFieldResponses): string {
+    return this.translator.t("ask.fallbackQuestion", {
+      fieldName: field.fieldName,
+      fieldDescription: field.fieldDescription,
+    });
+  }
+
+  /**
+   * Streams an AI-written question and guarantees visible text.
+   *
+   * Some models spend their whole output budget on reasoning (or the provider
+   * hangs), which used to leave the viewer on an empty question forever. Only
+   * text deltas are forwarded, and an empty result falls back to the field's
+   * own localized name and description.
+   */
+  private createStreamingQuestionStream(
+    streamTextResult: ReturnType<typeof streamFieldQuestion>,
+    fallbackQuestion: string,
+    persist: (text: string) => Promise<void>,
+  ): AsyncIterableStream<InferUIMessageChunk<ConversationServiceUIMessage>> {
+    const questionStream = createUIMessageStream<ConversationServiceUIMessage>({
+      execute: async ({ writer }) => {
+        writer.write({ type: "text-start", id: this.streamId });
+
+        let text = "";
+
+        try {
+          for await (const delta of streamTextResult.textStream) {
+            if (!delta) continue;
+            text += delta;
+            writer.write({
+              type: "text-delta",
+              delta,
+              id: this.streamId,
+            });
+          }
+        } catch (error) {
+          this.logger.error("Question stream failed, using fallback", {
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+
+        if (!text.trim()) {
+          text = fallbackQuestion;
+          writer.write({
+            type: "text-delta",
+            delta: fallbackQuestion,
+            id: this.streamId,
+          });
+        }
+
+        writer.write({ type: "text-end", id: this.streamId });
+        await persist(text);
+      },
+    });
+
+    return questionStream as AsyncIterableStream<
+      InferUIMessageChunk<ConversationServiceUIMessage>
+    >;
+  }
+
+  /**
    * Runs the form's answer sufficiency check when it is enabled for the form.
    * Returns null when no check should run.
    *
@@ -387,10 +673,10 @@ export class ConversationService {
    * model can judge.
    */
   private async checkAnswerSufficiencyForField(
-    currentField: CoreConversation["formFieldResponses"][number],
+    displayField: FormFieldResponses,
     answerText: string,
   ): Promise<AnswerSufficiencyResult | null> {
-    if (shouldSkipValidation(currentField.fieldConfiguration.inputType)) {
+    if (shouldSkipValidation(displayField.fieldConfiguration.inputType)) {
       return null;
     }
 
@@ -405,7 +691,7 @@ export class ConversationService {
     const insufficientCount = this.countConsecutiveInsufficientAnswers();
     if (insufficientCount >= MAX_INSUFFICIENT_FOLLOWUPS) {
       this.logger.info("decision:sufficiency:cap_reached", {
-        fieldId: currentField.id,
+        fieldId: displayField.id,
         provider,
         count: insufficientCount,
       });
@@ -413,23 +699,26 @@ export class ConversationService {
     }
 
     return await this.checkAnswerSufficiency({
-      fieldQuestion: this.getCurrentFieldQuestion(currentField),
-      fieldType: currentField.fieldConfiguration.inputType,
+      fieldQuestion: this.getCurrentFieldQuestion(displayField),
+      fieldType: displayField.fieldConfiguration.inputType,
       answer: answerText,
       // The latest entry is the answer we just added; don't send it twice.
       recentTurns: conversation.transcript.slice(0, -1).slice(-6),
       provider,
-      fieldId: currentField.id,
+      fieldId: displayField.id,
       metadata: this.getAnalyticsMetadata(),
     });
   }
 
   /**
-   * Counts the trailing user replies that the decision model already marked
-   * insufficient. The current reply is excluded because it is the last
-   * transcript entry and has not been checked yet.
+   * Counts trailing user replies that the decision model already marked
+   * insufficient. The current reply is excluded by default because in
+   * `process` it has just been added and has not been checked yet. A re-ask
+   * passes `includeLastUserReply` so a pending follow-up stays a follow-up.
    */
-  private countConsecutiveInsufficientAnswers(): number {
+  private countConsecutiveInsufficientAnswers(
+    includeLastUserReply = false,
+  ): number {
     const transcript = this.conversationManager.getConversation().transcript;
     const lastUserMessageIndex = transcript.findLastIndex(
       (message) => message.role === "user",
@@ -441,7 +730,13 @@ export class ConversationService {
 
     let count = 0;
 
-    for (let index = lastUserMessageIndex - 1; index >= 0; index -= 1) {
+    for (
+      let index = includeLastUserReply
+        ? lastUserMessageIndex
+        : lastUserMessageIndex - 1;
+      index >= 0;
+      index -= 1
+    ) {
       const message = transcript[index];
 
       if (!message || message.role !== "user") {
@@ -462,9 +757,7 @@ export class ConversationService {
    * Prefer the actual question that was asked, falling back to the field
    * definition when the transcript has no assistant message.
    */
-  private getCurrentFieldQuestion(
-    currentField: CoreConversation["formFieldResponses"][number],
-  ): string {
+  private getCurrentFieldQuestion(displayField: FormFieldResponses): string {
     const transcript = this.conversationManager.getConversation().transcript;
     const lastAssistantMessage = [...transcript]
       .reverse()
@@ -472,7 +765,7 @@ export class ConversationService {
 
     return (
       lastAssistantMessage?.content ||
-      `${currentField.fieldName}: ${currentField.fieldDescription}`
+      `${displayField.fieldName}: ${displayField.fieldDescription}`
     );
   }
 
@@ -480,24 +773,33 @@ export class ConversationService {
    * Generates a followup question for invalid answers
    */
   private async generateFollowupQuestionStream(
-    currentField: CoreConversation["formFieldResponses"][number],
+    currentField: FormFieldResponses,
     validationError?: string,
   ): Promise<
     AsyncIterableStream<InferUIMessageChunk<ConversationServiceUIMessage>>
   > {
+    const displayField = this.getDisplayField(currentField);
+
     if (
       currentField.fieldConfiguration.inputType ===
       inputTypeEnum.enum.repeatableGroup
     ) {
+      const messages = this.getRepeatableGroupMessages();
+      const displayChildLabels =
+        this.getRepeatableGroupDisplayChildLabels(currentField);
       const question = validationError
         ? formatRepeatableGroupReprompt({
             error: validationError,
             config: currentField.fieldConfiguration.inputConfiguration,
+            messages,
+            displayChildLabels,
           })
         : formatRepeatableGroupQuestion({
-            fieldName: currentField.fieldName,
-            fieldDescription: currentField.fieldDescription,
+            fieldName: displayField.fieldName,
+            fieldDescription: displayField.fieldDescription,
             config: currentField.fieldConfiguration.inputConfiguration,
+            messages,
+            displayChildLabels,
           });
 
       await this.conversationManager.addAIMessage(question);
@@ -509,10 +811,11 @@ export class ConversationService {
     ) {
       const conversation = this.conversationManager.getConversation();
       const question = formatVideoReprompt({
-        field: currentField,
+        field: displayField,
         formId: conversation.formId,
         isChannel: conversation.channelType !== null,
         error: validationError,
+        messages: this.getVideoFieldMessages(),
       });
 
       await this.conversationManager.addAIMessage(question);
@@ -522,8 +825,10 @@ export class ConversationService {
     const streamTextResult = streamFieldQuestion(
       {
         ...this.conversationManager.getConversation(),
-        currentField,
+        currentField: displayField,
         isFirstQuestion: false,
+        language: this.getLanguage(),
+        defaultLanguage: this.getDefaultLanguage(),
         metadata: {
           ...this.getAnalyticsMetadata(),
           fieldType: extractFieldInputType(currentField),
@@ -533,34 +838,37 @@ export class ConversationService {
       this.createTextStreamFinishHandler(),
     );
 
-    return streamTextResult.toUIMessageStream<ConversationServiceUIMessage>({
-      onFinish: async () => {
-        await this.conversationManager.addAIMessage(
-          await streamTextResult.text,
-        );
-      },
-    });
+    return this.createStreamingQuestionStream(
+      streamTextResult,
+      this.getFallbackQuestion(displayField),
+      (text) => this.conversationManager.addAIMessage(text),
+    );
   }
 
   /**
    * Generates a question for the next field
    */
   private async generateFieldQuestionStream(
-    nextField: CoreConversation["formFieldResponses"][number],
+    nextField: FormFieldResponses,
     isFirstQuestion = true,
   ): Promise<
     AsyncIterableStream<InferUIMessageChunk<ConversationServiceUIMessage>>
   > {
     await this.conversationManager.updateCurrentFieldId(nextField.id);
 
+    const displayField = this.getDisplayField(nextField);
+
     if (
       nextField.fieldConfiguration.inputType ===
       inputTypeEnum.enum.repeatableGroup
     ) {
       const question = formatRepeatableGroupQuestion({
-        fieldName: nextField.fieldName,
-        fieldDescription: nextField.fieldDescription,
+        fieldName: displayField.fieldName,
+        fieldDescription: displayField.fieldDescription,
         config: nextField.fieldConfiguration.inputConfiguration,
+        messages: this.getRepeatableGroupMessages(),
+        displayChildLabels:
+          this.getRepeatableGroupDisplayChildLabels(nextField),
       });
 
       await this.conversationManager.addAIMessage(question);
@@ -572,8 +880,9 @@ export class ConversationService {
       this.conversationManager.getConversation().channelType !== null
     ) {
       const question = formatVideoChannelQuestion(
-        nextField,
+        displayField,
         this.conversationManager.getConversation().formId,
+        this.getVideoFieldMessages(),
       );
 
       await this.conversationManager.addAIMessage(question);
@@ -583,8 +892,10 @@ export class ConversationService {
     const streamTextResult = streamFieldQuestion(
       {
         ...this.conversationManager.getConversation(),
-        currentField: nextField,
+        currentField: displayField,
         isFirstQuestion,
+        language: this.getLanguage(),
+        defaultLanguage: this.getDefaultLanguage(),
         metadata: {
           ...this.getAnalyticsMetadata(),
           fieldType: extractFieldInputType(nextField) as any,
@@ -594,13 +905,11 @@ export class ConversationService {
       this.createTextStreamFinishHandler(),
     );
 
-    return streamTextResult.toUIMessageStream<ConversationServiceUIMessage>({
-      onFinish: async () => {
-        await this.conversationManager.addAIMessage(
-          await streamTextResult.text,
-        );
-      },
-    });
+    return this.createStreamingQuestionStream(
+      streamTextResult,
+      this.getFallbackQuestion(displayField),
+      (text) => this.conversationManager.addAIMessage(text),
+    );
   }
 
   /**
@@ -689,6 +998,7 @@ export class ConversationService {
         formOverview: conversation.form.overview,
         transcript: conversation.transcript,
         formFieldResponses: conversation.formFieldResponses,
+        outputLanguage: this.getDefaultLanguage(),
         metadata: this.getAnalyticsMetadata(),
         tracer: this.tracer,
       });

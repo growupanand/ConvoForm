@@ -13,10 +13,41 @@ import { useForm } from "react-hook-form";
 import type { z } from "zod/v4";
 
 import { useAutoHeightHook } from "@/hooks/auto-height-hook";
+import { createOptionId } from "@/lib/createId";
 import { api } from "@/trpc/react";
 
 const formHookSchema = updateFormFieldSchema.omit({ id: true });
 export type FormHookData = z.infer<typeof formHookSchema>;
+
+/**
+ * Multiple-choice option ids are stable translation keys. Ids are optional for
+ * options created before language support, so assign them the next time the
+ * field is saved.
+ */
+function ensureMultipleChoiceOptionIds(
+  fieldConfiguration: FormHookData["fieldConfiguration"],
+): FormHookData["fieldConfiguration"] {
+  if (fieldConfiguration.inputType !== "multipleChoice") {
+    return fieldConfiguration;
+  }
+
+  if (
+    fieldConfiguration.inputConfiguration.options.every((option) => option.id)
+  ) {
+    return fieldConfiguration;
+  }
+
+  return {
+    ...fieldConfiguration,
+    inputConfiguration: {
+      ...fieldConfiguration.inputConfiguration,
+      options: fieldConfiguration.inputConfiguration.options.map((option) => ({
+        ...option,
+        id: option.id ?? createOptionId(),
+      })),
+    },
+  };
+}
 
 type UseFieldSheetProps = {
   formField: FormFieldSchema;
@@ -171,9 +202,14 @@ export function useFieldSheet({
   const { inputRef } = useAutoHeightHook({ value: fieldDescription });
 
   const onSubmit = (formData: FormHookData) => {
+    const fieldConfiguration = ensureMultipleChoiceOptionIds(
+      formData.fieldConfiguration,
+    );
+
     const updatePromise = updateFormFieldMutation.mutateAsync({
       id: formField.id,
       ...formData,
+      fieldConfiguration,
     });
 
     toast.promise(updatePromise, {

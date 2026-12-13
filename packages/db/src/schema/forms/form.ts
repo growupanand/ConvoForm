@@ -14,6 +14,8 @@ import {
   DEFAULT_FORM_LABEL_SETTINGS,
   type FormLabelSettings,
 } from "./labelSettings";
+import { DEFAULT_LANGUAGE, type LanguageCode } from "./languages";
+import type { FormTranslations } from "./translations";
 
 export const ANSWER_CHECK_PROVIDERS = [
   "none",
@@ -79,6 +81,25 @@ export const form = pgTable(
     labelSettings: jsonb("labelSettings")
       .$type<FormLabelSettings>()
       .default(DEFAULT_FORM_LABEL_SETTINGS)
+      .notNull(),
+    /**
+     * The language the owner wrote the form in. Respondent-visible content is
+     * stored in this language; translations are keyed by the other languages.
+     */
+    defaultLanguage: text("defaultLanguage")
+      .$type<LanguageCode>()
+      .default(DEFAULT_LANGUAGE)
+      .notNull(),
+    /** Additional languages enabled for respondents; never the default. */
+    enabledLanguages: text("enabledLanguages")
+      .array()
+      .$type<LanguageCode[]>()
+      .default(sql`'{}'::text[]`)
+      .notNull(),
+    /** Per-language translations of owner-authored content. */
+    translations: jsonb("translations")
+      .$type<FormTranslations>()
+      .default({})
       .notNull(),
   },
   (form) => [

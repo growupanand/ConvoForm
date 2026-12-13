@@ -1,8 +1,10 @@
 "use client";
 
 import { parseDate } from "chrono-node"; // You'll need to install this package
+import type { Locale } from "date-fns";
+import { enUS, hi as hindiLocale } from "date-fns/locale";
 import { CalendarIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { rangeContainsModifiers } from "react-day-picker";
 import { cn } from "../lib/utils";
 import { TimePicker } from "./timePicker/timePicker";
@@ -11,22 +13,62 @@ import { Calendar, type CalendarProps } from "./ui/calendar";
 import { Input } from "./ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 
+export type DatePickerLabels = {
+  placeholder: string;
+  inputPlaceholder: string;
+  unavailable: string;
+  unknownFormat: string;
+  invalidFormat: string;
+  confirm: string;
+};
+
+export const DEFAULT_DATE_PICKER_LABELS: DatePickerLabels = {
+  placeholder: "Pick a date",
+  inputPlaceholder: "Type here: today, next week ...",
+  unavailable: "Selected date is not available",
+  unknownFormat: "Couldn't understand that date format",
+  invalidFormat: "Invalid date format",
+  confirm: "Confirm Date",
+};
+
+/**
+ * Map a supported form language to its date-fns locale. Kept in the UI package
+ * so the web app does not need its own `date-fns` dependency.
+ */
+export function getDatePickerLocale(language: string): Locale | undefined {
+  if (language === "hi") return hindiLocale;
+  if (language === "en") return enUS;
+  return undefined;
+}
+
 type DatePickerProps = CalendarProps & {
   onSelect?: (selectedDate: Date | undefined) => void;
   defaultDate?: Date;
   className?: HTMLDivElement["className"];
   placeholder?: string;
   showTimePicker?: boolean;
+  /** date-fns locale for the calendar (month and weekday names). */
+  locale?: Locale;
+  /** BCP-47 tag for the selected-date formatters, e.g. `hi-IN`. */
+  localeTag?: string;
+  labels?: Partial<DatePickerLabels>;
 };
 
 export function DatePicker({
   onSelect,
   defaultDate,
   className,
-  placeholder = "Pick a date",
+  placeholder,
   showTimePicker = false,
+  locale,
+  localeTag = "en-US",
+  labels: labelOverrides,
   ...calenderProps
 }: DatePickerProps) {
+  const labels = useMemo(
+    () => ({ ...DEFAULT_DATE_PICKER_LABELS, ...labelOverrides }),
+    [labelOverrides],
+  );
   const [error, setError] = useState<string | null>(null);
 
   const [date, setDate] = useState<Date | undefined>(defaultDate);
@@ -66,7 +108,7 @@ export function DatePicker({
 
             // If the date is in the disabled range, it's invalid
             if (rangeContainsModifiers(dateRange, matcher)) {
-              setError("Selected date is not available");
+              setError(labels.unavailable);
               return false;
             }
           }
@@ -76,15 +118,15 @@ export function DatePicker({
           return true;
         }
 
-        setError("Couldn't understand that date format");
+        setError(labels.unknownFormat);
       } catch (error) {
         console.error("Failed to parse date", error);
-        setError("Invalid date format");
+        setError(labels.invalidFormat);
       }
 
       return false;
     },
-    [calenderProps.disabled],
+    [calenderProps.disabled, labels],
   );
 
   // Ensure cleanup when component unmounts
@@ -168,11 +210,11 @@ export function DatePicker({
           {date ? (
             <span>
               {showTimePicker
-                ? formatDateTime(date.toISOString())
-                : formatDate(date.toISOString())}
+                ? formatDateTime(date.toISOString(), localeTag)
+                : formatDate(date.toISOString(), localeTag)}
             </span>
           ) : (
-            <span>{placeholder}</span>
+            <span>{placeholder ?? labels.placeholder}</span>
           )}
         </Button>
       </PopoverTrigger>
@@ -182,12 +224,13 @@ export function DatePicker({
             value={inputText}
             onChange={handleInputChange}
             onKeyDown={handleInputKeyDown}
-            placeholder="Type here: today, next week ..."
+            placeholder={labels.inputPlaceholder}
           />
           {error && <p className="text-sm text-destructive mt-1">{error}</p>}
         </div>
         <Calendar
           {...calenderProps}
+          locale={locale}
           mode="single"
           selected={date}
           onSelect={handleCalendarSelect}
@@ -204,7 +247,7 @@ export function DatePicker({
             className="w-full"
             disabled={Boolean(error && error.trim() !== "")}
           >
-            Confirm Date
+            {labels.confirm}
           </Button>
         )}
       </PopoverContent>
@@ -212,18 +255,24 @@ export function DatePicker({
   );
 }
 
-export function formatDate(input: string | number): string {
+export function formatDate(
+  input: string | number,
+  localeTag = "en-US",
+): string {
   const date = new Date(input);
-  return date.toLocaleDateString("en-US", {
+  return date.toLocaleDateString(localeTag, {
     month: "long",
     day: "numeric",
     year: "numeric",
   });
 }
 
-export function formatDateTime(input: string | number): string {
+export function formatDateTime(
+  input: string | number,
+  localeTag = "en-US",
+): string {
   const date = new Date(input);
-  return date.toLocaleString("en-US", {
+  return date.toLocaleString(localeTag, {
     month: "long",
     day: "numeric",
     year: "numeric",

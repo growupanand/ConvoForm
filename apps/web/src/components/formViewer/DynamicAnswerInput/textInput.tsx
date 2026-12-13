@@ -17,6 +17,7 @@ import { z } from "zod/v4";
 import { useAutoHeightHook } from "@/hooks/auto-height-hook";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
+import { useFormContext } from "../formContext";
 import type { InputProps } from "./";
 
 type Props = InputProps & {
@@ -32,9 +33,13 @@ export type FormData = z.infer<typeof formSchema>;
 export function TextInput({
   submitAnswer,
   inputConfiguration,
+  currentField,
 }: Readonly<Props>) {
+  const { t, resolveField } = useFormContext();
   const [isMobile] = useMediaQuery("(max-width: 1024px)");
-  const textPlaceHolder = inputConfiguration.placeholder ?? "Type here...";
+  const resolvedField = currentField ? resolveField(currentField) : undefined;
+  const textPlaceHolder =
+    resolvedField?.placeholder ?? t("ask.text.placeholder");
 
   const formHook = useForm({
     resolver: zodResolver(formSchema),
@@ -96,7 +101,7 @@ export function TextInput({
                 <FormMessage />
                 {!isMobile && (
                   <p className="text-xs text-muted-foreground mt-1 italic">
-                    Press Enter to submit or Shift+Enter for a new line
+                    {t("ask.text.enterHint")}
                   </p>
                 )}
               </FormItem>
@@ -108,7 +113,7 @@ export function TextInput({
               size="lg"
               className="w-full rounded-lg text-xl h-auto py-2 font-medium"
             >
-              Answer
+              {t("ask.text.answer")}
             </Button>
           </div>
         </div>

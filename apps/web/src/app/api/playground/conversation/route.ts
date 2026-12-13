@@ -38,6 +38,9 @@ const sampleForm: Form = {
   googleFormId: "google-form-id-1",
   answerCheckProvider: "none",
   labelSettings: { categoriesEnabled: false, categories: [] },
+  defaultLanguage: "en",
+  enabledLanguages: [],
+  translations: {},
 };
 
 // Sample form fields

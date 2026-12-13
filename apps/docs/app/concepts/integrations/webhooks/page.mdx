@@ -39,6 +39,7 @@ Only one event type is sent: `response.completed`.
     ],
     "metadata": {
       "source": "web",
+      "language": "en",
       "trackingParams": {
         "advisor_code": "RAVI01"
       }
@@ -67,6 +68,7 @@ Only one event type is sent: `response.completed`.
 | `data.fields[].inputType` | The field type at submission time. `repeatableGroup` answers are JSON-encoded arrays of objects (one object per entry, keyed by child field name). `video` answers are stable links to the recorded clip. |
 | `data.fields[].fieldValue` (video) | A link to the video. It redirects to a short-lived playback URL, but it requires a signed-in organization member to open. There is no public download URL. |
 | `data.metadata.source` | The channel the response came from, such as `web` or `telegram`. |
+| `data.metadata.language` | The language the respondent filled the form in, such as `hi`. Omitted for responses created before multi-language forms. |
 | `data.metadata.trackingParams` | URL parameters captured from the form link, keyed by the hidden field name. Omitted when none were captured. |
 | `data.labels.tone` | Overall tone: `formal`, `casual`, `frustrated`, `enthusiastic` or `neutral`. |
 | `data.labels.sentiment` | Overall sentiment: `positive`, `negative`, `neutral` or `mixed`. |

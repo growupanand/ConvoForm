@@ -15,7 +15,7 @@ import {
 import { toast } from "@convoform/ui";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FileText, Upload, X } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod/v4";
 import { useFormContext } from "../formContext";
@@ -25,29 +25,34 @@ type Props = InputProps & {
   inputConfiguration: FileUploadInputConfigSchema;
 };
 
-const formSchema = z.object({
-  file: z
-    .instanceof(File)
-    .refine(
-      (file) => file.size <= 5 * 1024 * 1024,
-      "File size must be less than 5MB",
-    )
-    .refine(
-      (file) =>
-        ["image/jpeg", "image/jpg", "application/pdf"].includes(file.type),
-      "Only JPG, JPEG, and PDF files are allowed",
-    )
-    .optional(),
-});
+function createFormSchema(t: ReturnType<typeof useFormContext>["t"]) {
+  return z.object({
+    file: z
+      .instanceof(File)
+      .refine((file) => file.size <= 5 * 1024 * 1024, t("ask.upload.fileSize"))
+      .refine(
+        (file) =>
+          ["image/jpeg", "image/jpg", "application/pdf"].includes(file.type),
+        t("ask.upload.fileTypes"),
+      )
+      .optional(),
+  });
+}
 
-export type FormData = z.infer<typeof formSchema>;
+export type FormData = z.infer<ReturnType<typeof createFormSchema>>;
 
 export function FileUploadInput({
   inputConfiguration,
   submitAnswer,
+  currentField,
 }: Readonly<Props>) {
+  const { t, resolveField } = useFormContext();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
+
+  const formSchema = useMemo(() => createFormSchema(t), [t]);
+  const resolvedField = currentField ? resolveField(currentField) : undefined;
+  const helpText = resolvedField?.helpText ?? inputConfiguration?.helpText;
 
   const formHook = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -62,25 +67,25 @@ export function FileUploadInput({
 
   const uploadFileMutation = api.fileUpload.uploadFile.useMutation({
     onSuccess: async (result: { fileId: string }) => {
-      toast.success("File uploaded successfully!");
+      toast.success(t("ask.upload.success"));
       // Submit the file ID as the answer to continue the conversation
       await submitAnswer(result.fileId);
       setSelectedFile(null);
       formHook.reset();
     },
     onError: (error: { message: string }) => {
-      toast.error(`Upload failed: ${error.message}`);
+      toast.error(t("ask.upload.failed", { message: error.message }));
     },
   });
 
   const handleFormSubmit = async (formData: FormData) => {
     if (!formData.file) {
-      toast.error("Please select a file to upload");
+      toast.error(t("ask.upload.selectFile"));
       return;
     }
 
     if (!conversationId) {
-      toast.error("Conversation not initialized");
+      toast.error(t("ask.upload.noConversation"));
       return;
     }
 
@@ -138,10 +143,8 @@ export function FileUploadInput({
     <Form {...formHook}>
       <form onSubmit={formHook.handleSubmit(handleFormSubmit)}>
         <div className="space-y-4">
-          {inputConfiguration?.helpText && (
-            <p className="text-sm text-muted-foreground mt-2">
-              {inputConfiguration.helpText}
-            </p>
+          {helpText && (
+            <p className="text-sm text-muted-foreground mt-2">{helpText}</p>
           )}
 
           <FormField
@@ -176,10 +179,10 @@ export function FileUploadInput({
                       >
                         <Upload className="h-12 w-12 text-gray-400 mx-auto mb-4" />
                         <p className="text-lg font-medium text-gray-900 mb-2">
-                          Drop your file here, or click to browse
+                          {t("ask.upload.dropHere")}
                         </p>
                         <p className="text-sm text-gray-500 mb-4">
-                          Support for JPG, JPEG, and PDF files up to 5MB
+                          {t("ask.upload.support")}
                         </p>
                         <div className="flex justify-center gap-2">
                           <Badge variant="secondary">JPG</Badge>
@@ -207,6 +210,7 @@ export function FileUploadInput({
                             size="sm"
                             onClick={removeFile}
                             className="text-red-500 hover:text-red-700"
+                            aria-label={t("ask.upload.remove")}
                           >
                             <X className="h-4 w-4" />
                           </Button>
@@ -232,9 +236,9 @@ export function FileUploadInput({
           />
 
           <div className="text-xs text-gray-500 space-y-1">
-            <p>• Maximum file size: 5MB</p>
-            <p>• Files are automatically deleted after 30 days</p>
-            <p>• Only 1 file per response allowed during beta</p>
+            <p>• {t("ask.upload.maxSize")}</p>
+            <p>• {t("ask.upload.deleted")}</p>
+            <p>• {t("ask.upload.oneFile")}</p>
           </div>
 
           <Button
@@ -243,7 +247,9 @@ export function FileUploadInput({
             className="w-full rounded-lg text-xl h-auto py-2 font-medium"
             disabled={!selectedFile || uploadFileMutation.isPending}
           >
-            {uploadFileMutation.isPending ? "Uploading..." : "Upload File"}
+            {uploadFileMutation.isPending
+              ? t("ask.upload.uploading")
+              : t("ask.upload.uploadFile")}
           </Button>
         </div>
       </form>

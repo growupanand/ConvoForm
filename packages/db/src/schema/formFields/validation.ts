@@ -43,6 +43,17 @@ export const textInputConfigSchema = z.object({
  * Schema for individual choice options within a multiple choice input
  */
 const choiceOptionSchema = z.object({
+  /**
+   * Stable identifier that survives renames and translation. Optional for
+   * options created before this feature existed; `getOptionKey` falls back to
+   * the label until the editor assigns an id on the next save.
+   */
+  id: z
+    .string()
+    .min(1)
+    .max(40)
+    .optional()
+    .describe("Stable id; survives renames and translation"),
   /** Option value which will be stored in the database on selecting,
    * and also used to display button label
    */

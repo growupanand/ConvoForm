@@ -5,6 +5,7 @@ import { DEFAULT_FORM_LABEL_SETTINGS } from "@convoform/db/src/schema/forms/labe
 import {
   getFormForConversation,
   getPublishedFormWithFields,
+  materializeFormVersion,
 } from "../src/actions/form/formVersionHelpers";
 
 function createForm(overrides: Partial<Form> = {}): Form {
@@ -139,6 +140,45 @@ describe("published form reads", () => {
     expect(result?.name).toBe("Live name");
     expect(result?.formFields[0]?.fieldName).toBe("Live field");
     expect(result?.formVersionId).toBeNull();
+  });
+
+  it("never inherits draft language settings from a legacy version", () => {
+    const legacyVersion = createVersion(createForm(), createFields());
+    const liveForm = createForm({
+      defaultLanguage: "hi",
+      enabledLanguages: ["en"],
+      translations: {
+        en: {
+          form: { welcomeScreenTitle: "Welcome in English" },
+          fields: {},
+          sources: {},
+        },
+      },
+    });
+
+    const result = materializeFormVersion(liveForm, legacyVersion);
+
+    expect(result.defaultLanguage).toBe("en");
+    expect(result.enabledLanguages).toEqual([]);
+    expect(result.translations).toEqual({});
+  });
+
+  it("serves language settings that were snapshotted with the version", () => {
+    const publishedForm = createForm({
+      enabledLanguages: ["hi"],
+      translations: {
+        hi: {
+          form: { welcomeScreenTitle: "स्वागत है" },
+          fields: {},
+          sources: {},
+        },
+      },
+    });
+    const version = createVersion(publishedForm, createFields());
+    const result = materializeFormVersion(createForm(), version);
+
+    expect(result.enabledLanguages).toEqual(["hi"]);
+    expect(result.translations.hi?.form.welcomeScreenTitle).toBe("स्वागत है");
   });
 
   it("keeps a pinned conversation on its version after the draft changes", async () => {

@@ -1,5 +1,6 @@
 import type { LLMAnalyticsMetadata } from "@convoform/analytics";
 import type { FormFieldResponses, Transcript } from "@convoform/db/src/schema";
+import { getLanguageInfo } from "@convoform/db/src/schema";
 import { getLogger } from "@convoform/logger";
 import type { EdgeTracer } from "@convoform/tracing";
 import {
@@ -20,6 +21,10 @@ export interface StreamFieldQuestionParams {
   formFieldResponses: FormFieldResponses[];
   currentField: FormFieldResponses;
   isFirstQuestion?: boolean;
+  /** The language the respondent is filling the form in. */
+  language?: string;
+  /** The form's default language; no directive is added for this language. */
+  defaultLanguage?: string;
   metadata?: LLMAnalyticsMetadata;
   model?: LanguageModel;
   tracer?: EdgeTracer;
@@ -85,8 +90,11 @@ export function streamFieldQuestion(
     const streamResult = streamText({
       model: params.model || getModelConfig(context),
       temperature: 0.3,
-      maxOutputTokens: 200,
+      // Reasoning models can spend part of the budget before visible text.
+      // A larger cap avoids an empty question in Hindi.
+      maxOutputTokens: 800,
       maxRetries: 3,
+      abortSignal: AbortSignal.timeout(30_000),
       system: getGenerateFieldQuestionSystemPrompt(params.formOverview),
       prompt: buildGenerateFieldQuestionPrompt(params),
       onChunk: ({ chunk }) => {
@@ -161,6 +169,7 @@ export function buildGenerateFieldQuestionPrompt(
   const collectedFieldsContext = buildCollectedFieldsContextPrompt(
     params.formFieldResponses,
   );
+  const responseLanguagePrompt = buildResponseLanguagePrompt(params);
 
   return `### FIELD TO ASK ABOUT
 Name: ${params.currentField.fieldName}
@@ -173,7 +182,30 @@ ${params.isFirstQuestion ? "First question - welcome the user and start the conv
 ${collectedFieldsContext}
 
 ${conversationContext}
-
+${responseLanguagePrompt ? `\n${responseLanguagePrompt}\n` : ""}
 ### INSTRUCTIONS
 Generate a ${params.isFirstQuestion ? "welcoming first" : "contextual follow-up"} question for "${params.currentField.fieldName}".`;
+}
+
+/**
+ * Per-turn language directive. Empty when the respondent is using the form's
+ * default language, so English-only prompts stay byte-identical.
+ */
+export function buildResponseLanguagePrompt(
+  params: Pick<StreamFieldQuestionParams, "language" | "defaultLanguage">,
+): string {
+  if (
+    !params.language ||
+    !params.defaultLanguage ||
+    params.language === params.defaultLanguage
+  ) {
+    return "";
+  }
+
+  const target = getLanguageInfo(params.language);
+  const languageName = target?.name ?? params.language;
+  const scriptHint = params.language === "hi" ? ", in Devanagari script" : "";
+
+  return `### RESPONSE LANGUAGE
+Write the question in ${languageName} (${params.language})${scriptHint}. The respondent may answer in ${languageName}, English or Hinglish; accept all of them. The field name and description above are already in the respondent's language; use them as given.`;
 }

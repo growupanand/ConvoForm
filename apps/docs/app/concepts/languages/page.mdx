@@ -1,0 +1,86 @@
+# Multi-language Forms
+
+ConvoForm can offer a form in more than one language. Respondents choose their
+language on the welcome screen, and it stays fixed for that conversation.
+Changing the language again means starting the form over. English and Hindi are
+supported today.
+
+## What gets translated
+
+Two layers switch together:
+
+1. **The form viewer itself** — buttons, placeholders, error messages, the
+   thank-you screen and the quick-entry group and video interfaces use
+   built-in dictionaries.
+2. **Your content and the AI questions** — the welcome screen, field names and
+   descriptions, choice options, labels and the end message come from the
+   translations you generate and edit. The AI asks every question and
+   follow-up in the respondent's language.
+
+Free-text answers are stored exactly as the respondent typed them. They are not
+translated back.
+
+## Enable a language
+
+1. Open the form and go to **Settings → Languages**.
+2. Choose the default language you wrote the form in.
+3. Turn on **हिन्दी** (or another additional language).
+4. Click **Translate missing** to fill every missing or outdated string.
+   Use the overflow menu to re-translate everything if you want to start over.
+5. Review and edit any string. Changes save when you click outside the box.
+6. **Publish** the form. Language changes go live with the next publish, and
+   conversations already in progress keep the version they started with.
+
+The default language can only be changed while no additional language is
+enabled. This keeps existing translations from silently changing meaning.
+
+## What respondents see
+
+A language switcher appears on the welcome screen of a multi-language form,
+once the form has 2 or more languages. It shows each language's native name.
+The viewer remembers nothing across reloads.
+
+The chosen language is sent with the conversation, so every question,
+follow-up and label in that conversation uses it.
+
+A link can preselect a language with `?lang`:
+
+```
+https://convoform.com/view/<formId>?lang=hi
+```
+
+The resolution order is:
+
+1. `?lang=hi` (case and region variants such as `HI` or `hi-IN` also work),
+2. the browser's `Accept-Language` header,
+3. the form's default language.
+
+Only languages enabled for the form are used. An unsupported or disabled value
+is ignored silently.
+
+## Multiple choice and exports
+
+Choice options keep a stable internal id, so renaming or translating a label
+does not break existing answers. Whatever language the respondent saw, the
+stored answer is the **default-language option value**. Exports, webhooks and
+integrations therefore show one value per option.
+
+Responses also record the respondent's language in `data.metadata.language` in
+webhook payloads and the `language` column in CSV exports.
+
+## Things to know
+
+- **Outdated translations** are still shown. If you edit a default-language
+  string later, the editor marks its translations "Outdated" and the publish
+  control warns you.
+- **Missing translations** fall back to the default-language string one at a
+  time.
+- **Repeatable groups** translate the question copy and child labels; stored
+  answers keep the default-language keys.
+- **Video answers** localize the recorder and upload screens. Channel
+  (Telegram/WhatsApp) copy stays in the form's default language.
+- **Date input** has a localized calendar, but the natural-language date box
+  only understands English today. Respondents can still pick from the calendar
+  or type a numeric date.
+- The hidden field named `lang` is reserved: it both captures the raw URL value
+  and selects the viewer language.

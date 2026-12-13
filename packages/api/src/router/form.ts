@@ -5,6 +5,7 @@ import {
   formLabelSettingsSchema,
   formSpreadsheet,
   formVersion,
+  languageCodeSchema,
   newFormSchema,
   patchFormSchema,
   user,
@@ -18,7 +19,10 @@ import {
   type CreateFormInput,
   createForm,
   getOneFormWithFields,
+  translateWithAI,
   updateForm,
+  updateLanguageSettings,
+  updateTranslations,
 } from "../actions/form";
 import {
   getFormPublishState,
@@ -512,6 +516,49 @@ export const formRouter = createTRPCRouter({
       });
 
       return updatedForm;
+    }),
+
+  updateLanguageSettings: orgProtectedProcedure
+    .input(
+      z.object({
+        formId: z.string().min(1),
+        defaultLanguage: languageCodeSchema,
+        enabledLanguages: z.array(languageCodeSchema).max(10),
+      }),
+    )
+    .mutation(async ({ input, ctx }) => {
+      await enforceRateLimit.CORE_EDIT(ctx.userId);
+      return await updateLanguageSettings(ctx, input);
+    }),
+
+  updateTranslations: orgProtectedProcedure
+    .input(
+      z.object({
+        formId: z.string().min(1),
+        language: languageCodeSchema,
+        patch: z.record(
+          z.string().min(1).max(500),
+          z.string().max(2000).nullable().optional(),
+        ),
+      }),
+    )
+    .mutation(async ({ input, ctx }) => {
+      await enforceRateLimit.CORE_EDIT(ctx.userId);
+      return await updateTranslations(ctx, input);
+    }),
+
+  translateWithAI: orgProtectedProcedure
+    .input(
+      z.object({
+        formId: z.string().min(1),
+        language: languageCodeSchema,
+        mode: z.enum(["missingAndOutdated", "all"]),
+      }),
+    )
+    .mutation(async ({ input, ctx }) => {
+      await enforceRateLimit.CORE_EDIT(ctx.userId);
+      await enforceRateLimit.AI_PROTECTED_SESSION(ctx.userId);
+      return await translateWithAI(ctx, input);
     }),
 
   updateIsPublished: orgProtectedProcedure

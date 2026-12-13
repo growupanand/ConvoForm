@@ -34,3 +34,16 @@ export const jetBrainsMono = localFont({
   adjustFontFallback: false,
   fallback: ["JetBrains Mono Fallback"],
 });
+
+/**
+ * Devanagari subset for Hindi forms. `preload: false` keeps English-only forms
+ * from downloading it; the browser only fetches a face when a glyph needs it.
+ */
+export const notoSansDevanagari = localFont({
+  src: "./fonts/noto-sans-devanagari.woff2",
+  display: "swap",
+  variable: "--font-noto-devanagari",
+  weight: "400 700",
+  preload: false,
+  adjustFontFallback: false,
+});

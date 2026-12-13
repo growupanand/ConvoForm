@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { TypingCursor, TypingEffect } from "../common/typingEffect";
 import { DynamicAnswerInput } from "./DynamicAnswerInput";
+import { useFormContext } from "./formContext";
 
 type Props = {
   isFormBusy: boolean;
@@ -23,6 +24,8 @@ export const AskScreen = ({
   currentField,
   fontColor,
 }: Props) => {
+  const { t, resolveField } = useFormContext();
+  const displayField = currentField ? resolveField(currentField) : undefined;
   const isEmptyQuestion =
     currentQuestion === null || currentQuestion?.trim().length === 0;
   const isRepeatableGroup =
@@ -76,20 +79,20 @@ export const AskScreen = ({
     >
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
-          key={currentField?.fieldName}
+          key={currentField?.id}
           initial={{ opacity: 0, translateY: 20 }}
           animate={{ opacity: 1, translateY: 0 }}
           exit={{ opacity: 0, translateY: -20 }}
           transition={{ duration: 0.75, ease: "easeInOut" }}
-          className="text-subtle-foreground font-medium max-lg:mt-10 text-xl capitalize text-left flex items-center gap-2"
+          className="text-subtle-foreground font-medium max-lg:mt-10 text-xl text-left flex items-center gap-2"
         >
-          {currentField?.fieldName}
+          {displayField?.fieldName}
           {isRepeatableGroup && (
             <Badge
               variant="secondary"
               className="uppercase tracking-wider text-[11px]"
             >
-              Quick entry
+              {t("ask.quickEntry")}
             </Badge>
           )}
         </motion.div>
@@ -158,7 +161,7 @@ export const AskScreen = ({
             className="flex items-center gap-2 text-sm text-muted-foreground"
           >
             <Loader2 className="size-4 animate-spin" />
-            Sending your answer...
+            {t("ask.sendingAnswer")}
           </motion.div>
         )}
       </AnimatePresence>

@@ -1,4 +1,5 @@
 import type { Conversation, Transcript } from "@convoform/db/src/schema";
+import { getLanguageInfo } from "@convoform/db/src/schema";
 import { SectionHeading } from "@convoform/ui";
 import { CardContent, CardHeader, CardTitle } from "@convoform/ui";
 import { Skeleton } from "@convoform/ui";
@@ -9,7 +10,7 @@ import { ConversationLabelChips } from "@/components/conversationLabelChips";
 import { FormFieldResponsesTable } from "@/components/formFieldResponsesTable";
 import { FormFieldResponsesTableSkeleton } from "@/components/formFieldResponsesTableSkeleton";
 import { formatDuration } from "@/lib/utils";
-import { FileText, Globe, Info, Send, Timer } from "lucide-react";
+import { FileText, Globe, Info, Languages, Send, Timer } from "lucide-react";
 import {
   ConversationJourney,
   ConversationJourneySkeleton,
@@ -104,6 +105,12 @@ export default function ConversationDetail({
             },
             City: {
               value: conversation.metaData.geoDetails?.city,
+            },
+            Language: {
+              value: conversation.metaData.language
+                ? `${getLanguageInfo(conversation.metaData.language)?.name ?? conversation.metaData.language} (${conversation.metaData.language})`
+                : undefined,
+              icon: Languages,
             },
           }}
         />

@@ -1,4 +1,8 @@
 import type { CoreConversation } from "@convoform/db/src/schema";
+import {
+  type LanguageCode,
+  languageCodeSchema,
+} from "@convoform/db/src/schema";
 import { type ILogger, createConversationLogger } from "@convoform/logger";
 import type { EdgeTracer } from "@convoform/tracing";
 
@@ -150,6 +154,7 @@ export class ConversationManager {
     this.conversation.transcript.push({
       role: "user",
       content: message,
+      ...this.getTranscriptLanguageFields(),
     });
     await this.updateConversation();
   }
@@ -168,8 +173,73 @@ export class ConversationManager {
     this.conversation.transcript.push({
       role: "assistant",
       content: message,
+      ...this.getTranscriptLanguageFields(),
     });
     await this.updateConversation();
+  }
+
+  /**
+   * Gets the current respondent language. Old conversations have no value;
+   * they behave as if they used the form's default language.
+   */
+  public getLanguage(): LanguageCode | undefined {
+    const language = this.conversation.metaData?.language;
+    const parsed = languageCodeSchema.safeParse(language);
+    return parsed.success ? parsed.data : undefined;
+  }
+
+  /**
+   * Updates the respondent language and persists it on the conversation.
+   */
+  public async setLanguage(language: LanguageCode) {
+    this.logger.info("Updating conversation language", {
+      previousLanguage: this.conversation.metaData?.language,
+      language,
+    });
+
+    this.conversation.metaData = {
+      ...(this.conversation.metaData ?? {}),
+      language,
+    };
+    await this.updateConversation();
+  }
+
+  /**
+   * Replaces the pending assistant question in place when it is the last
+   * transcript entry. If the last entry is a user message (a previous stream
+   * failed before it was persisted), appends the new question instead.
+   */
+  public async replaceLastAIMessage(message: string, language?: LanguageCode) {
+    const transcript = this.conversation.transcript;
+    const lastMessage = transcript[transcript.length - 1];
+
+    if (lastMessage?.role === "assistant") {
+      lastMessage.content = message;
+      if (language) {
+        lastMessage.language = language;
+      }
+      this.logger.debug("Replaced pending AI message", {
+        messageLength: message.length,
+        language,
+      });
+    } else {
+      transcript.push({
+        role: "assistant",
+        content: message,
+        ...(language ? { language } : {}),
+      });
+      this.logger.debug("Appended re-asked AI message", {
+        messageLength: message.length,
+        language,
+      });
+    }
+
+    await this.updateConversation();
+  }
+
+  private getTranscriptLanguageFields() {
+    const language = this.getLanguage();
+    return language ? { language } : {};
   }
 
   /**

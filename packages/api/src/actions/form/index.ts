@@ -9,3 +9,8 @@ export {
 export { publishFormVersion } from "./publishFormVersion";
 export { createForm, type CreateFormInput } from "./createForm";
 export { updateForm } from "./updateForm";
+export {
+  updateLanguageSettings,
+  updateTranslations,
+  translateWithAI,
+} from "./languageSettings";

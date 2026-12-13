@@ -10,7 +10,7 @@ type Props = {
 };
 
 export function FormDesignLayout({ children }: Readonly<Props>) {
-  const { currentSection } = useFormContext();
+  const { currentSection, language, dir, t } = useFormContext();
   const { getCurrentSectionFormDesign, isLoadingFormDesign } = useFormDesign();
 
   const currentFormDesign = getCurrentSectionFormDesign(currentSection);
@@ -18,6 +18,8 @@ export function FormDesignLayout({ children }: Readonly<Props>) {
 
   return (
     <div
+      lang={language}
+      dir={dir}
       style={{ background: pageBackgroundColor }}
       className="absolute inset-0  transition-colors duration-500"
     >
@@ -32,7 +34,7 @@ export function FormDesignLayout({ children }: Readonly<Props>) {
             layout={isLoadingFormDesign}
             className="w-full h-full flex items-center justify-center"
           >
-            <LoadingForm />
+            <LoadingForm label={t("common.initializingForm")} />
           </motion.div>
         ) : (
           children
@@ -42,6 +44,6 @@ export function FormDesignLayout({ children }: Readonly<Props>) {
   );
 }
 
-const LoadingForm = () => (
-  <Spinner label="Initializing form" labelClassName="text-lg font-medium" />
+const LoadingForm = ({ label }: { label: string }) => (
+  <Spinner label={label} labelClassName="text-lg font-medium" />
 );

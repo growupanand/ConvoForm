@@ -24,13 +24,17 @@ import {
   getOneFormWithFields,
   getPublishedFormWithFields,
 } from "@convoform/api/src/actions/form";
+import { getClientIp } from "@convoform/api/src/lib/clientIp";
 import { db, eq } from "@convoform/db";
 import {
   coreConversationSchema,
   form,
+  getFormLanguages,
+  normalizeLanguageCode,
   respondentMetadataSchema,
   sanitizeTrackingParams,
 } from "@convoform/db/src/schema";
+import { enforceRateLimit } from "@convoform/rate-limiter";
 import { createEdgeTracer } from "@convoform/tracing";
 import { geolocation } from "@vercel/functions";
 import { headers } from "next/headers";
@@ -63,12 +67,28 @@ const newConversationRequestSchema = z.object({
    * membership before switching to the draft read.
    */
   previewDraft: z.boolean().optional(),
+  /** Respondent language chosen on the welcome screen. */
+  language: z.string().min(1).max(10).optional(),
 });
 
 const existingConversationRequestSchema = z.object({
   type: z.literal("existing"),
   formId: z.string().min(1),
   answerText: z.string().min(1),
+  /** Sent when the language changed while an answer request was preparing. */
+  language: z.string().min(1).max(10).optional(),
+  coreConversation: z
+    .object({
+      id: z.string().min(1),
+      currentFieldId: z.string().min(1).nullable().optional(),
+    })
+    .passthrough(),
+});
+
+const switchLanguageRequestSchema = z.object({
+  type: z.literal("switchLanguage"),
+  formId: z.string().min(1),
+  language: z.string().min(1).max(10),
   coreConversation: z
     .object({
       id: z.string().min(1),
@@ -80,7 +100,26 @@ const existingConversationRequestSchema = z.object({
 const requestSchema = z.discriminatedUnion("type", [
   newConversationRequestSchema,
   existingConversationRequestSchema,
+  switchLanguageRequestSchema,
 ]);
+
+/**
+ * Validate a language against the form's enabled list. Returns `null` when the
+ * language is not enabled for this form.
+ */
+function resolveEnabledLanguage(
+  rawLanguage: string | undefined,
+  formData: {
+    defaultLanguage?: string | null;
+    enabledLanguages?: readonly string[] | null;
+  },
+) {
+  const normalized = normalizeLanguageCode(rawLanguage);
+  if (!normalized) return null;
+
+  const languages = getFormLanguages(formData);
+  return languages.includes(normalized) ? normalized : null;
+}
 
 export async function POST(request: NextRequest) {
   // Initialize tracer for this request
@@ -150,6 +189,13 @@ export async function POST(request: NextRequest) {
         // Owner preview is derived only from org membership. Never trust a
         // browser-sent flag.
         isOwnerPreview: isOwnerPreviewFromMembership,
+        language:
+          resolveEnabledLanguage(
+            parsedRequestBody.language,
+            formWithFormFields,
+          ) ??
+          formWithFormFields.defaultLanguage ??
+          "en",
         ...(Object.keys(trackingParams).length > 0 ? { trackingParams } : {}),
       });
 
@@ -248,6 +294,47 @@ export async function POST(request: NextRequest) {
 
     logger.info("Server: Request started");
 
+    const isSwitchLanguage = parsedRequestBody.type === "switchLanguage";
+    let switchedLanguage: ReturnType<typeof resolveEnabledLanguage> = null;
+
+    if (parsedRequestBody.type === "switchLanguage") {
+      switchedLanguage = resolveEnabledLanguage(
+        parsedRequestBody.language,
+        trustedConversation.form,
+      );
+
+      if (!switchedLanguage) {
+        throw new ConversationAccessError(
+          "This language is not available for this form",
+          400,
+        );
+      }
+
+      // Toggling language must not be a free way to burn model quota.
+      await enforceRateLimit.AI_PUBLIC_SESSION(
+        getClientIp({ headers: request.headers }),
+      );
+    } else if (parsedRequestBody.language) {
+      const answerLanguage = resolveEnabledLanguage(
+        parsedRequestBody.language,
+        trustedConversation.form,
+      );
+
+      if (!answerLanguage) {
+        throw new ConversationAccessError(
+          "This language is not available for this form",
+          400,
+        );
+      }
+
+      // A switch whose re-ask has not run yet: remember the language before
+      // the next question is generated. No re-ask happens on this path.
+      trustedConversation.metaData = {
+        ...trustedConversation.metaData,
+        language: answerLanguage,
+      };
+    }
+
     // Set trace ID to conversationId so all spans for this conversation share one trace
     tracer.setTraceId(conversationId);
 
@@ -298,10 +385,15 @@ export async function POST(request: NextRequest) {
         });
         logger.info("Server: CoreService initialized");
 
-        const conversationStream = await coreService.process(
-          parsedRequestBody.answerText,
-          currentFieldId,
-        );
+        const conversationStream =
+          isSwitchLanguage && switchedLanguage
+            ? await coreService.switchLanguage(switchedLanguage)
+            : await coreService.process(
+                parsedRequestBody.type === "existing"
+                  ? parsedRequestBody.answerText
+                  : "",
+                currentFieldId,
+              );
         writer.merge(conversationStream);
       },
       async () => {

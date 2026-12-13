@@ -47,6 +47,8 @@ export interface ResponseCompletedWebhookPayload {
     fields: WebhookPayloadField[];
     metadata: {
       source: string;
+      /** The language the respondent filled the form in. */
+      language?: string;
       /** URL parameters captured from the form link, when any were declared. */
       trackingParams?: Record<string, string>;
     };
@@ -107,6 +109,9 @@ export function buildResponseCompletedPayload({
       })),
       metadata: {
         source: conversation.channelType ?? "web",
+        ...(conversation.metaData?.language
+          ? { language: conversation.metaData.language }
+          : {}),
         ...(trackingParams && Object.keys(trackingParams).length > 0
           ? { trackingParams }
           : {}),
@@ -174,6 +179,7 @@ export function buildTestWebhookPayload({
       ],
       metadata: {
         source: "test",
+        language: "en",
       },
       labels: {
         tone: "casual",

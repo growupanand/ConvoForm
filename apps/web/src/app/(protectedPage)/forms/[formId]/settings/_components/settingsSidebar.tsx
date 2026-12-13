@@ -4,7 +4,13 @@ import {
   SecondaryNavigation,
   type SecondaryNavigationItem,
 } from "@/components/common/secondaryNavigation";
-import { MessageSquare, SlidersHorizontal, Webhook, Zap } from "lucide-react";
+import {
+  Languages,
+  MessageSquare,
+  SlidersHorizontal,
+  Webhook,
+  Zap,
+} from "lucide-react";
 import MainNavTab from "../../_components/mainNavTab";
 
 type Props = {
@@ -26,6 +32,11 @@ export function SettingsSidebar({ formId }: Props) {
       title: "General",
       href: `/forms/${formId}/settings`,
       icon: <SlidersHorizontal className="size-4" />,
+    },
+    {
+      title: "Languages",
+      href: `/forms/${formId}/settings/languages`,
+      icon: <Languages className="size-4" />,
     },
     {
       title: "Integrations",

@@ -69,6 +69,7 @@ export const llmActionType = z.enum([
   "generateFormFields",
   "generateFormMetadata",
   "generateConversationInsights",
+  "translateFormContent",
 ]);
 
 export type LLMActionType = z.infer<typeof llmActionType>;

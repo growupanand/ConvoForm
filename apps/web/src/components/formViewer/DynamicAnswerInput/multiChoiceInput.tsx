@@ -1,9 +1,11 @@
 "use client";
 
 import type { MultipleChoiceInputConfigSchema } from "@convoform/db/src/schema";
+import { getOptionKey } from "@convoform/db/src/schema";
 import { Button, Checkbox, Input } from "@convoform/ui";
 import { type Variants, motion } from "motion/react";
 import { useState } from "react";
+import { useFormContext } from "../formContext";
 import type { InputProps } from "./";
 
 type Props = InputProps & {
@@ -25,48 +27,55 @@ const choiceButtonAnimationVariants: Variants = {
 export function MultiChoiceInput({
   inputConfiguration,
   submitAnswer,
+  currentField,
 }: Readonly<Props>) {
+  const { t, resolveField } = useFormContext();
   const allowMultiple = inputConfiguration.allowMultiple;
   const [otherValue, setOtherValue] = useState("");
-  const [selectedOptions, setSelectedOptions] = useState<string[]>([]);
+  const [selectedOptionKeys, setSelectedOptionKeys] = useState<string[]>([]);
   const [showOtherInput, setShowOtherInput] = useState(false);
 
-  console.log({
-    otherValue,
-    selectedOptions,
-    "inputConfiguration.options": inputConfiguration.options,
-  });
+  const resolvedField = currentField ? resolveField(currentField) : undefined;
+
+  const getOptionLabel = (option: { id?: string; value: string }) =>
+    resolvedField?.options[getOptionKey(option)] ?? option.value;
+
+  const getOptionValue = (optionKey: string) =>
+    inputConfiguration.options.find(
+      (option) => getOptionKey(option) === optionKey,
+    )?.value ?? optionKey;
 
   // Handle option selection
-  const handleOptionSelect = (option: { value: string; isOther?: boolean }) => {
+  const handleOptionSelect = (option: {
+    id?: string;
+    value: string;
+    isOther?: boolean;
+  }) => {
+    const optionKey = getOptionKey(option);
     let newSelectedOptions: string[];
 
     if (allowMultiple) {
       // For checkbox-style questions
-      if (selectedOptions.includes(option.value)) {
+      if (selectedOptionKeys.includes(optionKey)) {
         // Remove option if already selected
-        newSelectedOptions = selectedOptions.filter(
-          (val) => val !== option.value,
+        newSelectedOptions = selectedOptionKeys.filter(
+          (key) => key !== optionKey,
         );
       } else {
         // Add option to selection
-        newSelectedOptions = [...selectedOptions, option.value];
+        newSelectedOptions = [...selectedOptionKeys, optionKey];
       }
     } else {
       // For radio-style questions, just set the single selection
-      newSelectedOptions = [option.value];
+      newSelectedOptions = [optionKey];
     }
 
-    setSelectedOptions(newSelectedOptions);
+    setSelectedOptionKeys(newSelectedOptions);
     setShowOtherInput(option.isOther || false);
 
     // Submit immediately if it's not an "Other" option
     if (!option.isOther && !allowMultiple) {
-      if (allowMultiple) {
-        submitAnswer(newSelectedOptions.join(", "));
-      } else {
-        submitAnswer(option.value);
-      }
+      submitAnswer(option.value);
     }
   };
 
@@ -77,11 +86,15 @@ export function MultiChoiceInput({
     }
 
     if (allowMultiple) {
-      if (!selectedOptions.length) {
+      if (!selectedOptionKeys.length) {
         return;
       }
 
-      submitAnswer(selectedOptions.join(", "));
+      // Selected labels are display-only; the stored answer is always the
+      // default-language option value.
+      submitAnswer(
+        selectedOptionKeys.map((key) => getOptionValue(key)).join(", "),
+      );
       return;
     }
 
@@ -93,7 +106,7 @@ export function MultiChoiceInput({
       return !otherValue;
     }
     if (allowMultiple) {
-      return selectedOptions.length === 0;
+      return selectedOptionKeys.length === 0;
     }
     return false;
   };
@@ -101,46 +114,50 @@ export function MultiChoiceInput({
   return (
     <div>
       <div className="grid gap-6 lg:grid-cols-2 lg:gap-x-10">
-        {inputConfiguration.options.map((option, index) => (
-          <motion.span
-            variants={choiceButtonAnimationVariants}
-            key={option.value}
-            initial="initial"
-            animate="animate"
-            custom={index}
-          >
-            <Button
-              className="cursor-pointer flex items-center gap-x-2 w-full font-medium text-xl h-auto py-3 px-4 justify-start relative"
-              type="button"
-              variant={allowMultiple ? "outline" : "secondary"}
-              onClick={() => handleOptionSelect(option)}
-              asChild
+        {inputConfiguration.options.map((option, index) => {
+          const optionKey = getOptionKey(option);
+
+          return (
+            <motion.span
+              variants={choiceButtonAnimationVariants}
+              key={optionKey}
+              initial="initial"
+              animate="animate"
+              custom={index}
             >
-              <div className="w-full">
-                {allowMultiple && (
-                  <Checkbox
-                    checked={selectedOptions.includes(option.value)}
-                    id={`option-${index}`}
-                    className="h-5 w-5 absolute left-4 top-1/2 -translate-y-1/2"
-                    // Remove the onCheckedChange handler
-                  />
-                )}
-                <span
-                  className={`block text-wrap ${allowMultiple ? "pl-8" : ""}`}
-                >
-                  {option.value}
-                </span>
-              </div>
-            </Button>
-          </motion.span>
-        ))}
+              <Button
+                className="cursor-pointer flex items-center gap-x-2 w-full font-medium text-xl h-auto py-3 px-4 justify-start relative"
+                type="button"
+                variant={allowMultiple ? "outline" : "secondary"}
+                onClick={() => handleOptionSelect(option)}
+                asChild
+              >
+                <div className="w-full">
+                  {allowMultiple && (
+                    <Checkbox
+                      checked={selectedOptionKeys.includes(optionKey)}
+                      id={`option-${optionKey}`}
+                      className="h-5 w-5 absolute left-4 top-1/2 -translate-y-1/2"
+                      // Remove the onCheckedChange handler
+                    />
+                  )}
+                  <span
+                    className={`block text-wrap ${allowMultiple ? "pl-8" : ""}`}
+                  >
+                    {getOptionLabel(option)}
+                  </span>
+                </div>
+              </Button>
+            </motion.span>
+          );
+        })}
       </div>
 
       <div className="mt-10 space-y-4">
         {showOtherInput && (
           <Input
             type="text"
-            placeholder="Please specify..."
+            placeholder={t("ask.choice.specifyPlaceholder")}
             value={otherValue}
             onChange={(e) => setOtherValue(e.target.value)}
             className="w-full mb-2"
@@ -154,7 +171,7 @@ export function MultiChoiceInput({
               onClick={confirmSubmit}
               disabled={getSubmitButtonDisabled()}
             >
-              Confirm Answer
+              {t("ask.choice.confirm")}
             </Button>
           )}
         </div>

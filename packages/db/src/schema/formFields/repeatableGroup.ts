@@ -131,35 +131,148 @@ export function getRepeatableGroupDefaultConfig(
 }
 
 // ---------------------------------------------------------------------------
+// Localizable messages
+// ---------------------------------------------------------------------------
+
+/**
+ * Plain message templates supplied by the caller (the web viewer dictionary or
+ * a channel adapter). `packages/db` intentionally does not import the viewer
+ * i18n package. Defaults keep every existing caller byte-identical.
+ */
+export type RepeatableGroupMessages = {
+  entryCount: (config: RepeatableGroupInputConfig) => string;
+  question: (params: {
+    fieldName: string;
+    fieldDescription: string;
+    entryCount: string;
+    childLabels: string;
+    example: string;
+  }) => string;
+  reprompt: (params: {
+    error: string;
+    entryCount: string;
+    childLabels: string;
+    example: string;
+  }) => string;
+  entriesForTranscript: (params: {
+    entries: RepeatableGroupEntry[];
+    config: RepeatableGroupInputConfig;
+    getChildLabel: (child: RepeatableGroupChildField) => string;
+  }) => string;
+  validation: {
+    required: string;
+    phone: string;
+    email: string;
+    entriesList: string;
+    emptyAnswer: string;
+    minEntries: (count: number) => string;
+    maxEntries: (count: number) => string;
+    entryObject: string;
+    unknownField: (name: string) => string;
+    fieldRequired: (name: string) => string;
+    fieldMustBeText: (name: string) => string;
+    maxLength: (name: string, max: number) => string;
+    lineNeedsValues: (params: {
+      line: number;
+      count: number;
+      labels: string;
+    }) => string;
+    invalidGroup: string;
+    entryPrefix: (index: number) => string;
+  };
+};
+
+function pluralizeEntry(count: number) {
+  return count === 1 ? "entry" : "entries";
+}
+
+export const DEFAULT_REPEATABLE_GROUP_MESSAGES: RepeatableGroupMessages = {
+  entryCount: (config) =>
+    config.minEntries === config.maxEntries
+      ? `${config.minEntries} ${pluralizeEntry(config.minEntries)}`
+      : `between ${config.minEntries} and ${config.maxEntries} entries`,
+  question: ({
+    fieldName,
+    fieldDescription,
+    entryCount,
+    childLabels,
+    example,
+  }) =>
+    `${fieldName}
+${fieldDescription}
+
+Reply with ${entryCount}, one entry per line. On each line, separate these values with commas: ${childLabels}.
+Example:
+${example}`,
+  reprompt: ({ error, entryCount, childLabels, example }) =>
+    `${error}
+
+Please try again. Reply with ${entryCount}, one entry per line, with these values separated by commas: ${childLabels}.
+Example:
+${example}`,
+  entriesForTranscript: ({ entries, config, getChildLabel }) =>
+    entries
+      .map((entry) =>
+        config.childFields
+          .map(
+            (childField) =>
+              `${getChildLabel(childField)}: ${entry[childField.name] ?? ""}`,
+          )
+          .join(", "),
+      )
+      .join("\n"),
+  validation: {
+    required: "This field is required",
+    phone: "Enter a valid phone number",
+    email: "Enter a valid email address",
+    entriesList: "Group answers must be a list of entries",
+    emptyAnswer: "Add at least one entry",
+    minEntries: (count) => `Add at least ${count} ${pluralizeEntry(count)}`,
+    maxEntries: (count) => `Add at most ${count} ${pluralizeEntry(count)}`,
+    entryObject: "Each entry must be an object of child fields",
+    unknownField: (name) => `Unknown field "${name}" in this entry`,
+    fieldRequired: (name) => `${name} is required`,
+    fieldMustBeText: (name) => `${name} must be text`,
+    maxLength: (name, max) => `Keep ${name} under ${max} characters`,
+    lineNeedsValues: ({ line, count, labels }) =>
+      `Line ${line} needs ${count} ${
+        count === 1 ? "value" : "values"
+      } separated by commas (${labels})`,
+    invalidGroup: "The group answer is invalid",
+    entryPrefix: (index) => `Entry ${index + 1}: `,
+  },
+};
+
+function getDisplayChildLabel(
+  child: RepeatableGroupChildField,
+  displayChildLabels?: Record<string, string>,
+) {
+  return displayChildLabels?.[child.name] ?? child.name;
+}
+
+// ---------------------------------------------------------------------------
 // Entry validation
 // ---------------------------------------------------------------------------
 
 /** One submitted entry: child field name to raw string value. */
 export type RepeatableGroupEntry = Record<string, string>;
 
-type ChildValidation = {
-  isValid: (value: string) => boolean;
-  message: string;
-};
-
 const PHONE_PATTERN = /^\+?\d[\d\s\-().]{5,19}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-const CHILD_VALIDATION: Record<RepeatableGroupChildInputType, ChildValidation> =
-  {
-    text: {
-      isValid: (value) => value.trim().length > 0,
-      message: "This field is required",
-    },
-    phone: {
-      isValid: (value) => PHONE_PATTERN.test(value.trim()),
-      message: "Enter a valid phone number",
-    },
-    email: {
-      isValid: (value) => EMAIL_PATTERN.test(value.trim()),
-      message: "Enter a valid email address",
-    },
-  };
+function isValidChildValue(
+  inputType: RepeatableGroupChildInputType,
+  value: string,
+) {
+  switch (inputType) {
+    case "phone":
+      return PHONE_PATTERN.test(value.trim());
+    case "email":
+      return EMAIL_PATTERN.test(value.trim());
+    default:
+      return value.trim().length > 0;
+  }
+}
 
 export type RepeatableGroupEntryError = {
   /** Zero-based row in the submitted entries array. */
@@ -176,30 +289,27 @@ export type RepeatableGroupValidationResult =
 export function validateRepeatableGroupEntries(
   config: RepeatableGroupInputConfig,
   entries: unknown,
+  messages: RepeatableGroupMessages = DEFAULT_REPEATABLE_GROUP_MESSAGES,
+  displayChildLabels?: Record<string, string>,
 ): RepeatableGroupValidationResult {
   const errors: RepeatableGroupEntryError[] = [];
 
   if (!Array.isArray(entries)) {
     return {
       isValid: false,
-      errors: [{ message: "Group answers must be a list of entries" }],
+      errors: [{ message: messages.validation.entriesList }],
     };
   }
 
   if (entries.length < config.minEntries) {
     errors.push({
-      message:
-        config.minEntries === 1
-          ? "Add at least 1 entry"
-          : `Add at least ${config.minEntries} entries`,
+      message: messages.validation.minEntries(config.minEntries),
     });
   }
 
   if (entries.length > config.maxEntries) {
     errors.push({
-      message: `Add at most ${config.maxEntries} ${
-        config.maxEntries === 1 ? "entry" : "entries"
-      }`,
+      message: messages.validation.maxEntries(config.maxEntries),
     });
   }
 
@@ -210,7 +320,7 @@ export function validateRepeatableGroupEntries(
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
       errors.push({
         entryIndex,
-        message: "Each entry must be an object of child fields",
+        message: messages.validation.entryObject,
       });
       return;
     }
@@ -223,13 +333,14 @@ export function validateRepeatableGroupEntries(
         errors.push({
           entryIndex,
           childName: key,
-          message: `Unknown field "${key}" in this entry`,
+          message: messages.validation.unknownField(key),
         });
       }
     }
 
     for (const childField of config.childFields) {
       const rawValue = record[childField.name];
+      const displayName = getDisplayChildLabel(childField, displayChildLabels);
 
       if (typeof rawValue !== "string") {
         errors.push({
@@ -237,8 +348,8 @@ export function validateRepeatableGroupEntries(
           childName: childField.name,
           message:
             rawValue == null
-              ? `${childField.name} is required`
-              : `${childField.name} must be text`,
+              ? messages.validation.fieldRequired(displayName)
+              : messages.validation.fieldMustBeText(displayName),
         });
         continue;
       }
@@ -249,16 +360,25 @@ export function validateRepeatableGroupEntries(
         errors.push({
           entryIndex,
           childName: childField.name,
-          message: `Keep ${childField.name} under ${REPEATABLE_GROUP_CHILD_VALUE_MAX_LENGTH} characters`,
+          message: messages.validation.maxLength(
+            displayName,
+            REPEATABLE_GROUP_CHILD_VALUE_MAX_LENGTH,
+          ),
         });
         continue;
       }
 
-      if (!CHILD_VALIDATION[childField.inputType].isValid(value)) {
+      if (!isValidChildValue(childField.inputType, value)) {
+        const message =
+          childField.inputType === "phone"
+            ? messages.validation.phone
+            : childField.inputType === "email"
+              ? messages.validation.email
+              : messages.validation.required;
         errors.push({
           entryIndex,
           childName: childField.name,
-          message: CHILD_VALIDATION[childField.inputType].message,
+          message,
         });
         continue;
       }
@@ -343,21 +463,38 @@ export function parseRepeatableGroupStoredValue(
 export function parseRepeatableGroupAnswer(
   rawAnswer: string,
   config: RepeatableGroupInputConfig,
+  options: {
+    messages?: RepeatableGroupMessages;
+    displayChildLabels?: Record<string, string>;
+  } = {},
 ): RepeatableGroupParseResult {
+  const messages = options.messages ?? DEFAULT_REPEATABLE_GROUP_MESSAGES;
+  const displayChildLabels = options.displayChildLabels;
   const answer = rawAnswer.trim();
 
   if (!answer) {
-    return { isValid: false, error: "Add at least one entry" };
+    return {
+      isValid: false,
+      error: messages.validation.emptyAnswer,
+    };
   }
 
   if (answer.startsWith("[")) {
     try {
       const parsed = JSON.parse(answer);
-      const validation = validateRepeatableGroupEntries(config, parsed);
+      const validation = validateRepeatableGroupEntries(
+        config,
+        parsed,
+        messages,
+        displayChildLabels,
+      );
       if (!validation.isValid) {
         return {
           isValid: false,
-          error: formatRepeatableGroupValidationError(validation.errors),
+          error: formatRepeatableGroupValidationError(
+            validation.errors,
+            messages,
+          ),
         };
       }
       return { isValid: true, entries: validation.entries };
@@ -380,9 +517,15 @@ export function parseRepeatableGroupAnswer(
     if (values.length !== config.childFields.length) {
       errors.push({
         entryIndex: lineIndex,
-        message: `Line ${lineIndex + 1} needs ${config.childFields.length} ${
-          config.childFields.length === 1 ? "value" : "values"
-        } separated by commas (${formatRepeatableGroupChildLabels(config)})`,
+        message: messages.validation.lineNeedsValues({
+          line: lineIndex + 1,
+          count: config.childFields.length,
+          labels: formatRepeatableGroupChildLabels(
+            config,
+            messages,
+            displayChildLabels,
+          ),
+        }),
       });
       return;
     }
@@ -400,15 +543,20 @@ export function parseRepeatableGroupAnswer(
   if (errors.length > 0) {
     return {
       isValid: false,
-      error: formatRepeatableGroupValidationError(errors),
+      error: formatRepeatableGroupValidationError(errors, messages),
     };
   }
 
-  const validation = validateRepeatableGroupEntries(config, entries);
+  const validation = validateRepeatableGroupEntries(
+    config,
+    entries,
+    messages,
+    displayChildLabels,
+  );
   if (!validation.isValid) {
     return {
       isValid: false,
-      error: formatRepeatableGroupValidationError(validation.errors),
+      error: formatRepeatableGroupValidationError(validation.errors, messages),
     };
   }
 
@@ -417,14 +565,15 @@ export function parseRepeatableGroupAnswer(
 
 function formatRepeatableGroupValidationError(
   errors: RepeatableGroupEntryError[],
+  messages: RepeatableGroupMessages = DEFAULT_REPEATABLE_GROUP_MESSAGES,
 ) {
   const [firstError] = errors;
-  if (!firstError) return "The group answer is invalid";
+  if (!firstError) return messages.validation.invalidGroup;
 
   const prefix =
     firstError.entryIndex === undefined
       ? ""
-      : `Entry ${firstError.entryIndex + 1}: `;
+      : messages.validation.entryPrefix(firstError.entryIndex);
 
   return `${prefix}${firstError.message}`;
 }
@@ -435,8 +584,12 @@ function formatRepeatableGroupValidationError(
 
 export function formatRepeatableGroupChildLabels(
   config: RepeatableGroupInputConfig,
+  _messages: RepeatableGroupMessages = DEFAULT_REPEATABLE_GROUP_MESSAGES,
+  displayChildLabels?: Record<string, string>,
 ) {
-  return config.childFields.map((field) => field.name).join(", ");
+  return config.childFields
+    .map((field) => getDisplayChildLabel(field, displayChildLabels))
+    .join(", ");
 }
 
 function getExampleValue(childField: RepeatableGroupChildField) {
@@ -458,10 +611,9 @@ export function formatRepeatableGroupExample(
 
 export function formatRepeatableGroupEntryCount(
   config: RepeatableGroupInputConfig,
+  messages: RepeatableGroupMessages = DEFAULT_REPEATABLE_GROUP_MESSAGES,
 ) {
-  return config.minEntries === config.maxEntries
-    ? `${config.minEntries} ${config.minEntries === 1 ? "entry" : "entries"}`
-    : `between ${config.minEntries} and ${config.maxEntries} entries`;
+  return messages.entryCount(config);
 }
 
 /**
@@ -471,16 +623,14 @@ export function formatRepeatableGroupEntryCount(
 export function formatRepeatableGroupEntriesForTranscript(
   entries: RepeatableGroupEntry[],
   config: RepeatableGroupInputConfig,
+  messages: RepeatableGroupMessages = DEFAULT_REPEATABLE_GROUP_MESSAGES,
+  displayChildLabels?: Record<string, string>,
 ) {
-  return entries
-    .map((entry) =>
-      config.childFields
-        .map(
-          (childField) => `${childField.name}: ${entry[childField.name] ?? ""}`,
-        )
-        .join(", "),
-    )
-    .join("\n");
+  return messages.entriesForTranscript({
+    entries,
+    config,
+    getChildLabel: (child) => getDisplayChildLabel(child, displayChildLabels),
+  });
 }
 
 /**
@@ -491,26 +641,42 @@ export function formatRepeatableGroupQuestion(params: {
   fieldName: string;
   fieldDescription: string;
   config: RepeatableGroupInputConfig;
+  messages?: RepeatableGroupMessages;
+  displayChildLabels?: Record<string, string>;
 }) {
   const { fieldName, fieldDescription, config } = params;
+  const messages = params.messages ?? DEFAULT_REPEATABLE_GROUP_MESSAGES;
 
-  return `${fieldName}
-${fieldDescription}
-
-Reply with ${formatRepeatableGroupEntryCount(config)}, one entry per line. On each line, separate these values with commas: ${formatRepeatableGroupChildLabels(config)}.
-Example:
-${formatRepeatableGroupExample(config)}`;
+  return messages.question({
+    fieldName,
+    fieldDescription,
+    entryCount: formatRepeatableGroupEntryCount(config, messages),
+    childLabels: formatRepeatableGroupChildLabels(
+      config,
+      messages,
+      params.displayChildLabels,
+    ),
+    example: formatRepeatableGroupExample(config),
+  });
 }
 
 export function formatRepeatableGroupReprompt(params: {
   error: string;
   config: RepeatableGroupInputConfig;
+  messages?: RepeatableGroupMessages;
+  displayChildLabels?: Record<string, string>;
 }) {
   const { error, config } = params;
+  const messages = params.messages ?? DEFAULT_REPEATABLE_GROUP_MESSAGES;
 
-  return `${error}
-
-Please try again. Reply with ${formatRepeatableGroupEntryCount(config)}, one entry per line, with these values separated by commas: ${formatRepeatableGroupChildLabels(config)}.
-Example:
-${formatRepeatableGroupExample(config)}`;
+  return messages.reprompt({
+    error,
+    entryCount: formatRepeatableGroupEntryCount(config, messages),
+    childLabels: formatRepeatableGroupChildLabels(
+      config,
+      messages,
+      params.displayChildLabels,
+    ),
+    example: formatRepeatableGroupExample(config),
+  });
 }

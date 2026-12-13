@@ -2,6 +2,7 @@
 
 import { Button } from "@convoform/ui";
 import { AlertCircle, RefreshCw } from "lucide-react";
+import { useFormContext } from "./formContext";
 
 interface ErrorDisplayProps {
   error: Error;
@@ -14,6 +15,8 @@ interface ErrorDisplayProps {
  * Handles rate limit errors with specific messaging
  */
 export function ErrorDisplay({ error, onRetry, fontColor }: ErrorDisplayProps) {
+  const { t } = useFormContext();
+
   // Check if this looks like a rate limit error
   const isRateLimitError =
     error.message.includes("rate limit") ||
@@ -21,13 +24,11 @@ export function ErrorDisplay({ error, onRetry, fontColor }: ErrorDisplayProps) {
     error.message.includes("429") ||
     error.message.includes("Too Many Requests");
 
-  const title = isRateLimitError
-    ? "We're experiencing high demand"
-    : "Something went wrong";
+  const title = isRateLimitError ? t("error.rateLimitTitle") : t("error.title");
 
   const message = isRateLimitError
-    ? "Our AI service is temporarily busy. Please wait a moment and try again."
-    : "There was an error processing your request. Please try again.";
+    ? t("error.rateLimitMessage")
+    : t("error.message");
 
   return (
     <div
@@ -46,7 +47,7 @@ export function ErrorDisplay({ error, onRetry, fontColor }: ErrorDisplayProps) {
 
         <Button onClick={onRetry} variant="outline" size="lg" className="gap-2">
           <RefreshCw className="h-4 w-4" />
-          Try Again
+          {t("common.tryAgain")}
         </Button>
 
         {/* Show technical error in development */}

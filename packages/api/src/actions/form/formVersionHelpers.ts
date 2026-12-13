@@ -47,9 +47,29 @@ export function materializeFormVersion(
   formRow: Form,
   version: Pick<FormVersionRow, "id" | "snapshot">,
 ): PublishedFormWithFields {
+  const formWithoutLanguageSettings = (() => {
+    const { defaultLanguage, enabledLanguages, translations, ...rest } =
+      formRow;
+    void defaultLanguage;
+    void enabledLanguages;
+    void translations;
+    return rest;
+  })();
+
+  // A version that predates language support must never inherit the draft's
+  // language settings. Defaults sit between the live row and the snapshot.
+  const materializedForm = Object.assign(
+    {
+      ...formWithoutLanguageSettings,
+      defaultLanguage: "en" as const,
+      enabledLanguages: [] as Form["enabledLanguages"],
+      translations: {} as Form["translations"],
+    },
+    version.snapshot.form,
+  );
+
   return {
-    ...formRow,
-    ...version.snapshot.form,
+    ...materializedForm,
     formFieldsOrders: version.snapshot.formFields.map((field) => field.id),
     formFields: version.snapshot.formFields.map((field) => ({
       ...field,

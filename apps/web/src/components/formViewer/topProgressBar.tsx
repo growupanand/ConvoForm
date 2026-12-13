@@ -5,24 +5,28 @@ import { Progress } from "@convoform/ui";
 import { RotateCcw } from "lucide-react";
 import { motion } from "motion/react";
 import { ConfirmAction } from "../common/confirmAction";
+import { useFormContext } from "./formContext";
 
 export function TopProgressBar({
   totalProgressPercentage,
   onReset,
 }: { totalProgressPercentage: number; onReset: () => void }) {
+  const { t } = useFormContext();
+
   return (
     <div className="w-full py-4 pe-3">
-      <div className="flex items-center gap-6">
+      <div className="flex items-center gap-6 pe-28">
         <ConfirmAction
           onConfirm={onReset}
-          title="Start form over?"
-          description="This will start the form from the beginning, and any progress you have made will be lost."
-          confirmText="Reset form"
+          title={t("progress.confirmTitle")}
+          description={t("progress.confirmDescription")}
+          confirmText={t("progress.confirmReset")}
+          cancelText={t("common.cancel")}
         >
           <motion.span layoutId="start-conversation">
             <Button variant="ghost" size="sm">
               <RotateCcw className="size-4 me-2" />
-              Start over
+              {t("progress.startOver")}
             </Button>
           </motion.span>
         </ConfirmAction>

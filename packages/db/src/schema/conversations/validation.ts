@@ -3,6 +3,7 @@ import { z } from "zod/v4";
 
 import { selectFormFieldSchema } from "../formFields";
 import { selectFormSchema } from "../forms";
+import { languageCodeSchema } from "../forms/languages";
 import { conversation } from "./conversation";
 import {
   conversationLabelsSchema,
@@ -114,6 +115,8 @@ export const respondentMetadataSchema = z
       .record(z.string(), z.string().max(MAX_TRACKING_PARAM_VALUE_LENGTH))
       .optional(),
     isOwnerPreview: z.boolean().optional(),
+    /** The language the respondent is currently filling the form in. */
+    language: languageCodeSchema.optional(),
   })
   .partial();
 
@@ -146,6 +149,11 @@ export const transcriptSchema = z.object({
   role: z.enum(["user", "assistant"]),
   content: z.string(),
   fieldName: z.string().optional(),
+  /**
+   * The language this message was written/asked in. Missing on transcript
+   * entries written before multi-language forms.
+   */
+  language: z.string().max(10).optional(),
   /**
    * Set when the answer sufficiency check asked for a follow-up instead of
    * extracting this reply. Used to cap repeated follow-ups per field.

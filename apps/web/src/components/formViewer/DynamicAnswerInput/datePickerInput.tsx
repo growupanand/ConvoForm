@@ -1,12 +1,17 @@
 "use client";
+import { getLanguageDateLocale } from "@convoform/db/src/schema";
 import {
   type DatePickerInputConfigSchema,
   restoreDateFields,
 } from "@convoform/db/src/schema";
-import { DatePicker } from "@convoform/ui/src/components/datePicker";
+import {
+  DatePicker,
+  getDatePickerLocale,
+} from "@convoform/ui/src/components/datePicker";
 import type { Matcher } from "@convoform/ui/src/components/ui/calendar";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { InputProps } from ".";
+import { useFormContext } from "../formContext";
 
 type Props = InputProps & {
   inputConfiguration: DatePickerInputConfigSchema;
@@ -16,6 +21,8 @@ export function DatePickerInput({
   submitAnswer,
   inputConfiguration,
 }: Readonly<Props>) {
+  const { language, t } = useFormContext();
+
   const { inputConfiguration: parsedInputConfiguration } = restoreDateFields({
     inputConfiguration,
     inputType: "datePicker",
@@ -42,6 +49,18 @@ export function DatePickerInput({
     return rules as Matcher;
   };
 
+  const labels = useMemo(
+    () => ({
+      placeholder: t("ask.date.placeholder"),
+      inputPlaceholder: t("ask.date.inputPlaceholder"),
+      unavailable: t("ask.date.unavailable"),
+      unknownFormat: t("ask.date.unknown"),
+      invalidFormat: t("ask.date.invalid"),
+      confirm: t("ask.date.confirm"),
+    }),
+    [t],
+  );
+
   const [date, setDate] = useState<Date>();
 
   const handleOnSelect = (selectedDate: Date | undefined) => {
@@ -64,6 +83,9 @@ export function DatePickerInput({
       required
       className="lg:max-w-[280px]"
       showTimePicker={inputConfiguration.includeTime}
+      locale={getDatePickerLocale(language)}
+      localeTag={getLanguageDateLocale(language)}
+      labels={labels}
     />
   );
 }

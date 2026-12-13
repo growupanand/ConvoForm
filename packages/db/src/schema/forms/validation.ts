@@ -12,6 +12,11 @@ import {
   DEFAULT_FORM_LABEL_SETTINGS,
   formLabelSettingsSchema,
 } from "./labelSettings";
+import { DEFAULT_LANGUAGE, languageCodeSchema } from "./languages";
+import {
+  EMPTY_FORM_TRANSLATIONS,
+  formTranslationsSchema,
+} from "./translations";
 
 export const insertFormSchema = createInsertSchema(form, {
   welcomeScreenTitle: z.string().min(1),
@@ -25,6 +30,10 @@ export const insertFormSchema = createInsertSchema(form, {
   createdAt: z.coerce.date().nullable().optional(),
   updatedAt: z.coerce.date().nullable().optional(),
   labelSettings: formLabelSettingsSchema.default(DEFAULT_FORM_LABEL_SETTINGS),
+}).extend({
+  defaultLanguage: languageCodeSchema.default(DEFAULT_LANGUAGE),
+  enabledLanguages: languageCodeSchema.array().default([]),
+  translations: formTranslationsSchema.default(EMPTY_FORM_TRANSLATIONS),
 });
 export const selectFormSchema = createSelectSchema(form, {
   formFieldsOrders: z.string().array(),
@@ -38,6 +47,11 @@ export const selectFormSchema = createSelectSchema(form, {
     .default(DEFAULT_ANSWER_CHECK_PROVIDER),
   hiddenFields: hiddenFieldsSchema.default([]),
   labelSettings: formLabelSettingsSchema.default(DEFAULT_FORM_LABEL_SETTINGS),
+  // Old stored form-version snapshots predate languages. Defaulting keeps them
+  // parseable without rewriting history.
+  defaultLanguage: languageCodeSchema.default(DEFAULT_LANGUAGE),
+  enabledLanguages: languageCodeSchema.array().default([]),
+  translations: formTranslationsSchema.default(EMPTY_FORM_TRANSLATIONS),
 });
 
 export const newFormSchema = insertFormSchema
@@ -57,6 +71,11 @@ export const patchFormSchema = newFormSchema
   .omit({
     createdAt: true,
     updatedAt: true,
+    // Language settings have dedicated procedures that validate shape,
+    // enabled-language membership and translation keys.
+    defaultLanguage: true,
+    enabledLanguages: true,
+    translations: true,
   })
   .extend({
     id: z.string().min(1),
