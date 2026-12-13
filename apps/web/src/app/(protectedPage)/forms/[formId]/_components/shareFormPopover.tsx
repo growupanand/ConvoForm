@@ -1,8 +1,8 @@
 "use client";
 
 import { CopyLinkButton } from "@/components/common/copyLinkButton";
-import { copyFormShareLink } from "@/lib/analytics/copyFormShareLink";
-import { getFormSubmissionLink } from "@/lib/url";
+import { useCopyFormShareLink } from "@/hooks/useCopyFormShareLink";
+import { appendQueryParams, getFormSubmissionLink } from "@/lib/url";
 import type { Form } from "@convoform/db/src/schema";
 import {
   Button,
@@ -11,7 +11,6 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-  toast,
 } from "@convoform/ui";
 import { Share2 } from "lucide-react";
 import Link from "next/link";
@@ -42,20 +41,13 @@ export function ShareFormPopover({ form }: Props) {
     return params;
   }, [hiddenFields, values]);
 
-  const composedLink = useMemo(() => {
-    const query = activeParams.toString();
-    return query ? `${plainLink}?${query}` : plainLink;
-  }, [activeParams, plainLink]);
+  const composedLink = useMemo(
+    () => appendQueryParams(plainLink, activeParams),
+    [activeParams, plainLink],
+  );
 
   const paramsPreview = activeParams.toString();
-
-  const handleCopy = async (link: string) => {
-    const copied = await copyFormShareLink(link, form.id);
-    if (!copied) {
-      toast.error("Could not copy the link. Select it and copy manually.");
-    }
-    return copied;
-  };
+  const handleCopy = useCopyFormShareLink(form.id);
 
   return (
     <Popover>
@@ -178,6 +170,18 @@ export function ShareFormPopover({ form }: Props) {
               them, so treat them as a hint, not proof of who sent the response.
             </p>
           </div>
+        )}
+
+        {hiddenFields.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            Need many links?{" "}
+            <Link
+              href={`/forms/${form.id}/settings#bulk-share-links`}
+              className="font-medium underline underline-offset-4 hover:text-foreground"
+            >
+              Generate in bulk
+            </Link>
+          </p>
         )}
       </PopoverContent>
     </Popover>

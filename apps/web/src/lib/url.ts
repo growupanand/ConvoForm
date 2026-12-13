@@ -31,6 +31,15 @@ export const getTRPCUrl = () => {
 export const getFormSubmissionLink = (formId: string) =>
   `${getFrontendBaseUrl()}/view/${formId}`;
 
+export function appendQueryParams(url: string, params: URLSearchParams) {
+  const query = params.toString();
+  if (!query) {
+    return url;
+  }
+
+  return `${url}${url.includes("?") ? "&" : "?"}${query}`;
+}
+
 export const copyLinkToClipboard = async (link: string): Promise<boolean> => {
   try {
     if (!navigator.clipboard?.writeText) {
