@@ -12,6 +12,7 @@ import {
   hashSourceText,
   normalizeMultipleChoiceAnswer,
   pruneTranslations,
+  remapOptionTranslationKeys,
   resolveFieldText,
   resolveFormText,
 } from "../src/schema/forms/translations";
@@ -204,6 +205,107 @@ describe("translation helpers", () => {
     expect(translations.hi?.fields.deleted_field).toBeUndefined();
     // The language was disabled but its translation is preserved.
     expect(translations.hi?.form.welcomeScreenTitle).toBe("नमस्ते");
+  });
+
+  it("keeps an option translation when the option gains an id", () => {
+    const fieldWithoutId = createField({
+      inputType: "multipleChoice",
+      inputConfiguration: {
+        options: [{ value: "Yes" }, { value: "No" }],
+      },
+    });
+    const block = applyTranslationsPatch({
+      form,
+      fields: [fieldWithoutId],
+      language: "hi",
+      patch: {
+        [`fields.${fieldWithoutId.id}.options.Yes`]: "हाँ",
+      },
+    });
+    const translatedForm = { ...form, translations: { hi: block } };
+
+    const fieldWithId = createField({
+      inputType: "multipleChoice",
+      inputConfiguration: {
+        options: [
+          { id: "opt_1", value: "Yes" },
+          { id: "opt_2", value: "No" },
+        ],
+      },
+    });
+
+    const remapped = remapOptionTranslationKeys(translatedForm.translations, [
+      fieldWithId,
+    ]);
+    const translations = pruneTranslations(
+      { ...translatedForm, translations: remapped },
+      [fieldWithId],
+    );
+
+    expect(translations.hi?.fields[fieldWithId.id]?.options).toEqual({
+      opt_1: "हाँ",
+    });
+    expect(
+      translations.hi?.sources[`fields.${fieldWithId.id}.options.opt_1`],
+    ).toBe(hashSourceText("Yes"));
+
+    const status = getTranslationStatus(
+      { ...translatedForm, translations },
+      [fieldWithId],
+      "hi",
+    );
+    expect(status.byPath[`fields.${fieldWithId.id}.options.opt_1`]).toBe("ok");
+  });
+
+  it("keeps an option translation when the label is renamed while gaining an id", () => {
+    const previousField = createField({
+      inputType: "multipleChoice",
+      inputConfiguration: {
+        options: [{ value: "Yes" }, { value: "No" }],
+      },
+    });
+    const block = applyTranslationsPatch({
+      form,
+      fields: [previousField],
+      language: "hi",
+      patch: {
+        [`fields.${previousField.id}.options.Yes`]: "हाँ",
+      },
+    });
+    const translatedForm = { ...form, translations: { hi: block } };
+
+    const nextField = createField({
+      inputType: "multipleChoice",
+      inputConfiguration: {
+        options: [
+          { id: "opt_1", value: "Yep" },
+          { id: "opt_2", value: "No" },
+        ],
+      },
+    });
+
+    const remapped = remapOptionTranslationKeys(
+      translatedForm.translations,
+      [nextField],
+      [previousField],
+    );
+    const translations = pruneTranslations(
+      { ...translatedForm, translations: remapped },
+      [nextField],
+    );
+
+    expect(translations.hi?.fields[nextField.id]?.options).toEqual({
+      opt_1: "हाँ",
+    });
+    // The label changed, so the translation survives but needs review.
+    const status = getTranslationStatus(
+      { ...translatedForm, translations },
+      [nextField],
+      "hi",
+    );
+    expect(status.byPath[`fields.${nextField.id}.options.opt_1`]).toBe(
+      "outdated",
+    );
   });
 
   it("maps translated option labels back to canonical values", () => {

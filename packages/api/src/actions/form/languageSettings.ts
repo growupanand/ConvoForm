@@ -19,6 +19,7 @@ import {
   getTranslationStatus,
   languageCodeSchema,
   pruneTranslations,
+  remapOptionTranslationKeys,
 } from "@convoform/db/src/schema";
 import { TRPCError } from "@trpc/server";
 import { formNotFoundError, formOrgWhere } from "../../lib/formAccess";
@@ -98,31 +99,45 @@ export async function updateLanguageSettings(
   return await ctx.db.transaction(async (tx) => {
     // Assign stable option ids before translation keys are created, so labels
     // can be renamed later without losing their translations.
+    let fieldsWithOptionIds = fields;
+
     if (newlyEnabled.length > 0) {
+      const nextFields: FormField[] = [];
+
       for (const field of fields) {
         const config = field.fieldConfiguration;
-        if (config.inputType !== "multipleChoice") continue;
-        if (config.inputConfiguration.options.every((option) => option.id)) {
+        if (config.inputType !== "multipleChoice") {
+          nextFields.push(field);
           continue;
         }
+        if (config.inputConfiguration.options.every((option) => option.id)) {
+          nextFields.push(field);
+          continue;
+        }
+
+        const fieldConfiguration = {
+          ...config,
+          inputConfiguration: {
+            ...config.inputConfiguration,
+            options: config.inputConfiguration.options.map((option) => ({
+              ...option,
+              id: option.id ?? randomUUID(),
+            })),
+          },
+        };
 
         await tx
           .update(formField)
           .set({
-            fieldConfiguration: {
-              ...config,
-              inputConfiguration: {
-                ...config.inputConfiguration,
-                options: config.inputConfiguration.options.map((option) => ({
-                  ...option,
-                  id: option.id ?? randomUUID(),
-                })),
-              },
-            },
+            fieldConfiguration,
             updatedAt: new Date(),
           })
           .where(eq(formField.id, field.id));
+
+        nextFields.push({ ...field, fieldConfiguration });
       }
+
+      fieldsWithOptionIds = nextFields;
     }
 
     const translations = pruneTranslations(
@@ -130,8 +145,13 @@ export async function updateLanguageSettings(
         ...formRow,
         defaultLanguage,
         enabledLanguages,
+        translations: remapOptionTranslationKeys(
+          formRow.translations,
+          fieldsWithOptionIds,
+          fields,
+        ),
       },
-      fields,
+      fieldsWithOptionIds,
     );
 
     for (const language of enabledLanguages) {

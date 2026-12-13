@@ -716,6 +716,124 @@ export function getTranslationValue(
 }
 
 /**
+ * Move option translations that were keyed by label to the option's stable id.
+ *
+ * Ids are assigned lazily, so a translation can be saved under
+ * `options["Yes"]` before that option has an id. Once an id exists the
+ * inventory only collects `options[option.id]`, and pruning would otherwise
+ * delete the label-keyed entry. Pass the pre-save fields as `previousFields`
+ * when the same update also renames an option.
+ */
+export function remapOptionTranslationKeys(
+  translations: FormTranslations | null | undefined,
+  fields: readonly TranslationField[],
+  previousFields: ReadonlyArray<
+    Pick<TranslationField, "id" | "fieldConfiguration">
+  > = [],
+): FormTranslations {
+  const previousById = new Map(
+    previousFields.map((field) => [field.id, field]),
+  );
+  const remaps = new Map<string, ReadonlyMap<string, string>>();
+
+  for (const field of fields) {
+    const config = field.fieldConfiguration;
+    if (config.inputType !== "multipleChoice") continue;
+
+    const previousConfig = previousById.get(field.id)?.fieldConfiguration;
+    const previousOptions =
+      previousConfig?.inputType === "multipleChoice"
+        ? previousConfig.inputConfiguration.options
+        : undefined;
+    const previousByValue = new Map(
+      (previousOptions ?? []).map((option) => [option.value, option]),
+    );
+
+    const byLabel = new Map<string, string>();
+    for (const [index, option] of config.inputConfiguration.options.entries()) {
+      const newKey = getOptionKey(option);
+      const exact = previousByValue.get(option.value);
+
+      if (exact) {
+        const oldKey = getOptionKey(exact);
+        if (oldKey !== newKey) byLabel.set(oldKey, newKey);
+        continue;
+      }
+
+      const previousOption = previousOptions?.[index];
+      if (previousOption && !previousOption.id) {
+        const oldKey = getOptionKey(previousOption);
+        if (oldKey !== newKey) byLabel.set(oldKey, newKey);
+        continue;
+      }
+
+      // No previous configuration was available; the old key may still be the
+      // option's current label.
+      if (option.value !== newKey) {
+        byLabel.set(option.value, newKey);
+      }
+    }
+
+    if (byLabel.size > 0) remaps.set(field.id, byLabel);
+  }
+
+  if (remaps.size === 0 || !translations) {
+    return translations ?? {};
+  }
+
+  const result: FormTranslations = {};
+
+  for (const [language, block] of Object.entries(translations)) {
+    if (!block) continue;
+
+    const nextFields = structuredClone(block.fields);
+    const nextSources = { ...block.sources };
+    let changed = false;
+
+    for (const [fieldId, byLabel] of remaps) {
+      const fieldTranslation = nextFields[fieldId];
+      const options = fieldTranslation?.options;
+      if (!fieldTranslation || !options) continue;
+
+      let optionsChanged = false;
+
+      for (const [oldKey, newKey] of byLabel) {
+        if (!(oldKey in options)) continue;
+
+        const value = options[oldKey];
+        if (value !== undefined && options[newKey] === undefined) {
+          options[newKey] = value;
+        }
+        delete options[oldKey];
+        optionsChanged = true;
+
+        const oldPath = `fields.${fieldId}.options.${oldKey}`;
+        const newPath = `fields.${fieldId}.options.${newKey}`;
+        if (nextSources[oldPath] !== undefined) {
+          if (nextSources[newPath] === undefined) {
+            nextSources[newPath] = nextSources[oldPath] as string;
+          }
+          delete nextSources[oldPath];
+        }
+      }
+
+      if (optionsChanged) {
+        if (Object.keys(options).length === 0) {
+          fieldTranslation.options = undefined;
+        }
+        changed = true;
+      }
+    }
+
+    result[language as LanguageCode] = changed
+      ? { form: block.form, fields: nextFields, sources: nextSources }
+      : block;
+  }
+
+  return result;
+}
+
+/**
  * Drop translations for deleted fields, options and child fields.
  * Disabled languages keep their stored translation so re-enabling restores it.
  */

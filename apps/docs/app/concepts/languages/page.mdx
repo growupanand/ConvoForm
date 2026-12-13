@@ -1,8 +1,9 @@
 # Multi-language Forms
 
-ConvoForm can offer a form in more than one language. Respondents can switch
-language at any time, including halfway through a question. English and Hindi
-are supported today.
+ConvoForm can offer a form in more than one language. Respondents choose their
+language on the welcome screen, and it stays fixed for that conversation.
+Changing the language again means starting the form over. English and Hindi are
+supported today.
 
 ## What gets translated
 
@@ -35,8 +36,12 @@ enabled. This keeps existing translations from silently changing meaning.
 
 ## What respondents see
 
-A language switcher appears on every screen of a multi-language form. It shows
-each language's native name. The viewer remembers nothing across reloads.
+A language switcher appears on the welcome screen of a multi-language form,
+once the form has 2 or more languages. It shows each language's native name.
+The viewer remembers nothing across reloads.
+
+The chosen language is sent with the conversation, so every question,
+follow-up and label in that conversation uses it.
 
 A link can preselect a language with `?lang`:
 

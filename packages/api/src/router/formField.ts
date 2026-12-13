@@ -1,10 +1,12 @@
 import { and, eq, exists, ne, sql } from "@convoform/db";
 import {
+  type TranslationField,
   form,
   formField,
   insertFormFieldSchema,
   patchFormFieldSchema,
   pruneTranslations,
+  remapOptionTranslationKeys,
   updateFormFieldSchema,
 } from "@convoform/db/src/schema";
 
@@ -109,6 +111,9 @@ async function getFormFieldForUpdate(
 async function pruneFormTranslations(
   ctx: FormFieldAccessContext,
   formId: string,
+  previousFields: ReadonlyArray<
+    Pick<TranslationField, "id" | "fieldConfiguration">
+  > = [],
 ) {
   const formWithFields = await ctx.db.query.form.findFirst({
     where: formOrgWhere(ctx, formId),
@@ -118,7 +123,17 @@ async function pruneFormTranslations(
   if (!formWithFields) return;
 
   const { formFields, ...formRow } = formWithFields;
-  const translations = pruneTranslations(formRow, formFields);
+  const translations = pruneTranslations(
+    {
+      ...formRow,
+      translations: remapOptionTranslationKeys(
+        formRow.translations,
+        formFields,
+        previousFields,
+      ),
+    },
+    formFields,
+  );
 
   if (JSON.stringify(translations) === JSON.stringify(formRow.translations)) {
     return;
@@ -226,7 +241,7 @@ export const formFieldRouter = createTRPCRouter({
         properties: input,
       });
 
-      await pruneFormTranslations(ctx, existingField.formId);
+      await pruneFormTranslations(ctx, existingField.formId, [existingField]);
     }),
 
   // Update the whole form field
@@ -260,7 +275,9 @@ export const formFieldRouter = createTRPCRouter({
         properties: input,
       });
 
-      await pruneFormTranslations(ctx, updatedFormField.formId);
+      await pruneFormTranslations(ctx, updatedFormField.formId, [
+        existingField,
+      ]);
     }),
 
   // Delete form field
