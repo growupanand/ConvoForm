@@ -1,5 +1,4 @@
 import { SlidersHorizontal } from "lucide-react";
-import { BulkShareLinksSettings } from "./_components/bulkShareLinksSettings";
 import { HiddenFieldsSettings } from "./_components/hiddenFieldsSettings";
 import { ResponseLabelsSettings } from "./_components/responseLabelsSettings";
 import { SmartFollowUpsSettings } from "./_components/smartFollowUpsSettings";
@@ -21,9 +20,6 @@ export default async function GeneralSettingsPage(props: Props) {
       <div className="space-y-4">
         <div id="hidden-fields">
           <HiddenFieldsSettings formId={formId} />
-        </div>
-        <div id="bulk-share-links">
-          <BulkShareLinksSettings formId={formId} />
         </div>
         <SmartFollowUpsSettings formId={formId} />
         <ResponseLabelsSettings formId={formId} />

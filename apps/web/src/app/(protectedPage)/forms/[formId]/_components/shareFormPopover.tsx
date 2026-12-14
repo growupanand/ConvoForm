@@ -176,7 +176,7 @@ export function ShareFormPopover({ form }: Props) {
           <p className="text-xs text-muted-foreground">
             Need many links?{" "}
             <Link
-              href={`/forms/${form.id}/settings#bulk-share-links`}
+              href={`/forms/${form.id}/settings/bulk-links`}
               className="font-medium underline underline-offset-4 hover:text-foreground"
             >
               Generate in bulk

@@ -2,15 +2,9 @@
 
 import { CopyLinkButton } from "@/components/common/copyLinkButton";
 import { useCopyFormShareLink } from "@/hooks/useCopyFormShareLink";
+import { pluralize } from "@/lib/pluralize";
 import type { ShareLinkPlan } from "@/lib/shareLinks";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@convoform/ui";
+import { Link2 } from "lucide-react";
 
 const PREVIEW_ROW_COUNT = 3;
 const PREVIEW_COLUMN_COUNT = 3;
@@ -38,78 +32,66 @@ export function BulkShareLinksPreview({
   }
 
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-sm font-medium">Preview</p>
         <p className="text-xs text-muted-foreground">
-          First {previewRows.length} of {plan.rows.length} rows
+          First {previewRows.length} of {pluralize(plan.rows.length, "row")}
           {mappedColumns.length > previewColumns.length
-            ? `, first ${previewColumns.length} hidden field columns`
+            ? ` · ${previewColumns.length} of ${mappedColumns.length} hidden fields`
             : ""}
         </p>
       </div>
-      <div className="overflow-x-auto rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {previewColumns.map((column) => (
-                <TableHead
-                  key={column.columnIndex}
-                  className="h-8 whitespace-nowrap px-2 py-1.5 text-xs"
-                >
-                  {column.label}
-                </TableHead>
-              ))}
-              <TableHead className="h-8 min-w-[220px] px-2 py-1.5 text-xs">
-                {linkColumnLabel}
-              </TableHead>
-              <TableHead className="h-8 w-10 px-2 py-1.5">
-                <span className="sr-only">Copy</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {previewRows.map((row) => (
-              <TableRow key={row.rowNumber}>
-                {previewColumns.map((column) => {
-                  const value = row.cells[column.columnIndex] ?? "";
+      <div className="divide-y rounded-lg border">
+        {previewRows.map((row) => (
+          <div key={row.rowNumber} className="space-y-2 p-3">
+            <div className="flex flex-wrap gap-1.5">
+              {previewColumns.map((column) => {
+                const value = row.cells[column.columnIndex] ?? "";
 
-                  return (
-                    <TableCell
-                      key={column.columnIndex}
-                      className="max-w-[160px] truncate px-2 py-2 font-mono text-xs"
-                      title={value}
-                    >
-                      {value || (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </TableCell>
-                  );
-                })}
-                <TableCell className="max-w-[280px] px-2 py-2">
-                  {row.link ? (
+                return (
+                  <span
+                    key={column.columnIndex}
+                    className="inline-flex max-w-full items-center gap-1 rounded-md border bg-background px-2 py-1 text-xs"
+                  >
                     <span
-                      className="block truncate font-mono text-xs"
-                      title={row.link}
+                      className="max-w-[120px] truncate text-muted-foreground"
+                      title={column.label}
                     >
-                      {row.link}
+                      {column.label}:
                     </span>
-                  ) : (
-                    <span className="text-muted-foreground">—</span>
-                  )}
-                </TableCell>
-                <TableCell className="px-1 py-2">
-                  {row.link ? (
-                    <CopyLinkButton
-                      label="Copy share link"
-                      onCopy={() => handleCopy(row.link)}
-                    />
-                  ) : null}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                    <span
+                      className="max-w-[160px] truncate font-mono"
+                      title={value || undefined}
+                    >
+                      {value || "—"}
+                    </span>
+                  </span>
+                );
+              })}
+            </div>
+
+            {row.link ? (
+              <div className="flex items-center gap-2 rounded-md bg-muted/40 px-2 py-1.5">
+                <Link2 className="size-3.5 shrink-0 text-muted-foreground" />
+                <span
+                  className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground"
+                  title={row.link}
+                >
+                  {row.link}
+                </span>
+                <CopyLinkButton
+                  label="Copy share link"
+                  onCopy={() => handleCopy(row.link)}
+                />
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                No hidden values in this row. {linkColumnLabel} is left empty.
+              </p>
+            )}
+          </div>
+        ))}
       </div>
     </div>
   );

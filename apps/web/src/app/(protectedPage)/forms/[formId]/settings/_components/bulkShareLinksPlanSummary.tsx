@@ -8,12 +8,14 @@ import { Download } from "lucide-react";
 
 type Props = {
   plan: ShareLinkPlan;
+  linkCount: number;
   hiddenFields: string[];
   onDownloadTemplate: () => void;
 };
 
 export function BulkShareLinksPlanSummary({
   plan,
+  linkCount,
   hiddenFields,
   onDownloadTemplate,
 }: Props) {
@@ -23,74 +25,10 @@ export function BulkShareLinksPlanSummary({
   const linkColumn = plan.columns.find((column) => column.sourceIndex === null);
   const linkColumnRenamed =
     linkColumn !== undefined && linkColumn.label !== FORM_LINK_COLUMN_KEY;
+  const rowsWithEmptyLinks = plan.summary.rowsWithoutValues;
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-2">
-        <p className="text-sm">
-          {pluralize(plan.summary.rowCount, "row")} ·{" "}
-          {pluralize(
-            plan.summary.rowCount - plan.summary.rowsWithoutValues,
-            "link",
-          )}{" "}
-          from{" "}
-          {pluralize(plan.summary.mappedColumnCount, "hidden field column")}.
-        </p>
-
-        <ul className="space-y-1 text-xs">
-          {mappedColumns.map((mapping) => (
-            <li
-              key={mapping.columnIndex}
-              className="flex flex-wrap items-baseline gap-1.5"
-            >
-              <span className="font-medium">{mapping.label}</span>
-              <span className="text-muted-foreground">→</span>
-              <span className="font-mono text-muted-foreground">
-                ?{mapping.hiddenField}
-              </span>
-            </li>
-          ))}
-        </ul>
-
-        {plan.summary.unmatchedColumns.length > 0 && (
-          <p className="text-xs text-muted-foreground">
-            Copied unchanged: {summarizeList(plan.summary.unmatchedColumns)}.
-          </p>
-        )}
-
-        {plan.summary.missingHiddenFields.length > 0 && (
-          <p className="text-xs text-amber-700">
-            Not in this file: {summarizeList(plan.summary.missingHiddenFields)}.
-            Those links leave the value empty.
-          </p>
-        )}
-
-        {plan.summary.rowsWithoutValues > 0 && (
-          <p className="text-xs text-muted-foreground">
-            {pluralize(plan.summary.rowsWithoutValues, "row")}{" "}
-            {plan.summary.rowsWithoutValues === 1 ? "has" : "have"} no hidden
-            values. {plan.summary.rowsWithoutValues === 1 ? "Its" : "Their"}{" "}
-            {linkColumn?.label ?? FORM_LINK_COLUMN_KEY} cell is left empty.
-          </p>
-        )}
-
-        {plan.summary.longValueCount > 0 && (
-          <p className="text-xs text-amber-700">
-            {pluralize(plan.summary.longValueCount, "value")}{" "}
-            {plan.summary.longValueCount === 1 ? "is" : "are"} longer than{" "}
-            {MAX_TRACKING_PARAM_VALUE_LENGTH} characters. ConvoForm stores the
-            first {MAX_TRACKING_PARAM_VALUE_LENGTH} characters.
-          </p>
-        )}
-
-        {linkColumnRenamed && linkColumn && (
-          <p className="text-xs text-amber-700">
-            Your file already has a {FORM_LINK_COLUMN_KEY} column, so the
-            generated links are in {linkColumn.label}.
-          </p>
-        )}
-      </div>
-
+    <div className="space-y-3">
       {plan.summary.mappedColumnCount === 0 && (
         <Alert variant="destructive">
           <AlertTitle>No columns match your hidden fields</AlertTitle>
@@ -111,6 +49,81 @@ export function BulkShareLinksPlanSummary({
             </Button>
           </AlertDescription>
         </Alert>
+      )}
+
+      <div>
+        <p className="text-lg font-semibold">
+          {linkCount === 0
+            ? "No links ready"
+            : `${pluralize(linkCount, "link")} ready`}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {plan.summary.mappedColumnCount > 0
+            ? `from ${pluralize(
+                plan.summary.mappedColumnCount,
+                "hidden field column",
+              )}${
+                plan.summary.rowCount !== linkCount
+                  ? ` · ${pluralize(plan.summary.rowCount, "row")} in total`
+                  : ""
+              }`
+            : "Match at least one column to start."}
+        </p>
+      </div>
+
+      {mappedColumns.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {mappedColumns.map((mapping) => (
+            <span
+              key={mapping.columnIndex}
+              className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-md border bg-background px-2 py-1 text-xs"
+            >
+              <span className="font-medium">{mapping.label}</span>
+              <span className="text-muted-foreground">→</span>
+              <span className="font-mono text-muted-foreground">
+                ?{mapping.hiddenField}
+              </span>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {plan.summary.unmatchedColumns.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          Copied unchanged: {summarizeList(plan.summary.unmatchedColumns)}.
+        </p>
+      )}
+
+      {plan.summary.missingHiddenFields.length > 0 && (
+        <p className="text-xs text-amber-700">
+          Not in this file: {summarizeList(plan.summary.missingHiddenFields)}.
+          Those links leave the value empty.
+        </p>
+      )}
+
+      {rowsWithEmptyLinks > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {pluralize(rowsWithEmptyLinks, "row")}{" "}
+          {rowsWithEmptyLinks === 1 ? "has" : "have"} no hidden values.{" "}
+          {rowsWithEmptyLinks === 1 ? "Its" : "Their"}{" "}
+          {linkColumn?.label ?? FORM_LINK_COLUMN_KEY} cell is left empty.
+        </p>
+      )}
+
+      {plan.summary.longValueCount > 0 && (
+        <p className="text-xs text-amber-700">
+          {pluralize(plan.summary.longValueCount, "value")}{" "}
+          {plan.summary.longValueCount === 1 ? "is" : "are"} longer than{" "}
+          {MAX_TRACKING_PARAM_VALUE_LENGTH} characters. ConvoForm stores the
+          first {MAX_TRACKING_PARAM_VALUE_LENGTH} characters.
+        </p>
+      )}
+
+      {linkColumnRenamed && linkColumn && (
+        <p className="text-xs text-amber-700">
+          Your file already has a {FORM_LINK_COLUMN_KEY} column, so the
+          generated links are in {linkColumn.label}.
+        </p>
       )}
     </div>
   );
