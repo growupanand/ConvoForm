@@ -25,6 +25,23 @@ describe("readShareLinkFile", () => {
     });
   });
 
+  it("reads date cells as calendar dates", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Links");
+    worksheet.addRow(["advisor_code", "start_date"]);
+    worksheet.addRow(["AD-001", new Date(Date.UTC(2026, 11, 14))]);
+    worksheet.getRow(2).getCell(2).numFmt = "yyyy-mm-dd";
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const file = new File([new Uint8Array(buffer)], "links.xlsx", {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+
+    expect((await readShareLinkFile(file)).rows).toEqual([
+      ["AD-001", "2026-12-14"],
+    ]);
+  });
+
   it("reads a UTF-16LE CSV file", async () => {
     const text = "Advisor Code,Name\r\nAD-001,Asha\r\n";
     const bytes = new Uint8Array(2 + text.length * 2);

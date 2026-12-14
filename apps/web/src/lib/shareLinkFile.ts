@@ -60,6 +60,20 @@ export async function readShareLinkFile(file: File): Promise<ShareLinkTable> {
   throw new ShareLinkFileError("Upload a .csv, .tsv or .xlsx file.");
 }
 
+/**
+ * ExcelJS `cell.text` is `String(cell.value)`, which turns a date cell into a
+ * timezone-dependent JS date string. Date cells are calendar dates.
+ */
+function cellText(cell: { value: unknown; text?: string }): string {
+  const value = cell.value;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime())
+      ? ""
+      : value.toISOString().slice(0, 10);
+  }
+  return cell.text ?? "";
+}
+
 async function readExcelMatrix(file: File): Promise<string[][]> {
   const { default: ExcelJS } = await import("exceljs");
   const workbook = new ExcelJS.Workbook();
@@ -96,7 +110,7 @@ async function readExcelMatrix(file: File): Promise<string[][]> {
 
     const values: string[] = [];
     for (let column = 1; column <= row.cellCount; column++) {
-      values.push(row.getCell(column).text ?? "");
+      values.push(cellText(row.getCell(column)));
     }
     matrix.push(values);
   });

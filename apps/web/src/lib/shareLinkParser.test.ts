@@ -43,6 +43,12 @@ describe("parseDelimitedText", () => {
       ["Asha, R", "asha@example.com"],
     ]);
   });
+
+  it("rejects an unclosed quote", () => {
+    expect(() => parseDelimitedText('advisor_code\n"AD-001\nAD-002\n')).toThrow(
+      "unclosed quote",
+    );
+  });
 });
 
 describe("tableFromMatrix", () => {

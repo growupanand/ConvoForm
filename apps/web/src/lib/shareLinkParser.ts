@@ -71,6 +71,12 @@ export function parseDelimitedText(
     cell += character;
   }
 
+  if (inQuotes) {
+    throw new ShareLinkFileError(
+      "This file has an unclosed quote. Open it in Excel or Sheets, export it again, and re-upload.",
+    );
+  }
+
   row.push(cell);
   rows.push(row);
 
