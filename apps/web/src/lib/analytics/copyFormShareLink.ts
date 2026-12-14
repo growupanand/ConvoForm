@@ -1,5 +1,4 @@
-import posthog from "posthog-js";
-
+import { trackFormShare } from "@/lib/analytics/trackFormShare";
 import { copyLinkToClipboard } from "@/lib/url";
 
 function formIdFromSubmissionLink(link: string) {
@@ -16,17 +15,8 @@ export async function copyFormShareLink(
   }
 
   const resolvedFormId = formId ?? formIdFromSubmissionLink(link);
-  if (!resolvedFormId) {
-    return true;
-  }
-
-  try {
-    posthog.capture("form:share", {
-      method: "copy",
-      formId: resolvedFormId,
-    });
-  } catch {
-    // Analytics must never turn a successful copy into a failure.
+  if (resolvedFormId) {
+    trackFormShare("copy", resolvedFormId);
   }
 
   return true;

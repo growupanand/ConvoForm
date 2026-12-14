@@ -28,6 +28,28 @@ https://convoform.com/view/<formId>?advisor_code=RAVI01
 Values typed into the Share popover are only used to build the link. They are
 never saved by the editor.
 
+## Building links in bulk
+
+When you need one link per advisor, campaign or event, generate them from a
+spreadsheet instead of filling in the Share popover row by row.
+
+1. Open **Settings → Bulk links**. You can also open it from the **Share**
+   popover with **Generate in bulk**.
+2. Download the CSV template, or use a file whose first row has one column per
+   hidden field. Headers are matched ignoring case and spacing, so
+   `Advisor Code` fills `advisor_code`.
+3. Upload a `.csv`, `.tsv` or `.xlsx` file. Excel files use the first sheet.
+4. Check the preview, then download the CSV. It keeps every uploaded column and
+   adds a `form_link` column with the generated link for that row.
+
+The file is read in your browser and is not uploaded. Every uploaded column is
+copied to the download unchanged; unnamed columns get a `Column N` header.
+Only declared hidden fields become URL parameters. Up to 5,000 rows are
+supported.
+
+A row with no hidden field values gets an empty `form_link` cell. Values longer
+than 200 characters are stored truncated.
+
 ## Where the value appears
 
 When a respondent starts the form from a link with a declared parameter, the

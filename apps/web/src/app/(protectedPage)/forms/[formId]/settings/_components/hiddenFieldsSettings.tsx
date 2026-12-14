@@ -17,7 +17,8 @@ import {
   toast,
 } from "@convoform/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { Info, Plus, X } from "lucide-react";
+import { ArrowRight, Info, Plus, X } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { api } from "@/trpc/react";
@@ -27,6 +28,7 @@ type HiddenFieldsCardProps = {
   onChange: (hiddenFields: string[]) => void;
   disabled?: boolean;
   isSaving?: boolean;
+  bulkLinksHref?: string;
 };
 
 /**
@@ -38,6 +40,7 @@ export function HiddenFieldsCard({
   onChange,
   disabled,
   isSaving,
+  bulkLinksHref,
 }: HiddenFieldsCardProps) {
   const [newField, setNewField] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -182,6 +185,20 @@ export function HiddenFieldsCard({
             them. Treat them as attribution hints, not proof of identity.
           </p>
         </div>
+
+        {bulkLinksHref && hiddenFields.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+            <p className="text-xs text-muted-foreground">
+              Need one link per row?
+            </p>
+            <Button variant="outline" size="sm" asChild>
+              <Link href={bulkLinksHref}>
+                Generate in bulk
+                <ArrowRight className="ms-1 size-4" />
+              </Link>
+            </Button>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -251,6 +268,7 @@ export function HiddenFieldsSettings({ formId }: { formId: string }) {
       hiddenFields={draft}
       onChange={setDraft}
       isSaving={updateHiddenFields.isPending}
+      bulkLinksHref={`/forms/${formId}/settings/bulk-links`}
     />
   );
 }

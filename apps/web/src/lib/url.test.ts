@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, mock } from "bun:test";
 
-import { copyLinkToClipboard } from "./url";
+import { appendQueryParams, copyLinkToClipboard } from "./url";
 
 const originalNavigator = globalThis.navigator;
 
@@ -44,5 +44,31 @@ describe("copyLinkToClipboard", () => {
     await expect(copyLinkToClipboard("https://example.com")).resolves.toBe(
       false,
     );
+  });
+});
+
+describe("appendQueryParams", () => {
+  it("appends params and preserves an existing query", () => {
+    expect(
+      appendQueryParams(
+        "https://example.com/view/form_1",
+        new URLSearchParams({ advisor_code: "AD 001" }),
+      ),
+    ).toBe("https://example.com/view/form_1?advisor_code=AD+001");
+    expect(
+      appendQueryParams(
+        "https://example.com/view/form_1?source=email",
+        new URLSearchParams({ advisor_code: "AD-001" }),
+      ),
+    ).toBe("https://example.com/view/form_1?source=email&advisor_code=AD-001");
+  });
+
+  it("returns the url unchanged when there are no params", () => {
+    expect(
+      appendQueryParams(
+        "https://example.com/view/form_1",
+        new URLSearchParams(),
+      ),
+    ).toBe("https://example.com/view/form_1");
   });
 });

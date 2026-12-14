@@ -7,6 +7,7 @@ import {
 import {
   Languages,
   MessageSquare,
+  Share2,
   SlidersHorizontal,
   Webhook,
   Zap,
@@ -32,6 +33,11 @@ export function SettingsSidebar({ formId }: Props) {
       title: "General",
       href: `/forms/${formId}/settings`,
       icon: <SlidersHorizontal className="size-4" />,
+    },
+    {
+      title: "Bulk links",
+      href: `/forms/${formId}/settings/bulk-links`,
+      icon: <Share2 className="size-4" />,
     },
     {
       title: "Languages",

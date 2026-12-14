@@ -47,3 +47,7 @@ _Avoid_: Locale, localization file, runtime translation
 **Stable option id**:
 An optional id on a multiple-choice option that survives label edits and language switches. Answers are always stored as the default-language option value, keyed by this id when present.
 _Avoid_: Option key, translated value
+
+**Bulk share link**:
+A form link generated from one row of an uploaded CSV, TSV or Excel file, with that row's columns mapped to the form's hidden fields. A bulk download keeps every uploaded column and adds a `form_link` column.
+_Avoid_: Batch link, campaign link, tagged link
