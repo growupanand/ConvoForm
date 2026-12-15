@@ -77,20 +77,25 @@ function createDb({
   formRow,
   liveFields,
   version,
+  liveDesigns = [],
 }: {
   formRow: Form | undefined;
   liveFields: FormField[];
   version?: ReturnType<typeof createVersion>;
+  liveDesigns?: unknown[];
 }) {
   const formFindFirst = mock(async () =>
     formRow ? { ...formRow, formFields: liveFields } : undefined,
   );
+  const formDesignFindMany = mock(async () => liveDesigns);
 
   return {
     query: {
       form: { findFirst: formFindFirst },
       formVersion: { findFirst: mock(async () => version) },
+      formDesign: { findMany: formDesignFindMany },
     },
+    formDesignFindMany,
   } as any;
 }
 
@@ -205,6 +210,44 @@ describe("published form reads", () => {
 
     expect(result?.name).toBe("Published name");
     expect(result?.formFields[0]?.fieldName).toBe("Published name");
+  });
+
+  it("falls back to live design rows for a pinned legacy version", async () => {
+    const publishedForm = createForm();
+    const version = createVersion(publishedForm, createFields());
+    const db = createDb({
+      formRow: createForm(),
+      liveFields: createFields(),
+      version,
+      liveDesigns: [
+        {
+          screenType: "default-screen",
+          backgroundColor: "#FFFFFF",
+          fontColor: "#111111",
+          useDefaultDesign: true,
+          theme: {
+            buttonColor: "#2563EB",
+            buttonTextColor: "#FFFFFF",
+            accentColor: "#2563EB",
+            cornerRadius: "default",
+            presetId: null,
+            brandColor: null,
+          },
+          createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        },
+      ],
+    });
+
+    const result = await getFormForConversation(
+      {
+        formId: publishedForm.id,
+        formVersionId: "version_1",
+        metaData: {},
+      },
+      { db },
+    );
+
+    expect(result?.formDesigns?.[0]?.theme?.buttonColor).toBe("#2563EB");
   });
 
   it("uses the latest published version for pre-versioning conversations", async () => {

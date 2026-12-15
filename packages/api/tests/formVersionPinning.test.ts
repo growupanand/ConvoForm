@@ -117,6 +117,9 @@ function createDb({
         formVersion: {
           findFirst: mock(async () => version),
         },
+        formDesign: {
+          findMany: mock(async () => []),
+        },
       },
       insert: mock(() => ({
         values: (values: any) => ({

@@ -43,15 +43,24 @@ export async function publishFormVersion(
       const result = await ctx.db.transaction(async (tx) => {
         const formWithFields = await tx.query.form.findFirst({
           where: formOrgWhere(ctx, formId),
-          with: { formFields: true },
+          with: {
+            formFields: true,
+            formDesigns: {
+              orderBy: (design, { asc }) => [asc(design.createdAt)],
+            },
+          },
         });
 
         if (!formWithFields) {
           throw formNotFoundError();
         }
 
-        const { formFields, ...formRow } = formWithFields;
-        const snapshot = buildFormVersionSnapshot(formRow, formFields);
+        const { formFields, formDesigns, ...formRow } = formWithFields;
+        const snapshot = buildFormVersionSnapshot(
+          formRow,
+          formFields,
+          formDesigns ?? [],
+        );
         const snapshotHash = hashFormVersionSnapshot(snapshot);
 
         const latestVersion = await tx.query.formVersion.findFirst({

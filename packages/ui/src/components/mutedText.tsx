@@ -1,3 +1,15 @@
-export function MutedText({ children }: { children: React.ReactNode }) {
-  return <span className="text-subtle-foreground text-sm">{children}</span>;
+import { cn } from "../lib/utils";
+
+export function MutedText({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <span className={cn("text-subtle-foreground text-sm", className)}>
+      {children}
+    </span>
+  );
 }

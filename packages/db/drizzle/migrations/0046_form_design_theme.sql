@@ -1,0 +1,1 @@
+ALTER TABLE "FormDesign" ADD COLUMN "theme" jsonb;

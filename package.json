@@ -50,7 +50,8 @@
     "changeset": "changeset",
     "brand:export": "node brand/export/export.mjs",
     "version-packages": "changeset version",
-    "release:react": "pnpm --filter @convoform/react build && cd packages/react && npm publish"
+    "release:react": "pnpm --filter @convoform/react build && cd packages/react && npm publish",
+    "backfill:form-designs": "dotenv -e .env -- pnpm --filter @convoform/db backfill:form-designs"
   },
   "config": {
     "commitizen": {

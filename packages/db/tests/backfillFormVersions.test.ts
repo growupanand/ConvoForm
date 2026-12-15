@@ -122,10 +122,19 @@ function formWithRelations(
   formRow: Form,
   fields: FormField[],
   versions: Array<{ id: string }> = [],
+  designs: Array<{
+    screenType: string;
+    backgroundColor: string;
+    fontColor: string;
+    useDefaultDesign: boolean;
+    theme: unknown;
+    createdAt: Date;
+  }> = [],
 ) {
   return {
     ...formRow,
     formFields: fields,
+    formDesigns: designs,
     formVersions: versions,
   };
 }
@@ -180,9 +189,11 @@ describe("backfillFormVersions", () => {
       ([inserted]) => inserted,
     );
 
-    const expectedFirstSnapshot = buildFormVersionSnapshot(publishedForm, [
-      publishedField,
-    ]);
+    const expectedFirstSnapshot = buildFormVersionSnapshot(
+      publishedForm,
+      [publishedField],
+      [],
+    );
     expect(firstInsert).toEqual(
       expect.objectContaining({
         formId: publishedForm.id,
@@ -197,6 +208,7 @@ describe("backfillFormVersions", () => {
     const expectedSecondSnapshot = buildFormVersionSnapshot(
       neverPublishedForm,
       [neverPublishedField],
+      [],
     );
     expect(secondInsert).toEqual(
       expect.objectContaining({

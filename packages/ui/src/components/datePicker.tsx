@@ -4,7 +4,14 @@ import { parseDate } from "chrono-node"; // You'll need to install this package
 import type { Locale } from "date-fns";
 import { enUS, hi as hindiLocale } from "date-fns/locale";
 import { CalendarIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { rangeContainsModifiers } from "react-day-picker";
 import { cn } from "../lib/utils";
 import { TimePicker } from "./timePicker/timePicker";
@@ -45,6 +52,9 @@ type DatePickerProps = CalendarProps & {
   onSelect?: (selectedDate: Date | undefined) => void;
   defaultDate?: Date;
   className?: HTMLDivElement["className"];
+  inputClassName?: string;
+  confirmButtonClassName?: string;
+  contentStyle?: CSSProperties;
   placeholder?: string;
   showTimePicker?: boolean;
   /** date-fns locale for the calendar (month and weekday names). */
@@ -58,6 +68,9 @@ export function DatePicker({
   onSelect,
   defaultDate,
   className,
+  inputClassName,
+  confirmButtonClassName,
+  contentStyle,
   placeholder,
   showTimePicker = false,
   locale,
@@ -218,13 +231,14 @@ export function DatePicker({
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto space-y-4">
+      <PopoverContent className="w-auto space-y-4" style={contentStyle}>
         <div>
           <Input
             value={inputText}
             onChange={handleInputChange}
             onKeyDown={handleInputKeyDown}
             placeholder={labels.inputPlaceholder}
+            className={inputClassName}
           />
           {error && <p className="text-sm text-destructive mt-1">{error}</p>}
         </div>
@@ -244,7 +258,7 @@ export function DatePicker({
         {date && (
           <Button
             onClick={handleConfirmDate}
-            className="w-full"
+            className={cn("w-full", confirmButtonClassName)}
             disabled={Boolean(error && error.trim() !== "")}
           >
             {labels.confirm}

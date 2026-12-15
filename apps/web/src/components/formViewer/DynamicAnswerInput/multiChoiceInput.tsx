@@ -1,11 +1,19 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import type { MultipleChoiceInputConfigSchema } from "@convoform/db/src/schema";
 import { getOptionKey } from "@convoform/db/src/schema";
 import { Button, Checkbox, Input } from "@convoform/ui";
 import { type Variants, motion } from "motion/react";
 import { useState } from "react";
 import { useFormContext } from "../formContext";
+import {
+  getAccentCheckboxClasses,
+  getBoxedInputClasses,
+  getMultiChoiceChipClasses,
+  getPrimaryButtonClasses,
+  getSingleChoiceChipClasses,
+} from "../formDesignStyles";
 import type { InputProps } from "./";
 
 type Props = InputProps & {
@@ -29,7 +37,8 @@ export function MultiChoiceInput({
   submitAnswer,
   currentField,
 }: Readonly<Props>) {
-  const { t, resolveField } = useFormContext();
+  const { t, resolveField, currentFormDesign } = useFormContext();
+  const theme = currentFormDesign.theme;
   const allowMultiple = inputConfiguration.allowMultiple;
   const [otherValue, setOtherValue] = useState("");
   const [selectedOptionKeys, setSelectedOptionKeys] = useState<string[]>([]);
@@ -126,7 +135,12 @@ export function MultiChoiceInput({
               custom={index}
             >
               <Button
-                className="cursor-pointer flex items-center gap-x-2 w-full font-medium text-xl h-auto py-3 px-4 justify-start relative"
+                className={cn(
+                  "cursor-pointer flex items-center gap-x-2 w-full font-medium text-xl h-auto py-3 px-4 justify-start relative",
+                  ...(allowMultiple
+                    ? getMultiChoiceChipClasses(theme)
+                    : getSingleChoiceChipClasses(theme)),
+                )}
                 type="button"
                 variant={allowMultiple ? "outline" : "secondary"}
                 onClick={() => handleOptionSelect(option)}
@@ -137,7 +151,10 @@ export function MultiChoiceInput({
                     <Checkbox
                       checked={selectedOptionKeys.includes(optionKey)}
                       id={`option-${optionKey}`}
-                      className="h-5 w-5 absolute left-4 top-1/2 -translate-y-1/2"
+                      className={cn(
+                        "h-5 w-5 absolute left-4 top-1/2 -translate-y-1/2",
+                        ...getAccentCheckboxClasses(theme),
+                      )}
                       // Remove the onCheckedChange handler
                     />
                   )}
@@ -160,14 +177,17 @@ export function MultiChoiceInput({
             placeholder={t("ask.choice.specifyPlaceholder")}
             value={otherValue}
             onChange={(e) => setOtherValue(e.target.value)}
-            className="w-full mb-2"
+            className={cn("w-full mb-2", ...getBoxedInputClasses(theme))}
             autoFocus
           />
         )}
         <div className="flex justify-end">
           {(showOtherInput || allowMultiple) && (
             <Button
-              className="max-lg:w-full h-auto py-4"
+              className={cn(
+                "max-lg:w-full h-auto py-4",
+                ...getPrimaryButtonClasses(theme),
+              )}
               onClick={confirmSubmit}
               disabled={getSubmitButtonDisabled()}
             >

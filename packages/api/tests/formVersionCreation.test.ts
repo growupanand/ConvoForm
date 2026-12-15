@@ -26,6 +26,8 @@ mock.module("@convoform/ai", () => ({
   generateFormMetadataOutputSchema: z.object({}),
 }));
 
+import { DEFAULT_FORM_DESIGN } from "@convoform/db/src/schema/formDesigns/constants";
+import { FORM_SECTIONS_ENUMS_VALUES } from "@convoform/db/src/schema/formDesigns/constants";
 import { createForm } from "../src/actions/form/createForm";
 import { getFormPublishState } from "../src/actions/form/formVersionHelpers";
 import { aiFormGenerationRouter } from "../src/router/aiFormGeneration";
@@ -145,6 +147,17 @@ function versionInsert(insertCalls: Array<{ table: unknown; values: any }>) {
   return call.values;
 }
 
+function createDefaultDesigns(formRow: Form) {
+  return FORM_SECTIONS_ENUMS_VALUES.map((screenType) => ({
+    formId: formRow.id,
+    organizationId: formRow.organizationId,
+    screenType,
+    ...DEFAULT_FORM_DESIGN,
+    useDefaultDesign: true,
+    theme: null,
+  }));
+}
+
 function expectVersionMatchesForm(
   versionValues: any,
   formRow: Form,
@@ -156,6 +169,7 @@ function expectVersionMatchesForm(
       formFieldsOrders: fields.map((field) => field.id),
     },
     fields,
+    createDefaultDesigns(formRow),
   );
 
   expect(versionValues).toEqual(
@@ -219,6 +233,7 @@ describe("form version creation", () => {
               findFirst: mock(async () => ({
                 ...savedForm,
                 formFields: savedFields,
+                formDesigns: createDefaultDesigns(savedForm),
               })),
             },
             formVersion: {

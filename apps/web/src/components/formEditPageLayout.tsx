@@ -48,7 +48,9 @@ export function FormEditPageLayout({
 
       {/* Right sidebar */}
       {rightSidebar && (
-        <div className={cn("relative", rightSidebarWidthClassName)}>
+        <div
+          className={cn("relative overflow-y-auto", rightSidebarWidthClassName)}
+        >
           {rightSidebar}
         </div>
       )}

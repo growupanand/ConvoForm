@@ -5,11 +5,16 @@ import {
   type FormField,
   type FormVersionRow,
   form,
+  formDesign,
   formVersion,
   restoreDateFields,
 } from "@convoform/db/src/schema";
 import { hashFormVersionSnapshot } from "@convoform/db/src/schema/formVersions/hash";
-import { buildFormVersionSnapshot } from "@convoform/db/src/schema/formVersions/snapshot";
+import {
+  type FormDesignSnapshot,
+  buildFormDesignSnapshots,
+  buildFormVersionSnapshot,
+} from "@convoform/db/src/schema/formVersions/snapshot";
 import { formNotFoundError, formOrgWhere } from "../../lib/formAccess";
 import type { ActionContext } from "../../types/actionContextType";
 import { getOneFormWithFields } from "./getOneFormWithFields";
@@ -17,6 +22,8 @@ import { getOneFormWithFields } from "./getOneFormWithFields";
 export type PublishedFormWithFields = Form & {
   formFields: FormField[];
   formVersionId: string | null;
+  /** Published design; absent only on legacy versions before the backfill. */
+  formDesigns?: FormDesignSnapshot[];
 };
 
 export async function getLatestFormVersion(
@@ -77,8 +84,21 @@ export function materializeFormVersion(
       updatedAt: new Date(field.updatedAt),
       fieldConfiguration: restoreDateFields(field.fieldConfiguration),
     })),
+    formDesigns: version.snapshot.formDesigns,
     formVersionId: version.id,
   };
+}
+
+async function getLiveFormDesignSnapshots(
+  formId: string,
+  ctx: ActionContext,
+): Promise<FormDesignSnapshot[]> {
+  const rows = await ctx.db.query.formDesign.findMany({
+    where: eq(formDesign.formId, formId),
+    orderBy: (design, { asc }) => [asc(design.createdAt)],
+  });
+
+  return buildFormDesignSnapshots(rows);
 }
 
 /**
@@ -100,7 +120,16 @@ export async function getPublishedFormWithFields(
 
   const latestVersion = await getLatestFormVersion(formId, ctx);
   if (latestVersion) {
-    return materializeFormVersion(formRow, latestVersion);
+    const publishedForm = materializeFormVersion(formRow, latestVersion);
+    // Versions published before design was snapshotted fall back to the live
+    // rows, matching what respondents saw before this shipped.
+    if (!publishedForm.formDesigns) {
+      return {
+        ...publishedForm,
+        formDesigns: await getLiveFormDesignSnapshots(formId, ctx),
+      };
+    }
+    return publishedForm;
   }
 
   const liveForm = await getOneFormWithFields(formId, ctx);
@@ -108,7 +137,11 @@ export async function getPublishedFormWithFields(
     return undefined;
   }
 
-  return { ...liveForm, formVersionId: null };
+  return {
+    ...liveForm,
+    formVersionId: null,
+    formDesigns: await getLiveFormDesignSnapshots(formId, ctx),
+  };
 }
 
 /**
@@ -134,22 +167,56 @@ export async function getFormForConversation(
   if (conversation.formVersionId) {
     const version = await getFormVersionById(conversation.formVersionId, ctx);
     if (version) {
-      return materializeFormVersion(formRow, version);
+      const pinnedForm = materializeFormVersion(formRow, version);
+      // Older pinned versions predate design snapshots and keep the live-row
+      // fallback, exactly like legacy latest versions.
+      if (!pinnedForm.formDesigns) {
+        return {
+          ...pinnedForm,
+          formDesigns: await getLiveFormDesignSnapshots(
+            conversation.formId,
+            ctx,
+          ),
+        };
+      }
+      return pinnedForm;
     }
   }
 
   if (conversation.metaData?.isOwnerPreview) {
     const draftForm = await getOneFormWithFields(conversation.formId, ctx);
-    return draftForm ? { ...draftForm, formVersionId: null } : undefined;
+    return draftForm
+      ? {
+          ...draftForm,
+          formDesigns: await getLiveFormDesignSnapshots(
+            conversation.formId,
+            ctx,
+          ),
+          formVersionId: null,
+        }
+      : undefined;
   }
 
   const latestVersion = await getLatestFormVersion(conversation.formId, ctx);
   if (latestVersion) {
-    return materializeFormVersion(formRow, latestVersion);
+    const publishedForm = materializeFormVersion(formRow, latestVersion);
+    if (!publishedForm.formDesigns) {
+      return {
+        ...publishedForm,
+        formDesigns: await getLiveFormDesignSnapshots(conversation.formId, ctx),
+      };
+    }
+    return publishedForm;
   }
 
   const liveForm = await getOneFormWithFields(conversation.formId, ctx);
-  return liveForm ? { ...liveForm, formVersionId: null } : undefined;
+  return liveForm
+    ? {
+        ...liveForm,
+        formDesigns: await getLiveFormDesignSnapshots(conversation.formId, ctx),
+        formVersionId: null,
+      }
+    : undefined;
 }
 
 export type FormPublishState = {
@@ -173,15 +240,24 @@ export async function getFormPublishState(
 ): Promise<FormPublishState> {
   const formWithFields = await ctx.db.query.form.findFirst({
     where: formOrgWhere(ctx, formId),
-    with: { formFields: true },
+    with: {
+      formFields: true,
+      formDesigns: {
+        orderBy: (design, { asc }) => [asc(design.createdAt)],
+      },
+    },
   });
 
   if (!formWithFields) {
     throw formNotFoundError();
   }
 
-  const { formFields, ...formRow } = formWithFields;
-  const draftSnapshot = buildFormVersionSnapshot(formRow, formFields);
+  const { formFields, formDesigns, ...formRow } = formWithFields;
+  const draftSnapshot = buildFormVersionSnapshot(
+    formRow,
+    formFields,
+    formDesigns ?? [],
+  );
   const draftHash = hashFormVersionSnapshot(draftSnapshot);
   const latestVersion = await ctx.db.query.formVersion.findFirst({
     where: eq(formVersion.formId, formId),

@@ -1,10 +1,12 @@
 import Image from "next/image";
 
+import { cn } from "@/lib/utils";
 import { Button } from "@convoform/ui";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { BrandLogo } from "../common/brandLogo";
 import { useFormContext } from "./formContext";
+import { getPrimaryButtonClasses } from "./formDesignStyles";
 
 type Props = {
   endScreenMessage: string;
@@ -14,7 +16,7 @@ type Props = {
 };
 
 export const EndScreen = (props: Props) => {
-  const { t } = useFormContext();
+  const { t, currentFormDesign } = useFormContext();
   const { fontColor } = props;
   const message = props.endScreenMessage;
   const ctaButtonLabel = props.endScreenCTALabel || t("common.closeWindow");
@@ -45,7 +47,10 @@ export const EndScreen = (props: Props) => {
             <div className="flex items-center justify-center mt-10">
               <Button
                 size="lg"
-                className="whitespace-break-spaces rounded-full  font-medium transition-all hover:scale-110 active:scale-100 text-xl h-auto py-2 gap-2"
+                className={cn(
+                  "whitespace-break-spaces rounded-full  font-medium transition-all hover:scale-110 active:scale-100 text-xl h-auto py-2 gap-2",
+                  ...getPrimaryButtonClasses(currentFormDesign.theme),
+                )}
               >
                 <Link
                   // biome-ignore lint/style/noNonNullAssertion: <explanation>

@@ -19,7 +19,7 @@ export default function FormPreviewBrowser({
   formId,
 }: Readonly<Props>) {
   const { setCurrentSection, currentSection } = useFormContext();
-  const { getCurrentSectionFormDesign } = useFormDesign();
+  const { getCurrentSectionFormDesign, hasPreviewOverrides } = useFormDesign();
 
   const activeFormDesign = getCurrentSectionFormDesign(currentSection);
   const browserPageBackgroundColor = activeFormDesign.backgroundColor;
@@ -45,8 +45,14 @@ export default function FormPreviewBrowser({
       backgroundColor={browserPageBackgroundColor}
       toolbar={
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Badge variant="customInfo">Preview (draft)</Badge>
-          <span>Respondents see the latest published version.</span>
+          <Badge variant={hasPreviewOverrides ? "customWarning" : "customInfo"}>
+            {hasPreviewOverrides ? "Preview · Unsaved" : "Preview (draft)"}
+          </Badge>
+          <span>
+            {hasPreviewOverrides
+              ? "Showing unsaved design changes."
+              : "Respondents see the latest published version."}
+          </span>
         </div>
       }
     >

@@ -18,6 +18,11 @@ import { useAutoHeightHook } from "@/hooks/auto-height-hook";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { useFormContext } from "../formContext";
+import {
+  getAccentFocusClass,
+  getBoxedInputClasses,
+  getPrimaryButtonClasses,
+} from "../formDesignStyles";
 import type { InputProps } from "./";
 
 type Props = InputProps & {
@@ -35,7 +40,7 @@ export function TextInput({
   inputConfiguration,
   currentField,
 }: Readonly<Props>) {
-  const { t, resolveField } = useFormContext();
+  const { t, resolveField, currentFormDesign } = useFormContext();
   const [isMobile] = useMediaQuery("(max-width: 1024px)");
   const resolvedField = currentField ? resolveField(currentField) : undefined;
   const textPlaceHolder =
@@ -74,8 +79,13 @@ export function TextInput({
                     className={cn(
                       "w-full  text-2xl",
                       !inputConfiguration.isParagraph
-                        ? "rounded-none border-0 bg-transparent ps-0	 focus-visible:ring-0 focus-visible:ring-transparent  focus-visible:ring-offset-0"
-                        : "",
+                        ? cn(
+                            "rounded-none border-0 bg-transparent ps-0	 focus-visible:ring-0 focus-visible:ring-transparent  focus-visible:ring-offset-0",
+                            getAccentFocusClass(currentFormDesign.theme),
+                            currentFormDesign.theme?.accentColor &&
+                              "focus-visible:ring-2 focus-visible:ring-offset-2",
+                          )
+                        : getBoxedInputClasses(currentFormDesign.theme),
                     )}
                     placeholder={textPlaceHolder}
                     onKeyDown={(event) => {
@@ -111,7 +121,10 @@ export function TextInput({
             <Button
               type="submit"
               size="lg"
-              className="w-full rounded-lg text-xl h-auto py-2 font-medium"
+              className={cn(
+                "w-full rounded-lg text-xl h-auto py-2 font-medium",
+                ...getPrimaryButtonClasses(currentFormDesign.theme),
+              )}
             >
               {t("ask.text.answer")}
             </Button>

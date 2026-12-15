@@ -160,6 +160,7 @@ export default async function FormViewPage(
   return (
     <FormContextProvider
       form={formData}
+      initialFormDesigns={formData.formDesigns}
       isOwnerPreview={isOwnerPreview}
       initialLanguage={initialLanguage}
     >

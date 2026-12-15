@@ -586,15 +586,24 @@ export const formRouter = createTRPCRouter({
           if (!latestVersion) {
             const formWithFields = await tx.query.form.findFirst({
               where: formOrgWhere(ctx, input.formId),
-              with: { formFields: true },
+              with: {
+                formFields: true,
+                formDesigns: {
+                  orderBy: (design, { asc }) => [asc(design.createdAt)],
+                },
+              },
             });
 
             if (!formWithFields) {
               throw formNotFoundError();
             }
 
-            const { formFields, ...formRow } = formWithFields;
-            const snapshot = buildFormVersionSnapshot(formRow, formFields);
+            const { formFields, formDesigns, ...formRow } = formWithFields;
+            const snapshot = buildFormVersionSnapshot(
+              formRow,
+              formFields,
+              formDesigns ?? [],
+            );
             firstPublishedAt = new Date();
 
             await tx

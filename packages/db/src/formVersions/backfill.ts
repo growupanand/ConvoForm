@@ -3,7 +3,10 @@ import { and, asc, eq, gt } from "drizzle-orm";
 import type { createDb } from "../db";
 import { form, formVersion } from "../schema";
 import { hashFormVersionSnapshot } from "../schema/formVersions/hash";
-import { buildFormVersionSnapshot } from "../schema/formVersions/snapshot";
+import {
+  buildFormDesignSnapshots,
+  buildFormVersionSnapshot,
+} from "../schema/formVersions/snapshot";
 
 type Database = ReturnType<typeof createDb>["db"];
 
@@ -50,6 +53,9 @@ export async function backfillFormVersions(
       limit: BATCH_SIZE,
       with: {
         formFields: true,
+        formDesigns: {
+          orderBy: (design, { asc }) => [asc(design.createdAt)],
+        },
         formVersions: {
           columns: { id: true },
           limit: 1,
@@ -69,7 +75,12 @@ export async function backfillFormVersions(
         continue;
       }
 
-      const { formFields, formVersions: _versions, ...formRow } = publishedForm;
+      const {
+        formFields,
+        formDesigns,
+        formVersions: _versions,
+        ...formRow
+      } = publishedForm;
 
       if (dryRun) {
         options.onWouldCreate?.({
@@ -80,7 +91,11 @@ export async function backfillFormVersions(
         continue;
       }
 
-      const snapshot = buildFormVersionSnapshot(formRow, formFields);
+      const snapshot = buildFormVersionSnapshot(
+        formRow,
+        formFields,
+        formDesigns ?? [],
+      );
 
       const insertedVersions = await database
         .insert(formVersion)
@@ -111,4 +126,104 @@ export async function backfillFormVersions(
   }
 
   return { scanned, created, skipped };
+}
+
+export type BackfillFormVersionDesignsOptions = {
+  dryRun?: boolean;
+  /** Called for each version that would receive designs during a dry run. */
+  onWouldUpdate?: (form: { id: string; name: string }) => void;
+};
+
+export type BackfillFormVersionDesignsResult = {
+  scanned: number;
+  updated: number;
+  skipped: number;
+};
+
+/**
+ * Copy the live `FormDesign` rows into each form's latest published snapshot.
+ *
+ * Versions published before design was snapshotted must stop reading live rows
+ * once their owner edits the draft design again. Only the latest version per
+ * form is backfilled — pinned older versions keep the live-row fallback.
+ *
+ * Idempotent: versions whose snapshot already contains `formDesigns` (even an
+ * empty array) are skipped.
+ */
+export async function backfillFormVersionDesigns(
+  database: Database,
+  options: BackfillFormVersionDesignsOptions = {},
+): Promise<BackfillFormVersionDesignsResult> {
+  const dryRun = options.dryRun ?? false;
+  let cursor: string | undefined;
+  let scanned = 0;
+  let updated = 0;
+  let skipped = 0;
+
+  while (true) {
+    const forms = await database.query.form.findMany({
+      where: cursor ? gt(form.id, cursor) : undefined,
+      orderBy: [asc(form.id)],
+      limit: BATCH_SIZE,
+      with: {
+        formDesigns: {
+          orderBy: (design, { asc }) => [asc(design.createdAt)],
+        },
+        formVersions: {
+          orderBy: (version, { desc }) => [desc(version.versionNumber)],
+          limit: 1,
+        },
+      },
+    });
+
+    if (forms.length === 0) {
+      break;
+    }
+
+    for (const formRow of forms) {
+      const latestVersion = formRow.formVersions[0];
+      if (!latestVersion) {
+        skipped++;
+        continue;
+      }
+
+      scanned++;
+
+      if (Array.isArray(latestVersion.snapshot.formDesigns)) {
+        skipped++;
+        continue;
+      }
+
+      if (dryRun) {
+        options.onWouldUpdate?.({
+          id: formRow.id,
+          name: formRow.name,
+        });
+        skipped++;
+        continue;
+      }
+
+      const snapshot = {
+        ...latestVersion.snapshot,
+        formDesigns: buildFormDesignSnapshots(formRow.formDesigns ?? []),
+      };
+
+      await database
+        .update(formVersion)
+        .set({
+          snapshot,
+          snapshotHash: hashFormVersionSnapshot(snapshot),
+        })
+        .where(eq(formVersion.id, latestVersion.id));
+
+      updated++;
+    }
+
+    cursor = forms[forms.length - 1]?.id;
+    if (!cursor) {
+      break;
+    }
+  }
+
+  return { scanned, updated, skipped };
 }

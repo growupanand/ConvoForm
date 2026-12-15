@@ -24,6 +24,7 @@ export const formFieldRelations = relations(formField, ({ one }) => ({
 
 export const formRelations = relations(form, ({ many, one }) => ({
   formFields: many(formField),
+  formDesigns: many(formDesign),
   formVersions: many(formVersion),
   conversations: many(conversation),
   formIntegrations: many(formIntegration),
