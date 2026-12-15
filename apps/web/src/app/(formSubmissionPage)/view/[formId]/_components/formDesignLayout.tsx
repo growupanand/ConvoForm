@@ -3,6 +3,7 @@
 import Spinner from "@/components/common/spinner";
 import { useFormContext } from "@/components/formViewer/formContext";
 import { useFormDesign } from "@/components/formViewer/formDesignContext";
+import { getFormDesignCssVariables } from "@/components/formViewer/formDesignStyles";
 import { AnimatePresence, motion } from "motion/react";
 
 type Props = {
@@ -15,12 +16,13 @@ export function FormDesignLayout({ children }: Readonly<Props>) {
 
   const currentFormDesign = getCurrentSectionFormDesign(currentSection);
   const pageBackgroundColor = currentFormDesign.backgroundColor;
+  const designVariables = getFormDesignCssVariables(currentFormDesign.theme);
 
   return (
     <div
       lang={language}
       dir={dir}
-      style={{ background: pageBackgroundColor }}
+      style={{ background: pageBackgroundColor, ...designVariables }}
       className="absolute inset-0  transition-colors duration-500"
     >
       <AnimatePresence mode="wait">

@@ -21,7 +21,8 @@
     "backfill:form-versions": "tsx ./scripts/backfill-form-versions.ts",
     "migrate:auth": "tsx ./scripts/migrate-clerk-to-better-auth.ts",
     "test": "bun test",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "backfill:form-designs": "tsx ./scripts/backfill-form-designs.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "1.0.2",

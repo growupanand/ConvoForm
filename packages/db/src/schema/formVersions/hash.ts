@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
 
+import {
+  isDefaultFormDesignTheme,
+  resolveFormDesignTheme,
+} from "../formDesigns/theme";
 import { DEFAULT_LANGUAGE } from "../forms/languages";
-import type { FormVersionSnapshot } from "./snapshot";
+import type { FormDesignSnapshot, FormVersionSnapshot } from "./snapshot";
 
 /**
  * Recursively sort object keys and normalize Dates so the same content always
@@ -66,6 +70,46 @@ function normalizeLanguageSettingsForHash(form: FormVersionSnapshot["form"]) {
   };
 }
 
+function normalizeFormDesignThemeForHash(theme: FormDesignSnapshot["theme"]) {
+  if (theme == null) {
+    return undefined;
+  }
+
+  const resolved = resolveFormDesignTheme(theme);
+  // `presetId` and `brandColor` are editor bookkeeping, not rendered design.
+  // Leaving them out means reverting a color edit reads as clean even after
+  // a preset highlight or brand-mode input changed.
+  const rendered = {
+    buttonColor: resolved.buttonColor,
+    buttonTextColor: resolved.buttonTextColor,
+    accentColor: resolved.accentColor,
+    cornerRadius: resolved.cornerRadius,
+  };
+
+  if (isDefaultFormDesignTheme(rendered)) {
+    return undefined;
+  }
+
+  return rendered;
+}
+
+function normalizeFormDesignsForHash(
+  designs: readonly FormDesignSnapshot[],
+): unknown[] {
+  return [...designs]
+    .sort((first, second) => first.screenType.localeCompare(second.screenType))
+    .map((design) => {
+      const theme = normalizeFormDesignThemeForHash(design.theme);
+      return {
+        screenType: design.screenType,
+        backgroundColor: design.backgroundColor,
+        fontColor: design.fontColor,
+        useDefaultDesign: design.useDefaultDesign,
+        ...(theme !== undefined ? { theme } : {}),
+      };
+    });
+}
+
 export function hashFormVersionSnapshot(snapshot: FormVersionSnapshot): string {
   // Field timestamps are bookkeeping, not content. Leave them out of the hash
   // so a timezone change or a metadata touch cannot mark a draft dirty.
@@ -74,6 +118,9 @@ export function hashFormVersionSnapshot(snapshot: FormVersionSnapshot): string {
     formFields: snapshot.formFields.map(
       ({ createdAt: _createdAt, updatedAt: _updatedAt, ...field }) => field,
     ),
+    ...(snapshot.formDesigns !== undefined
+      ? { formDesigns: normalizeFormDesignsForHash(snapshot.formDesigns) }
+      : {}),
   };
 
   return createHash("sha256").update(stableStringify(content)).digest("hex");

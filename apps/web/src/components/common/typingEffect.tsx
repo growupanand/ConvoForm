@@ -70,7 +70,7 @@ export function TypingCursor() {
   return (
     <motion.span
       layoutId="typing-cursor"
-      className="inline text-muted-foreground font-extrabold animate-ping"
+      className="inline text-[var(--cf-accent,hsl(var(--muted-foreground)))] font-extrabold animate-ping"
     >
       {" |"}
     </motion.span>

@@ -1,17 +1,25 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import { Button } from "@convoform/ui";
 import { Progress } from "@convoform/ui";
 import { RotateCcw } from "lucide-react";
 import { motion } from "motion/react";
 import { ConfirmAction } from "../common/confirmAction";
 import { useFormContext } from "./formContext";
+import {
+  getAccentProgressIndicatorClass,
+  getButtonChromeClasses,
+} from "./formDesignStyles";
 
 export function TopProgressBar({
   totalProgressPercentage,
   onReset,
 }: { totalProgressPercentage: number; onReset: () => void }) {
-  const { t } = useFormContext();
+  const { t, currentFormDesign } = useFormContext();
+  const accentIndicatorClass = getAccentProgressIndicatorClass(
+    currentFormDesign.theme,
+  );
 
   return (
     <div className="w-full py-4 pe-3">
@@ -24,7 +32,11 @@ export function TopProgressBar({
           cancelText={t("common.cancel")}
         >
           <motion.span layoutId="start-conversation">
-            <Button variant="ghost" size="sm">
+            <Button
+              variant="ghost"
+              size="sm"
+              className={cn(...getButtonChromeClasses(currentFormDesign.theme))}
+            >
               <RotateCcw className="size-4 me-2" />
               {t("progress.startOver")}
             </Button>
@@ -37,7 +49,11 @@ export function TopProgressBar({
           transition={{ duration: 1, delay: 1 }}
           className="w-full"
         >
-          <Progress value={totalProgressPercentage} className="w-full h-1.5" />
+          <Progress
+            value={totalProgressPercentage}
+            className="w-full h-1.5"
+            indicatorClassName={accentIndicatorClass}
+          />
         </motion.div>
       </div>
     </div>

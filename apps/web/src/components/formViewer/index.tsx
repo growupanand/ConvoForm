@@ -9,6 +9,7 @@ import { LanguageSwitcher } from "@/components/formViewer/languageSwitcher";
 import { TopProgressBar } from "@/components/formViewer/topProgressBar";
 import { WelcomeScreen } from "@/components/formViewer/welcomeScreen";
 import { useFormContext } from "./formContext";
+import { getFormDesignCssVariables } from "./formDesignStyles";
 
 export function FormViewer() {
   const {
@@ -58,7 +59,10 @@ export function FormViewer() {
   }, [convoFormHook, setCurrentSection]);
 
   return (
-    <div className="relative w-full h-full  flex flex-col">
+    <div
+      className="relative w-full h-full  flex flex-col"
+      style={getFormDesignCssVariables(currentFormDesign.theme)}
+    >
       <LanguageSwitcher />
       {shouldShowProgressBar && (
         <TopProgressBar

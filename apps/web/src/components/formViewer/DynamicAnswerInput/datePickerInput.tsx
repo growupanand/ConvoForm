@@ -1,4 +1,5 @@
 "use client";
+import { cn } from "@/lib/utils";
 import { getLanguageDateLocale } from "@convoform/db/src/schema";
 import {
   type DatePickerInputConfigSchema,
@@ -12,6 +13,11 @@ import type { Matcher } from "@convoform/ui/src/components/ui/calendar";
 import { useMemo, useState } from "react";
 import type { InputProps } from ".";
 import { useFormContext } from "../formContext";
+import {
+  getBoxedInputClasses,
+  getFormDesignCssVariables,
+  getPrimaryButtonClasses,
+} from "../formDesignStyles";
 
 type Props = InputProps & {
   inputConfiguration: DatePickerInputConfigSchema;
@@ -21,7 +27,9 @@ export function DatePickerInput({
   submitAnswer,
   inputConfiguration,
 }: Readonly<Props>) {
-  const { language, t } = useFormContext();
+  const { language, t, currentFormDesign } = useFormContext();
+  const theme = currentFormDesign.theme;
+  const boxedInputClasses = getBoxedInputClasses(theme);
 
   const { inputConfiguration: parsedInputConfiguration } = restoreDateFields({
     inputConfiguration,
@@ -81,7 +89,10 @@ export function DatePickerInput({
       disabled={getDateSelectorRules()}
       autoFocus
       required
-      className="lg:max-w-[280px]"
+      className={cn("lg:max-w-[280px]", ...boxedInputClasses)}
+      inputClassName={cn(...boxedInputClasses)}
+      confirmButtonClassName={cn(...getPrimaryButtonClasses(theme))}
+      contentStyle={getFormDesignCssVariables(theme)}
       showTimePicker={inputConfiguration.includeTime}
       locale={getDatePickerLocale(language)}
       localeTag={getLanguageDateLocale(language)}

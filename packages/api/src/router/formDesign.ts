@@ -2,8 +2,10 @@ import { eq } from "@convoform/db";
 import {
   form,
   formDesign,
+  formDesignThemeSchema,
   insertFormDesignSchema,
   patchFormDesignSchema,
+  resolveFormDesignTheme,
   selectFormDesignSchema,
 } from "@convoform/db/src/schema";
 import { TRPCError } from "@trpc/server";
@@ -29,6 +31,7 @@ export const formDesignRouter = createTRPCRouter({
           screenType: input.screenType,
           backgroundColor: input.backgroundColor,
           fontColor: input.fontColor,
+          theme: input.theme ?? null,
         })
         .returning();
 
@@ -115,6 +118,17 @@ export const formDesignRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ input, ctx }) => {
+      const existingDesign = await ctx.db.query.formDesign.findFirst({
+        where: eq(formDesign.id, input.id),
+        columns: { id: true, organizationId: true },
+      });
+
+      if (!existingDesign) {
+        throw formDesignNotFoundError();
+      }
+
+      await assertFormDesignWritable(existingDesign.organizationId, ctx);
+
       return await ctx.db.delete(formDesign).where(eq(formDesign.id, input.id));
     }),
 
@@ -123,10 +137,37 @@ export const formDesignRouter = createTRPCRouter({
     .mutation(async ({ input, ctx }) => {
       await enforceRateLimit.CORE_EDIT(ctx.userId);
 
-      const { id, ...updatedData } = input;
+      const { id, theme, ...updatedData } = input;
+      const existingDesign = await ctx.db.query.formDesign.findFirst({
+        where: eq(formDesign.id, id),
+        columns: { id: true, organizationId: true, theme: true },
+      });
+
+      if (!existingDesign) {
+        throw formDesignNotFoundError();
+      }
+
+      await assertFormDesignWritable(existingDesign.organizationId, ctx);
+
+      // Theme patches are merged into the stored theme so a client can send
+      // only the setting it changed. Unknown keys and invalid hex values are
+      // rejected by `patchFormDesignSchema` before this point.
+      const mergedTheme =
+        theme === undefined
+          ? undefined
+          : theme === null
+            ? null
+            : formDesignThemeSchema.parse({
+                ...resolveFormDesignTheme(existingDesign.theme),
+                ...theme,
+              });
+
       const [updatedForm] = await ctx.db
         .update(formDesign)
-        .set(updatedData)
+        .set({
+          ...updatedData,
+          ...(theme !== undefined ? { theme: mergedTheme } : {}),
+        })
         .where(eq(formDesign.id, id))
         .returning();
 
@@ -138,8 +179,28 @@ export const formDesignRouter = createTRPCRouter({
         distinctId: ctx.userId,
         properties: input,
       });
+
+      return updatedForm;
     }),
 });
+
+async function assertFormDesignWritable(
+  organizationId: string,
+  ctx: ActionContext & {
+    auth: { userId?: string | null };
+    userId: string;
+  },
+) {
+  const isMember = await isFormOrganizationMember(
+    organizationId,
+    ctx.userId,
+    ctx,
+  );
+
+  if (!isMember) {
+    throw formDesignNotFoundError();
+  }
+}
 
 async function assertFormDesignReadable(
   ctx: ActionContext & {

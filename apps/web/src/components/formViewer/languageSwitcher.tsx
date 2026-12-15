@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { getLanguageNativeName } from "@convoform/db/src/schema/forms/languages";
 import { Languages } from "lucide-react";
 import { useFormContext } from "./formContext";
+import { getAccentSwitcherActiveClasses } from "./formDesignStyles";
 
 /**
  * Respondent language switcher. Visible only for forms with more than one
@@ -11,8 +12,14 @@ import { useFormContext } from "./formContext";
  * race an answer submission.
  */
 export function LanguageSwitcher() {
-  const { languages, language, setLanguage, convoFormHook, t } =
-    useFormContext();
+  const {
+    languages,
+    language,
+    setLanguage,
+    convoFormHook,
+    t,
+    currentFormDesign,
+  } = useFormContext();
 
   if (languages.length < 2 || convoFormHook.conversation) {
     return null;
@@ -48,9 +55,10 @@ export function LanguageSwitcher() {
             onClick={() => void setLanguage(code)}
             className={cn(
               "rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
-              isActive
-                ? "bg-foreground text-background"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              isActive &&
+                getAccentSwitcherActiveClasses(currentFormDesign.theme),
+              !isActive &&
+                "text-muted-foreground hover:bg-muted hover:text-foreground",
               "disabled:cursor-default disabled:opacity-80",
             )}
           >

@@ -95,6 +95,9 @@ function createDb({
       formVersion: {
         findFirst: mock(() => Promise.resolve(undefined)),
       },
+      formDesign: {
+        findMany: mock(() => Promise.resolve([])),
+      },
       organizationMember: {
         findFirst: mock(() =>
           Promise.resolve(isMember ? { id: "member_1" } : undefined),

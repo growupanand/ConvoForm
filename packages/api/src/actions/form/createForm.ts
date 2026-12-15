@@ -117,11 +117,25 @@ export async function createForm(ctx: Context, input: CreateFormInput) {
       .where(eq(form.id, savedForm.id))
       .returning();
 
+    // Create form Design configuration before the first snapshot so the
+    // published version includes the default designs.
+    const savedFormDesigns = FORM_SECTIONS_ENUMS_VALUES.map((screenType) => ({
+      formId: savedForm.id,
+      organizationId: input.organizationId,
+      screenType,
+      ...DEFAULT_FORM_DESIGN,
+      useDefaultDesign: true,
+      theme: null,
+    }));
+
+    await tx.insert(formDesign).values(savedFormDesigns);
+
     // New forms start open, so their first version is created immediately.
     if (savedForm.isPublished) {
       const snapshot = buildFormVersionSnapshot(
         { ...savedForm, formFieldsOrders },
         savedFormFields,
+        savedFormDesigns,
       );
 
       await tx.insert(formVersion).values({
@@ -133,16 +147,6 @@ export async function createForm(ctx: Context, input: CreateFormInput) {
         snapshotHash: hashFormVersionSnapshot(snapshot),
       });
     }
-
-    // Create form Design configuration
-    const savedFormDesigns = FORM_SECTIONS_ENUMS_VALUES.map((screenType) => ({
-      formId: savedForm.id,
-      organizationId: input.organizationId,
-      screenType,
-      ...DEFAULT_FORM_DESIGN,
-    }));
-
-    await tx.insert(formDesign).values(savedFormDesigns);
 
     return {
       ...savedForm,

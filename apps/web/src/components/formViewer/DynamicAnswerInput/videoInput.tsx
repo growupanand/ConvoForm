@@ -20,6 +20,11 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useFormContext } from "../formContext";
+import {
+  getAccentFocusClass,
+  getButtonChromeClasses,
+  getPrimaryButtonClasses,
+} from "../formDesignStyles";
 import type { InputProps } from "./";
 import {
   clampVideoDuration,
@@ -267,7 +272,10 @@ export function VideoInput({
   currentField,
   currentQuestion,
 }: Readonly<Props>) {
-  const { convoFormHook, t, resolveField } = useFormContext();
+  const { convoFormHook, t, resolveField, currentFormDesign } =
+    useFormContext();
+  const theme = currentFormDesign.theme;
+  const accentFocusClass = getAccentFocusClass(theme);
   const { conversation } = convoFormHook;
   const resolvedField = currentField ? resolveField(currentField) : undefined;
   const helpText = resolvedField?.helpText ?? inputConfiguration.helpText;
@@ -1261,7 +1269,10 @@ export function VideoInput({
               type="button"
               onClick={() => void acquireCamera(facingMode)}
               disabled={!conversationId || isBusy}
-              className="h-12 w-full gap-2 px-6 text-base sm:w-auto"
+              className={cn(
+                "h-12 w-full gap-2 px-6 text-base sm:w-auto",
+                ...getPrimaryButtonClasses(theme),
+              )}
             >
               <Video className="size-4" />
               {t("video.idle.recordVideo")}
@@ -1271,7 +1282,10 @@ export function VideoInput({
               ref={focusRef}
               type="button"
               onClick={() => cameraInputRef.current?.click()}
-              className="h-12 w-full gap-2 px-6 text-base sm:w-auto"
+              className={cn(
+                "h-12 w-full gap-2 px-6 text-base sm:w-auto",
+                ...getPrimaryButtonClasses(theme),
+              )}
             >
               <Camera className="size-4" />
               {t("video.idle.recordWithCamera")}
@@ -1297,7 +1311,10 @@ export function VideoInput({
               <button
                 type="button"
                 onClick={() => galleryInputRef.current?.click()}
-                className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className={cn(
+                  "inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                  accentFocusClass,
+                )}
               >
                 <Upload className="size-4" />
                 {t("video.idle.uploadVideo")}
@@ -1307,7 +1324,10 @@ export function VideoInput({
               <button
                 type="button"
                 onClick={() => cameraInputRef.current?.click()}
-                className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className={cn(
+                  "inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                  accentFocusClass,
+                )}
               >
                 <Camera className="size-4" />
                 {t("video.idle.recordWithCamera")}
@@ -1349,7 +1369,10 @@ export function VideoInput({
                 ref={focusRef}
                 type="button"
                 onClick={() => void acquireCamera(facingMode)}
-                className="min-h-11 gap-2"
+                className={cn(
+                  "min-h-11 gap-2",
+                  ...getPrimaryButtonClasses(theme),
+                )}
               >
                 <RefreshCw className="size-4" />
                 {t("video.state.retryCamera")}
@@ -1361,7 +1384,7 @@ export function VideoInput({
               type="button"
               variant="outline"
               onClick={() => cameraInputRef.current?.click()}
-              className="min-h-11 gap-2"
+              className={cn("min-h-11 gap-2", ...getButtonChromeClasses(theme))}
             >
               <Camera className="size-4" />
               {t("video.idle.recordWithCamera")}
@@ -1372,7 +1395,10 @@ export function VideoInput({
                 type="button"
                 variant="outline"
                 onClick={() => galleryInputRef.current?.click()}
-                className="min-h-11 gap-2"
+                className={cn(
+                  "min-h-11 gap-2",
+                  ...getButtonChromeClasses(theme),
+                )}
               >
                 <Upload className="size-4" />
                 {t("video.idle.uploadVideo")}
@@ -1411,7 +1437,10 @@ export function VideoInput({
               type="button"
               onClick={startRecording}
               aria-label={t("video.preview.startAria")}
-              className="flex size-[4.5rem] shrink-0 items-center justify-center rounded-full border-4 border-border bg-background transition-transform hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-95"
+              className={cn(
+                "flex size-[4.5rem] shrink-0 items-center justify-center rounded-full border-4 border-border bg-background transition-transform hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-95",
+                accentFocusClass,
+              )}
             >
               <motion.span
                 layoutId="capture-shape"
@@ -1423,7 +1452,10 @@ export function VideoInput({
               <Button
                 type="button"
                 variant="ghost"
-                className="min-h-11 px-2"
+                className={cn(
+                  "min-h-11 px-2",
+                  ...getButtonChromeClasses(theme),
+                )}
                 onClick={() => {
                   releaseStream();
                   setState("idle");
@@ -1436,7 +1468,10 @@ export function VideoInput({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="min-h-11 gap-2 px-2"
+                  className={cn(
+                    "min-h-11 gap-2 px-2",
+                    ...getButtonChromeClasses(theme),
+                  )}
                   onClick={() =>
                     void acquireCamera(
                       facingMode === "user" ? "environment" : "user",

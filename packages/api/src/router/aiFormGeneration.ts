@@ -265,10 +265,24 @@ export const aiFormGenerationRouter = createTRPCRouter({
         .set({ formFieldsOrders })
         .where(eq(form.id, savedForm.id));
 
+      // Create form design configuration before the first snapshot so the
+      // published version includes the default designs.
+      const savedFormDesigns = FORM_SECTIONS_ENUMS_VALUES.map((screenType) => ({
+        formId: savedForm.id,
+        organizationId,
+        screenType,
+        ...DEFAULT_FORM_DESIGN,
+        useDefaultDesign: true,
+        theme: null,
+      }));
+
+      await ctx.db.insert(formDesign).values(savedFormDesigns);
+
       // AI-created forms start open, so publish their first version now.
       const snapshot = buildFormVersionSnapshot(
         { ...savedForm, formFieldsOrders },
         savedFormFields,
+        savedFormDesigns,
       );
       await ctx.db.insert(formVersion).values({
         formId: savedForm.id,
@@ -278,16 +292,6 @@ export const aiFormGenerationRouter = createTRPCRouter({
         snapshot,
         snapshotHash: hashFormVersionSnapshot(snapshot),
       });
-
-      // Create form design configuration
-      const savedFormDesigns = FORM_SECTIONS_ENUMS_VALUES.map((screenType) => ({
-        formId: savedForm.id,
-        organizationId,
-        screenType,
-        ...DEFAULT_FORM_DESIGN,
-      }));
-
-      await ctx.db.insert(formDesign).values(savedFormDesigns);
 
       return {
         success: true,

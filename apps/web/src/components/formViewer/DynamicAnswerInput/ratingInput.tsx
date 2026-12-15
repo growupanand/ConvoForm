@@ -1,11 +1,17 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import type { RatingInputConfigSchema } from "@convoform/db/src/schema";
 import { Button } from "@convoform/ui";
 import { Heart, Star, ThumbsUp } from "lucide-react";
 import { motion } from "motion/react";
 import { cloneElement, useState } from "react";
 import { useFormContext } from "../formContext";
+import {
+  getAccentFocusClass,
+  getAccentRatingClasses,
+  getPrimaryButtonClasses,
+} from "../formDesignStyles";
 import type { InputProps } from "./";
 
 type Props = InputProps & {
@@ -17,7 +23,9 @@ export function RatingInput({
   submitAnswer,
   currentField,
 }: Readonly<Props>) {
-  const { t, resolveField } = useFormContext();
+  const { t, resolveField, currentFormDesign } = useFormContext();
+  const theme = currentFormDesign.theme;
+  const accentFocusClass = getAccentFocusClass(theme);
   const [rating, setRating] = useState<number | null>(null);
   const [hoveredRating, setHoveredRating] = useState<number | null>(null);
 
@@ -72,7 +80,12 @@ export function RatingInput({
                 bounce: 0.5,
                 delay: index * 0.1,
               }}
-              className="relative focus:outline-none"
+              className={cn(
+                "relative focus:outline-none",
+                accentFocusClass,
+                accentFocusClass &&
+                  "focus-visible:outline-none focus-visible:ring-2",
+              )}
               onClick={() => handleRatingSelect(index + 1)}
               onMouseEnter={() => setHoveredRating(index + 1)}
               aria-label={t("ask.rating.aria", {
@@ -81,15 +94,16 @@ export function RatingInput({
               })}
             >
               {cloneElement(getIcon(), {
-                className: `
-               transition-colors duration-200
-               ${
-                 (hoveredRating !== null && index < hoveredRating) ||
-                 (hoveredRating === null && rating !== null && index < rating)
-                   ? "fill-yellow-400 text-yellow-400"
-                   : "text-gray-300"
-               }
-             `,
+                className: cn(
+                  "transition-colors duration-200",
+                  getAccentRatingClasses(
+                    theme,
+                    (hoveredRating !== null && index < hoveredRating) ||
+                      (hoveredRating === null &&
+                        rating !== null &&
+                        index < rating),
+                  ),
+                ),
               })}
             </motion.button>
           ))}
@@ -102,7 +116,7 @@ export function RatingInput({
 
         {inputConfiguration.requireConfirmation && (
           <Button
-            className="w-full mt-4"
+            className={cn("w-full mt-4", ...getPrimaryButtonClasses(theme))}
             onClick={handleSubmit}
             disabled={rating === null}
           >

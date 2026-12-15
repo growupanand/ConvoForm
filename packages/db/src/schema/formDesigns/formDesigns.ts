@@ -1,8 +1,9 @@
-import { boolean, pgEnum, pgTable, text } from "drizzle-orm/pg-core";
+import { boolean, jsonb, pgEnum, pgTable, text } from "drizzle-orm/pg-core";
 
 import { getBaseSchema } from "../base";
 import { form } from "../forms/form";
 import { DEFAULT_FORM_DESIGN, FORM_SECTIONS_ENUMS } from "./constants";
+import type { FormDesignTheme } from "./theme";
 
 export const formSectionsEnum = pgEnum("formsectionsenum", [
   FORM_SECTIONS_ENUMS.landingScreen,
@@ -23,4 +24,5 @@ export const formDesign = pgTable("FormDesign", {
     .references(() => form.id, { onDelete: "cascade", onUpdate: "cascade" }),
   organizationId: text("organizationId").notNull(),
   useDefaultDesign: boolean("useDefaultDesign").default(true).notNull(),
+  theme: jsonb("theme").$type<FormDesignTheme | null>(),
 });

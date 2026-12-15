@@ -16,6 +16,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 import { useFormContext } from "../formContext";
+import {
+  getBoxedInputClasses,
+  getButtonChromeClasses,
+  getCornerRadiusClass,
+  getPrimaryButtonClasses,
+} from "../formDesignStyles";
 import type { InputProps } from "./";
 
 type Props = InputProps & {
@@ -68,7 +74,9 @@ export function RepeatableGroupInput({
   inputConfiguration,
   submitAnswer,
 }: Readonly<Props>) {
-  const { t, tPlural, translator, resolveField } = useFormContext();
+  const { t, tPlural, translator, resolveField, currentFormDesign } =
+    useFormContext();
+  const theme = currentFormDesign.theme;
   const messages = useMemo(
     () =>
       createRepeatableGroupMessages(
@@ -273,7 +281,10 @@ export function RepeatableGroupInput({
   return (
     <section
       ref={sectionRef}
-      className="rounded-xl border bg-zinc-50 p-4 text-left lg:p-6"
+      className={cn(
+        "rounded-xl border bg-zinc-50 p-4 text-left lg:p-6",
+        getCornerRadiusClass(theme),
+      )}
     >
       <p
         className="sr-only"
@@ -330,7 +341,10 @@ export function RepeatableGroupInput({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="size-10 text-muted-foreground hover:text-foreground"
+                    className={cn(
+                      "size-10 text-muted-foreground hover:text-foreground",
+                      ...getButtonChromeClasses(theme),
+                    )}
                     data-edit-entry-index={index}
                     onClick={() => handleEditEntry(index)}
                     aria-label={t("group.editAria", { title })}
@@ -341,7 +355,10 @@ export function RepeatableGroupInput({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="size-10 text-muted-foreground hover:text-destructive"
+                    className={cn(
+                      "size-10 text-muted-foreground hover:text-destructive",
+                      ...getButtonChromeClasses(theme),
+                    )}
                     onClick={() => handleRemoveEntry(index)}
                     aria-label={t("group.removeAria", { title })}
                   >
@@ -367,7 +384,7 @@ export function RepeatableGroupInput({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="-my-1 h-8"
+                className={cn("-my-1 h-8", ...getButtonChromeClasses(theme))}
                 onClick={handleCancelEdit}
               >
                 {t("common.cancel")}
@@ -413,6 +430,7 @@ export function RepeatableGroupInput({
                     aria-describedby={error ? `${inputId}-error` : undefined}
                     className={cn(
                       "h-10 bg-card text-base sm:text-sm",
+                      ...getBoxedInputClasses(theme),
                       error &&
                         "border-destructive focus-visible:ring-destructive",
                     )}
@@ -443,7 +461,10 @@ export function RepeatableGroupInput({
           <div className="mt-4 grid gap-2 sm:flex sm:items-center">
             <Button
               type="button"
-              className="h-auto min-h-10 w-full whitespace-normal py-2 sm:w-auto"
+              className={cn(
+                "h-auto min-h-10 w-full whitespace-normal py-2 sm:w-auto",
+                ...getPrimaryButtonClasses(theme),
+              )}
               onClick={handleSaveEntry}
             >
               <Check className="mr-1.5 size-4 shrink-0" />
@@ -453,7 +474,10 @@ export function RepeatableGroupInput({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-10 w-full whitespace-normal py-2 sm:w-auto"
+                className={cn(
+                  "h-auto min-h-10 w-full whitespace-normal py-2 sm:w-auto",
+                  ...getButtonChromeClasses(theme),
+                )}
                 onClick={() => enterReview(entries.length)}
               >
                 {t("group.doneAdding")}
@@ -476,7 +500,10 @@ export function RepeatableGroupInput({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-10 w-full whitespace-normal py-2 sm:w-auto"
+                className={cn(
+                  "h-auto min-h-10 w-full whitespace-normal py-2 sm:w-auto",
+                  ...getButtonChromeClasses(theme),
+                )}
                 onClick={() => {
                   setIsReviewing(false);
                   setStatusMessage(t("group.addingAnother"));
@@ -489,7 +516,10 @@ export function RepeatableGroupInput({
             )}
             <Button
               type="button"
-              className="h-auto min-h-10 w-full whitespace-normal py-2 sm:w-auto"
+              className={cn(
+                "h-auto min-h-10 w-full whitespace-normal py-2 sm:w-auto",
+                ...getPrimaryButtonClasses(theme),
+              )}
               disabled={!hasMetMinimum || isSubmitting}
               onClick={() => void handleContinue()}
             >

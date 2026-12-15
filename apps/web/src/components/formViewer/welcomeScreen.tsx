@@ -6,6 +6,8 @@ import { motion, stagger, useAnimate } from "motion/react";
 import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import Spinner from "../common/spinner";
+import { useFormContext } from "./formContext";
+import { getPrimaryButtonClasses } from "./formDesignStyles";
 
 type Props = {
   onCTAClick: () => Promise<void>;
@@ -24,6 +26,7 @@ export const WelcomeScreen = ({
   CTALabel,
   fontColor,
 }: Props) => {
+  const { currentFormDesign } = useFormContext();
   const [isStartingConversation, setIsStartingConversation] = useState(false);
   const [scope, animate] = useAnimate();
 
@@ -94,7 +97,10 @@ export const WelcomeScreen = ({
             <Button
               disabled={isStartingConversation}
               size="lg"
-              className="whitespace-break-spaces rounded-full  font-medium transition-all hover:scale-110 active:scale-100 text-2xl h-auto py-4 gap-2"
+              className={cn(
+                "whitespace-break-spaces rounded-full  font-medium transition-all hover:scale-110 active:scale-100 text-2xl h-auto py-4 gap-2",
+                ...getPrimaryButtonClasses(currentFormDesign.theme),
+              )}
               onClick={handleCTAClick}
             >
               {isStartingConversation && (

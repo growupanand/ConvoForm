@@ -5,6 +5,7 @@ import { readTrackingParamsFromLocation } from "@/lib/trackingParams";
 import { type ViewerTranslator, createTranslator } from "@convoform/common";
 import type {
   Form,
+  FormDesignLike,
   FormDesignRenderSchema,
   LanguageCode,
   ResolvedFieldText,
@@ -66,6 +67,8 @@ type ContextProps = {
   children: React.ReactNode;
   form: Form;
   disableFetchFormDesign?: boolean;
+  /** Published design passed from the server so the viewer does not query it. */
+  initialFormDesigns?: FormDesignLike[];
   isOwnerPreview?: boolean;
   /** Editor preview only: server reads the draft instead of the published version. */
   isDraftPreview?: boolean;
@@ -212,6 +215,7 @@ export function FormContextProvider({
   children,
   form,
   disableFetchFormDesign,
+  initialFormDesigns,
   isOwnerPreview,
   isDraftPreview,
   initialLanguage,
@@ -220,6 +224,7 @@ export function FormContextProvider({
     <FormDesignProvider
       formId={form.id}
       disableFetchFormDesign={disableFetchFormDesign}
+      initialFormDesigns={initialFormDesigns}
     >
       <FormContextProviderInner
         form={form}

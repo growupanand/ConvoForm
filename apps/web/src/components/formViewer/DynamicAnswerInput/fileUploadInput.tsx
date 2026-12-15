@@ -19,6 +19,12 @@ import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod/v4";
 import { useFormContext } from "../formContext";
+import {
+  getAccentFocusClass,
+  getButtonChromeClasses,
+  getCornerRadiusClass,
+  getPrimaryButtonClasses,
+} from "../formDesignStyles";
 import type { InputProps } from "./";
 
 type Props = InputProps & {
@@ -46,7 +52,8 @@ export function FileUploadInput({
   submitAnswer,
   currentField,
 }: Readonly<Props>) {
-  const { t, resolveField } = useFormContext();
+  const { t, resolveField, currentFormDesign } = useFormContext();
+  const theme = currentFormDesign.theme;
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
 
@@ -161,6 +168,10 @@ export function FileUploadInput({
                           dragActive
                             ? "border-blue-500 bg-blue-50"
                             : "border-gray-300 hover:border-gray-400",
+                          getCornerRadiusClass(theme),
+                          getAccentFocusClass(theme),
+                          getAccentFocusClass(theme) &&
+                            "focus-visible:outline-none focus-visible:ring-2",
                         )}
                         onDrop={handleDrop}
                         onDragOver={handleDragOver}
@@ -191,7 +202,12 @@ export function FileUploadInput({
                         </div>
                       </div>
                     ) : (
-                      <div className="border rounded-lg p-4 bg-gray-50">
+                      <div
+                        className={cn(
+                          "border rounded-lg p-4 bg-gray-50",
+                          getCornerRadiusClass(theme),
+                        )}
+                      >
                         <div className="flex items-center justify-between">
                           <div className="flex items-center space-x-3">
                             <FileText className="h-8 w-8 text-gray-600" />
@@ -209,7 +225,10 @@ export function FileUploadInput({
                             variant="ghost"
                             size="sm"
                             onClick={removeFile}
-                            className="text-red-500 hover:text-red-700"
+                            className={cn(
+                              "text-red-500 hover:text-red-700",
+                              ...getButtonChromeClasses(theme),
+                            )}
                             aria-label={t("ask.upload.remove")}
                           >
                             <X className="h-4 w-4" />
@@ -244,7 +263,10 @@ export function FileUploadInput({
           <Button
             type="submit"
             size="lg"
-            className="w-full rounded-lg text-xl h-auto py-2 font-medium"
+            className={cn(
+              "w-full rounded-lg text-xl h-auto py-2 font-medium",
+              ...getPrimaryButtonClasses(theme),
+            )}
             disabled={!selectedFile || uploadFileMutation.isPending}
           >
             {uploadFileMutation.isPending

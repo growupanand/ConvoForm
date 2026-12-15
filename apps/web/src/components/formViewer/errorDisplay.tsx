@@ -1,8 +1,10 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import { Button } from "@convoform/ui";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { useFormContext } from "./formContext";
+import { getButtonChromeClasses } from "./formDesignStyles";
 
 interface ErrorDisplayProps {
   error: Error;
@@ -15,7 +17,7 @@ interface ErrorDisplayProps {
  * Handles rate limit errors with specific messaging
  */
 export function ErrorDisplay({ error, onRetry, fontColor }: ErrorDisplayProps) {
-  const { t } = useFormContext();
+  const { t, currentFormDesign } = useFormContext();
 
   // Check if this looks like a rate limit error
   const isRateLimitError =
@@ -45,7 +47,15 @@ export function ErrorDisplay({ error, onRetry, fontColor }: ErrorDisplayProps) {
           <p className="text-muted-foreground">{message}</p>
         </div>
 
-        <Button onClick={onRetry} variant="outline" size="lg" className="gap-2">
+        <Button
+          onClick={onRetry}
+          variant="outline"
+          size="lg"
+          className={cn(
+            "gap-2",
+            ...getButtonChromeClasses(currentFormDesign.theme),
+          )}
+        >
           <RefreshCw className="h-4 w-4" />
           {t("common.tryAgain")}
         </Button>

@@ -75,11 +75,20 @@ type VersionRow = {
 function createDb({
   formRow = createForm(),
   fields = createFields(),
+  designs = [],
   versions = [],
   failFirstInsert = false,
 }: {
   formRow?: Form;
   fields?: FormField[];
+  designs?: Array<{
+    screenType: string;
+    backgroundColor: string;
+    fontColor: string;
+    useDefaultDesign: boolean;
+    theme: unknown;
+    createdAt: Date;
+  }>;
   versions?: VersionRow[];
   failFirstInsert?: boolean;
 }) {
@@ -149,7 +158,11 @@ function createDb({
     update,
     query: {
       form: {
-        findFirst: mock(async () => ({ ...formRow, formFields: fields })),
+        findFirst: mock(async () => ({
+          ...formRow,
+          formFields: fields,
+          formDesigns: designs,
+        })),
       },
       formVersion: {
         findFirst: findLatestVersion,
@@ -170,8 +183,12 @@ function createDb({
   };
 }
 
-function createLatestVersion(formRow: Form, fields: FormField[]): VersionRow {
-  const snapshot = buildFormVersionSnapshot(formRow, fields);
+function createLatestVersion(
+  formRow: Form,
+  fields: FormField[],
+  designs: Parameters<typeof buildFormVersionSnapshot>[2] = [],
+): VersionRow {
+  const snapshot = buildFormVersionSnapshot(formRow, fields, designs);
   return {
     id: "version_1",
     formId: formRow.id,
@@ -234,6 +251,48 @@ describe("publishFormVersion", () => {
       "form:publish",
       expect.any(Object),
     );
+  });
+
+  it("stores form designs in the published snapshot", async () => {
+    const formRow = createForm();
+    const fields = createFields();
+    const theme = {
+      buttonColor: "#2563EB",
+      buttonTextColor: "#FFFFFF",
+      accentColor: "#2563EB",
+      cornerRadius: "pill" as const,
+      presetId: null,
+      brandColor: null,
+    };
+    const designs = [
+      {
+        screenType: "default-screen",
+        backgroundColor: "#FFFFFF",
+        fontColor: "#111111",
+        useDefaultDesign: false,
+        theme,
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      },
+    ];
+    const existingVersion = createLatestVersion(formRow, fields);
+    const { db, insertedSnapshots } = createDb({
+      formRow,
+      fields,
+      designs,
+      versions: [{ ...existingVersion, snapshotHash: "previous-hash" }],
+    });
+
+    await publishFormVersion(createCtx(db), formRow.id);
+
+    expect(insertedSnapshots[0]?.snapshot.formDesigns).toEqual([
+      expect.objectContaining({
+        screenType: "default-screen",
+        backgroundColor: "#FFFFFF",
+        fontColor: "#111111",
+        useDefaultDesign: false,
+        theme,
+      }),
+    ]);
   });
 
   it("rejects a publish when the draft matches the latest version", async () => {
