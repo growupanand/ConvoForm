@@ -1,5 +1,9 @@
 import { and, eq } from "@convoform/db";
-import { form, formSpreadsheet } from "@convoform/db/src/schema";
+import {
+  form,
+  formSpreadsheet,
+  notOwnerPreview,
+} from "@convoform/db/src/schema";
 import { fileStorageService } from "@convoform/file-storage";
 import { TRPCError } from "@trpc/server";
 
@@ -52,6 +56,7 @@ export async function buildFilledExcelDownload(
         eq(conversation.formId, input.formId),
         eq(conversation.organizationId, input.organizationId),
         isNotNull(conversation.finishedAt),
+        notOwnerPreview(conversation),
       ),
     orderBy: (conversation, { asc }) => [asc(conversation.createdAt)],
   });

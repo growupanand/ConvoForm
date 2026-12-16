@@ -1,6 +1,10 @@
 import { FEATURE_NAMES, formatFileSize, getPlanLimit } from "@convoform/common";
 import { and, count, eq, gte, like, notLike, sum } from "@convoform/db";
-import { conversation, fileUpload } from "@convoform/db/src/schema";
+import {
+  conversation,
+  fileUpload,
+  notOwnerPreview,
+} from "@convoform/db/src/schema";
 import { VIDEO_LIMITS } from "@convoform/db/src/schema/formFields/video";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { createTRPCRouter } from "../trpc";
@@ -11,7 +15,12 @@ export const usageRouter = createTRPCRouter({
     const [conversationsResult] = await ctx.db
       .select({ value: count() })
       .from(conversation)
-      .where(eq(conversation.organizationId, ctx.orgId));
+      .where(
+        and(
+          eq(conversation.organizationId, ctx.orgId),
+          notOwnerPreview(conversation),
+        ),
+      );
     if (!conversationsResult) {
       throw new Error("Failed to get conversations count");
     }

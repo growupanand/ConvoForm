@@ -233,6 +233,26 @@ describe("internalProcedure authentication", () => {
         responseLink: "http://localhost:3000/forms/form_1/conversations/conv_1",
       });
     });
+
+    it("skips owner preview conversations", async () => {
+      const signature = await signPayload(rawBody, secret);
+      const caller = emailRouter.createCaller(
+        buildContext({
+          db: createEmailDbMock({
+            ...finishedConversation,
+            metaData: { isOwnerPreview: true },
+            formName: "Contact form",
+            ownerEmail: "owner@example.com",
+          }),
+          rawBody,
+          signature,
+        }),
+      );
+
+      await caller.sendFormResponse({ responseId: "conv_1" });
+
+      expect(sendFormResponseEmailMock).not.toHaveBeenCalled();
+    });
   });
 
   describe("integration.sync", () => {

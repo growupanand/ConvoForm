@@ -148,6 +148,7 @@ describe("patchConversation analytics", () => {
     expect(trackMock.mock.calls.length).toBe(2);
     expect(generateAndSaveInsightsMock).toHaveBeenCalledTimes(1);
     expect(createWebhookDeliveriesMock).not.toHaveBeenCalled();
+    expect(sendFormResponseMock).not.toHaveBeenCalled();
   });
 
   it("creates webhook deliveries before insights even when insights throws", async () => {

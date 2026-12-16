@@ -199,8 +199,11 @@ export async function POST(request: NextRequest) {
         ...(Object.keys(trackingParams).length > 0 ? { trackingParams } : {}),
       });
 
-      // Check form submission limits
-      await checkNThrowErrorFormSubmissionLimit(formWithFormFields);
+      // Owner previews do not count as responses, so an organization at its
+      // limit can still test its forms from the editor.
+      if (!isOwnerPreviewFromMembership) {
+        await checkNThrowErrorFormSubmissionLimit(formWithFormFields);
+      }
 
       // Create new conversation with metadata (before tracing)
       const fieldsWithEmptyData = formWithFormFields.formFields.map(

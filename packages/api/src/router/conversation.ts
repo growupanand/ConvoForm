@@ -3,6 +3,7 @@ import { and, count, eq, inArray, sql } from "@convoform/db";
 import {
   conversation,
   form,
+  notOwnerPreview,
   restoreDateFields,
   updateConversationSchema,
 } from "@convoform/db/src/schema";
@@ -38,6 +39,7 @@ export const conversationRouter = createTRPCRouter({
             eq(conversation.formId, input.formId),
             // biome-ignore lint/style/noNonNullAssertion: ignored
             eq(conversation.organizationId, ctx.auth.orgId!),
+            notOwnerPreview(conversation),
           ),
         orderBy: (conversation, { desc }) => [desc(conversation.createdAt)],
       });
@@ -125,7 +127,12 @@ export const conversationRouter = createTRPCRouter({
       const [result] = await ctx.db
         .select({ value: count() })
         .from(conversation)
-        .where(eq(conversation.organizationId, ctx.orgId));
+        .where(
+          and(
+            eq(conversation.organizationId, ctx.orgId),
+            notOwnerPreview(conversation),
+          ),
+        );
 
       return result?.value;
     }),
@@ -154,6 +161,7 @@ export const conversationRouter = createTRPCRouter({
             eq(conversation.formId, input.formId),
             // biome-ignore lint/style/noNonNullAssertion: ignored
             eq(conversation.organizationId, ctx.auth.orgId!),
+            notOwnerPreview(conversation),
           ),
         orderBy: (conversation, { desc }) => [desc(conversation.createdAt)],
       });
@@ -183,6 +191,7 @@ export const conversationRouter = createTRPCRouter({
           and(
             eq(conversation.formId, input.formId),
             eq(conversation.organizationId, ctx.orgId),
+            notOwnerPreview(conversation),
           ),
         );
 
@@ -200,8 +209,12 @@ export const conversationRouter = createTRPCRouter({
         throw new Error("Organization ID is missing");
       }
       return await ctx.db.query.conversation.findMany({
-        // biome-ignore lint/style/noNonNullAssertion: ignored
-        where: eq(conversation.organizationId, ctx.auth.orgId!),
+        where: (conversation, { eq, and }) =>
+          and(
+            // biome-ignore lint/style/noNonNullAssertion: ignored
+            eq(conversation.organizationId, ctx.auth.orgId!),
+            notOwnerPreview(conversation),
+          ),
         orderBy: (conversation, { desc }) => [desc(conversation.createdAt)],
         limit: input.take,
         columns: {
@@ -258,7 +271,10 @@ export const conversationRouter = createTRPCRouter({
           conversationCount: count(conversation.id),
         })
         .from(form)
-        .leftJoin(conversation, eq(form.id, conversation.formId))
+        .leftJoin(
+          conversation,
+          and(eq(form.id, conversation.formId), notOwnerPreview(conversation)),
+        )
         .where(
           and(
             eq(form.organizationId, ctx.orgId),
@@ -282,7 +298,10 @@ export const conversationRouter = createTRPCRouter({
     .query(async ({ input, ctx }) => {
       const formId = input.formId;
 
-      const filters = [eq(conversation.organizationId, ctx.orgId)];
+      const filters = [
+        eq(conversation.organizationId, ctx.orgId),
+        notOwnerPreview(conversation),
+      ];
 
       if (formId) {
         filters.push(eq(conversation.formId, formId));
@@ -388,6 +407,7 @@ export const conversationRouter = createTRPCRouter({
           and(
             eq(conversation.organizationId, ctx.orgId),
             eq(conversation.formId, input.formId),
+            notOwnerPreview(conversation),
             sql`resp->'fieldConfiguration'->>'inputType' = 'multipleChoice'`,
             sql`resp->>'fieldValue' is not null`,
           ),
@@ -457,6 +477,7 @@ export const conversationRouter = createTRPCRouter({
           and(
             eq(conversation.organizationId, ctx.orgId),
             eq(conversation.formId, input.formId),
+            notOwnerPreview(conversation),
             sql`resp->'fieldConfiguration'->>'inputType' = 'rating'`,
             sql`resp->>'fieldValue' is not null`,
           ),
