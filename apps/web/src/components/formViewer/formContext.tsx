@@ -34,6 +34,10 @@ import {
   useState,
 } from "react";
 import { FormDesignProvider, useFormDesign } from "./formDesignContext";
+import { type MockConvoFormSource, useMockConvoForm } from "./useMockConvoForm";
+
+/** Editor preview modes: local design preview or today's live AI preview. */
+export type PreviewMode = "design" | "ai";
 
 type FormContext = {
   currentSection: FormSections;
@@ -59,6 +63,10 @@ type FormContext = {
   translator: ViewerTranslator;
   formText: ResolvedFormText;
   resolveField: (field: TranslationField) => ResolvedFieldText;
+  /** Set only in the editor; undefined for the public viewer and landing demo. */
+  previewMode?: PreviewMode;
+  /** Design preview only: jump directly to a field. */
+  selectPreviewField?: (fieldId: string) => void;
 };
 
 const formContext = createContext<FormContext | undefined>(undefined);
@@ -74,46 +82,36 @@ type ContextProps = {
   isDraftPreview?: boolean;
   /** Language resolved on the server from `?lang` / `Accept-Language`. */
   initialLanguage?: LanguageCode;
+  /** Editor preview only: design preview (default) or real AI preview. */
+  previewMode?: PreviewMode;
+};
+
+type SharedContextProps = {
+  children: React.ReactNode;
+  form: Form;
+  currentSection: FormSections;
+  setCurrentSection: (section: FormSections) => void;
+  language: LanguageCode;
+  setLanguageState: (language: LanguageCode) => void;
+};
+
+type InnerContextProps = SharedContextProps & {
+  convoFormHook: UseConvoFormReturnType;
+  previewMode?: PreviewMode;
+  selectPreviewField?: (fieldId: string) => void;
 };
 
 function FormContextProviderInner({
   children,
   form,
-  isOwnerPreview,
-  isDraftPreview,
-  initialLanguage,
-}: Readonly<ContextProps>) {
-  const [currentSection, setCurrentSection] =
-    useState<FormSections>(DEFAULT_FORM_SECTION);
-  const [language, setLanguageState] = useState<LanguageCode>(
-    initialLanguage ?? form.defaultLanguage ?? "en",
-  );
-
-  // Create client-side logger and tracer instances
-  const logger = useMemo(() => createNextjsLogger(), []);
-  const tracer = useMemo(
-    () =>
-      process.env.NODE_ENV === "development"
-        ? createNextjsTracer("convoform-react-client")
-        : undefined,
-    [],
-  );
-
-  const trackingParams = useMemo(
-    () => readTrackingParamsFromLocation(form.hiddenFields),
-    [form.hiddenFields],
-  );
-
-  const convoFormHook = useConvoForm({
-    formId: form.id,
-    isOwnerPreview,
-    isDraftPreview,
-    language,
-    trackingParams,
-    logger, // Pass logger for client-side TTFB tracking
-    tracer, // Pass tracer for distributed tracing
-  });
-
+  currentSection,
+  setCurrentSection,
+  language,
+  setLanguageState,
+  convoFormHook,
+  previewMode,
+  selectPreviewField,
+}: Readonly<InnerContextProps>) {
   const {
     resetConversation,
     initializeConversation,
@@ -155,7 +153,7 @@ function FormContextProviderInner({
 
       setLanguageState(nextLanguage);
     },
-    [convoFormHook.conversation, language],
+    [convoFormHook.conversation, language, setLanguageState],
   );
 
   // In form editor when user click on questions section, we should start conversation
@@ -204,10 +202,95 @@ function FormContextProviderInner({
         translator,
         formText,
         resolveField,
+        previewMode,
+        selectPreviewField,
       }}
     >
       {children}
     </formContext.Provider>
+  );
+}
+
+function LiveFormContextProvider({
+  children,
+  form,
+  isOwnerPreview,
+  isDraftPreview,
+  currentSection,
+  setCurrentSection,
+  language,
+  setLanguageState,
+  previewMode,
+}: Readonly<
+  SharedContextProps & {
+    isOwnerPreview?: boolean;
+    isDraftPreview?: boolean;
+    previewMode?: PreviewMode;
+  }
+>) {
+  // Create client-side logger and tracer instances
+  const logger = useMemo(() => createNextjsLogger(), []);
+  const tracer = useMemo(
+    () =>
+      process.env.NODE_ENV === "development"
+        ? createNextjsTracer("convoform-react-client")
+        : undefined,
+    [],
+  );
+
+  const trackingParams = useMemo(
+    () => readTrackingParamsFromLocation(form.hiddenFields),
+    [form.hiddenFields],
+  );
+
+  const convoFormHook = useConvoForm({
+    formId: form.id,
+    isOwnerPreview,
+    isDraftPreview,
+    language,
+    trackingParams,
+    logger, // Pass logger for client-side TTFB tracking
+    tracer, // Pass tracer for distributed tracing
+  });
+
+  return (
+    <FormContextProviderInner
+      form={form}
+      currentSection={currentSection}
+      setCurrentSection={setCurrentSection}
+      language={language}
+      setLanguageState={setLanguageState}
+      convoFormHook={convoFormHook}
+      previewMode={previewMode}
+    >
+      {children}
+    </FormContextProviderInner>
+  );
+}
+
+function DesignPreviewFormContextProvider({
+  children,
+  form,
+  currentSection,
+  setCurrentSection,
+  language,
+  setLanguageState,
+}: Readonly<SharedContextProps>) {
+  const convoFormHook = useMockConvoForm(form as MockConvoFormSource);
+
+  return (
+    <FormContextProviderInner
+      form={form}
+      currentSection={currentSection}
+      setCurrentSection={setCurrentSection}
+      language={language}
+      setLanguageState={setLanguageState}
+      convoFormHook={convoFormHook}
+      previewMode="design"
+      selectPreviewField={convoFormHook.selectField}
+    >
+      {children}
+    </FormContextProviderInner>
   );
 }
 
@@ -219,21 +302,44 @@ export function FormContextProvider({
   isOwnerPreview,
   isDraftPreview,
   initialLanguage,
+  previewMode,
 }: Readonly<ContextProps>) {
+  const [currentSection, setCurrentSection] =
+    useState<FormSections>(DEFAULT_FORM_SECTION);
+  const [language, setLanguageState] = useState<LanguageCode>(
+    initialLanguage ?? form.defaultLanguage ?? "en",
+  );
+
   return (
     <FormDesignProvider
       formId={form.id}
       disableFetchFormDesign={disableFetchFormDesign}
       initialFormDesigns={initialFormDesigns}
     >
-      <FormContextProviderInner
-        form={form}
-        isOwnerPreview={isOwnerPreview}
-        isDraftPreview={isDraftPreview}
-        initialLanguage={initialLanguage}
-      >
-        {children}
-      </FormContextProviderInner>
+      {previewMode === "design" ? (
+        <DesignPreviewFormContextProvider
+          form={form}
+          currentSection={currentSection}
+          setCurrentSection={setCurrentSection}
+          language={language}
+          setLanguageState={setLanguageState}
+        >
+          {children}
+        </DesignPreviewFormContextProvider>
+      ) : (
+        <LiveFormContextProvider
+          form={form}
+          isOwnerPreview={isOwnerPreview}
+          isDraftPreview={isDraftPreview}
+          currentSection={currentSection}
+          setCurrentSection={setCurrentSection}
+          language={language}
+          setLanguageState={setLanguageState}
+          previewMode={previewMode}
+        >
+          {children}
+        </LiveFormContextProvider>
+      )}
     </FormDesignProvider>
   );
 }

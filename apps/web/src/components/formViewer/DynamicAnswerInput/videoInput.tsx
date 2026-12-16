@@ -272,9 +272,10 @@ export function VideoInput({
   currentField,
   currentQuestion,
 }: Readonly<Props>) {
-  const { convoFormHook, t, resolveField, currentFormDesign } =
+  const { convoFormHook, t, resolveField, currentFormDesign, previewMode } =
     useFormContext();
   const theme = currentFormDesign.theme;
+  const isDesignPreview = previewMode === "design";
   const accentFocusClass = getAccentFocusClass(theme);
   const { conversation } = convoFormHook;
   const resolvedField = currentField ? resolveField(currentField) : undefined;
@@ -908,6 +909,63 @@ export function VideoInput({
   const hasMultipleCameras = cameraSetting === "choice" && videoInputCount > 1;
 
   const isBusy = state === "uploading" || state === "submitted";
+
+  if (isDesignPreview) {
+    return (
+      <div
+        className="w-full min-w-0 space-y-4"
+        data-video-state="design-preview"
+      >
+        {helpText && (
+          <p className="text-sm text-muted-foreground">{helpText}</p>
+        )}
+
+        <div className="flex flex-col gap-3">
+          <Button
+            type="button"
+            disabled
+            className={cn(
+              "h-12 w-full gap-2 px-6 text-base sm:w-auto",
+              ...getPrimaryButtonClasses(theme),
+            )}
+          >
+            {canRecord ? (
+              <Video className="size-4" />
+            ) : (
+              <Camera className="size-4" />
+            )}
+            {canRecord
+              ? t("video.idle.recordVideo")
+              : t("video.idle.recordWithCamera")}
+          </Button>
+
+          <div className="max-w-prose space-y-1">
+            <p className="text-sm">
+              {canRecord
+                ? t("video.idle.recordHint", { seconds: maxDurationSeconds })
+                : t("video.idle.recordHintNoSupport")}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t("video.idle.sizeHint", {
+                limit: formatFileSize(VIDEO_LIMITS.MAX_FILE_SIZE),
+              })}
+            </p>
+          </div>
+
+          {allowGalleryUpload(inputConfiguration) && (
+            <button
+              type="button"
+              disabled
+              className="inline-flex min-h-11 cursor-not-allowed items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 opacity-60"
+            >
+              <Upload className="size-4" />
+              {t("video.idle.uploadVideo")}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   const recordingProgress = Math.min(
     (elapsedSeconds / Math.max(maxDurationSeconds, 1)) * 100,

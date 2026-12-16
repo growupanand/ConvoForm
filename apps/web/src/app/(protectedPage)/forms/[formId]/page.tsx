@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, use } from "react";
+import { Suspense, use, useState } from "react";
 
 import { Card, Skeleton } from "@convoform/ui";
 
@@ -10,7 +10,10 @@ import {
 import FormPreviewBrowser from "@/app/(protectedPage)/forms/[formId]/_components/formEditor/formPreviewBrowser";
 import MainNavTab from "@/app/(protectedPage)/forms/[formId]/_components/mainNavTab";
 import { FormEditPageLayout } from "@/components/formEditPageLayout";
-import { FormContextProvider } from "@/components/formViewer/formContext";
+import {
+  FormContextProvider,
+  type PreviewMode,
+} from "@/components/formViewer/formContext";
 import { authClient } from "@/lib/auth-client";
 import { api } from "@/trpc/react";
 import { FormDesignEditor } from "./_components/formDesignEditor";
@@ -32,6 +35,7 @@ export default function FormPage(props: Props) {
 }
 
 function FormPageContent({ formId }: { formId: string }) {
+  const [previewMode, setPreviewMode] = useState<PreviewMode>("design");
   const { data: organization, isPending: isOrganizationPending } =
     authClient.useActiveOrganization();
   const [data] = api.form.getDraftWithFields.useSuspenseQuery(
@@ -52,7 +56,12 @@ function FormPageContent({ formId }: { formId: string }) {
   }
 
   return (
-    <FormContextProvider form={data} isOwnerPreview isDraftPreview>
+    <FormContextProvider
+      form={data}
+      isOwnerPreview
+      isDraftPreview
+      previewMode={previewMode}
+    >
       <FormEditPageLayout
         leftSidebar={
           <div className="h-full w-full flex flex-col space-y-4">
@@ -68,7 +77,11 @@ function FormPageContent({ formId }: { formId: string }) {
           <FormDesignEditor organizationId={organization.id} formId={formId} />
         }
       >
-        <FormPreviewBrowser formId={formId} />
+        <FormPreviewBrowser
+          formId={formId}
+          previewMode={previewMode}
+          onPreviewModeChange={setPreviewMode}
+        />
       </FormEditPageLayout>
     </FormContextProvider>
   );

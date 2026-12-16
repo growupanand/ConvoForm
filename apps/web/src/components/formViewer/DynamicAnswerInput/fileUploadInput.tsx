@@ -52,8 +52,9 @@ export function FileUploadInput({
   submitAnswer,
   currentField,
 }: Readonly<Props>) {
-  const { t, resolveField, currentFormDesign } = useFormContext();
+  const { t, resolveField, currentFormDesign, previewMode } = useFormContext();
   const theme = currentFormDesign.theme;
+  const isDesignPreview = previewMode === "design";
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
 
@@ -86,6 +87,10 @@ export function FileUploadInput({
   });
 
   const handleFormSubmit = async (formData: FormData) => {
+    if (isDesignPreview) {
+      return;
+    }
+
     if (!formData.file) {
       toast.error(t("ask.upload.selectFile"));
       return;
@@ -113,6 +118,10 @@ export function FileUploadInput({
   };
 
   const handleFileSelect = (file: File | undefined) => {
+    if (isDesignPreview) {
+      return;
+    }
+
     setSelectedFile(file || null);
     formHook.setValue("file", file);
     if (file) {
@@ -124,6 +133,10 @@ export function FileUploadInput({
     e.preventDefault();
     setDragActive(false);
 
+    if (isDesignPreview) {
+      return;
+    }
+
     const files = e.dataTransfer.files;
     if (files?.[0]) {
       handleFileSelect(files[0]);
@@ -132,6 +145,9 @@ export function FileUploadInput({
 
   const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
+    if (isDesignPreview) {
+      return;
+    }
     setDragActive(true);
   };
 
@@ -164,7 +180,8 @@ export function FileUploadInput({
                     {!selectedFile ? (
                       <div
                         className={cn(
-                          "border-2 border-dashed rounded-lg p-8 text-center transition-colors cursor-pointer",
+                          "border-2 border-dashed rounded-lg p-8 text-center transition-colors",
+                          isDesignPreview ? "cursor-default" : "cursor-pointer",
                           dragActive
                             ? "border-blue-500 bg-blue-50"
                             : "border-gray-300 hover:border-gray-400",
@@ -176,17 +193,24 @@ export function FileUploadInput({
                         onDrop={handleDrop}
                         onDragOver={handleDragOver}
                         onDragLeave={handleDragLeave}
-                        onClick={() =>
-                          document.getElementById("file-input")?.click()
-                        }
+                        onClick={() => {
+                          if (isDesignPreview) {
+                            return;
+                          }
+                          document.getElementById("file-input")?.click();
+                        }}
                         onKeyDown={(e) => {
+                          if (isDesignPreview) {
+                            return;
+                          }
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
                             document.getElementById("file-input")?.click();
                           }
                         }}
                         role="button"
-                        tabIndex={0}
+                        aria-disabled={isDesignPreview}
+                        tabIndex={isDesignPreview ? -1 : 0}
                       >
                         <Upload className="h-12 w-12 text-gray-400 mx-auto mb-4" />
                         <p className="text-lg font-medium text-gray-900 mb-2">
@@ -242,6 +266,7 @@ export function FileUploadInput({
                       type="file"
                       accept=".jpg,.jpeg,.pdf"
                       className="hidden"
+                      disabled={isDesignPreview}
                       onChange={(e) => {
                         const file = e.target.files?.[0];
                         handleFileSelect(file);
@@ -267,7 +292,9 @@ export function FileUploadInput({
               "w-full rounded-lg text-xl h-auto py-2 font-medium",
               ...getPrimaryButtonClasses(theme),
             )}
-            disabled={!selectedFile || uploadFileMutation.isPending}
+            disabled={
+              isDesignPreview || !selectedFile || uploadFileMutation.isPending
+            }
           >
             {uploadFileMutation.isPending
               ? t("ask.upload.uploading")

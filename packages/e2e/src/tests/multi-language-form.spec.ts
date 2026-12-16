@@ -23,6 +23,7 @@ test.describe("Multi-language forms", () => {
     const formId = new URL(page.url()).pathname.split("/")[2];
     expect(formId).toBeTruthy();
 
+    await page.goto(`/forms/${formId}/settings`);
     const publishSwitch = page.locator("#isFormPublished");
     await expect(publishSwitch).toBeVisible({ timeout: 30000 });
     if (!(await publishSwitch.isChecked())) {

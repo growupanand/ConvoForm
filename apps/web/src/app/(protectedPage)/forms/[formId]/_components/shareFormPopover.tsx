@@ -18,13 +18,21 @@ import { useMemo, useState } from "react";
 
 type Props = {
   form: Pick<Form, "id" | "hiddenFields">;
+  triggerVariant?: "outline" | "ghost" | "secondary";
+  hideTriggerLabel?: boolean;
+  triggerClassName?: string;
 };
 
 /**
  * Copies the plain form link or builds a link with the declared hidden fields
  * filled in. Values live only in this component; they are never saved.
  */
-export function ShareFormPopover({ form }: Props) {
+export function ShareFormPopover({
+  form,
+  triggerVariant = "outline",
+  hideTriggerLabel = false,
+  triggerClassName,
+}: Props) {
   const [values, setValues] = useState<Record<string, string>>({});
   const hiddenFields = form.hiddenFields ?? [];
   const plainLink = getFormSubmissionLink(form.id);
@@ -52,37 +60,25 @@ export function ShareFormPopover({ form }: Props) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button size="sm" variant="outline">
-          <Share2 className="me-2 size-4" />
-          Share
+        <Button
+          size="sm"
+          variant={triggerVariant}
+          className={triggerClassName}
+          aria-label={hideTriggerLabel ? "Share form" : undefined}
+          title={hideTriggerLabel ? "Share form" : undefined}
+        >
+          <Share2 className={hideTriggerLabel ? "size-4" : "me-2 size-4"} />
+          {!hideTriggerLabel && "Share"}
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        aria-labelledby="share-form-title"
-        aria-describedby="share-form-description"
+        aria-label="Share form"
         collisionPadding={16}
-        className="max-h-[var(--radix-popover-content-available-height)] w-[calc(100vw-2rem)] max-w-sm space-y-4 overflow-y-auto overscroll-contain"
+        className="max-h-[var(--radix-popover-content-available-height)] w-[calc(100vw-2rem)] max-w-sm space-y-3 overflow-y-auto overscroll-contain"
       >
-        <div className="space-y-1">
-          <p id="share-form-title" className="text-base font-semibold">
-            Share form
-          </p>
-          <p
-            id="share-form-description"
-            className="text-xs text-muted-foreground"
-          >
-            {hiddenFields.length > 0
-              ? "Copy this link, or fill in a hidden field to tag it."
-              : "Copy this link to share the form."}
-          </p>
-        </div>
-
         <div className="space-y-2">
-          <Label
-            htmlFor="form-share-link"
-            className="text-xs font-medium text-muted-foreground"
-          >
+          <Label htmlFor="form-share-link" className="sr-only">
             Share link
           </Label>
           <div className="flex items-center gap-2">
