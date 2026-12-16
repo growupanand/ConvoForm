@@ -128,7 +128,9 @@ export async function patchConversation(
         },
       });
 
-      if (data?.userEmail) {
+      // Preview responses must not trigger the owner notification email or
+      // integration sync; both run from the emailPayload branch below.
+      if (data?.userEmail && !isOwnerPreview) {
         return {
           emailPayload: {
             shouldSendEmail: true as const,

@@ -49,6 +49,11 @@ export const emailRouter = createTRPCRouter({
         });
       }
 
+      // Editor previews are not real responses and must not notify the owner.
+      if (result.metaData?.isOwnerPreview === true) {
+        return;
+      }
+
       await sendFormResponseEmail({
         to: result.ownerEmail,
         formName: result.formName,
