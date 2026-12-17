@@ -38,7 +38,7 @@ export function EditFieldSheet({
     inputRef,
     handleInputTypeChange,
     existingResponseCount,
-  } = useFieldSheet({ formField, formFields, onOpenChange });
+  } = useFieldSheet({ formField, formFields, onOpenChange, open });
 
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const [hasMoreSettings, setHasMoreSettings] = useState(false);

@@ -50,7 +50,12 @@ export function FormEditorCard({ form, organization }: Readonly<Props>) {
   const { fieldsOrders, formFields, handleUpdateFieldsOrder } =
     useFormFieldsState(form, updateForm);
 
-  const { setCurrentSection, currentSection } = useFormContext();
+  const {
+    setCurrentSection,
+    currentSection,
+    updateFormDraft,
+    updateFieldOrderDraft,
+  } = useFormContext();
 
   const isSavingForm = updateForm.isPending;
 
@@ -77,6 +82,14 @@ export function FormEditorCard({ form, organization }: Readonly<Props>) {
     });
   };
 
+  const watchedValues = formHook.watch();
+  const {
+    welcomeScreenTitle,
+    welcomeScreenMessage,
+    welcomeScreenCTALabel,
+    overview,
+  } = watchedValues;
+
   // Autosave functionality
   useEffect(() => {
     const timeoutId = setTimeout(() => {
@@ -86,12 +99,38 @@ export function FormEditorCard({ form, organization }: Readonly<Props>) {
     }, 1000);
 
     return () => clearTimeout(timeoutId); // Cleanup timeout on component unmount or value change
-  }, [formHook.watch()]); // Watch all form changes
+  }, [
+    welcomeScreenTitle,
+    welcomeScreenMessage,
+    welcomeScreenCTALabel,
+    overview,
+  ]); // Watch all form changes
 
   // Reset form in react-hook-form when props change
   useEffect(() => {
     formHook.reset(form);
   }, [form]);
+
+  // Keep the design preview in sync with unsaved copy edits in the editor.
+  useEffect(() => {
+    updateFormDraft({
+      welcomeScreenTitle,
+      welcomeScreenMessage,
+      welcomeScreenCTALabel,
+      overview,
+    });
+  }, [
+    welcomeScreenTitle,
+    welcomeScreenMessage,
+    welcomeScreenCTALabel,
+    overview,
+    updateFormDraft,
+  ]);
+
+  // Dragging fields reorders the local list immediately, before autosave.
+  useEffect(() => {
+    updateFieldOrderDraft(fieldsOrders);
+  }, [fieldsOrders, updateFieldOrderDraft]);
 
   return (
     <div
@@ -139,7 +178,7 @@ export function FormEditorCard({ form, organization }: Readonly<Props>) {
               <span>Ending screen</span>
             </div>
           </AccordionTrigger>
-          <AccordionContent className="pe-1 ps-10 pt-1">
+          <AccordionContent forceMount className="pe-1 ps-10 pt-1">
             <CustomizeEndScreenCard form={form} />
           </AccordionContent>
         </AccordionItem>
@@ -160,7 +199,7 @@ export function FormEditorCard({ form, organization }: Readonly<Props>) {
               <span>Default screen</span>
             </div>
           </AccordionTrigger>
-          <AccordionContent className="pe-1 ps-10 pt-1">
+          <AccordionContent forceMount className="pe-1 ps-10 pt-1">
             <CustomizeFormCard form={form} organization={organization} />
           </AccordionContent>
         </AccordionItem>

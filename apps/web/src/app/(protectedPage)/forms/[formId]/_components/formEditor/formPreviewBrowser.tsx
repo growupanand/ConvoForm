@@ -46,6 +46,7 @@ export default function FormPreviewBrowser({
     currentSection,
     convoFormHook,
     selectPreviewField,
+    form: activeForm,
   } = useFormContext();
   const { getCurrentSectionFormDesign } = useFormDesign();
 
@@ -54,20 +55,20 @@ export default function FormPreviewBrowser({
 
   const {
     isLoading,
-    data: form,
+    data: savedForm,
     refetch,
   } = api.form.getDraftWithFields.useQuery({
     id: formId,
   });
 
-  const formViewLink = form ? getFormSubmissionLink(form.id) : "";
+  const formViewLink = savedForm ? getFormSubmissionLink(savedForm.id) : "";
   const refreshPreview = async () => {
     await refetch();
     setCurrentSection("landing-screen");
   };
 
   const isDesignPreview = previewMode === "design";
-  const formFields = form?.formFields ?? [];
+  const formFields = activeForm.formFields ?? [];
   const currentFieldId = convoFormHook.currentFieldId;
   const currentStepValue =
     currentSection === "ending-screen"
@@ -303,11 +304,11 @@ export default function FormPreviewBrowser({
         </div>
       }
     >
-      <div className="w-full h-full container">
+      <div className="w-full h-full container" data-testid="form-preview">
         {isLoading ? (
           <Spinner label="Loading form..." />
         ) : (
-          <FormPreview form={form} />
+          <FormPreview form={activeForm} validationForm={savedForm} />
         )}
       </div>
     </BrowserWindow>

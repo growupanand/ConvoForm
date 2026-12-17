@@ -22,6 +22,7 @@ import { useForm } from "react-hook-form";
 import type { z } from "zod/v4";
 
 import Spinner from "@/components/common/spinner";
+import { useFormContext } from "@/components/formViewer/formContext";
 import { useAutoHeightHook } from "@/hooks/auto-height-hook";
 import { api } from "@/trpc/react";
 import { Textarea } from "@convoform/ui";
@@ -48,6 +49,8 @@ export function EditFieldItem({
   handleMoveFocusToNextField,
 }: Readonly<Props>) {
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const { updateFieldDescriptionDraft, clearFieldDescriptionDraft } =
+    useFormContext();
 
   const queryClient = useQueryClient();
   const patchFormFieldMutation = api.formField.patchFormField.useMutation({
@@ -135,6 +138,30 @@ export function EditFieldItem({
       fieldDescription: formField.fieldDescription,
     });
   }, [formField]);
+
+  // Preview inline description edits immediately, before autosave. Only keep
+  // an overlay while it differs from the saved field so a later save or field
+  // sheet edit is not masked by a stale copy.
+  useEffect(() => {
+    const nextDescription = fieldDescription ?? "";
+    if (nextDescription === formField.fieldDescription) {
+      clearFieldDescriptionDraft(formField.id);
+      return;
+    }
+    updateFieldDescriptionDraft(formField.id, nextDescription);
+  }, [
+    fieldDescription,
+    formField.fieldDescription,
+    formField.id,
+    clearFieldDescriptionDraft,
+    updateFieldDescriptionDraft,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      clearFieldDescriptionDraft(formField.id);
+    };
+  }, [formField.id, clearFieldDescriptionDraft]);
 
   return (
     <div ref={setNodeRef} style={style}>

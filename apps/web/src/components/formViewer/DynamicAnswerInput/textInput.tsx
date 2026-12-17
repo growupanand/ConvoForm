@@ -40,7 +40,8 @@ export function TextInput({
   inputConfiguration,
   currentField,
 }: Readonly<Props>) {
-  const { t, resolveField, currentFormDesign } = useFormContext();
+  const { t, resolveField, currentFormDesign, previewMode } = useFormContext();
+  const isDesignPreview = previewMode === "design";
   const [isMobile] = useMediaQuery("(max-width: 1024px)");
   const resolvedField = currentField ? resolveField(currentField) : undefined;
   const textPlaceHolder =
@@ -55,17 +56,34 @@ export function TextInput({
 
   const answerText = formHook.watch("answer");
 
-  const handleFormSubmit = async (formData: FormData) => {
-    await submitAnswer(formData.answer);
+  const submitPreviewAnswer = async (answer: string) => {
+    await submitAnswer(answer);
     formHook.reset();
     formHook.setFocus("answer");
   };
+
+  const handleFormSubmit = async (formData: FormData) => {
+    await submitPreviewAnswer(formData.answer);
+  };
+
+  const handleInvalidSubmit = () => {
+    // Design preview has no validation: pressing Enter or Answer on an empty
+    // or invalid draft answer still advances locally to the next field.
+    if (isDesignPreview) {
+      void submitPreviewAnswer("Design preview sample answer");
+    }
+  };
+
+  const submitForm = formHook.handleSubmit(
+    handleFormSubmit,
+    handleInvalidSubmit,
+  );
 
   const { inputRef } = useAutoHeightHook({ value: answerText });
 
   return (
     <Form {...formHook}>
-      <form onSubmit={formHook.handleSubmit(handleFormSubmit)}>
+      <form onSubmit={(event) => void submitForm(event)}>
         <div>
           <FormField
             control={formHook.control}
@@ -94,7 +112,7 @@ export function TextInput({
                         if (!isMobile) {
                           if (!event.shiftKey) {
                             event.preventDefault();
-                            formHook.handleSubmit(handleFormSubmit)();
+                            void submitForm();
                           }
                           // If Shift+Enter, do nothing (default behavior adds a new line)
                         }

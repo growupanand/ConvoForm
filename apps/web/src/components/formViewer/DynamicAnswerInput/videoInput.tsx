@@ -26,6 +26,7 @@ import {
   getPrimaryButtonClasses,
 } from "../formDesignStyles";
 import type { InputProps } from "./";
+import { DesignPreviewContinueButton } from "./designPreviewContinue";
 import {
   clampVideoDuration,
   formatRemainingTime,
@@ -962,6 +963,11 @@ export function VideoInput({
               {t("video.idle.uploadVideo")}
             </button>
           )}
+
+          <DesignPreviewContinueButton
+            submitAnswer={submitAnswer}
+            className="h-12 w-full gap-2 px-6 text-base sm:w-auto"
+          />
         </div>
       </div>
     );

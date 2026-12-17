@@ -11,7 +11,9 @@ import { Label } from "@convoform/ui";
 import { Switch } from "@convoform/ui";
 import { Textarea } from "@convoform/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+
+import { useFormContext } from "@/components/formViewer/formContext";
 
 import { api } from "@/trpc/react";
 import {
@@ -43,6 +45,10 @@ const formHookSchema = patchFormSchema.omit({ id: true });
 type FormHookData = z.infer<typeof formHookSchema>;
 
 export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
+  const { updateFormDraft, clearFormDraft } = useFormContext();
+  const [showCustomEndScreenMessage, setShowCustomEndScreenMessage] = useState(
+    form.showCustomEndScreenMessage,
+  );
   const customEndScreenMessageRef = useRef<string>(
     form.customEndScreenMessage || "",
   );
@@ -67,6 +73,7 @@ export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
   }
 
   const handleToggleShowCustomEndScreenMessage = async (checked: boolean) => {
+    setShowCustomEndScreenMessage(checked);
     const patchPromise = patchForm.mutateAsync({
       id: form.id,
       showCustomEndScreenMessage: checked,
@@ -98,7 +105,13 @@ export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
   };
 
   const endScreenCTAUrlValue = formHook.watch("endScreenCTAUrl");
+  const endScreenCTALabelValue = formHook.watch("endScreenCTALabel");
+  const customEndScreenMessageValue = formHook.watch("customEndScreenMessage");
   const showEndScreenCTAButtonField = !!endScreenCTAUrlValue;
+
+  useEffect(() => {
+    setShowCustomEndScreenMessage(form.showCustomEndScreenMessage);
+  }, [form.showCustomEndScreenMessage]);
 
   useEffect(() => {
     if (endScreenCTAUrlValue === "") {
@@ -115,9 +128,35 @@ export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
     return () => clearTimeout(timeout);
   }, [
     endScreenCTAUrlValue,
-    formHook.watch("endScreenCTALabel"),
-    formHook.watch("customEndScreenMessage"),
+    endScreenCTALabelValue,
+    customEndScreenMessageValue,
   ]);
+
+  useEffect(() => {
+    updateFormDraft({
+      showCustomEndScreenMessage,
+      customEndScreenMessage: customEndScreenMessageValue || null,
+      endScreenCTALabel: endScreenCTALabelValue || null,
+      endScreenCTAUrl: endScreenCTAUrlValue || null,
+    });
+  }, [
+    customEndScreenMessageValue,
+    endScreenCTAUrlValue,
+    endScreenCTALabelValue,
+    showCustomEndScreenMessage,
+    updateFormDraft,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      clearFormDraft([
+        "showCustomEndScreenMessage",
+        "customEndScreenMessage",
+        "endScreenCTALabel",
+        "endScreenCTAUrl",
+      ]);
+    };
+  }, [clearFormDraft]);
 
   return (
     <UIForm {...formHook}>
@@ -136,12 +175,12 @@ export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
               </div>
               <Switch
                 disabled={isSavingForm}
-                defaultChecked={form.showCustomEndScreenMessage}
+                checked={showCustomEndScreenMessage}
                 onCheckedChange={handleToggleShowCustomEndScreenMessage}
                 id="showCustomEndScreenMessageSwitch"
               />
             </div>
-            <Collapsible open={form.showCustomEndScreenMessage}>
+            <Collapsible open={showCustomEndScreenMessage}>
               <CollapsibleContent>
                 <FormField
                   control={formHook.control}

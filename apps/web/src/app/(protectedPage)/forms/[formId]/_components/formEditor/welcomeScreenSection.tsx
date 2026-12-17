@@ -53,7 +53,7 @@ export function WelcomeScreenSection({
       </AccordionTrigger>
       <UIForm {...formHook}>
         <form onSubmit={formHook.handleSubmit(onSubmit)}>
-          <AccordionContent className="space-y-4 pe-1 ps-10 pt-1">
+          <AccordionContent forceMount className="space-y-4 pe-1 ps-10 pt-1">
             <FormField
               control={formHook.control}
               name="welcomeScreenTitle"

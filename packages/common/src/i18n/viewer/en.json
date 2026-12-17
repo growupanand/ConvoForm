@@ -28,6 +28,7 @@
   "end.defaultMessage": "Thank you for filling the form.",
   "end.completedMessage": "Form completed successfully!",
 
+  "ask.designPreview.continue": "Continue with sample answer",
   "ask.text.placeholder": "Type here...",
   "ask.text.enterHint": "Press Enter to submit or Shift+Enter for a new line",
   "ask.text.answer": "Answer",

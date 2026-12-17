@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { type Page, expect } from "@playwright/test";
 
 export type IntakeField = {
   name: string;
@@ -106,8 +106,14 @@ export async function publishForm(page: Page) {
   const publishSwitch = page.locator("#isFormPublished");
   await publishSwitch.waitFor({ state: "visible", timeout: 30_000 });
   if (!(await publishSwitch.isChecked())) {
+    const publishResponse = page.waitForResponse(
+      (response) =>
+        response.url().includes("form.updateIsPublished") && response.ok(),
+      { timeout: 30_000 },
+    );
     await publishSwitch.click();
-    await publishSwitch.waitFor({ state: "visible", timeout: 15_000 });
+    await publishResponse;
+    await expect(publishSwitch).toBeChecked({ timeout: 15_000 });
   }
   await page.goto(`/forms/${formId}`);
 }

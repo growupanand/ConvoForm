@@ -31,8 +31,16 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import {
+  type FormDraftFieldsPatch,
+  type FormFieldDraftPatch,
+  type ViewerForm,
+  buildEffectiveDesignForm,
+  mergeFieldDraft,
+} from "./designDraftOverlay";
 import { FormDesignProvider, useFormDesign } from "./formDesignContext";
 import { type MockConvoFormSource, useMockConvoForm } from "./useMockConvoForm";
 
@@ -46,7 +54,7 @@ type FormContext = {
   currentFormDesign: FormDesignRenderSchema;
   endScreenMessage: string;
   progress: number;
-  form: Form;
+  form: ViewerForm;
   /** Error from conversation service (e.g., rate limit errors) */
   error: Error | undefined;
   /** Clear the current error */
@@ -67,6 +75,18 @@ type FormContext = {
   previewMode?: PreviewMode;
   /** Design preview only: jump directly to a field. */
   selectPreviewField?: (fieldId: string) => void;
+  /** Editor only: overlay live in-memory form copy edits onto the design preview. */
+  updateFormDraft: (patch: FormDraftFieldsPatch) => void;
+  clearFormDraft: (keys: (keyof FormDraftFieldsPatch)[]) => void;
+  /** Editor only: overlay live in-memory field edits onto the design preview. */
+  updateFieldDraft: (fieldId: string, patch: FormFieldDraftPatch) => void;
+  clearFieldDraft: (fieldId: string) => void;
+  /** Inline field description edits, kept separate from the edit sheet draft. */
+  updateFieldDescriptionDraft: (fieldId: string, description: string) => void;
+  clearFieldDescriptionDraft: (fieldId: string) => void;
+  getFieldDraft: (fieldId: string) => FormFieldDraftPatch | undefined;
+  /** Editor only: overlay local field ordering onto the design preview. */
+  updateFieldOrderDraft: (order: string[]) => void;
 };
 
 const formContext = createContext<FormContext | undefined>(undefined);
@@ -86,21 +106,6 @@ type ContextProps = {
   previewMode?: PreviewMode;
 };
 
-type SharedContextProps = {
-  children: React.ReactNode;
-  form: Form;
-  currentSection: FormSections;
-  setCurrentSection: (section: FormSections) => void;
-  language: LanguageCode;
-  setLanguageState: (language: LanguageCode) => void;
-};
-
-type InnerContextProps = SharedContextProps & {
-  convoFormHook: UseConvoFormReturnType;
-  previewMode?: PreviewMode;
-  selectPreviewField?: (fieldId: string) => void;
-};
-
 function FormContextProviderInner({
   children,
   form,
@@ -111,7 +116,33 @@ function FormContextProviderInner({
   convoFormHook,
   previewMode,
   selectPreviewField,
-}: Readonly<InnerContextProps>) {
+  updateFormDraft,
+  clearFormDraft,
+  updateFieldDraft,
+  clearFieldDraft,
+  updateFieldDescriptionDraft,
+  clearFieldDescriptionDraft,
+  getFieldDraft,
+  updateFieldOrderDraft,
+}: Readonly<{
+  children: React.ReactNode;
+  form: ViewerForm;
+  currentSection: FormSections;
+  setCurrentSection: (section: FormSections) => void;
+  language: LanguageCode;
+  setLanguageState: (language: LanguageCode) => void;
+  convoFormHook: UseConvoFormReturnType;
+  previewMode?: PreviewMode;
+  selectPreviewField?: (fieldId: string) => void;
+  updateFormDraft: (patch: FormDraftFieldsPatch) => void;
+  clearFormDraft: (keys: (keyof FormDraftFieldsPatch)[]) => void;
+  updateFieldDraft: (fieldId: string, patch: FormFieldDraftPatch) => void;
+  clearFieldDraft: (fieldId: string) => void;
+  updateFieldDescriptionDraft: (fieldId: string, description: string) => void;
+  clearFieldDescriptionDraft: (fieldId: string) => void;
+  getFieldDraft: (fieldId: string) => FormFieldDraftPatch | undefined;
+  updateFieldOrderDraft: (order: string[]) => void;
+}>) {
   const {
     resetConversation,
     initializeConversation,
@@ -164,7 +195,7 @@ function FormContextProviderInner({
     ) {
       initializeConversation();
     }
-  }, [currentSection, form]);
+  }, [currentSection, form, previewMode]);
 
   useEffect(() => {
     // If user only changed form design, We don't want to regenerate question,
@@ -172,7 +203,7 @@ function FormContextProviderInner({
     if (currentSection !== "questions-screen") {
       resetConversation();
     }
-  }, [form]);
+  }, [form, previewMode]);
 
   // Once form submission is finished, we should show ending screen
   useEffect(() => {
@@ -204,6 +235,14 @@ function FormContextProviderInner({
         resolveField,
         previewMode,
         selectPreviewField,
+        updateFormDraft,
+        clearFormDraft,
+        updateFieldDraft,
+        clearFieldDraft,
+        updateFieldDescriptionDraft,
+        clearFieldDescriptionDraft,
+        getFieldDraft,
+        updateFieldOrderDraft,
       }}
     >
       {children}
@@ -211,23 +250,140 @@ function FormContextProviderInner({
   );
 }
 
-function LiveFormContextProvider({
+function FormContextProviderContent({
   children,
   form,
   isOwnerPreview,
   isDraftPreview,
-  currentSection,
-  setCurrentSection,
-  language,
-  setLanguageState,
+  initialLanguage,
   previewMode,
 }: Readonly<
-  SharedContextProps & {
-    isOwnerPreview?: boolean;
-    isDraftPreview?: boolean;
-    previewMode?: PreviewMode;
-  }
+  Omit<ContextProps, "disableFetchFormDesign" | "initialFormDesigns">
 >) {
+  const [currentSection, setCurrentSection] =
+    useState<FormSections>(DEFAULT_FORM_SECTION);
+  const [language, setLanguageState] = useState<LanguageCode>(
+    initialLanguage ?? form.defaultLanguage ?? "en",
+  );
+  const [formDraft, setFormDraft] = useState<FormDraftFieldsPatch>({});
+  const [fieldDrafts, setFieldDrafts] = useState<
+    Record<string, FormFieldDraftPatch>
+  >({});
+  const [fieldDescriptionDrafts, setFieldDescriptionDrafts] = useState<
+    Record<string, string>
+  >({});
+  const [fieldOrderDraft, setFieldOrderDraft] = useState<string[] | null>(null);
+
+  const updateFormDraft = useCallback((patch: FormDraftFieldsPatch) => {
+    setFormDraft((previous) => {
+      const changed = (
+        Object.entries(patch) as [keyof FormDraftFieldsPatch, unknown][]
+      ).some(([key, value]) => previous[key] !== value);
+      return changed ? { ...previous, ...patch } : previous;
+    });
+  }, []);
+
+  const clearFormDraft = useCallback((keys: (keyof FormDraftFieldsPatch)[]) => {
+    setFormDraft((previous) => {
+      if (!keys.some((key) => key in previous)) {
+        return previous;
+      }
+      const next = { ...previous };
+      for (const key of keys) {
+        delete next[key];
+      }
+      return next;
+    });
+  }, []);
+
+  const updateFieldDraft = useCallback(
+    (fieldId: string, patch: FormFieldDraftPatch) => {
+      setFieldDrafts((previous) => {
+        const existing = previous[fieldId];
+        if (
+          existing &&
+          (Object.keys(patch) as (keyof FormFieldDraftPatch)[]).every(
+            (key) => existing[key] === patch[key],
+          )
+        ) {
+          return previous;
+        }
+        return {
+          ...previous,
+          [fieldId]: { ...existing, ...patch },
+        };
+      });
+    },
+    [],
+  );
+
+  const clearFieldDraft = useCallback((fieldId: string) => {
+    setFieldDrafts((previous) => {
+      if (!(fieldId in previous)) {
+        return previous;
+      }
+      const next = { ...previous };
+      delete next[fieldId];
+      return next;
+    });
+  }, []);
+
+  const updateFieldDescriptionDraft = useCallback(
+    (fieldId: string, description: string) => {
+      setFieldDescriptionDrafts((previous) => {
+        if (previous[fieldId] === description) {
+          return previous;
+        }
+        return { ...previous, [fieldId]: description };
+      });
+    },
+    [],
+  );
+
+  const clearFieldDescriptionDraft = useCallback((fieldId: string) => {
+    setFieldDescriptionDrafts((previous) => {
+      if (!(fieldId in previous)) {
+        return previous;
+      }
+      const next = { ...previous };
+      delete next[fieldId];
+      return next;
+    });
+  }, []);
+
+  const getFieldDraft = useCallback(
+    (fieldId: string): FormFieldDraftPatch | undefined =>
+      mergeFieldDraft(fieldDescriptionDrafts[fieldId], fieldDrafts[fieldId]),
+    [fieldDrafts, fieldDescriptionDrafts],
+  );
+
+  const updateFieldOrderDraft = useCallback((order: string[]) => {
+    setFieldOrderDraft((previous) => {
+      if (
+        previous &&
+        previous.length === order.length &&
+        previous.every((fieldId, index) => fieldId === order[index])
+      ) {
+        return previous;
+      }
+      return [...order];
+    });
+  }, []);
+
+  const effectiveDesignForm = useMemo<ViewerForm>(
+    () =>
+      buildEffectiveDesignForm({
+        form: form as ViewerForm,
+        formDraft,
+        fieldDrafts,
+        fieldDescriptionDrafts,
+        fieldOrderDraft,
+      }),
+    [fieldDrafts, fieldDescriptionDrafts, fieldOrderDraft, form, formDraft],
+  );
+
+  const activeForm = previewMode === "design" ? effectiveDesignForm : form;
+
   // Create client-side logger and tracer instances
   const logger = useMemo(() => createNextjsLogger(), []);
   const tracer = useMemo(
@@ -243,7 +399,7 @@ function LiveFormContextProvider({
     [form.hiddenFields],
   );
 
-  const convoFormHook = useConvoForm({
+  const liveConvoFormHook = useConvoForm({
     formId: form.id,
     isOwnerPreview,
     isDraftPreview,
@@ -252,42 +408,57 @@ function LiveFormContextProvider({
     logger, // Pass logger for client-side TTFB tracking
     tracer, // Pass tracer for distributed tracing
   });
+  const designConvoFormHook = useMockConvoForm(
+    effectiveDesignForm as MockConvoFormSource,
+  );
+
+  const convoFormHook =
+    previewMode === "design" ? designConvoFormHook : liveConvoFormHook;
+
+  const previousPreviewModeRef = useRef(previewMode);
+  useEffect(() => {
+    const previousPreviewMode = previousPreviewModeRef.current;
+    if (previousPreviewMode === previewMode) {
+      return;
+    }
+    previousPreviewModeRef.current = previewMode;
+
+    if (previousPreviewMode === "ai" && previewMode !== "ai") {
+      void liveConvoFormHook.resetConversation();
+    }
+
+    if (previewMode === "ai" && currentSection === "ending-screen") {
+      // A design-preview ending screen has no live session behind it. Land the
+      // AI preview on the welcome screen so a fresh test can be started.
+      setCurrentSection("landing-screen");
+    }
+  }, [
+    previewMode,
+    currentSection,
+    liveConvoFormHook.resetConversation,
+    setCurrentSection,
+  ]);
 
   return (
     <FormContextProviderInner
-      form={form}
+      form={activeForm}
       currentSection={currentSection}
       setCurrentSection={setCurrentSection}
       language={language}
       setLanguageState={setLanguageState}
       convoFormHook={convoFormHook}
       previewMode={previewMode}
-    >
-      {children}
-    </FormContextProviderInner>
-  );
-}
-
-function DesignPreviewFormContextProvider({
-  children,
-  form,
-  currentSection,
-  setCurrentSection,
-  language,
-  setLanguageState,
-}: Readonly<SharedContextProps>) {
-  const convoFormHook = useMockConvoForm(form as MockConvoFormSource);
-
-  return (
-    <FormContextProviderInner
-      form={form}
-      currentSection={currentSection}
-      setCurrentSection={setCurrentSection}
-      language={language}
-      setLanguageState={setLanguageState}
-      convoFormHook={convoFormHook}
-      previewMode="design"
-      selectPreviewField={convoFormHook.selectField}
+      selectPreviewField={
+        previewMode === "design" ? designConvoFormHook.selectField : undefined
+      }
+      updateFormDraft={updateFormDraft}
+      clearFormDraft={clearFormDraft}
+      updateFieldDraft={updateFieldDraft}
+      clearFieldDraft={clearFieldDraft}
+      updateFieldDescriptionDraft={updateFieldDescriptionDraft}
+      clearFieldDescriptionDraft={clearFieldDescriptionDraft}
+      getFieldDraft={getFieldDraft}
+      updateFieldOrderDraft={updateFieldOrderDraft}
     >
       {children}
     </FormContextProviderInner>
@@ -304,42 +475,21 @@ export function FormContextProvider({
   initialLanguage,
   previewMode,
 }: Readonly<ContextProps>) {
-  const [currentSection, setCurrentSection] =
-    useState<FormSections>(DEFAULT_FORM_SECTION);
-  const [language, setLanguageState] = useState<LanguageCode>(
-    initialLanguage ?? form.defaultLanguage ?? "en",
-  );
-
   return (
     <FormDesignProvider
       formId={form.id}
       disableFetchFormDesign={disableFetchFormDesign}
       initialFormDesigns={initialFormDesigns}
     >
-      {previewMode === "design" ? (
-        <DesignPreviewFormContextProvider
-          form={form}
-          currentSection={currentSection}
-          setCurrentSection={setCurrentSection}
-          language={language}
-          setLanguageState={setLanguageState}
-        >
-          {children}
-        </DesignPreviewFormContextProvider>
-      ) : (
-        <LiveFormContextProvider
-          form={form}
-          isOwnerPreview={isOwnerPreview}
-          isDraftPreview={isDraftPreview}
-          currentSection={currentSection}
-          setCurrentSection={setCurrentSection}
-          language={language}
-          setLanguageState={setLanguageState}
-          previewMode={previewMode}
-        >
-          {children}
-        </LiveFormContextProvider>
-      )}
+      <FormContextProviderContent
+        form={form}
+        isOwnerPreview={isOwnerPreview}
+        isDraftPreview={isDraftPreview}
+        initialLanguage={initialLanguage}
+        previewMode={previewMode}
+      >
+        {children}
+      </FormContextProviderContent>
     </FormDesignProvider>
   );
 }

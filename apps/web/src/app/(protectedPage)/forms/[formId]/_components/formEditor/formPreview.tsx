@@ -6,8 +6,15 @@ import {
 } from "@/components/common/emptyCard";
 import { FormViewer } from "@/components/formViewer";
 
-export const FormPreview = ({ form }: { form: any }) => {
-  const validForm = formSubmissionSchema.safeParse(form);
+export const FormPreview = ({
+  form,
+  validationForm = form,
+}: {
+  form: any;
+  /** Saved form used to reject truly invalid forms without hiding temporary draft edits. */
+  validationForm?: any;
+}) => {
+  const validForm = formSubmissionSchema.safeParse(validationForm);
   const isValidForm = validForm.success;
 
   if (!form) {

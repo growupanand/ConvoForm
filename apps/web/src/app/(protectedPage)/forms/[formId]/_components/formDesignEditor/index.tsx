@@ -1,17 +1,15 @@
 "use client";
 
 import { ConfirmAction } from "@/components/common/confirmAction";
-import Spinner from "@/components/common/spinner";
 import { useFormContext } from "@/components/formViewer/formContext";
 import { useFormDesign } from "@/components/formViewer/formDesignContext";
 import { cn } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import {
-  DEFAULT_FORM_DESIGN,
   FORM_SECTIONS_ENUMS,
   type FormSections,
 } from "@convoform/db/src/schema/formDesigns/constants";
-import { Button, Skeleton, toast } from "@convoform/ui";
+import { Button, Skeleton } from "@convoform/ui";
 import { AlertCircle, Loader2, Palette, RotateCcw, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BasicDesignCard } from "./basicDesignCard";
@@ -69,44 +67,7 @@ export function FormDesignEditor({ organizationId, formId }: Readonly<Props>) {
   };
 
   const patchFormDesign = api.formDesign.patch.useMutation();
-  const createFormDesign = api.formDesign.create.useMutation({
-    onSuccess: () => {
-      void invalidateDesignQueries();
-    },
-  });
-
-  const handleCreateDefaultFormDesign = async () => {
-    if (!isSectionSelected) {
-      return;
-    }
-
-    const createPromise = createFormDesign.mutateAsync({
-      formId,
-      organizationId,
-      screenType: currentSection,
-      ...DEFAULT_FORM_DESIGN,
-    });
-    toast.promise(createPromise, {
-      loading: "Initializing design...",
-      success: "Form design initialized!",
-      error: "Failed to initialized form design!",
-    });
-  };
-
-  useEffect(() => {
-    if (
-      !isLoadingFormDesign &&
-      !currentSectionFormDesign &&
-      isSectionSelected
-    ) {
-      void handleCreateDefaultFormDesign();
-    }
-  }, [
-    currentSectionFormDesign,
-    currentSection,
-    isLoadingFormDesign,
-    isSectionSelected,
-  ]);
+  const createFormDesign = api.formDesign.create.useMutation();
 
   // Push unsaved drafts into the viewer context so the form preview updates
   // immediately, before anything is persisted.
@@ -142,16 +103,9 @@ export function FormDesignEditor({ organizationId, formId }: Readonly<Props>) {
     return <FormDesignEditorSkeleton />;
   }
 
-  if (!currentSectionFormDesign) {
-    return (
-      <div className="text-muted-foreground flex items-center gap-2 px-5">
-        <Spinner size="sm" />
-        Initializing design...
-      </div>
-    );
-  }
-
-  const storedDraft = buildFormDesignDraft(currentSectionFormDesign);
+  const storedDraft = currentSectionFormDesign
+    ? buildFormDesignDraft(currentSectionFormDesign)
+    : createDefaultFormDesignDraft(true);
   const currentDraft = drafts[currentSection] ?? storedDraft;
 
   const handleChangeDraft = (
@@ -206,13 +160,13 @@ export function FormDesignEditor({ organizationId, formId }: Readonly<Props>) {
 
     const updates = dirtySections.flatMap((screenType) => {
       const draft = drafts[screenType];
+      if (!draft) {
+        return [];
+      }
       const row = formDesigns?.find(
         (design) => design.screenType === screenType,
       );
-      if (!draft || !row?.id) {
-        return [];
-      }
-      return [{ screenType, id: row.id, draft }];
+      return [{ screenType, rowId: row?.id, draft }];
     });
 
     if (updates.length === 0) {
@@ -223,13 +177,21 @@ export function FormDesignEditor({ organizationId, formId }: Readonly<Props>) {
     setIsSaving(true);
     setSaveError(null);
     try {
+      // Missing design rows are created only on an explicit save, never just
+      // because the preview navigated to that screen.
       const updatedRows = await Promise.all(
-        updates.map(({ id, draft }) =>
-          patchFormDesign.mutateAsync({
-            id,
-            ...toFormDesignPatch(draft),
-          }),
-        ),
+        updates.map(({ screenType, rowId, draft }) => {
+          const patch = toFormDesignPatch(draft);
+          if (rowId) {
+            return patchFormDesign.mutateAsync({ id: rowId, ...patch });
+          }
+          return createFormDesign.mutateAsync({
+            formId,
+            organizationId,
+            screenType,
+            ...patch,
+          });
+        }),
       );
 
       const updatedById = new Map(
@@ -239,9 +201,18 @@ export function FormDesignEditor({ organizationId, formId }: Readonly<Props>) {
       );
 
       // Keep the preview on the saved values while the queries refresh.
-      apiUtils.formDesign.getAll.setData({ formId }, (existing) =>
-        existing?.map((row) => updatedById.get(row.id) ?? row),
-      );
+      apiUtils.formDesign.getAll.setData({ formId }, (existing) => {
+        if (!existing) {
+          return existing;
+        }
+        const next = existing.map((row) => updatedById.get(row.id) ?? row);
+        for (const row of updatedById.values()) {
+          if (!next.some((existingRow) => existingRow.id === row.id)) {
+            next.push(row);
+          }
+        }
+        return next;
+      });
 
       setDrafts((previous) => {
         const next = { ...previous };

@@ -28,6 +28,7 @@
   "end.defaultMessage": "फ़ॉर्म भरने के लिए धन्यवाद।",
   "end.completedMessage": "फ़ॉर्म सफलतापूर्वक पूरा हुआ!",
 
+  "ask.designPreview.continue": "नमूना उत्तर के साथ जारी रखें",
   "ask.text.placeholder": "यहाँ लिखें...",
   "ask.text.enterHint": "जमा करने के लिए Enter दबाएँ या नई पंक्ति के लिए Shift+Enter",
   "ask.text.answer": "जवाब दें",

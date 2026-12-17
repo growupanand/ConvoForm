@@ -26,6 +26,7 @@ import {
   getPrimaryButtonClasses,
 } from "../formDesignStyles";
 import type { InputProps } from "./";
+import { DesignPreviewContinueButton } from "./designPreviewContinue";
 
 type Props = InputProps & {
   inputConfiguration: FileUploadInputConfigSchema;
@@ -300,6 +301,13 @@ export function FileUploadInput({
               ? t("ask.upload.uploading")
               : t("ask.upload.uploadFile")}
           </Button>
+
+          {isDesignPreview && (
+            <DesignPreviewContinueButton
+              submitAnswer={submitAnswer}
+              className="w-full rounded-lg text-xl h-auto py-2 font-medium"
+            />
+          )}
         </div>
       </form>
     </Form>
