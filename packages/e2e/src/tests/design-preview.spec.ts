@@ -2,9 +2,16 @@ import { db, eq } from "@convoform/db";
 import type { FieldConfiguration } from "@convoform/db/src/schema";
 import {
   fileUploadInputConfigSchema,
+  repeatableGroupInputConfigSchema,
   videoInputConfigSchema,
 } from "@convoform/db/src/schema";
-import { form, formDesign, formField } from "@convoform/db/src/schema";
+import {
+  conversation,
+  fileUpload,
+  form,
+  formDesign,
+  formField,
+} from "@convoform/db/src/schema";
 import { type Page, expect, test } from "@playwright/test";
 import { getTestUserSession } from "../utils/auth";
 
@@ -28,9 +35,13 @@ function textField(name: string, description: string): SeedField {
 async function seedPreviewForm({
   fields,
   welcomeTitle = "Preview test form",
+  enabledLanguages = [],
+  endScreenMessage,
 }: {
   fields: SeedField[];
   welcomeTitle?: string;
+  enabledLanguages?: ("en" | "hi")[];
+  endScreenMessage?: string;
 }) {
   const session = await getTestUserSession();
 
@@ -44,6 +55,9 @@ async function seedPreviewForm({
       welcomeScreenCTALabel: "Start",
       userId: session.id,
       organizationId: session.organizationId,
+      enabledLanguages,
+      showCustomEndScreenMessage: !!endScreenMessage,
+      customEndScreenMessage: endScreenMessage ?? null,
     })
     .returning({ id: form.id });
 
@@ -68,12 +82,17 @@ async function seedPreviewForm({
     .set({ formFieldsOrders: savedFields.map((field) => field.id) })
     .where(eq(form.id, savedForm.id));
 
-  return { formId: savedForm.id };
+  return {
+    formId: savedForm.id,
+    fieldIds: savedFields.map((field) => field.id),
+    organizationId: session.organizationId,
+  };
 }
 
 function trackPreviewRequests(page: Page) {
   const hits = {
     conversation: [] as string[],
+    preview: [] as string[],
     media: [] as string[],
     designWrites: [] as string[],
   };
@@ -82,6 +101,9 @@ function trackPreviewRequests(page: Page) {
     const url = request.url();
     if (url.includes("/api/conversation")) {
       hits.conversation.push(url);
+    }
+    if (url.includes("/api/preview/conversation")) {
+      hits.preview.push(url);
     }
     if (
       /fileUpload\.uploadFile|video\.(createUpload|completeUpload)|\/api\/(video|file)/i.test(
@@ -101,6 +123,14 @@ function trackPreviewRequests(page: Page) {
     hits,
     stop: () => page.off("request", listener),
   };
+}
+
+function fieldIdAt(fieldIds: string[], index: number): string {
+  const fieldId = fieldIds[index];
+  if (!fieldId) {
+    throw new Error(`Seeded form is missing field id at index ${index}`);
+  }
+  return fieldId;
 }
 
 async function choosePreviewStep(page: Page, name: RegExp) {
@@ -507,10 +537,16 @@ test.describe("Design preview", () => {
       await expect(buttonColor).toHaveValue("#E11D48");
       await expect(saveButton).toBeVisible();
 
-      // Clicking Start now starts a fresh live AI test.
-      const conversationResponse = page.waitForResponse(
+      // Clicking Start now starts a fresh stateless AI test.
+      const previewRequestPromise = page.waitForRequest(
+        (request) =>
+          request.url().includes("/api/preview/conversation") &&
+          request.method() === "POST",
+        { timeout: 30_000 },
+      );
+      const previewResponsePromise = page.waitForResponse(
         (response) =>
-          response.url().includes("/api/conversation") &&
+          response.url().includes("/api/preview/conversation") &&
           response.request().method() === "POST",
         { timeout: 30_000 },
       );
@@ -518,10 +554,489 @@ test.describe("Design preview", () => {
         .locator("#welcome-screen")
         .getByRole("button", { name: "Start" })
         .click();
-      const response = await conversationResponse;
+      const previewRequestBody = JSON.parse(
+        (await previewRequestPromise).postData() ?? "{}",
+      );
+      const response = await previewResponsePromise;
       expect(response.ok()).toBeTruthy();
+      expect(previewRequestBody.type).toBe("new");
+      expect(previewRequestBody.draft.formDraft.welcomeScreenTitle).toBe(
+        "Draft title stays",
+      );
+      await expect(preview.getByText("What is your name?")).toBeVisible({
+        timeout: 30_000,
+      });
+
+      await page.waitForTimeout(300);
+      expect(tracking.hits.conversation.length).toBe(
+        conversationRequestsBeforeSwitch,
+      );
+      const createdConversations = await db
+        .select({ id: conversation.id })
+        .from(conversation)
+        .where(eq(conversation.formId, formId));
+      expect(createdConversations).toHaveLength(0);
     } finally {
       tracking.stop();
+      await db.delete(form).where(eq(form.id, formId));
+    }
+  });
+
+  test("Test with AI completes a stateless conversation, skips media, and switches language on the welcome screen", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+
+    const { formId, fieldIds, organizationId } = await seedPreviewForm({
+      fields: [
+        textField("Your name", "What should we call you?"),
+        {
+          name: "ID document",
+          description: "Upload your ID",
+          configuration: {
+            inputType: "fileUpload",
+            inputConfiguration: fileUploadInputConfigSchema.parse({}),
+          },
+        },
+        {
+          name: "Intro video",
+          description: "Record a quick intro",
+          configuration: {
+            inputType: "video",
+            inputConfiguration: videoInputConfigSchema.parse({}),
+          },
+        },
+      ],
+      enabledLanguages: ["hi"],
+      endScreenMessage: "Preview finished",
+    });
+    const [textFieldId, fileFieldId, videoFieldId] = fieldIds;
+    if (!textFieldId || !fileFieldId || !videoFieldId) {
+      throw new Error("Seeded form is missing preview fields");
+    }
+
+    await page.addInitScript(() => {
+      const tracker = window as unknown as {
+        __previewMediaCalls?: string[];
+        __previewSocketMessages?: string[];
+      };
+      tracker.__previewMediaCalls = [];
+      tracker.__previewSocketMessages = [];
+      const mediaDevices = navigator.mediaDevices;
+      if (mediaDevices) {
+        Object.defineProperty(mediaDevices, "getUserMedia", {
+          configurable: true,
+          value: async () => {
+            tracker.__previewMediaCalls?.push("getUserMedia");
+            throw new Error("Media capture is not allowed in preview");
+          },
+        });
+      }
+      const originalSend = WebSocket.prototype.send;
+      WebSocket.prototype.send = function patchedSend(data) {
+        try {
+          if (typeof data === "string") {
+            tracker.__previewSocketMessages?.push(data);
+          }
+        } catch {
+          // Tracking must never break the socket.
+        }
+        return originalSend.call(this, data);
+      };
+    });
+
+    let fileChooserOpened = false;
+    page.on("filechooser", () => {
+      fileChooserOpened = true;
+    });
+    const tracking = trackPreviewRequests(page);
+    const filesBefore = await db
+      .select({ id: fileUpload.id })
+      .from(fileUpload)
+      .where(eq(fileUpload.organizationId, organizationId));
+
+    try {
+      await page.goto(`/forms/${formId}`);
+      await expect(
+        page
+          .locator("#welcome-screen")
+          .getByRole("heading", { name: "Preview test form" }),
+      ).toBeVisible({ timeout: 30_000 });
+
+      await page.getByRole("button", { name: "Test with AI" }).click();
+      await expect(
+        page.getByRole("button", { name: "Back to design preview" }),
+      ).toBeVisible();
+
+      // Switch language on the welcome screen before starting the test.
+      const hindiButton = page.locator('button[lang="hi"]');
+      await expect(hindiButton).toBeVisible({ timeout: 10_000 });
+      await hindiButton.click();
+      await expect(hindiButton).toHaveAttribute("aria-pressed", "true");
+
+      const newRequestPromise = page.waitForRequest(
+        (request) =>
+          request.url().includes("/api/preview/conversation") &&
+          request.method() === "POST",
+        { timeout: 30_000 },
+      );
+      const newResponsePromise = page.waitForResponse(
+        (response) =>
+          response.url().includes("/api/preview/conversation") &&
+          response.request().method() === "POST",
+        { timeout: 30_000 },
+      );
+      await page
+        .locator("#welcome-screen")
+        .getByRole("button", { name: "Start" })
+        .click();
+      const newRequestBody = JSON.parse(
+        (await newRequestPromise).postData() ?? "{}",
+      );
+      const newResponse = await newResponsePromise;
+      expect(newResponse.ok()).toBeTruthy();
+      expect(newRequestBody).toMatchObject({
+        type: "new",
+        formId,
+        language: "hi",
+      });
+
+      const preview = page.getByTestId("form-preview");
+      await expect(preview.getByText("What is your name?")).toBeVisible({
+        timeout: 30_000,
+      });
+
+      // The viewer UI is localized to Hindi after switching language.
+      const answerInput = preview.locator("textarea").first();
+      await expect(answerInput).toBeVisible({ timeout: 30_000 });
+      await answerInput.fill("Ada Lovelace");
+
+      const textRequestPromise = page.waitForRequest(
+        (request) =>
+          request.url().includes("/api/preview/conversation") &&
+          request.method() === "POST",
+        { timeout: 30_000 },
+      );
+      const textResponsePromise = page.waitForResponse(
+        (response) =>
+          response.url().includes("/api/preview/conversation") &&
+          response.request().method() === "POST",
+        { timeout: 30_000 },
+      );
+      await answerInput.press("Enter");
+      const textRequestBody = JSON.parse(
+        (await textRequestPromise).postData() ?? "{}",
+      );
+      expect((await textResponsePromise).ok()).toBeTruthy();
+      expect(textRequestBody).toMatchObject({
+        type: "existing",
+        formId,
+        answerText: "Ada Lovelace",
+        state: {
+          formId,
+          currentFieldId: textFieldId,
+          metaData: { language: "hi" },
+        },
+      });
+      expect(textRequestBody.state.transcript).toHaveLength(1);
+      expect(textRequestBody.state.transcript[0]).toMatchObject({
+        role: "assistant",
+        content: "What is your name?",
+      });
+
+      // File upload is inert in AI test mode; Continue sends the placeholder.
+      await expect(page.locator("#file-input")).toBeDisabled();
+      await expect(preview.locator('button[type="submit"]')).toBeDisabled();
+      const fileRequestPromise = page.waitForRequest(
+        (request) =>
+          request.url().includes("/api/preview/conversation") &&
+          request.method() === "POST",
+        { timeout: 30_000 },
+      );
+      const fileResponsePromise = page.waitForResponse(
+        (response) =>
+          response.url().includes("/api/preview/conversation") &&
+          response.request().method() === "POST",
+        { timeout: 30_000 },
+      );
+      await page.getByTestId("design-preview-continue").click();
+      const fileRequestBody = JSON.parse(
+        (await fileRequestPromise).postData() ?? "{}",
+      );
+      expect((await fileResponsePromise).ok()).toBeTruthy();
+      expect(fileRequestBody).toMatchObject({
+        type: "existing",
+        answerText: "Design preview sample answer",
+        state: { currentFieldId: fileFieldId },
+      });
+      expect(fileRequestBody.state.fieldValue[textFieldId]).toBe(
+        "Ada Lovelace",
+      );
+
+      // Video is inert too; its placeholder is stored and the form completes.
+      const videoPreview = page.locator('[data-video-state="design-preview"]');
+      await expect(videoPreview).toBeVisible({ timeout: 15_000 });
+      await expect(videoPreview.getByRole("button").first()).toBeDisabled();
+      const videoRequestPromise = page.waitForRequest(
+        (request) =>
+          request.url().includes("/api/preview/conversation") &&
+          request.method() === "POST",
+        { timeout: 30_000 },
+      );
+      const videoResponsePromise = page.waitForResponse(
+        (response) =>
+          response.url().includes("/api/preview/conversation") &&
+          response.request().method() === "POST",
+        { timeout: 30_000 },
+      );
+      await page.getByTestId("design-preview-continue").click();
+      const videoRequestBody = JSON.parse(
+        (await videoRequestPromise).postData() ?? "{}",
+      );
+      expect((await videoResponsePromise).ok()).toBeTruthy();
+      expect(videoRequestBody).toMatchObject({
+        type: "existing",
+        answerText: "Design preview sample answer",
+        state: { currentFieldId: videoFieldId },
+      });
+      expect(videoRequestBody.state.fieldValue[fileFieldId]).toBe(
+        "Design preview sample answer",
+      );
+
+      await expect(
+        page.getByRole("heading", { name: "Preview finished" }),
+      ).toBeVisible({ timeout: 15_000 });
+
+      await page.waitForTimeout(300);
+      expect(tracking.hits.conversation).toEqual([]);
+      expect(tracking.hits.preview.length).toBeGreaterThanOrEqual(4);
+      expect(tracking.hits.media).toEqual([]);
+      expect(fileChooserOpened).toBe(false);
+      expect(
+        await page.evaluate(
+          () =>
+            (
+              window as unknown as {
+                __previewMediaCalls?: string[];
+              }
+            ).__previewMediaCalls ?? [],
+        ),
+      ).toEqual([]);
+      const socketMessages = await page.evaluate(
+        () =>
+          (
+            window as unknown as {
+              __previewSocketMessages?: string[];
+            }
+          ).__previewSocketMessages ?? [],
+      );
+      expect(
+        socketMessages.filter(
+          (message) =>
+            message.includes("conversation:started") ||
+            message.includes("conversation:stopped"),
+        ),
+      ).toEqual([]);
+
+      const createdConversations = await db
+        .select({ id: conversation.id })
+        .from(conversation)
+        .where(eq(conversation.formId, formId));
+      expect(createdConversations).toHaveLength(0);
+      const filesAfter = await db
+        .select({ id: fileUpload.id })
+        .from(fileUpload)
+        .where(eq(fileUpload.organizationId, organizationId));
+      expect(filesAfter).toHaveLength(filesBefore.length);
+    } finally {
+      tracking.stop();
+      await db.delete(form).where(eq(form.id, formId));
+    }
+  });
+
+  test("previews a field question using unsaved sheet values with cache, regenerate and repeatable groups", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+
+    const { formId, fieldIds } = await seedPreviewForm({
+      fields: [
+        textField("Your name", "What should we call you?"),
+        {
+          name: "Contacts",
+          description: "Add people to contact",
+          configuration: {
+            inputType: "repeatableGroup",
+            inputConfiguration: repeatableGroupInputConfigSchema.parse({
+              childFields: [{ name: "Name", inputType: "text" }],
+              minEntries: 1,
+              maxEntries: 2,
+            }),
+          },
+        },
+      ],
+    });
+
+    const firstFieldId = fieldIdAt(fieldIds, 0);
+    const groupFieldId = fieldIdAt(fieldIds, 1);
+
+    try {
+      await page.goto(`/forms/${formId}`);
+      const inlineDescriptions = page.locator(
+        'textarea[placeholder="Field description"]',
+      );
+      await expect(inlineDescriptions.first()).toBeVisible({
+        timeout: 30_000,
+      });
+
+      let previewRequestCount = 0;
+      page.on("request", (request) => {
+        if (
+          request.url().includes("/api/preview/conversation") &&
+          request.method() === "POST"
+        ) {
+          previewRequestCount += 1;
+        }
+      });
+
+      const firstFieldRow = inlineDescriptions
+        .first()
+        .locator("xpath=ancestor::div[contains(@class,'relative')][1]");
+      await firstFieldRow.getByRole("button").first().click();
+      const sheet = page.getByRole("dialog");
+      await expect(sheet).toBeVisible({ timeout: 10_000 });
+
+      const sheetDescription = sheet.getByLabel("Field description");
+      await sheetDescription.fill("Tell us your nickname");
+
+      const firstQuestionRequest = page.waitForRequest(
+        (request) =>
+          request.url().includes("/api/preview/conversation") &&
+          request.method() === "POST",
+        { timeout: 30_000 },
+      );
+      const firstQuestionResponse = page.waitForResponse(
+        (response) =>
+          response.url().includes("/api/preview/conversation") &&
+          response.request().method() === "POST",
+        { timeout: 30_000 },
+      );
+      await sheet.getByRole("button", { name: "Preview question" }).click();
+      const firstQuestionBody = JSON.parse(
+        (await firstQuestionRequest).postData() ?? "{}",
+      );
+      expect((await firstQuestionResponse).ok()).toBeTruthy();
+      expect(firstQuestionBody).toMatchObject({
+        type: "question",
+        formId,
+        fieldId: firstFieldId,
+      });
+      expect(
+        firstQuestionBody.draft.fieldDrafts[firstFieldId].fieldDescription,
+      ).toBe("Tell us your nickname");
+      await expect(sheet.getByTestId("field-question-preview-text")).toHaveText(
+        "What is your name?",
+      );
+
+      // Unchanged content reuses the session cache without a new request.
+      const requestsBeforeCachedClick = previewRequestCount;
+      await sheet.getByRole("button", { name: "Preview question" }).click();
+      await page.waitForTimeout(300);
+      expect(previewRequestCount).toBe(requestsBeforeCachedClick);
+      await expect(sheet.getByTestId("field-question-preview-text")).toHaveText(
+        "What is your name?",
+      );
+
+      // Regenerate bypasses the cache and makes a new request.
+      const regenerateRequest = page.waitForRequest(
+        (request) =>
+          request.url().includes("/api/preview/conversation") &&
+          request.method() === "POST",
+        { timeout: 30_000 },
+      );
+      const regenerateResponse = page.waitForResponse(
+        (response) =>
+          response.url().includes("/api/preview/conversation") &&
+          response.request().method() === "POST",
+        { timeout: 30_000 },
+      );
+      await sheet.getByRole("button", { name: "Regenerate" }).click();
+      await regenerateRequest;
+      expect((await regenerateResponse).ok()).toBeTruthy();
+      await expect(sheet.getByTestId("field-question-preview-text")).toHaveText(
+        "What is your name?",
+      );
+
+      // Changing the field content while preview is open regenerates.
+      const changedRequest = page.waitForRequest(
+        (request) =>
+          request.url().includes("/api/preview/conversation") &&
+          request.method() === "POST",
+        { timeout: 30_000 },
+      );
+      const changedResponse = page.waitForResponse(
+        (response) =>
+          response.url().includes("/api/preview/conversation") &&
+          response.request().method() === "POST",
+        { timeout: 30_000 },
+      );
+      await sheetDescription.fill("Tell us your favourite colour");
+      const changedBody = JSON.parse((await changedRequest).postData() ?? "{}");
+      expect((await changedResponse).ok()).toBeTruthy();
+      expect(changedBody.draft.fieldDrafts[firstFieldId].fieldDescription).toBe(
+        "Tell us your favourite colour",
+      );
+
+      // Clearing the description shows a hint instead of calling the AI.
+      const requestsBeforeEmpty = previewRequestCount;
+      await sheetDescription.fill("");
+      await expect(
+        sheet.getByText(
+          "Add a field name and description to preview the question.",
+        ),
+      ).toBeVisible({ timeout: 5_000 });
+      await page.waitForTimeout(300);
+      expect(previewRequestCount).toBe(requestsBeforeEmpty);
+
+      await page.keyboard.press("Escape");
+      await expect(page.getByText("Edit form field")).toHaveCount(0);
+
+      // Repeatable groups return their formatted question without AI wording.
+      const secondFieldRow = inlineDescriptions
+        .nth(1)
+        .locator("xpath=ancestor::div[contains(@class,'relative')][1]");
+      await secondFieldRow.getByRole("button").first().click();
+      const groupSheet = page.getByRole("dialog");
+      await expect(groupSheet).toBeVisible({ timeout: 10_000 });
+      const groupRequest = page.waitForRequest(
+        (request) =>
+          request.url().includes("/api/preview/conversation") &&
+          request.method() === "POST",
+        { timeout: 30_000 },
+      );
+      const groupResponse = page.waitForResponse(
+        (response) =>
+          response.url().includes("/api/preview/conversation") &&
+          response.request().method() === "POST",
+        { timeout: 30_000 },
+      );
+      await groupSheet
+        .getByRole("button", { name: "Preview question" })
+        .click();
+      const groupBody = JSON.parse((await groupRequest).postData() ?? "{}");
+      expect((await groupResponse).ok()).toBeTruthy();
+      expect(groupBody).toMatchObject({
+        type: "question",
+        formId,
+        fieldId: groupFieldId,
+      });
+      const groupQuestion = groupSheet.getByTestId(
+        "field-question-preview-text",
+      );
+      await expect(groupQuestion).toContainText("Contacts");
+      await expect(groupQuestion).toContainText("Add people to contact");
+      await expect(groupQuestion).not.toHaveText("What is your name?");
+    } finally {
       await db.delete(form).where(eq(form.id, formId));
     }
   });

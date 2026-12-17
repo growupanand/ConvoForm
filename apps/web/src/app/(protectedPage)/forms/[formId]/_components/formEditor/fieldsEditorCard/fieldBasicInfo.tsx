@@ -16,16 +16,23 @@ import {
   TooltipTrigger,
 } from "@convoform/ui";
 
+import { FieldQuestionPreview } from "./FieldQuestionPreview";
 import { FieldSectionHeader } from "./fieldSectionHeader";
 import type { FormHookData } from "./useFieldSheet";
 
 type Props = {
   formHook: UseFormReturn<FormHookData>;
+  formFieldId: string;
   isFormBusy: boolean;
   inputRef: React.RefObject<HTMLTextAreaElement | HTMLInputElement | null>;
 };
 
-export function FieldBasicInfo({ formHook, isFormBusy, inputRef }: Props) {
+export function FieldBasicInfo({
+  formHook,
+  formFieldId,
+  isFormBusy,
+  inputRef,
+}: Props) {
   return (
     <div>
       <FieldSectionHeader
@@ -100,6 +107,12 @@ export function FieldBasicInfo({ formHook, isFormBusy, inputRef }: Props) {
                 />
               </FormControl>
               <FormMessage />
+              <FieldQuestionPreview
+                key={formFieldId}
+                formFieldId={formFieldId}
+                formHook={formHook}
+                isFormBusy={isFormBusy}
+              />
             </FormItem>
           )}
         />

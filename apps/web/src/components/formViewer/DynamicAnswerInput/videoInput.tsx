@@ -276,7 +276,7 @@ export function VideoInput({
   const { convoFormHook, t, resolveField, currentFormDesign, previewMode } =
     useFormContext();
   const theme = currentFormDesign.theme;
-  const isDesignPreview = previewMode === "design";
+  const isInertPreview = previewMode === "design" || previewMode === "ai";
   const accentFocusClass = getAccentFocusClass(theme);
   const { conversation } = convoFormHook;
   const resolvedField = currentField ? resolveField(currentField) : undefined;
@@ -911,7 +911,7 @@ export function VideoInput({
 
   const isBusy = state === "uploading" || state === "submitted";
 
-  if (isDesignPreview) {
+  if (isInertPreview) {
     return (
       <div
         className="w-full min-w-0 space-y-4"
