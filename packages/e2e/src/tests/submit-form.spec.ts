@@ -26,10 +26,17 @@ test.describe("Form submission", () => {
 
     await expect(page.getByText("New form")).toBeVisible({ timeout: 30000 });
 
+    await page.goto(`/forms/${formId}/settings`);
     const publishSwitch = page.locator("#isFormPublished");
     await expect(publishSwitch).toBeVisible({ timeout: 30000 });
     if (!(await publishSwitch.isChecked())) {
+      const publishResponse = page.waitForResponse(
+        (response) =>
+          response.url().includes("form.updateIsPublished") && response.ok(),
+        { timeout: 30000 },
+      );
       await publishSwitch.click();
+      await publishResponse;
       await expect(publishSwitch).toBeChecked({ timeout: 15000 });
     }
 

@@ -8,10 +8,11 @@ import {
 import { toast } from "@convoform/ui";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod/v4";
 
+import { useFormContext } from "@/components/formViewer/formContext";
 import { useAutoHeightHook } from "@/hooks/auto-height-hook";
 import { createOptionId } from "@/lib/createId";
 import { api } from "@/trpc/react";
@@ -53,6 +54,7 @@ type UseFieldSheetProps = {
   formField: FormFieldSchema;
   formFields: FormFieldSchema[];
   onOpenChange: (open: boolean) => void;
+  open: boolean;
 };
 
 /**
@@ -76,13 +78,23 @@ export function useFieldSheet({
   formField,
   formFields,
   onOpenChange,
+  open,
 }: UseFieldSheetProps) {
-  const formDefaultValue: FormHookData = {
-    fieldName: formField.fieldName,
-    fieldDescription: formField.fieldDescription,
-    fieldConfiguration:
-      formField.fieldConfiguration as FormHookData["fieldConfiguration"],
+  const { updateFieldDraft, clearFieldDraft, getFieldDraft } = useFormContext();
+  const getFieldDraftRef = useRef(getFieldDraft);
+  getFieldDraftRef.current = getFieldDraft;
+
+  const buildDefaultValue = (): FormHookData => {
+    const draft = getFieldDraftRef.current(formField.id);
+    return {
+      fieldName: formField.fieldName,
+      fieldDescription: draft?.fieldDescription ?? formField.fieldDescription,
+      fieldConfiguration: (draft?.fieldConfiguration ??
+        formField.fieldConfiguration) as FormHookData["fieldConfiguration"],
+    };
   };
+
+  const formDefaultValue = buildDefaultValue();
 
   const queryClient = useQueryClient();
   const updateFormFieldMutation = api.formField.updateFormField.useMutation({
@@ -219,9 +231,42 @@ export function useFieldSheet({
     });
   };
 
+  // Re-open from the saved field values (plus any live inline description
+  // draft) so cancelling a previous edit does not leak discarded input.
   useEffect(() => {
-    formHook.reset(formDefaultValue);
-  }, [formField]);
+    if (open) {
+      formHook.reset(buildDefaultValue());
+    }
+  }, [open, formField.id]);
+
+  // Preview unsaved edits from the open field sheet. Closing or cancelling
+  // clears the overlay so nothing leaks into the design preview.
+  useEffect(() => {
+    if (!open) {
+      clearFieldDraft(formField.id);
+      return;
+    }
+
+    const publishDraft = () => {
+      const values = formHook.getValues();
+      updateFieldDraft(formField.id, {
+        fieldName: values.fieldName || formField.fieldName,
+        fieldDescription: values.fieldDescription ?? "",
+        fieldConfiguration:
+          values.fieldConfiguration as FormFieldSchema["fieldConfiguration"],
+      });
+    };
+
+    publishDraft();
+    const subscription = formHook.watch(() => {
+      publishDraft();
+    });
+
+    return () => {
+      subscription.unsubscribe();
+      clearFieldDraft(formField.id);
+    };
+  }, [open, formField.id, updateFieldDraft, clearFieldDraft]);
 
   return {
     formHook,

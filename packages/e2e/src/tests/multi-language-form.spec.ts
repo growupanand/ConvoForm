@@ -23,10 +23,17 @@ test.describe("Multi-language forms", () => {
     const formId = new URL(page.url()).pathname.split("/")[2];
     expect(formId).toBeTruthy();
 
+    await page.goto(`/forms/${formId}/settings`);
     const publishSwitch = page.locator("#isFormPublished");
     await expect(publishSwitch).toBeVisible({ timeout: 30000 });
     if (!(await publishSwitch.isChecked())) {
+      const publishResponse = page.waitForResponse(
+        (response) =>
+          response.url().includes("form.updateIsPublished") && response.ok(),
+        { timeout: 30000 },
+      );
       await publishSwitch.click();
+      await publishResponse;
       await expect(publishSwitch).toBeChecked({ timeout: 15000 });
     }
 
@@ -77,7 +84,7 @@ test.describe("Multi-language forms", () => {
     await expect(publishButton).toBeDisabled({ timeout: 30000 });
 
     await page.goto(`/view/${formId}?lang=hi`);
-    await expect(page.locator('[lang="hi"]')).toBeVisible({
+    await expect(page.locator('div[lang="hi"]').first()).toBeVisible({
       timeout: 30000,
     });
     await expect(page.getByRole("group", { name: "फ़ॉर्म की भाषा" })).toBeVisible(

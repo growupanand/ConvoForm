@@ -1,4 +1,13 @@
+import { api } from "@/trpc/server";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@convoform/ui";
 import { SlidersHorizontal } from "lucide-react";
+import { FormPublishToggle } from "../_components/formPublishToggle";
 import { HiddenFieldsSettings } from "./_components/hiddenFieldsSettings";
 import { ResponseLabelsSettings } from "./_components/responseLabelsSettings";
 import { SmartFollowUpsSettings } from "./_components/smartFollowUpsSettings";
@@ -10,6 +19,7 @@ type Props = {
 export default async function GeneralSettingsPage(props: Props) {
   const params = await props.params;
   const { formId } = params;
+  const form = await api.form.getOne({ id: formId });
 
   return (
     <div>
@@ -18,6 +28,22 @@ export default async function GeneralSettingsPage(props: Props) {
         <span>General</span>
       </h2>
       <div className="space-y-4">
+        {form && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base font-semibold">
+                Form visibility
+              </CardTitle>
+              <CardDescription>
+                Published forms are open for responses. Unpublished forms are
+                hidden from respondents.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <FormPublishToggle form={form} />
+            </CardContent>
+          </Card>
+        )}
         <div id="hidden-fields">
           <HiddenFieldsSettings formId={formId} />
         </div>

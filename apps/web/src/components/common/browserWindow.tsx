@@ -15,6 +15,8 @@ type Props = {
   link?: string;
   onRefresh?: () => void;
   toolbar?: React.ReactNode;
+  /** Browser-chrome controls placed beside the window buttons (e.g. tabs). */
+  chromeControls?: React.ReactNode;
   backgroundColor?: string;
   fontColor?: string;
   hideCopyButton?: boolean;
@@ -27,11 +29,14 @@ const BrowserWindow = ({
   link,
   onRefresh,
   toolbar,
+  chromeControls,
   backgroundColor,
   fontColor,
   hideCopyButton,
   className,
 }: Props) => {
+  const hasIntegratedChrome = chromeControls !== undefined;
+
   return (
     <Card
       className={cn(
@@ -39,20 +44,38 @@ const BrowserWindow = ({
         className,
       )}
     >
-      <div className="flex items-center justify-between gap-x-2 bg-muted px-3 py-2 border-b">
-        <WindowButtons />
-        <AddressBar link={link} />
-        <ActionButtons
-          link={link}
-          actionsButton={actionsButton}
-          onRefresh={onRefresh}
-          hideCopyButton={hideCopyButton}
-        />
-      </div>
-      {toolbar && (
-        <div className="bg-muted flex w-full justify-start gap-2 p-3">
-          {toolbar}
+      {hasIntegratedChrome ? (
+        <div className="flex items-center gap-2 border-b bg-muted px-3 py-2">
+          <WindowButtons />
+          <ActionButtons
+            link={link}
+            actionsButton={actionsButton}
+            onRefresh={onRefresh}
+            hideCopyButton={hideCopyButton}
+            integrated
+          />
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            {chromeControls}
+          </div>
         </div>
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-x-2 bg-muted px-3 py-2 border-b">
+            <WindowButtons />
+            <AddressBar link={link} />
+            <ActionButtons
+              link={link}
+              actionsButton={actionsButton}
+              onRefresh={onRefresh}
+              hideCopyButton={hideCopyButton}
+            />
+          </div>
+          {toolbar && (
+            <div className="bg-muted flex w-full justify-start gap-2 p-3">
+              {toolbar}
+            </div>
+          )}
+        </>
       )}
       <div
         className="grow overflow-auto transition-all relative"
@@ -69,11 +92,13 @@ const ActionButtons = ({
   actionsButton,
   onRefresh,
   hideCopyButton = false,
+  integrated = false,
 }: {
   link?: string;
   actionsButton?: React.ReactNode;
   onRefresh?: () => void;
   hideCopyButton?: boolean;
+  integrated?: boolean;
 }) => {
   const handleCopyLinkToClipboard = async () => {
     if (!link) return false;
@@ -96,7 +121,12 @@ const ActionButtons = ({
         />
       )}
       {onRefresh && (
-        <Button variant="ghost" size="xs" onClick={onRefresh}>
+        <Button
+          variant="ghost"
+          size={integrated ? "sm" : "xs"}
+          className={integrated ? "h-9 w-9 px-0" : undefined}
+          onClick={onRefresh}
+        >
           <RotateCw className="h-4 w-4" />
         </Button>
       )}

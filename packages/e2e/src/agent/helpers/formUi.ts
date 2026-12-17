@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { type Page, expect } from "@playwright/test";
 
 export type IntakeField = {
   name: string;
@@ -97,12 +97,25 @@ export async function addTextField(page: Page, field: IntakeField) {
 }
 
 export async function publishForm(page: Page) {
+  const formId = new URL(page.url()).pathname.match(/^\/forms\/([^/]+)/)?.[1];
+  if (!formId) {
+    throw new Error("Could not read form id from the current page URL.");
+  }
+
+  await page.goto(`/forms/${formId}/settings`);
   const publishSwitch = page.locator("#isFormPublished");
   await publishSwitch.waitFor({ state: "visible", timeout: 30_000 });
   if (!(await publishSwitch.isChecked())) {
+    const publishResponse = page.waitForResponse(
+      (response) =>
+        response.url().includes("form.updateIsPublished") && response.ok(),
+      { timeout: 30_000 },
+    );
     await publishSwitch.click();
-    await publishSwitch.waitFor({ state: "visible", timeout: 15_000 });
+    await publishResponse;
+    await expect(publishSwitch).toBeChecked({ timeout: 15_000 });
   }
+  await page.goto(`/forms/${formId}`);
 }
 
 export async function submitConversationAnswer(page: Page, answer: string) {

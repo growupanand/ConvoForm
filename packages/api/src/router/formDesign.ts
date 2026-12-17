@@ -31,6 +31,7 @@ export const formDesignRouter = createTRPCRouter({
           screenType: input.screenType,
           backgroundColor: input.backgroundColor,
           fontColor: input.fontColor,
+          useDefaultDesign: input.useDefaultDesign ?? true,
           theme: input.theme ?? null,
         })
         .returning();

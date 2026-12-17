@@ -9,7 +9,6 @@ import { UserMenu } from "@/components/userMenu";
 import { api } from "@/trpc/react";
 import ChangeNameInput from "./changeNameInput";
 import { FormPublishControls } from "./formPublishControls";
-import { FormPublishToggle } from "./formPublishToggle";
 import { ShareFormPopover } from "./shareFormPopover";
 
 type Props = {
@@ -31,27 +30,38 @@ function FormPageHeader({ formId }: Readonly<Props>) {
   }
 
   return (
-    <div className="flex items-center justify-between gap-x-4">
-      <div className="flex items-center gap-x-4 flex-1">
-        <Button size="sm" variant="ghost" asChild>
+    <div className="form-editor-topbar flex w-full items-center justify-between gap-4 border-b border-border/60 py-1">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+        <Button
+          size="sm"
+          variant="ghost"
+          asChild
+          className="h-8 gap-1 px-2 text-muted-foreground hover:text-foreground"
+        >
           <LinkN href="/forms">
-            <ArrowLeft size={16} className="me-2" />
+            <ArrowLeft size={15} className="me-1.5" />
             <span>Forms</span>
           </LinkN>
         </Button>
         {data ? (
-          <div className="flex-1">
-            <ChangeNameInput form={data} className="text-base w-full" />
+          <div className="min-w-0 flex-1">
+            <ChangeNameInput
+              form={data}
+              className="h-8 w-full rounded-md border-transparent bg-transparent px-1.5 text-base font-medium hover:border-transparent hover:ps-1.5 focus-visible:border-transparent focus-visible:ps-1.5 focus-visible:bg-accent/60 focus-visible:ring-0 focus-visible:ring-offset-0"
+            />
           </div>
         ) : (
           <span>Form not found</span>
         )}
       </div>
 
-      <div className="flex items-center justify-end gap-x-4 pe-6">
-        <ShareFormPopover form={data} />
-        <FormPublishControls formId={formId} />
-        <FormPublishToggle form={data} />
+      <div className="flex shrink-0 items-center gap-2">
+        <ShareFormPopover
+          form={data}
+          triggerVariant="ghost"
+          triggerClassName="h-8 px-2 text-muted-foreground hover:text-foreground"
+        />
+        <FormPublishControls formId={formId} appearance="quiet" />
         <UserMenu />
       </div>
     </div>

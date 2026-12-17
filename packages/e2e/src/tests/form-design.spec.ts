@@ -28,11 +28,10 @@ async function saveDesignChanges(page: Page) {
   const saveButton = page.getByTestId("design-save-changes");
   await expect(saveButton).toBeEnabled({ timeout: 20_000 });
   await saveButton.click();
-  await expect(page.getByTestId("design-save-status")).toContainText(
-    "All design changes saved",
-    { timeout: 20_000 },
-  );
   await expect(saveButton).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByTestId("design-save-status")).toHaveCount(0, {
+    timeout: 20_000,
+  });
 }
 
 test.describe("Form design settings", () => {
@@ -58,9 +57,9 @@ test.describe("Form design settings", () => {
 
     const saveButton = page.getByTestId("design-save-changes");
     const saveStatus = page.getByTestId("design-save-status");
-    // The save action is hidden while there is nothing to save.
+    // The save action and status are hidden while there is nothing to save.
     await expect(saveButton).toHaveCount(0);
-    await expect(saveStatus).toContainText("All design changes saved");
+    await expect(saveStatus).toHaveCount(0);
 
     await page.getByRole("tab", { name: "Colors" }).click();
 
@@ -73,7 +72,7 @@ test.describe("Form design settings", () => {
       "rgb(225, 29, 72)",
       { timeout: 5_000 },
     );
-    await expect(page.getByText("Preview · Unsaved")).toBeVisible();
+    await expect(page.getByText("Preview · Unsaved")).toHaveCount(0);
     await expect(saveButton).toBeVisible();
     await expect(saveButton).toBeEnabled();
     await expect(saveStatus).toContainText("Unsaved design changes");
@@ -99,10 +98,8 @@ test.describe("Form design settings", () => {
 
     // Save design persists the draft and marks the form as changed.
     await saveButton.click();
-    await expect(saveStatus).toContainText("All design changes saved", {
-      timeout: 20_000,
-    });
     await expect(saveButton).toHaveCount(0, { timeout: 20_000 });
+    await expect(saveStatus).toHaveCount(0, { timeout: 20_000 });
     await expect(previewStart).toHaveCSS(
       "background-color",
       "rgb(225, 29, 72)",

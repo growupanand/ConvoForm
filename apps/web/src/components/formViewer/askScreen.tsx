@@ -24,7 +24,8 @@ export const AskScreen = ({
   currentField,
   fontColor,
 }: Props) => {
-  const { t, resolveField } = useFormContext();
+  const { t, resolveField, previewMode } = useFormContext();
+  const isDesignPreview = previewMode === "design";
   const displayField = currentField ? resolveField(currentField) : undefined;
   const isEmptyQuestion =
     currentQuestion === null || currentQuestion?.trim().length === 0;
@@ -43,11 +44,16 @@ export const AskScreen = ({
       return;
     }
 
+    if (isDesignPreview) {
+      setIsQuestionSettled(true);
+      return;
+    }
+
     if (isQuestionSettled) return;
 
     const timer = setTimeout(() => setIsQuestionSettled(true), 400);
     return () => clearTimeout(timer);
-  }, [currentQuestion, isEmptyQuestion, isQuestionSettled]);
+  }, [currentQuestion, isEmptyQuestion, isDesignPreview, isQuestionSettled]);
 
   // If the user submits while the previous stream is still persisting, queue
   // the answer and send it once the stream is ready. Starting a second request
@@ -70,7 +76,9 @@ export const AskScreen = ({
   };
 
   const shouldShowAnswerInput =
-    currentField && (isRepeatableGroup || isQuestionSettled) && !pendingAnswer;
+    currentField &&
+    (isRepeatableGroup || isDesignPreview || isQuestionSettled) &&
+    !pendingAnswer;
   return (
     <motion.div
       className="h-full flex flex-col justify-center gap-y-4 max-lg:justify-start"
@@ -83,7 +91,10 @@ export const AskScreen = ({
           initial={{ opacity: 0, translateY: 20 }}
           animate={{ opacity: 1, translateY: 0 }}
           exit={{ opacity: 0, translateY: -20 }}
-          transition={{ duration: 0.75, ease: "easeInOut" }}
+          transition={{
+            duration: isDesignPreview ? 0 : 0.75,
+            ease: "easeInOut",
+          }}
           className="text-subtle-foreground font-medium max-lg:mt-10 text-xl text-left flex items-center gap-2"
         >
           {displayField?.fieldName}
@@ -100,7 +111,7 @@ export const AskScreen = ({
       {!isRepeatableGroup && (
         <div className="mb-10 w-full whitespace-pre-line text-left leading-6 text-2xl lg:text-justify lg:leading-7 transition-colors duration-500">
           <AnimatePresence mode="wait">
-            {isEmptyQuestion && (
+            {isEmptyQuestion && !isDesignPreview && (
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -115,10 +126,14 @@ export const AskScreen = ({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: 0.25 }}
+                transition={{ duration: isDesignPreview ? 0 : 0.25 }}
                 className="min-h-fit"
               >
-                <TypingEffect text={currentQuestion} />
+                {isDesignPreview ? (
+                  <span>{currentQuestion}</span>
+                ) : (
+                  <TypingEffect text={currentQuestion} />
+                )}
               </motion.div>
             )}
           </AnimatePresence>
@@ -141,7 +156,7 @@ export const AskScreen = ({
             }}
             initial="hidden"
             animate="visible"
-            transition={{ duration: 0.25 }}
+            transition={{ duration: isDesignPreview ? 0 : 0.25 }}
           >
             <DynamicAnswerInput
               fieldConfiguration={currentField.fieldConfiguration}
