@@ -4,6 +4,7 @@ export type FieldQuestionPreviewKeyInput = {
   fieldId: string;
   language: string;
   overview: string;
+  tone?: unknown;
   fieldName: string;
   fieldDescription: string;
   fieldConfiguration: unknown;
@@ -45,6 +46,7 @@ export function buildFieldQuestionPreviewKey(
   const contentHash = hashSourceText(
     stableStringify({
       overview: input.overview,
+      tone: input.tone,
       fieldName: input.fieldName,
       fieldDescription: input.fieldDescription,
       fieldConfiguration: input.fieldConfiguration,

@@ -13,7 +13,6 @@ type Props = {
   theme: FormDesignTheme;
   backgroundColor: string;
   fontColor: string;
-  isDefaultScreen: boolean;
   disabled?: boolean;
   onSelect: (preset: FormDesignPreset) => void;
 };
@@ -23,11 +22,9 @@ function isPresetSelected(
   theme: FormDesignTheme,
   backgroundColor: string,
   fontColor: string,
-  isDefaultScreen: boolean,
 ): boolean {
   if (preset.id === "default") {
     return (
-      isDefaultScreen &&
       theme.presetId == null &&
       theme.buttonColor == null &&
       theme.buttonTextColor == null &&
@@ -45,7 +42,6 @@ export function ThemePresetPicker({
   theme,
   backgroundColor,
   fontColor,
-  isDefaultScreen,
   disabled,
   onSelect,
 }: Readonly<Props>) {
@@ -61,7 +57,6 @@ export function ThemePresetPicker({
           theme,
           backgroundColor,
           fontColor,
-          isDefaultScreen,
         );
         const buttonColor =
           preset.colors.buttonColor ?? DEFAULT_THEME_COLORS.buttonColor;

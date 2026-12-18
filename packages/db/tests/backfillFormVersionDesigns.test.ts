@@ -9,10 +9,9 @@ import { buildFormVersionSnapshot } from "../src/schema/formVersions/snapshot";
 
 const formDesigns = [
   {
-    screenType: FORM_SECTIONS_ENUMS.defaultScreen,
+    screenType: FORM_SECTIONS_ENUMS.landingScreen,
     backgroundColor: "#F9FAFB",
     fontColor: "#020817",
-    useDefaultDesign: true,
     theme: {
       buttonColor: "#2563EB",
       buttonTextColor: "#FFFFFF",

@@ -82,11 +82,10 @@ describe("formDesignThemeSchema", () => {
 });
 
 describe("resolveScreenFormDesign", () => {
-  const defaultScreen = {
-    screenType: FORM_SECTIONS_ENUMS.defaultScreen as FormSections,
-    backgroundColor: "#FFFFFF",
-    fontColor: "#111111",
-    useDefaultDesign: false,
+  const questionsDesign = {
+    screenType: FORM_SECTIONS_ENUMS.questionsScreen as FormSections,
+    backgroundColor: "#FAFAFA",
+    fontColor: "#222222",
     theme: {
       buttonColor: "#112233",
       buttonTextColor: null,
@@ -97,50 +96,30 @@ describe("resolveScreenFormDesign", () => {
     },
   };
 
-  it("inherits colours and theme together from the default screen", () => {
-    const designs = [
-      defaultScreen,
-      {
-        screenType: FORM_SECTIONS_ENUMS.questionsScreen,
-        backgroundColor: "#000000",
-        fontColor: "#FFFFFF",
-        useDefaultDesign: true,
-        theme: { cornerRadius: "pill" },
-      },
-    ];
-
+  it("resolves each screen from its own row", () => {
     const resolved = resolveScreenFormDesign(
-      designs,
-      FORM_SECTIONS_ENUMS.questionsScreen,
-    );
-
-    expect(resolved.backgroundColor).toBe("#FFFFFF");
-    expect(resolved.fontColor).toBe("#111111");
-    expect(resolved.theme.buttonColor).toBe("#112233");
-    expect(resolved.theme.cornerRadius).toBe("rounded");
-  });
-
-  it("keeps a screen's own design when it opts out of the default", () => {
-    const designs = [
-      defaultScreen,
-      {
-        screenType: FORM_SECTIONS_ENUMS.questionsScreen,
-        backgroundColor: "#FAFAFA",
-        fontColor: "#222222",
-        useDefaultDesign: false,
-        theme: { accentColor: "#AA0000" },
-      },
-    ];
-
-    const resolved = resolveScreenFormDesign(
-      designs,
+      [questionsDesign],
       FORM_SECTIONS_ENUMS.questionsScreen,
     );
 
     expect(resolved.backgroundColor).toBe("#FAFAFA");
     expect(resolved.fontColor).toBe("#222222");
-    expect(resolved.theme.accentColor).toBe("#AA0000");
-    expect(resolved.theme.buttonColor).toBeNull();
+    expect(resolved.theme.buttonColor).toBe("#112233");
+    expect(resolved.theme.accentColor).toBe("#445566");
+    expect(resolved.theme.cornerRadius).toBe("rounded");
+  });
+
+  it("does not inherit from another screen's row", () => {
+    const resolved = resolveScreenFormDesign(
+      [questionsDesign],
+      FORM_SECTIONS_ENUMS.landingScreen,
+    );
+
+    expect(resolved).toEqual({
+      backgroundColor: DEFAULT_FORM_DESIGN.backgroundColor,
+      fontColor: DEFAULT_FORM_DESIGN.fontColor,
+      theme: DEFAULT_FORM_DESIGN_THEME,
+    });
   });
 
   it("falls back to DEFAULT_FORM_DESIGN when rows are missing", () => {
@@ -160,17 +139,17 @@ describe("resolveScreenFormDesign", () => {
     const resolved = resolveScreenFormDesign(
       [
         {
-          ...defaultScreen,
+          ...questionsDesign,
           backgroundColor: "#FFFFFF",
           createdAt: new Date("2026-02-01T00:00:00.000Z"),
         },
         {
-          ...defaultScreen,
+          ...questionsDesign,
           backgroundColor: "#EEEEEE",
           createdAt: new Date("2026-01-01T00:00:00.000Z"),
         },
       ],
-      FORM_SECTIONS_ENUMS.defaultScreen,
+      FORM_SECTIONS_ENUMS.questionsScreen,
     );
 
     expect(resolved.backgroundColor).toBe("#EEEEEE");
@@ -180,11 +159,11 @@ describe("resolveScreenFormDesign", () => {
     const resolved = resolveScreenFormDesign(
       [
         {
-          ...defaultScreen,
+          ...questionsDesign,
           theme: null,
         },
       ],
-      FORM_SECTIONS_ENUMS.defaultScreen,
+      FORM_SECTIONS_ENUMS.questionsScreen,
     );
 
     expect(resolved.theme).toEqual(DEFAULT_FORM_DESIGN_THEME);

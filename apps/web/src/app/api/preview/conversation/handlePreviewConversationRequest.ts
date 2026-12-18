@@ -284,6 +284,7 @@ async function handleQuestionRequest(
       isFirstQuestion: position === 0,
       language,
       defaultLanguage,
+      tone: form.tone,
       metadata: {
         formId: form.id,
         organizationId: form.organizationId,

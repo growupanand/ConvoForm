@@ -31,17 +31,12 @@ const SCREEN_LABELS: Record<FormSections, string> = {
   [FORM_SECTIONS_ENUMS.landingScreen]: "Landing screen",
   [FORM_SECTIONS_ENUMS.questionsScreen]: "Questions screen",
   [FORM_SECTIONS_ENUMS.endingScreen]: "Ending screen",
-  [FORM_SECTIONS_ENUMS.defaultScreen]: "Default screen",
 };
 
 export function FormDesignEditor({ organizationId, formId }: Readonly<Props>) {
   const { currentSection } = useFormContext();
-  const {
-    isLoadingFormDesign,
-    defaultFormDesign,
-    formDesigns,
-    setPreviewFormDesigns,
-  } = useFormDesign();
+  const { isLoadingFormDesign, formDesigns, setPreviewFormDesigns } =
+    useFormDesign();
 
   const currentSectionFormDesign = formDesigns?.find(
     (formDesign) => formDesign.screenType === currentSection,
@@ -105,8 +100,12 @@ export function FormDesignEditor({ organizationId, formId }: Readonly<Props>) {
 
   const storedDraft = currentSectionFormDesign
     ? buildFormDesignDraft(currentSectionFormDesign)
-    : createDefaultFormDesignDraft(true);
+    : createDefaultFormDesignDraft();
   const currentDraft = drafts[currentSection] ?? storedDraft;
+  const isDefaultDesign = areFormDesignDraftsEqual(
+    currentDraft,
+    createDefaultFormDesignDraft(),
+  );
 
   const handleChangeDraft = (
     updater: (current: FormDesignDraft) => FormDesignDraft,
@@ -130,19 +129,8 @@ export function FormDesignEditor({ organizationId, formId }: Readonly<Props>) {
     });
   };
 
-  const isDefaultScreen = currentSection === FORM_SECTIONS_ENUMS.defaultScreen;
-  const isUsingDefaultDesign =
-    !isDefaultScreen && currentDraft.useDefaultDesign;
-
   const handleResetDesign = () => {
-    if (isDefaultScreen) {
-      handleChangeDraft((current) =>
-        createDefaultFormDesignDraft(current.useDefaultDesign),
-      );
-      return;
-    }
-
-    handleChangeDraft((current) => ({ ...current, useDefaultDesign: true }));
+    handleChangeDraft(() => createDefaultFormDesignDraft());
   };
 
   const handleDiscardChanges = () => {
@@ -248,7 +236,7 @@ export function FormDesignEditor({ organizationId, formId }: Readonly<Props>) {
           <button
             type="button"
             aria-label="Reset to default look"
-            disabled={isUsingDefaultDesign || isSaving}
+            disabled={isDefaultDesign || isSaving}
             onClick={handleResetDesign}
             className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
           >
@@ -334,8 +322,6 @@ export function FormDesignEditor({ organizationId, formId }: Readonly<Props>) {
           draft={currentDraft}
           onChangeDraft={handleChangeDraft}
           isSavingFormDesign={isSaving}
-          currentSection={currentSection}
-          defaultFormDesign={defaultFormDesign}
         />
       </div>
     </div>

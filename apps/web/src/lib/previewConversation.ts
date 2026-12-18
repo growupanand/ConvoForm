@@ -7,6 +7,7 @@ import {
   type RespondentMetadata,
   type Transcript,
   fieldConfigurationSchema,
+  formToneSchema,
   getFormLanguages,
   normalizeLanguageCode,
   selectFormSchema,
@@ -50,6 +51,7 @@ const formDraftSchema = z
     endScreenCTAUrl: z.string().max(2000).nullable().optional(),
     endScreenCTALabel: z.string().max(100).nullable().optional(),
     overview: z.string().max(5000).optional(),
+    tone: formToneSchema.optional(),
   })
   .strict();
 

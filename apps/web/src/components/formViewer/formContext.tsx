@@ -216,9 +216,7 @@ function FormContextProviderInner({
     // preview so the language can be switched again.
     if (
       previewMode &&
-      ((currentSection as string) === "" ||
-        currentSection === "landing-screen" ||
-        currentSection === "default-screen")
+      ((currentSection as string) === "" || currentSection === "landing-screen")
     ) {
       resetConversation();
     }

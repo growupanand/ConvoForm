@@ -69,10 +69,15 @@ export async function publishFormVersion(
           columns: {
             versionNumber: true,
             snapshotHash: true,
+            snapshot: true,
           },
         });
 
-        if (latestVersion?.snapshotHash === snapshotHash) {
+        const latestVersionHash = latestVersion?.snapshot
+          ? hashFormVersionSnapshot(latestVersion.snapshot)
+          : latestVersion?.snapshotHash;
+
+        if (latestVersionHash === snapshotHash) {
           throw new TRPCError({
             code: "CONFLICT",
             message: "No unpublished changes to publish.",

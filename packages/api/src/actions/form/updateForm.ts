@@ -1,5 +1,9 @@
 import type { analytics } from "@convoform/analytics";
-import { form, updateFormSchema } from "@convoform/db/src/schema";
+import {
+  form,
+  formToneInputSchema,
+  updateFormSchema,
+} from "@convoform/db/src/schema";
 import { enforceRateLimit } from "@convoform/rate-limiter";
 import type { z } from "zod/v4";
 import { formNotFoundError, formOrgWhere } from "../../lib/formAccess";
@@ -7,14 +11,19 @@ import type { TRPCContext } from "../../trpc";
 
 type Analytics = typeof analytics;
 
-export const updateFormInputSchema = updateFormSchema.omit({
-  formFields: true,
-  hiddenFields: true,
-  // Language settings have dedicated procedures with their own validation.
-  defaultLanguage: true,
-  enabledLanguages: true,
-  translations: true,
-});
+export const updateFormInputSchema = updateFormSchema
+  .omit({
+    formFields: true,
+    hiddenFields: true,
+    // Language settings have dedicated procedures with their own validation.
+    defaultLanguage: true,
+    enabledLanguages: true,
+    translations: true,
+  })
+  .extend({
+    // Old clients may omit tone; only overwrite it when explicitly provided.
+    tone: formToneInputSchema.optional(),
+  });
 
 type UpdateFormInput = z.infer<typeof updateFormInputSchema>;
 
@@ -41,6 +50,7 @@ export async function updateForm(ctx: Context, input: UpdateFormInput) {
       welcomeScreenMessage: input.welcomeScreenMessage,
       updatedAt: new Date(),
       formFieldsOrders: input.formFieldsOrders,
+      ...(input.tone !== undefined ? { tone: input.tone } : {}),
     })
     .where(formOrgWhere(ctx, input.id))
     .returning();

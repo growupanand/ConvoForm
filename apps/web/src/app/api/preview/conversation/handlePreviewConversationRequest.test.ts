@@ -1,6 +1,9 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { FormField } from "@convoform/db/src/schema";
-import { repeatableGroupInputConfigSchema } from "@convoform/db/src/schema";
+import {
+  DEFAULT_FORM_TONE,
+  repeatableGroupInputConfigSchema,
+} from "@convoform/db/src/schema";
 import { RateLimitError } from "@convoform/rate-limiter";
 
 process.env.AI_API_KEY ??= "preview-test-ai-key";
@@ -48,6 +51,7 @@ function makeForm() {
     id: "form_1",
     name: "Preview test form",
     overview: "Collect answers for the preview test.",
+    tone: DEFAULT_FORM_TONE,
     welcomeScreenTitle: "Welcome",
     welcomeScreenMessage: "Fill this form",
     welcomeScreenCTALabel: "Start",

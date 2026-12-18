@@ -1,4 +1,4 @@
-import { boolean, jsonb, pgEnum, pgTable, text } from "drizzle-orm/pg-core";
+import { jsonb, pgEnum, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 
 import { getBaseSchema } from "../base";
 import { form } from "../forms/form";
@@ -9,20 +9,29 @@ export const formSectionsEnum = pgEnum("formsectionsenum", [
   FORM_SECTIONS_ENUMS.landingScreen,
   FORM_SECTIONS_ENUMS.questionsScreen,
   FORM_SECTIONS_ENUMS.endingScreen,
-  FORM_SECTIONS_ENUMS.defaultScreen,
 ]);
 
-export const formDesign = pgTable("FormDesign", {
-  ...getBaseSchema(),
-  screenType: formSectionsEnum("screenType").notNull(),
-  backgroundColor: text("backgroundColor")
-    .notNull()
-    .default(DEFAULT_FORM_DESIGN.backgroundColor),
-  fontColor: text("fontColor").notNull().default(DEFAULT_FORM_DESIGN.fontColor),
-  formId: text("formId")
-    .notNull()
-    .references(() => form.id, { onDelete: "cascade", onUpdate: "cascade" }),
-  organizationId: text("organizationId").notNull(),
-  useDefaultDesign: boolean("useDefaultDesign").default(true).notNull(),
-  theme: jsonb("theme").$type<FormDesignTheme | null>(),
-});
+export const formDesign = pgTable(
+  "FormDesign",
+  {
+    ...getBaseSchema(),
+    screenType: formSectionsEnum("screenType").notNull(),
+    backgroundColor: text("backgroundColor")
+      .notNull()
+      .default(DEFAULT_FORM_DESIGN.backgroundColor),
+    fontColor: text("fontColor")
+      .notNull()
+      .default(DEFAULT_FORM_DESIGN.fontColor),
+    formId: text("formId")
+      .notNull()
+      .references(() => form.id, { onDelete: "cascade", onUpdate: "cascade" }),
+    organizationId: text("organizationId").notNull(),
+    theme: jsonb("theme").$type<FormDesignTheme | null>(),
+  },
+  (table) => [
+    uniqueIndex("form_design_form_screen_unique").on(
+      table.formId,
+      table.screenType,
+    ),
+  ],
+);

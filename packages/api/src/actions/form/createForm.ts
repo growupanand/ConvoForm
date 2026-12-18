@@ -1,6 +1,7 @@
 import type { analytics } from "@convoform/analytics";
 import { eq } from "@convoform/db";
 import {
+  DEFAULT_FORM_TONE,
   form,
   formDesign,
   formField,
@@ -49,6 +50,7 @@ export async function createForm(ctx: Context, input: CreateFormInput) {
         welcomeScreenCTALabel: input.welcomeScreenCTALabel,
         welcomeScreenTitle: input.welcomeScreenTitle,
         welcomeScreenMessage: input.welcomeScreenMessage,
+        tone: input.tone ?? DEFAULT_FORM_TONE,
         isAIGenerated: input.isAIGenerated,
         isPublished: input.isPublished,
         endScreenCTAUrl: input.endScreenCTAUrl,
@@ -118,13 +120,12 @@ export async function createForm(ctx: Context, input: CreateFormInput) {
       .returning();
 
     // Create form Design configuration before the first snapshot so the
-    // published version includes the default designs.
+    // published version includes each screen's design.
     const savedFormDesigns = FORM_SECTIONS_ENUMS_VALUES.map((screenType) => ({
       formId: savedForm.id,
       organizationId: input.organizationId,
       screenType,
       ...DEFAULT_FORM_DESIGN,
-      useDefaultDesign: true,
       theme: null,
     }));
 

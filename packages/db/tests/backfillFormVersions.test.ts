@@ -126,7 +126,6 @@ function formWithRelations(
     screenType: string;
     backgroundColor: string;
     fontColor: string;
-    useDefaultDesign: boolean;
     theme: unknown;
     createdAt: Date;
   }> = [],

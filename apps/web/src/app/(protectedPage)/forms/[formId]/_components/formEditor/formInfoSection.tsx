@@ -23,6 +23,7 @@ import {
 import type { UseFormReturn } from "react-hook-form";
 import type { z } from "zod/v4";
 import { FieldsEditorCard } from "./fieldsEditorCard";
+import { ToneOfVoiceField } from "./toneOfVoiceField";
 import type { HandleUpdateFieldsOrder } from "./useFormFieldsState";
 
 type Props = {
@@ -64,28 +65,34 @@ export function FormInfoSection({
         <div>
           <UIForm {...formHook}>
             <form onSubmit={formHook.handleSubmit(onSubmit)}>
-              <FormField
-                control={formHook.control}
-                name="overview"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Form Overview</FormLabel>
-                    <FormDescription>
-                      This will help AI while generating questions.
-                    </FormDescription>
-                    <FormControl>
-                      <Textarea
-                        {...field}
-                        placeholder="Write a brief description of what this form is for"
-                        disabled={isSavingForm}
-                        rows={5}
-                      />
-                    </FormControl>
+              <div className="space-y-4">
+                <FormField
+                  control={formHook.control}
+                  name="overview"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Form Overview</FormLabel>
+                      <FormDescription>
+                        This will help AI while generating questions.
+                      </FormDescription>
+                      <FormControl>
+                        <Textarea
+                          {...field}
+                          placeholder="Write a brief description of what this form is for"
+                          disabled={isSavingForm}
+                          rows={5}
+                        />
+                      </FormControl>
 
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <ToneOfVoiceField
+                  formHook={formHook}
+                  isSavingForm={isSavingForm}
+                />
+              </div>
             </form>
           </UIForm>
         </div>

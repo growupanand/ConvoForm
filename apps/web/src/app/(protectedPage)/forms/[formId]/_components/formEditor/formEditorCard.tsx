@@ -10,8 +10,8 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
+  Badge,
 } from "@convoform/ui";
-import { Badge } from "@convoform/ui";
 import { Skeleton } from "@convoform/ui";
 import { toast } from "@convoform/ui";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -25,7 +25,6 @@ import { cn } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import { FORM_SECTIONS_ENUMS } from "@convoform/db/src/schema/formDesigns/constants";
 import { CustomizeEndScreenCard } from "./customizeEndScreenCard";
-import { CustomizeFormCard } from "./customizeFormCard";
 import { FormInfoSection } from "./formInfoSection";
 import { useFormFieldsState } from "./useFormFieldsState";
 import { WelcomeScreenSection } from "./welcomeScreenSection";
@@ -34,10 +33,9 @@ type Props = {
   form: FormSchema & {
     formFields: FormFieldSchema[];
   };
-  organization: { name: string; logo?: string | null };
 };
 
-export function FormEditorCard({ form, organization }: Readonly<Props>) {
+export function FormEditorCard({ form }: Readonly<Props>) {
   const queryClient = useQueryClient();
   const updateForm = api.form.updateForm.useMutation({
     onSuccess: () => {
@@ -88,7 +86,10 @@ export function FormEditorCard({ form, organization }: Readonly<Props>) {
     welcomeScreenMessage,
     welcomeScreenCTALabel,
     overview,
+    tone,
   } = watchedValues;
+  const tonePreset = tone?.preset ?? "default";
+  const toneCustomText = tone?.customText ?? "";
 
   // Autosave functionality
   useEffect(() => {
@@ -104,6 +105,8 @@ export function FormEditorCard({ form, organization }: Readonly<Props>) {
     welcomeScreenMessage,
     welcomeScreenCTALabel,
     overview,
+    tonePreset,
+    toneCustomText,
   ]); // Watch all form changes
 
   // Reset form in react-hook-form when props change
@@ -118,12 +121,18 @@ export function FormEditorCard({ form, organization }: Readonly<Props>) {
       welcomeScreenMessage,
       welcomeScreenCTALabel,
       overview,
+      tone: {
+        preset: tonePreset,
+        customText: toneCustomText,
+      },
     });
   }, [
     welcomeScreenTitle,
     welcomeScreenMessage,
     welcomeScreenCTALabel,
     overview,
+    tonePreset,
+    toneCustomText,
     updateFormDraft,
   ]);
 
@@ -180,27 +189,6 @@ export function FormEditorCard({ form, organization }: Readonly<Props>) {
           </AccordionTrigger>
           <AccordionContent className="pe-1 ps-10 pt-1">
             <CustomizeEndScreenCard form={form} />
-          </AccordionContent>
-        </AccordionItem>
-        <AccordionItem
-          value={FORM_SECTIONS_ENUMS.defaultScreen}
-          className="border-none"
-        >
-          <AccordionTrigger
-            className={cn("group font-medium  hover:no-underline")}
-          >
-            <div className="flex items-center gap-3">
-              <Badge
-                variant="outline"
-                className="text-md font-medium g-subtle group-data-[state=open]:bg-subtle-foreground group-data-[state=open]:text-white"
-              >
-                4
-              </Badge>
-              <span>Default screen</span>
-            </div>
-          </AccordionTrigger>
-          <AccordionContent className="pe-1 ps-10 pt-1">
-            <CustomizeFormCard form={form} organization={organization} />
           </AccordionContent>
         </AccordionItem>
       </Accordion>

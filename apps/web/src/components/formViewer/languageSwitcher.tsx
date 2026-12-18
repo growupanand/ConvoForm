@@ -23,9 +23,7 @@ export function LanguageSwitcher() {
   } = useFormContext();
 
   const isWelcomeScreen =
-    (currentSection as string) === "" ||
-    currentSection === "landing-screen" ||
-    currentSection === "default-screen";
+    (currentSection as string) === "" || currentSection === "landing-screen";
 
   if (languages.length < 2 || convoFormHook.conversation || !isWelcomeScreen) {
     return null;

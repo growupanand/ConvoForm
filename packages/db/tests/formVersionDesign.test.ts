@@ -6,9 +6,11 @@ import {
 } from "../src/schema/formDesigns";
 import { hashFormVersionSnapshot } from "../src/schema/formVersions/hash";
 import {
+  type FormVersionSnapshot,
   buildFormDesignSnapshots,
   buildFormVersionSnapshot,
   formVersionSnapshotSchema,
+  normalizeFormDesignSnapshots,
 } from "../src/schema/formVersions/snapshot";
 import { DEFAULT_FORM_LABEL_SETTINGS } from "../src/schema/forms/labelSettings";
 
@@ -58,36 +60,37 @@ function createFields(): FormField[] {
   ];
 }
 
+const blueTheme: FormDesignTheme = {
+  buttonColor: "#2563EB",
+  buttonTextColor: "#FFFFFF",
+  accentColor: "#2563EB",
+  cornerRadius: "pill",
+  presetId: null,
+  brandColor: null,
+};
+
+const redTheme: FormDesignTheme = {
+  buttonColor: "#DC2626",
+  buttonTextColor: "#FFFFFF",
+  accentColor: "#DC2626",
+  cornerRadius: "rounded",
+  presetId: null,
+  brandColor: null,
+};
+
 function createDesignRows() {
   return [
     {
       screenType: FORM_SECTIONS_ENUMS.questionsScreen,
       backgroundColor: "#FAFAFA",
       fontColor: "#111111",
-      useDefaultDesign: false,
-      theme: {
-        buttonColor: "#2563EB",
-        buttonTextColor: "#FFFFFF",
-        accentColor: "#2563EB",
-        cornerRadius: "pill" as const,
-        presetId: null,
-        brandColor: null,
-      },
+      theme: blueTheme,
       createdAt: new Date("2026-01-03T00:00:00.000Z"),
-    },
-    {
-      screenType: FORM_SECTIONS_ENUMS.defaultScreen,
-      backgroundColor: "#F9FAFB",
-      fontColor: "#020817",
-      useDefaultDesign: true,
-      theme: null,
-      createdAt: new Date("2026-01-01T00:00:00.000Z"),
     },
     {
       screenType: FORM_SECTIONS_ENUMS.landingScreen,
       backgroundColor: "#F9FAFB",
       fontColor: "#020817",
-      useDefaultDesign: true,
       theme: null,
       createdAt: new Date("2026-01-02T00:00:00.000Z"),
     },
@@ -95,7 +98,6 @@ function createDesignRows() {
       screenType: FORM_SECTIONS_ENUMS.endingScreen,
       backgroundColor: "#F9FAFB",
       fontColor: "#020817",
-      useDefaultDesign: true,
       theme: null,
       createdAt: new Date("2026-01-04T00:00:00.000Z"),
     },
@@ -103,7 +105,7 @@ function createDesignRows() {
 }
 
 describe("form design snapshots", () => {
-  it("includes designs sorted by screenType", () => {
+  it("includes independent designs sorted by screenType", () => {
     const snapshot = buildFormVersionSnapshot(
       createForm(),
       createFields(),
@@ -111,29 +113,27 @@ describe("form design snapshots", () => {
     );
 
     expect(snapshot.formDesigns?.map((design) => design.screenType)).toEqual([
-      "default-screen",
       "ending-screen",
       "landing-screen",
       "questions-screen",
     ]);
-    expect(snapshot.formDesigns?.[3]?.theme?.buttonColor).toBe("#2563EB");
+    expect(snapshot.formDesigns?.[2]?.theme?.buttonColor).toBe("#2563EB");
+    expect("useDefaultDesign" in (snapshot.formDesigns?.[0] ?? {})).toBe(false);
   });
 
   it("keeps the oldest row when duplicate screen types exist", () => {
     const snapshots = buildFormDesignSnapshots([
       {
-        screenType: FORM_SECTIONS_ENUMS.defaultScreen,
+        screenType: FORM_SECTIONS_ENUMS.questionsScreen,
         backgroundColor: "#FFFFFF",
         fontColor: "#000000",
-        useDefaultDesign: true,
         theme: null,
         createdAt: new Date("2026-02-01T00:00:00.000Z"),
       },
       {
-        screenType: FORM_SECTIONS_ENUMS.defaultScreen,
+        screenType: FORM_SECTIONS_ENUMS.questionsScreen,
         backgroundColor: "#EEEEEE",
         fontColor: "#111111",
-        useDefaultDesign: true,
         theme: null,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
       },
@@ -146,10 +146,9 @@ describe("form design snapshots", () => {
   it("hashes null theme the same as an all-default theme", () => {
     const withNull = buildFormVersionSnapshot(createForm(), createFields(), [
       {
-        screenType: FORM_SECTIONS_ENUMS.defaultScreen,
+        screenType: FORM_SECTIONS_ENUMS.landingScreen,
         backgroundColor: "#F9FAFB",
         fontColor: "#020817",
-        useDefaultDesign: true,
         theme: null,
       },
     ]);
@@ -158,10 +157,9 @@ describe("form design snapshots", () => {
       createFields(),
       [
         {
-          screenType: FORM_SECTIONS_ENUMS.defaultScreen,
+          screenType: FORM_SECTIONS_ENUMS.landingScreen,
           backgroundColor: "#F9FAFB",
           fontColor: "#020817",
-          useDefaultDesign: true,
           theme: {
             buttonColor: null,
             buttonTextColor: null,
@@ -186,39 +184,14 @@ describe("form design snapshots", () => {
     );
 
     const editedDesigns = designs.map((design) =>
-      design.screenType === FORM_SECTIONS_ENUMS.defaultScreen
-        ? {
-            ...design,
-            theme: { ...(design.theme as FormDesignTheme | null) },
-          }
+      design.screenType === FORM_SECTIONS_ENUMS.questionsScreen
+        ? { ...design, theme: { ...blueTheme, buttonColor: "#123456" } }
         : design,
     );
-    const editedSnapshot = buildFormVersionSnapshot(
-      createForm(),
-      createFields(),
-      editedDesigns,
+    const editedHash = hashFormVersionSnapshot(
+      buildFormVersionSnapshot(createForm(), createFields(), editedDesigns),
     );
-    expect(hashFormVersionSnapshot(editedSnapshot)).toBe(baseline);
-
-    const themedDesigns = designs.map((design) =>
-      design.screenType === FORM_SECTIONS_ENUMS.defaultScreen
-        ? {
-            ...design,
-            theme: {
-              buttonColor: "#123456",
-              buttonTextColor: null,
-              accentColor: null,
-              cornerRadius: "default" as const,
-              presetId: null,
-              brandColor: null,
-            },
-          }
-        : design,
-    );
-    const themedHash = hashFormVersionSnapshot(
-      buildFormVersionSnapshot(createForm(), createFields(), themedDesigns),
-    );
-    expect(themedHash).not.toBe(baseline);
+    expect(editedHash).not.toBe(baseline);
 
     const revertedHash = hashFormVersionSnapshot(
       buildFormVersionSnapshot(createForm(), createFields(), designs),
@@ -227,21 +200,12 @@ describe("form design snapshots", () => {
   });
 
   it("ignores preset bookkeeping when hashing", () => {
-    const baseTheme: FormDesignTheme = {
-      buttonColor: "#2563EB",
-      buttonTextColor: "#FFFFFF",
-      accentColor: "#2563EB",
-      cornerRadius: "pill",
-      presetId: null,
-      brandColor: null,
-    };
     const makeSnapshot = (theme: FormDesignTheme | null) =>
       buildFormVersionSnapshot(createForm(), createFields(), [
         {
-          screenType: FORM_SECTIONS_ENUMS.defaultScreen,
+          screenType: FORM_SECTIONS_ENUMS.endingScreen,
           backgroundColor: "#F9FAFB",
           fontColor: "#020817",
-          useDefaultDesign: true,
           theme,
         },
       ]);
@@ -249,17 +213,17 @@ describe("form design snapshots", () => {
     expect(
       hashFormVersionSnapshot(
         makeSnapshot({
-          ...baseTheme,
+          ...blueTheme,
           presetId: "ocean",
           brandColor: "#16A34A",
         }),
       ),
-    ).toBe(hashFormVersionSnapshot(makeSnapshot(baseTheme)));
+    ).toBe(hashFormVersionSnapshot(makeSnapshot(blueTheme)));
     expect(
       hashFormVersionSnapshot(
-        makeSnapshot({ ...baseTheme, cornerRadius: "square" }),
+        makeSnapshot({ ...blueTheme, cornerRadius: "square" }),
       ),
-    ).not.toBe(hashFormVersionSnapshot(makeSnapshot(baseTheme)));
+    ).not.toBe(hashFormVersionSnapshot(makeSnapshot(blueTheme)));
   });
 
   it("parses legacy snapshots without formDesigns", () => {
@@ -268,5 +232,128 @@ describe("form design snapshots", () => {
 
     const parsed = formVersionSnapshotSchema.parse(legacy);
     expect(parsed.formDesigns).toBeUndefined();
+  });
+
+  it("normalizes legacy inherited snapshots into independent screens", () => {
+    const parsed = formVersionSnapshotSchema.parse({
+      ...buildFormVersionSnapshot(createForm(), createFields()),
+      formDesigns: [
+        {
+          screenType: "default-screen",
+          backgroundColor: "#FFFFFF",
+          fontColor: "#111111",
+          useDefaultDesign: false,
+          theme: blueTheme,
+        },
+        {
+          screenType: "landing-screen",
+          backgroundColor: "#F9FAFB",
+          fontColor: "#020817",
+          useDefaultDesign: true,
+          theme: null,
+        },
+        {
+          screenType: "questions-screen",
+          backgroundColor: "#FAFAFA",
+          fontColor: "#222222",
+          useDefaultDesign: false,
+          theme: redTheme,
+        },
+        {
+          screenType: "ending-screen",
+          backgroundColor: "#F9FAFB",
+          fontColor: "#020817",
+          useDefaultDesign: true,
+          theme: null,
+        },
+      ],
+    });
+
+    expect(normalizeFormDesignSnapshots(parsed.formDesigns ?? [])).toEqual([
+      {
+        screenType: "ending-screen",
+        backgroundColor: "#FFFFFF",
+        fontColor: "#111111",
+        theme: blueTheme,
+      },
+      {
+        screenType: "landing-screen",
+        backgroundColor: "#FFFFFF",
+        fontColor: "#111111",
+        theme: blueTheme,
+      },
+      {
+        screenType: "questions-screen",
+        backgroundColor: "#FAFAFA",
+        fontColor: "#222222",
+        theme: redTheme,
+      },
+    ]);
+  });
+
+  it("hashes a legacy inherited snapshot the same as its independent materialization", () => {
+    const base = buildFormVersionSnapshot(createForm(), createFields());
+    const legacySnapshot = {
+      ...base,
+      formDesigns: [
+        {
+          screenType: "default-screen",
+          backgroundColor: "#FFFFFF",
+          fontColor: "#111111",
+          useDefaultDesign: false,
+          theme: blueTheme,
+        },
+        {
+          screenType: "landing-screen",
+          backgroundColor: "#F9FAFB",
+          fontColor: "#020817",
+          useDefaultDesign: true,
+          theme: null,
+        },
+        {
+          screenType: "questions-screen",
+          backgroundColor: "#FAFAFA",
+          fontColor: "#222222",
+          useDefaultDesign: false,
+          theme: redTheme,
+        },
+        {
+          screenType: "ending-screen",
+          backgroundColor: "#F9FAFB",
+          fontColor: "#020817",
+          useDefaultDesign: true,
+          theme: null,
+        },
+      ],
+    } as FormVersionSnapshot;
+
+    const independentSnapshot = buildFormVersionSnapshot(
+      createForm(),
+      createFields(),
+      [
+        {
+          screenType: FORM_SECTIONS_ENUMS.landingScreen,
+          backgroundColor: "#FFFFFF",
+          fontColor: "#111111",
+          theme: blueTheme,
+        },
+        {
+          screenType: FORM_SECTIONS_ENUMS.questionsScreen,
+          backgroundColor: "#FAFAFA",
+          fontColor: "#222222",
+          theme: redTheme,
+        },
+        {
+          screenType: FORM_SECTIONS_ENUMS.endingScreen,
+          backgroundColor: "#FFFFFF",
+          fontColor: "#111111",
+          theme: blueTheme,
+        },
+      ],
+    );
+
+    expect(hashFormVersionSnapshot(legacySnapshot)).toBe(
+      hashFormVersionSnapshot(independentSnapshot),
+    );
   });
 });

@@ -5,7 +5,13 @@ import {
   resolveFormDesignTheme,
 } from "../formDesigns/theme";
 import { DEFAULT_LANGUAGE } from "../forms/languages";
-import type { FormDesignSnapshot, FormVersionSnapshot } from "./snapshot";
+import { getEffectiveFormTone } from "../forms/tone";
+import {
+  type FormDesignSnapshot,
+  type FormVersionSnapshot,
+  type StoredFormDesignSnapshot,
+  normalizeFormDesignSnapshots,
+} from "./snapshot";
 
 /**
  * Recursively sort object keys and normalize Dates so the same content always
@@ -42,13 +48,14 @@ export function stableStringify(value: unknown): string {
 }
 
 /**
- * Language settings were added after form versioning shipped. A form that has
- * never used them must hash exactly as it did before, so existing forms do not
- * flip to "Unpublished changes" after the migration. Only non-default values
- * participate in the hash.
+ * Tone and language settings were added after form versioning shipped. A form
+ * that has never used them must hash exactly as it did before, so existing
+ * forms do not flip to "Unpublished changes" after the migration. Only
+ * non-default values participate in the hash.
  */
-function normalizeLanguageSettingsForHash(form: FormVersionSnapshot["form"]) {
-  const { defaultLanguage, enabledLanguages, translations, ...rest } = form;
+function normalizeFormSettingsForHash(form: FormVersionSnapshot["form"]) {
+  const { defaultLanguage, enabledLanguages, translations, tone, ...rest } =
+    form;
 
   const hasTranslations = Object.values(translations ?? {}).some(
     (block) =>
@@ -57,6 +64,8 @@ function normalizeLanguageSettingsForHash(form: FormVersionSnapshot["form"]) {
         Object.keys(block.fields ?? {}).length > 0 ||
         Object.keys(block.sources ?? {}).length > 0),
   );
+
+  const effectiveTone = getEffectiveFormTone(tone);
 
   return {
     ...rest,
@@ -67,6 +76,7 @@ function normalizeLanguageSettingsForHash(form: FormVersionSnapshot["form"]) {
       ? { enabledLanguages }
       : {}),
     ...(hasTranslations ? { translations } : {}),
+    ...(effectiveTone ? { tone: effectiveTone } : {}),
   };
 }
 
@@ -94,27 +104,24 @@ function normalizeFormDesignThemeForHash(theme: FormDesignSnapshot["theme"]) {
 }
 
 function normalizeFormDesignsForHash(
-  designs: readonly FormDesignSnapshot[],
+  designs: readonly StoredFormDesignSnapshot[],
 ): unknown[] {
-  return [...designs]
-    .sort((first, second) => first.screenType.localeCompare(second.screenType))
-    .map((design) => {
-      const theme = normalizeFormDesignThemeForHash(design.theme);
-      return {
-        screenType: design.screenType,
-        backgroundColor: design.backgroundColor,
-        fontColor: design.fontColor,
-        useDefaultDesign: design.useDefaultDesign,
-        ...(theme !== undefined ? { theme } : {}),
-      };
-    });
+  return normalizeFormDesignSnapshots(designs).map((design) => {
+    const theme = normalizeFormDesignThemeForHash(design.theme);
+    return {
+      screenType: design.screenType,
+      backgroundColor: design.backgroundColor,
+      fontColor: design.fontColor,
+      ...(theme !== undefined ? { theme } : {}),
+    };
+  });
 }
 
 export function hashFormVersionSnapshot(snapshot: FormVersionSnapshot): string {
   // Field timestamps are bookkeeping, not content. Leave them out of the hash
   // so a timezone change or a metadata touch cannot mark a draft dirty.
   const content = {
-    form: normalizeLanguageSettingsForHash(snapshot.form),
+    form: normalizeFormSettingsForHash(snapshot.form),
     formFields: snapshot.formFields.map(
       ({ createdAt: _createdAt, updatedAt: _updatedAt, ...field }) => field,
     ),

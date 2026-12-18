@@ -168,6 +168,41 @@ describe("published form reads", () => {
     expect(result.translations).toEqual({});
   });
 
+  it("never inherits draft tone from a legacy version", () => {
+    const version = createVersion(createForm(), createFields());
+    const { tone: _tone, ...legacyForm } = version.snapshot.form;
+    const legacyVersion = {
+      ...version,
+      snapshot: {
+        ...version.snapshot,
+        form: legacyForm as typeof version.snapshot.form,
+      },
+    };
+    const liveForm = createForm({
+      tone: { preset: "playful", customText: "" },
+    });
+
+    const result = materializeFormVersion(liveForm, legacyVersion);
+
+    expect(result.tone).toEqual({ preset: "default", customText: "" });
+  });
+
+  it("serves tone snapshotted with the version", () => {
+    const publishedForm = createForm({
+      tone: { preset: "custom", customText: "Calm and encouraging" },
+    });
+    const version = createVersion(publishedForm, createFields());
+    const result = materializeFormVersion(
+      createForm({ tone: { preset: "friendly", customText: "" } }),
+      version,
+    );
+
+    expect(result.tone).toEqual({
+      preset: "custom",
+      customText: "Calm and encouraging",
+    });
+  });
+
   it("serves language settings that were snapshotted with the version", () => {
     const publishedForm = createForm({
       enabledLanguages: ["hi"],
@@ -221,10 +256,9 @@ describe("published form reads", () => {
       version,
       liveDesigns: [
         {
-          screenType: "default-screen",
+          screenType: "landing-screen",
           backgroundColor: "#FFFFFF",
           fontColor: "#111111",
-          useDefaultDesign: true,
           theme: {
             buttonColor: "#2563EB",
             buttonTextColor: "#FFFFFF",

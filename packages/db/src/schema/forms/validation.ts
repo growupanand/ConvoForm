@@ -13,6 +13,7 @@ import {
   formLabelSettingsSchema,
 } from "./labelSettings";
 import { DEFAULT_LANGUAGE, languageCodeSchema } from "./languages";
+import { DEFAULT_FORM_TONE, formToneInputSchema, formToneSchema } from "./tone";
 import {
   EMPTY_FORM_TRANSLATIONS,
   formTranslationsSchema,
@@ -31,6 +32,7 @@ export const insertFormSchema = createInsertSchema(form, {
   updatedAt: z.coerce.date().nullable().optional(),
   labelSettings: formLabelSettingsSchema.default(DEFAULT_FORM_LABEL_SETTINGS),
 }).extend({
+  tone: formToneInputSchema.default(DEFAULT_FORM_TONE),
   defaultLanguage: languageCodeSchema.default(DEFAULT_LANGUAGE),
   enabledLanguages: languageCodeSchema.array().default([]),
   translations: formTranslationsSchema.default(EMPTY_FORM_TRANSLATIONS),
@@ -47,8 +49,9 @@ export const selectFormSchema = createSelectSchema(form, {
     .default(DEFAULT_ANSWER_CHECK_PROVIDER),
   hiddenFields: hiddenFieldsSchema.default([]),
   labelSettings: formLabelSettingsSchema.default(DEFAULT_FORM_LABEL_SETTINGS),
-  // Old stored form-version snapshots predate languages. Defaulting keeps them
-  // parseable without rewriting history.
+  // Old stored form-version snapshots predate tone and languages. Defaulting
+  // keeps them parseable without rewriting history.
+  tone: formToneSchema.default(DEFAULT_FORM_TONE),
   defaultLanguage: languageCodeSchema.default(DEFAULT_LANGUAGE),
   enabledLanguages: languageCodeSchema.array().default([]),
   translations: formTranslationsSchema.default(EMPTY_FORM_TRANSLATIONS),
@@ -79,6 +82,9 @@ export const patchFormSchema = newFormSchema
   })
   .extend({
     id: z.string().min(1),
+    // Tone is optional on partial updates so unrelated patches (for example
+    // hidden fields) never inject the default tone and wipe a custom voice.
+    tone: formToneInputSchema.optional(),
   });
 
 export const aiGeneratedFormSchema = newFormSchema;

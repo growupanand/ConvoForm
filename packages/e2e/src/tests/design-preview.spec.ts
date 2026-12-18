@@ -396,7 +396,6 @@ test.describe("Design preview", () => {
         .getByRole("button", { name: "Start" });
       await expect(previewStart).toBeVisible({ timeout: 30_000 });
 
-      await page.getByTestId("design-customize-screen").click();
       await page.getByRole("tab", { name: "Colors" }).click();
       const buttonColor = page.getByTestId("design-color-buttonColor");
       await buttonColor.fill("#16A34A");
@@ -424,7 +423,6 @@ test.describe("Design preview", () => {
         .where(eq(formDesign.formId, formId));
       expect(rows).toHaveLength(1);
       expect(rows[0]?.screenType).toBe("landing-screen");
-      expect(rows[0]?.useDefaultDesign).toBe(false);
 
       await page.reload();
       await expect(
@@ -458,7 +456,6 @@ test.describe("Design preview", () => {
         .getByRole("button", { name: "Start" });
       await expect(previewStart).toBeVisible({ timeout: 30_000 });
 
-      await page.getByTestId("design-customize-screen").click();
       await page.getByRole("tab", { name: "Colors" }).click();
       const buttonColor = page.getByTestId("design-color-buttonColor");
       await buttonColor.fill("#E11D48");

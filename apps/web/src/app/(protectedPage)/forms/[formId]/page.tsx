@@ -68,7 +68,7 @@ function FormPageContent({ formId }: { formId: string }) {
             <MainNavTab formId={formId} />
             <div className="relative grow overflow-auto">
               <Card className="  border-0 bg-transparent shadow-none">
-                <FormEditorCard form={data} organization={organization} />
+                <FormEditorCard form={data} />
               </Card>
             </div>
           </div>

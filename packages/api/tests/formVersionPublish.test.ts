@@ -85,7 +85,6 @@ function createDb({
     screenType: string;
     backgroundColor: string;
     fontColor: string;
-    useDefaultDesign: boolean;
     theme: unknown;
     createdAt: Date;
   }>;
@@ -114,7 +113,13 @@ function createDb({
             versionNumber: (versionsState[0]?.versionNumber ?? 0) + 1,
             publishedAt: new Date("2026-01-02T00:00:00.000Z"),
             publishedBy: "user_2",
-            snapshot: {},
+            snapshot: buildFormVersionSnapshot(
+              formRow,
+              fields.map((field) => ({
+                ...field,
+                fieldName: `${field.fieldName} competitor`,
+              })),
+            ),
             snapshotHash: "competitor-hash",
             createdAt: new Date(),
             updatedAt: new Date(),
@@ -217,7 +222,10 @@ describe("publishFormVersion", () => {
   it("publishes the next version with an exact snapshot", async () => {
     const formRow = createForm();
     const fields = createFields();
-    const existingVersion = createLatestVersion(formRow, fields);
+    const previousFields = fields.map((field) =>
+      field.id === "field_1" ? { ...field, fieldName: "Old name" } : field,
+    );
+    const existingVersion = createLatestVersion(formRow, previousFields);
     const { db, insertedSnapshots, updatedFormSets } = createDb({
       formRow,
       fields,
@@ -266,10 +274,9 @@ describe("publishFormVersion", () => {
     };
     const designs = [
       {
-        screenType: "default-screen",
+        screenType: "landing-screen",
         backgroundColor: "#FFFFFF",
         fontColor: "#111111",
-        useDefaultDesign: false,
         theme,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
       },
@@ -286,10 +293,9 @@ describe("publishFormVersion", () => {
 
     expect(insertedSnapshots[0]?.snapshot.formDesigns).toEqual([
       expect.objectContaining({
-        screenType: "default-screen",
+        screenType: "landing-screen",
         backgroundColor: "#FFFFFF",
         fontColor: "#111111",
-        useDefaultDesign: false,
         theme,
       }),
     ]);
@@ -315,7 +321,10 @@ describe("publishFormVersion", () => {
   it("retries with the next version number when a concurrent publish wins", async () => {
     const formRow = createForm();
     const fields = createFields();
-    const existingVersion = createLatestVersion(formRow, fields);
+    const previousFields = fields.map((field) =>
+      field.id === "field_1" ? { ...field, fieldName: "Old name" } : field,
+    );
+    const existingVersion = createLatestVersion(formRow, previousFields);
     const { db, transaction } = createDb({
       formRow,
       fields,

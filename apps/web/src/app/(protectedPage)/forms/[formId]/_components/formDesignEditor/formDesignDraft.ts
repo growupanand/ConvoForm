@@ -15,7 +15,6 @@ import {
 export type FormDesignDraft = {
   backgroundColor: string;
   fontColor: string;
-  useDefaultDesign: boolean;
   theme: FormDesignTheme;
 };
 
@@ -24,7 +23,6 @@ export type FormDesignDraftMap = Partial<Record<FormSections, FormDesignDraft>>;
 type StoredFormDesignLike = {
   backgroundColor: string;
   fontColor: string;
-  useDefaultDesign: boolean;
   theme?: unknown;
 };
 
@@ -34,18 +32,14 @@ export function buildFormDesignDraft(
   return {
     backgroundColor: design.backgroundColor,
     fontColor: design.fontColor,
-    useDefaultDesign: design.useDefaultDesign,
     theme: resolveFormDesignTheme(design.theme),
   };
 }
 
-export function createDefaultFormDesignDraft(
-  useDefaultDesign: boolean,
-): FormDesignDraft {
+export function createDefaultFormDesignDraft(): FormDesignDraft {
   return {
     backgroundColor: DEFAULT_FORM_DESIGN.backgroundColor,
     fontColor: DEFAULT_FORM_DESIGN.fontColor,
-    useDefaultDesign,
     theme: { ...DEFAULT_FORM_DESIGN_THEME },
   };
 }
@@ -77,7 +71,6 @@ export function areFormDesignDraftsEqual(
     normalizeColor(first.backgroundColor) ===
       normalizeColor(second.backgroundColor) &&
     normalizeColor(first.fontColor) === normalizeColor(second.fontColor) &&
-    first.useDefaultDesign === second.useDefaultDesign &&
     areFormDesignThemesEqual(first.theme, second.theme)
   );
 }
@@ -90,7 +83,6 @@ export function toFormDesignPatch(draft: FormDesignDraft) {
   return {
     backgroundColor: draft.backgroundColor,
     fontColor: draft.fontColor,
-    useDefaultDesign: draft.useDefaultDesign,
     theme: isDefaultFormDesignTheme(draft.theme) ? null : draft.theme,
   };
 }

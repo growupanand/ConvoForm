@@ -6,6 +6,7 @@ export * from "./decision";
 export * from "./labels";
 export * from "./managers/conversationManager";
 export * from "./ai-actions";
+export * from "./prompts/tonePrompt";
 export * from "./llm-providers";
 export * from "./envSchema";
 export * from "./env";
