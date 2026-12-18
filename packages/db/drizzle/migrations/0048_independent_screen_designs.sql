@@ -1,5 +1,6 @@
--- Materialize inherited designs into each screen's own row before removing the
--- shared default-screen row.
+-- Materialize inherited designs into each screen's own row. The shared
+-- default-screen row stays in place until the destructive follow-up migration
+-- (0049), so the currently deployed build keeps working during deploy.
 UPDATE "FormDesign" AS fd
 SET
   "backgroundColor" = COALESCE(def."backgroundColor", '#F9FAFB'),
@@ -54,10 +55,4 @@ WHERE NOT EXISTS (
   FROM "FormDesign" AS existing
   WHERE existing."formId" = f."id"
     AND existing."screenType"::text = s.screen_type
-);--> statement-breakpoint
-DELETE FROM "FormDesign" WHERE "screenType" = 'default-screen';--> statement-breakpoint
-ALTER TABLE "FormDesign" ALTER COLUMN "screenType" SET DATA TYPE text;--> statement-breakpoint
-DROP TYPE "public"."formsectionsenum";--> statement-breakpoint
-CREATE TYPE "public"."formsectionsenum" AS ENUM('landing-screen', 'questions-screen', 'ending-screen');--> statement-breakpoint
-ALTER TABLE "FormDesign" ALTER COLUMN "screenType" SET DATA TYPE "public"."formsectionsenum" USING "screenType"::"public"."formsectionsenum";--> statement-breakpoint
-ALTER TABLE "FormDesign" DROP COLUMN "useDefaultDesign";
+);

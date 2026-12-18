@@ -52,6 +52,32 @@ function createDb({
   const update = mock(() => ({ set: updateSet }));
   const deleteWhere = mock(async () => undefined);
   const deleteMock = mock(() => ({ where: deleteWhere }));
+  const insertedRows: Array<Record<string, unknown>> = [];
+  const conflictTargets: Array<{
+    target: unknown;
+    set: Record<string, unknown>;
+  }> = [];
+  const insert = mock(() => ({
+    values: mock((values: Record<string, unknown>) => {
+      insertedRows.push(values);
+      return {
+        onConflictDoUpdate: mock(
+          (config: { target: unknown; set: Record<string, unknown> }) => {
+            conflictTargets.push(config);
+            return {
+              returning: mock(async () => [
+                {
+                  id: existing?.id ?? "design_new",
+                  ...values,
+                  ...config.set,
+                },
+              ]),
+            };
+          },
+        ),
+      };
+    }),
+  }));
 
   return {
     db: {
@@ -67,11 +93,15 @@ function createDb({
       },
       update,
       delete: deleteMock,
+      insert,
     } as any,
     updateSet,
     update,
     deleteMock,
     deleteWhere,
+    insert,
+    insertedRows,
+    conflictTargets,
   };
 }
 
@@ -83,6 +113,37 @@ function createCtx(db: unknown, userId: string | null = "user_1") {
     headers: new Headers(),
   } as any;
 }
+
+describe("formDesignRouter.create", () => {
+  it("upserts by formId and screenType so a second save updates the same row", async () => {
+    const { db, insertedRows, conflictTargets } = createDb();
+    const caller = formDesignRouter.createCaller(createCtx(db));
+
+    const result = await caller.create({
+      formId: "form_1",
+      organizationId: "org_1",
+      screenType: "questions-screen",
+      backgroundColor: "#FFFFFF",
+      fontColor: "#111111",
+      theme: null,
+    });
+
+    expect(insertedRows[0]).toMatchObject({
+      formId: "form_1",
+      screenType: "questions-screen",
+      backgroundColor: "#FFFFFF",
+      fontColor: "#111111",
+      theme: null,
+    });
+    expect(conflictTargets).toHaveLength(1);
+    expect(conflictTargets[0]?.set).toMatchObject({
+      backgroundColor: "#FFFFFF",
+      fontColor: "#111111",
+      theme: null,
+    });
+    expect(result.screenType).toBe("questions-screen");
+  });
+});
 
 describe("formDesignRouter.patch", () => {
   it("merges a partial theme into the stored theme", async () => {

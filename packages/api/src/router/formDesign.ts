@@ -33,6 +33,16 @@ export const formDesignRouter = createTRPCRouter({
           fontColor: input.fontColor,
           theme: input.theme ?? null,
         })
+        .onConflictDoUpdate({
+          target: [formDesign.formId, formDesign.screenType],
+          set: {
+            organizationId: input.organizationId,
+            backgroundColor: input.backgroundColor,
+            fontColor: input.fontColor,
+            theme: input.theme ?? null,
+            updatedAt: new Date(),
+          },
+        })
         .returning();
 
       if (!result) {

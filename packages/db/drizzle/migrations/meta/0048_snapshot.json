@@ -1,5 +1,5 @@
 {
-  "id": "ff2bffac-f4f6-4350-a0a7-79bfe06e9fe8",
+  "id": "c2ac4da1-b89b-4af8-99d7-b9a70432f6bb",
   "prevId": "9952a8dd-a844-45ef-9702-c9773956d985",
   "version": "7",
   "dialect": "postgresql",
@@ -1373,6 +1373,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "useDefaultDesign": {
+          "name": "useDefaultDesign",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
         },
         "theme": {
           "name": "theme",
@@ -3170,7 +3177,8 @@
       "values": [
         "landing-screen",
         "questions-screen",
-        "ending-screen"
+        "ending-screen",
+        "default-screen"
       ]
     },
     "public.answerCheckProvider": {
