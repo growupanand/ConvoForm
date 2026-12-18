@@ -12,6 +12,7 @@ import { selectFormFieldSchema } from "../formFields";
 import type { FormField } from "../formFields";
 import { selectFormSchema } from "../forms";
 import type { Form } from "../forms";
+import { DEFAULT_FORM_TONE } from "../forms/tone";
 import { getSafeFormFieldsOrders } from "../forms/utils";
 import { colorCodeSchema } from "../lib";
 
@@ -153,6 +154,7 @@ export function buildFormVersionSnapshot(
   return {
     form: {
       ...formSettings,
+      tone: formSettings.tone ?? DEFAULT_FORM_TONE,
       formFieldsOrders: orderedFields.map((field) => field.id),
     },
     formFields: orderedFields,

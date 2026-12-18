@@ -1,5 +1,9 @@
 import type { LLMAnalyticsMetadata } from "@convoform/analytics";
-import type { FormFieldResponses, Transcript } from "@convoform/db/src/schema";
+import type {
+  FormFieldResponses,
+  FormTone,
+  Transcript,
+} from "@convoform/db/src/schema";
 import { getLanguageInfo } from "@convoform/db/src/schema";
 import { getLogger } from "@convoform/logger";
 import type { EdgeTracer } from "@convoform/tracing";
@@ -14,6 +18,7 @@ import {
   buildCollectedFieldsContextPrompt,
   buildConversationContextPrompt,
 } from "../prompts/promptHelpers";
+import { buildToneOfVoicePrompt } from "../prompts/tonePrompt";
 
 export interface StreamFieldQuestionParams {
   formOverview: string;
@@ -25,6 +30,8 @@ export interface StreamFieldQuestionParams {
   language?: string;
   /** The form's default language; no directive is added for this language. */
   defaultLanguage?: string;
+  /** Form-level tone of voice for respondent-facing wording. */
+  tone?: FormTone | null;
   metadata?: LLMAnalyticsMetadata;
   model?: LanguageModel;
   tracer?: EdgeTracer;
@@ -95,7 +102,10 @@ export function streamFieldQuestion(
       maxOutputTokens: 800,
       maxRetries: 3,
       abortSignal: AbortSignal.timeout(30_000),
-      system: getGenerateFieldQuestionSystemPrompt(params.formOverview),
+      system: getGenerateFieldQuestionSystemPrompt(
+        params.formOverview,
+        params.tone,
+      ),
       prompt: buildGenerateFieldQuestionPrompt(params),
       onChunk: ({ chunk }) => {
         // Track TTFB on first chunk
@@ -137,7 +147,13 @@ export function streamFieldQuestion(
  */
 export function getGenerateFieldQuestionSystemPrompt(
   formOverview: string,
+  tone?: FormTone | null,
 ): string {
+  const tonePrompt = buildToneOfVoicePrompt(tone);
+  const toneGuideline = tonePrompt
+    ? "- Follow the tone of voice section above for all wording"
+    : "- Match the tone to the form type (professional, casual, etc.)";
+
   return `You are a conversational AI that generates natural questions for form fields.
 
 ### FORM CONTEXT
@@ -145,12 +161,12 @@ ${formOverview}
 
 ### YOUR TASK
 Generate a clear, conversational question for the specified field.
-
+${tonePrompt ? `\n${tonePrompt}\n` : ""}
 ### GUIDELINES
 - Be natural and conversational, not robotic
 - For first questions: be welcoming and set the tone
 - For follow-ups: acknowledge previous context when relevant
-- Match the tone to the form type (professional, casual, etc.)
+${toneGuideline}
 - Keep questions concise and focused
 
 ### OUTPUT FORMAT

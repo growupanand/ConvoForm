@@ -10,6 +10,7 @@ const baseInput = {
   fieldId: "field_1",
   language: "en",
   overview: "Collect feedback",
+  tone: { preset: "default", customText: "" },
   fieldName: "Full name",
   fieldDescription: "Tell us your name",
   fieldConfiguration: {
@@ -50,6 +51,12 @@ describe("field question preview cache keys", () => {
     ).not.toBe(base);
     expect(
       buildFieldQuestionPreviewKey({ ...baseInput, overview: "Another" }),
+    ).not.toBe(base);
+    expect(
+      buildFieldQuestionPreviewKey({
+        ...baseInput,
+        tone: { preset: "friendly", customText: "" },
+      }),
     ).not.toBe(base);
     expect(
       buildFieldQuestionPreviewKey({ ...baseInput, fieldName: "Email" }),

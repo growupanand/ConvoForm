@@ -179,6 +179,42 @@ describe("formRouter", () => {
       expect(values).toContain(mockOrgId);
     });
 
+    it("saves tone of voice through the patch mutation", async () => {
+      const tone = { preset: "concise" as const, customText: "" };
+      const { db, set } = createUpdateDbMock([{ ...mockForm, tone }]);
+
+      const caller = formRouter.createCaller(createCtx(db));
+      const result = await caller.patch({ id: mockFormId, tone });
+
+      expect(result.tone).toEqual(tone);
+      expect(set).toHaveBeenCalledWith(expect.objectContaining({ tone }));
+    });
+
+    it("does not inject a default tone when patching unrelated fields", async () => {
+      const { db, set } = createUpdateDbMock([
+        { ...mockForm, name: "Renamed" },
+      ]);
+
+      const caller = formRouter.createCaller(createCtx(db));
+      await caller.patch({ id: mockFormId, name: "Renamed" });
+
+      expect(set).toHaveBeenCalledWith(
+        expect.not.objectContaining({ tone: expect.anything() }),
+      );
+    });
+
+    it("rejects an empty custom tone", async () => {
+      const { db } = createUpdateDbMock([]);
+      const caller = formRouter.createCaller(createCtx(db));
+
+      await expect(
+        caller.patch({
+          id: mockFormId,
+          tone: { preset: "custom", customText: "" },
+        }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+
     it("saves hidden fields through the patch mutation", async () => {
       const { db, set } = createUpdateDbMock([
         { ...mockForm, hiddenFields: ["advisor_code"] },

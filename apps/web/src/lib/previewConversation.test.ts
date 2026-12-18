@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { FormField } from "@convoform/db/src/schema";
+import { DEFAULT_FORM_TONE, type FormField } from "@convoform/db/src/schema";
 import {
   PREVIEW_MAX_TRANSCRIPT_MESSAGES,
   PreviewConversationError,
@@ -40,6 +40,7 @@ function makeForm() {
     id: "form_1",
     name: "Preview test form",
     overview: "Collect answers for the preview test.",
+    tone: DEFAULT_FORM_TONE,
     welcomeScreenTitle: "Welcome",
     welcomeScreenMessage: "Fill this form",
     welcomeScreenCTALabel: "Start",
@@ -113,6 +114,30 @@ describe("preview draft validation", () => {
     });
   });
 
+  it("overlays an unsaved tone of voice onto the preview form", () => {
+    const effective = applyPreviewDraftToForm(makeForm(), {
+      formDraft: {
+        tone: { preset: "custom", customText: "Encouraging and calm" },
+      },
+      fieldDrafts: {},
+      fieldDescriptionDrafts: {},
+      fieldOrderDraft: null,
+    });
+
+    expect(effective.tone).toEqual({
+      preset: "custom",
+      customText: "Encouraging and calm",
+    });
+
+    expect(
+      previewDraftSchema.safeParse({
+        formDraft: {
+          tone: { preset: "custom", customText: "x".repeat(101) },
+        },
+      }).success,
+    ).toBe(false);
+  });
+
   it("rejects unknown field ids in every draft slot", () => {
     const form = makeForm();
 
@@ -179,7 +204,10 @@ describe("preview language resolution", () => {
 describe("preview conversation state rebuilding", () => {
   it("rebuilds a new preview conversation from the effective server form", () => {
     const effectiveForm = applyPreviewDraftToForm(makeForm(), {
-      formDraft: { overview: "Draft overview" },
+      formDraft: {
+        overview: "Draft overview",
+        tone: { preset: "friendly", customText: "" },
+      },
       fieldDrafts: {
         field_1: { fieldDescription: "Draft first description" },
       },
@@ -200,6 +228,10 @@ describe("preview conversation state rebuilding", () => {
       language: "hi",
     });
     expect(conversation.formOverview).toBe("Draft overview");
+    expect(conversation.form.tone).toEqual({
+      preset: "friendly",
+      customText: "",
+    });
     expect(conversation.currentFieldId).toBeNull();
     expect(conversation.formFieldResponses.map((field) => field.id)).toEqual([
       "field_2",

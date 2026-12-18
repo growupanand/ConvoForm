@@ -1,5 +1,9 @@
 import type { LLMAnalyticsMetadata } from "@convoform/analytics";
-import type { FormFieldResponses, Transcript } from "@convoform/db/src/schema";
+import type {
+  FormFieldResponses,
+  FormTone,
+  Transcript,
+} from "@convoform/db/src/schema";
 import { type LanguageModel, generateObject } from "ai";
 import { z } from "zod/v4";
 import { getModelConfig } from "../config";
@@ -7,11 +11,14 @@ import {
   buildCollectedFieldsContextPrompt,
   buildConversationContextPrompt,
 } from "../prompts/promptHelpers";
+import { buildToneOfVoicePrompt } from "../prompts/tonePrompt";
 
 export interface GenerateEndMessageParams {
   formOverview: string;
   transcript: Transcript[];
   formFieldResponses: FormFieldResponses[];
+  /** Form-level tone of voice for respondent-facing wording. */
+  tone?: FormTone | null;
   metadata?: LLMAnalyticsMetadata;
   model?: LanguageModel;
 }
@@ -72,6 +79,7 @@ export function getGenerateEndMessageSystemPrompt(
   const collectedFieldsContext = buildCollectedFieldsContextPrompt(
     params.formFieldResponses,
   );
+  const tonePrompt = buildToneOfVoicePrompt(params.tone);
 
   return `You are an expert at crafting engaging, personalized end messages for form completions. Create messages that celebrate the user's completion while providing clear next steps.
 
@@ -85,9 +93,13 @@ Instructions:
 1. Create a celebratory, personalized message
 2. Acknowledge what was accomplished
 3. Provide clear next steps or expectations
-4. Match the tone to the form type and context
+4. ${
+    tonePrompt
+      ? "Follow the tone of voice section below for all wording"
+      : "Match the tone to the form type and context"
+  }
 5. Consider the amount/quality of data collected
-
+${tonePrompt ? `\n${tonePrompt}\n` : ""}
 Respond with a JSON object containing:
 - "title": engaging title for the end screen
 - "message": main completion message with personalization

@@ -1,6 +1,7 @@
 import type { analytics } from "@convoform/analytics";
 import { eq } from "@convoform/db";
 import {
+  DEFAULT_FORM_TONE,
   form,
   formDesign,
   formField,
@@ -49,6 +50,7 @@ export async function createForm(ctx: Context, input: CreateFormInput) {
         welcomeScreenCTALabel: input.welcomeScreenCTALabel,
         welcomeScreenTitle: input.welcomeScreenTitle,
         welcomeScreenMessage: input.welcomeScreenMessage,
+        tone: input.tone ?? DEFAULT_FORM_TONE,
         isAIGenerated: input.isAIGenerated,
         isPublished: input.isPublished,
         endScreenCTAUrl: input.endScreenCTAUrl,

@@ -12,6 +12,7 @@ export type FormDraftFieldsPatch = Partial<
     | "endScreenCTAUrl"
     | "endScreenCTALabel"
     | "overview"
+    | "tone"
   >
 >;
 

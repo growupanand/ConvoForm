@@ -15,6 +15,7 @@ import {
   type FormLabelSettings,
 } from "./labelSettings";
 import { DEFAULT_LANGUAGE, type LanguageCode } from "./languages";
+import { DEFAULT_FORM_TONE, type FormTone } from "./tone";
 import type { FormTranslations } from "./translations";
 
 export const ANSWER_CHECK_PROVIDERS = [
@@ -38,6 +39,8 @@ export const form = pgTable(
     ...getBaseSchema(),
     name: text("name").notNull(),
     overview: text("overview").notNull(),
+    /** How the AI should sound in respondent-facing text. */
+    tone: jsonb("tone").$type<FormTone>().default(DEFAULT_FORM_TONE).notNull(),
     welcomeScreenTitle: text("welcomeScreenTitle").notNull(),
     welcomeScreenMessage: text("welcomeScreenMessage").notNull(),
     welcomeScreenCTALabel: text("welcomeScreenCTALabel").notNull(),

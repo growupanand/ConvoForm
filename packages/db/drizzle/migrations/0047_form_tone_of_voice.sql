@@ -1,0 +1,1 @@
+ALTER TABLE "Form" ADD COLUMN "tone" jsonb DEFAULT '{"preset":"default","customText":""}'::jsonb NOT NULL;

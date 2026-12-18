@@ -1,5 +1,6 @@
 import type { FieldConfiguration } from "../formFields";
 import type { NewForm } from "../forms";
+import { DEFAULT_FORM_TONE } from "../forms/tone";
 import type {
   GoogleForm,
   GoogleFormChoiceQuestion,
@@ -147,6 +148,7 @@ export const convertGoogleFormToNewForm = (googleForm: GoogleForm): NewForm => {
   return {
     name: googleForm.info.documentTitle ?? googleForm.info.title,
     overview,
+    tone: DEFAULT_FORM_TONE,
     welcomeScreenTitle: googleForm.info.title,
     welcomeScreenMessage,
     welcomeScreenCTALabel: "Start",

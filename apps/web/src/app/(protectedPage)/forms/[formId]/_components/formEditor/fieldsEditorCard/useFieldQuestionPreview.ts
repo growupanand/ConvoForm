@@ -2,7 +2,7 @@
 
 import type { DesignPreviewDraft } from "@/components/formViewer/designDraftOverlay";
 import { useFormContext } from "@/components/formViewer/formContext";
-import type { FormField } from "@convoform/db/src/schema";
+import { DEFAULT_FORM_TONE, type FormField } from "@convoform/db/src/schema";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import {
@@ -54,6 +54,7 @@ export function useFieldQuestionPreview({
   const formFields = form.formFields ?? [];
   const position = formFields.findIndex((field) => field.id === formFieldId);
   const overview = form.overview ?? "";
+  const tone = form.tone ?? DEFAULT_FORM_TONE;
   const translations = form.translations ?? {};
   const canPreview =
     fieldName.trim().length > 0 && fieldDescription.trim().length > 0;
@@ -64,6 +65,7 @@ export function useFieldQuestionPreview({
         fieldId: formFieldId,
         language,
         overview,
+        tone,
         fieldName,
         fieldDescription,
         fieldConfiguration,
@@ -78,6 +80,7 @@ export function useFieldQuestionPreview({
       language,
       overview,
       position,
+      tone,
       translations,
     ],
   );

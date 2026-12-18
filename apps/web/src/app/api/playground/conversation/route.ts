@@ -14,6 +14,7 @@ const sampleForm: Form = {
   name: "Customer Feedback Form",
   overview:
     "A comprehensive customer feedback form to collect user experience data",
+  tone: { preset: "default", customText: "" },
   welcomeScreenTitle: "Welcome to our feedback form",
   welcomeScreenMessage:
     "We value your opinion and would love to hear about your experience with our service.",

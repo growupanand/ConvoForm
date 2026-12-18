@@ -573,6 +573,7 @@ export class ConversationService {
         isFirstQuestion: this.countConsecutiveInsufficientAnswers(true) === 0,
         language,
         defaultLanguage: this.getDefaultLanguage(),
+        tone: conversation.form.tone,
         metadata: {
           ...this.getAnalyticsMetadata(),
           fieldType: extractFieldInputType(currentField) as any,
@@ -829,6 +830,7 @@ export class ConversationService {
         isFirstQuestion: false,
         language: this.getLanguage(),
         defaultLanguage: this.getDefaultLanguage(),
+        tone: this.conversationManager.getConversation().form.tone,
         metadata: {
           ...this.getAnalyticsMetadata(),
           fieldType: extractFieldInputType(currentField),
@@ -896,6 +898,7 @@ export class ConversationService {
         isFirstQuestion,
         language: this.getLanguage(),
         defaultLanguage: this.getDefaultLanguage(),
+        tone: this.conversationManager.getConversation().form.tone,
         metadata: {
           ...this.getAnalyticsMetadata(),
           fieldType: extractFieldInputType(nextField) as any,

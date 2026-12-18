@@ -88,7 +88,10 @@ export function FormEditorCard({ form, organization }: Readonly<Props>) {
     welcomeScreenMessage,
     welcomeScreenCTALabel,
     overview,
+    tone,
   } = watchedValues;
+  const tonePreset = tone?.preset ?? "default";
+  const toneCustomText = tone?.customText ?? "";
 
   // Autosave functionality
   useEffect(() => {
@@ -104,6 +107,8 @@ export function FormEditorCard({ form, organization }: Readonly<Props>) {
     welcomeScreenMessage,
     welcomeScreenCTALabel,
     overview,
+    tonePreset,
+    toneCustomText,
   ]); // Watch all form changes
 
   // Reset form in react-hook-form when props change
@@ -118,12 +123,18 @@ export function FormEditorCard({ form, organization }: Readonly<Props>) {
       welcomeScreenMessage,
       welcomeScreenCTALabel,
       overview,
+      tone: {
+        preset: tonePreset,
+        customText: toneCustomText,
+      },
     });
   }, [
     welcomeScreenTitle,
     welcomeScreenMessage,
     welcomeScreenCTALabel,
     overview,
+    tonePreset,
+    toneCustomText,
     updateFormDraft,
   ]);
 

@@ -36,6 +36,7 @@ describe("updateForm Action", () => {
     id: mockFormId,
     name: "Updated Name",
     overview: "Updated Overview",
+    tone: { preset: "friendly" as const, customText: "" },
     welcomeScreenTitle: "Updated Title",
     welcomeScreenMessage: "Updated Message",
     welcomeScreenCTALabel: "Updated CTA",
@@ -55,11 +56,27 @@ describe("updateForm Action", () => {
 
     expect(enforceRateLimit.CORE_EDIT).toHaveBeenCalledWith(mockUserId);
     expect(mockDb.update).toHaveBeenCalledWith(form);
+    expect(mockDb.set).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: { preset: "friendly", customText: "" },
+      }),
+    );
     expect(mockAnalytics.track).toHaveBeenCalledWith(
       "form:update",
       expect.any(Object),
     );
     expect(result).toEqual(mockUpdatedForm);
+  });
+
+  it("should leave tone untouched when the input omits it", async () => {
+    mockDb.returning.mockResolvedValueOnce([validUpdateInput]);
+    const { tone: _tone, ...inputWithoutTone } = validUpdateInput;
+
+    await updateForm(mockCtx, inputWithoutTone);
+
+    expect(mockDb.set).toHaveBeenCalledWith(
+      expect.not.objectContaining({ tone: expect.anything() }),
+    );
   });
 
   it("should throw not found if no form was updated", async () => {

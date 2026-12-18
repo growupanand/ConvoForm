@@ -1,6 +1,7 @@
 import { eq } from "@convoform/db";
 import {
   type Conversation,
+  DEFAULT_FORM_TONE,
   type Form,
   type FormField,
   type FormVersionRow,
@@ -54,20 +55,22 @@ export function materializeFormVersion(
   formRow: Form,
   version: Pick<FormVersionRow, "id" | "snapshot">,
 ): PublishedFormWithFields {
-  const formWithoutLanguageSettings = (() => {
-    const { defaultLanguage, enabledLanguages, translations, ...rest } =
+  const formWithoutDraftSettings = (() => {
+    const { defaultLanguage, enabledLanguages, translations, tone, ...rest } =
       formRow;
     void defaultLanguage;
     void enabledLanguages;
     void translations;
+    void tone;
     return rest;
   })();
 
-  // A version that predates language support must never inherit the draft's
-  // language settings. Defaults sit between the live row and the snapshot.
+  // A version that predates tone or language support must never inherit the
+  // draft's settings. Defaults sit between the live row and the snapshot.
   const materializedForm = Object.assign(
     {
-      ...formWithoutLanguageSettings,
+      ...formWithoutDraftSettings,
+      tone: DEFAULT_FORM_TONE,
       defaultLanguage: "en" as const,
       enabledLanguages: [] as Form["enabledLanguages"],
       translations: {} as Form["translations"],
