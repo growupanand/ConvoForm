@@ -1084,4 +1084,59 @@ test.describe("Design preview", () => {
       await db.delete(form).where(eq(form.id, formId));
     }
   });
+
+  test("settles the preview when the field content changes in flight", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+
+    const { formId } = await seedPreviewForm({
+      fields: [textField("Your name", "What should we call you?")],
+    });
+
+    try {
+      await page.route(/\/api\/preview\/conversation$/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.continue();
+      });
+
+      await page.goto(`/forms/${formId}`);
+      const inlineDescription = page
+        .locator('textarea[placeholder="Field description"]')
+        .first();
+      await expect(inlineDescription).toBeVisible({ timeout: 30_000 });
+
+      const firstFieldRow = inlineDescription.locator(
+        "xpath=ancestor::div[contains(@class,'relative')][1]",
+      );
+      await firstFieldRow.getByRole("button").first().click();
+      const sheet = page.getByRole("dialog");
+      await expect(sheet).toBeVisible({ timeout: 10_000 });
+
+      const sheetDescription = sheet.getByLabel("Field description");
+      await sheet.getByRole("button", { name: "Preview question" }).click();
+      await expect(
+        sheet.getByTestId("field-question-preview-skeleton"),
+      ).toBeVisible({ timeout: 5_000 });
+
+      // Clear the description and leave the field while the request is still
+      // in flight. The blur gate refuses the empty field, so only the dropped
+      // response can settle the box.
+      await sheetDescription.fill("");
+      await sheetDescription.press("Tab");
+      await expect(
+        sheet.getByTestId("field-question-preview-skeleton"),
+      ).toBeHidden({ timeout: 5_000 });
+      await expect(
+        sheet.getByRole("button", { name: "Preview question" }),
+      ).toBeEnabled();
+      await expect(
+        sheet.getByText(
+          "Add a field name and description to preview the question.",
+        ),
+      ).toBeVisible();
+    } finally {
+      await db.delete(form).where(eq(form.id, formId));
+    }
+  });
 });

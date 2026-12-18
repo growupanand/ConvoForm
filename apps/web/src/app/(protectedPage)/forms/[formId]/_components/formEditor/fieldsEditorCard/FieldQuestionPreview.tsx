@@ -17,7 +17,7 @@ export function FieldQuestionPreview({ controller, isFormBusy }: Props) {
   const showSkeleton = isLoading && !showQuestion;
   const showEmptyHint = isOpen && !canPreview;
   const showError = !isLoading && state.status === "error";
-  const showStaleHint = !isLoading && state.status === "ready" && isStale;
+  const showStaleHint = !isLoading && Boolean(state.question) && isStale;
   const showResultActions =
     !isLoading && (state.status === "ready" || state.status === "error");
 

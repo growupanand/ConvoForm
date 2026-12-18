@@ -214,6 +214,13 @@ export function useFieldQuestionPreview({
           return;
         }
         if (contentKeyRef.current !== key) {
+          // The editor moved on while this request was in flight. Settle the
+          // box instead of leaving a loading skeleton that nothing will finish.
+          setState((previous) =>
+            previous.key === key && previous.status === "loading"
+              ? { ...previous, status: "ready" }
+              : previous,
+          );
           return;
         }
 
@@ -225,6 +232,13 @@ export function useFieldQuestionPreview({
           return;
         }
         if (contentKeyRef.current !== key) {
+          // The editor moved on while this request was in flight. Settle the
+          // box instead of leaving a loading skeleton that nothing will finish.
+          setState((previous) =>
+            previous.key === key && previous.status === "loading"
+              ? { ...previous, status: "ready" }
+              : previous,
+          );
           return;
         }
 
