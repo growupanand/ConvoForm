@@ -20,6 +20,8 @@ export enum RateLimitCategory {
   AI_PROTECTED_SESSION = "ai:protected-session",
   /** Saved or unsaved BYOK provider connection tests */
   AI_CREDENTIAL_TEST = "ai:credential-test",
+  /** Stateless AI previews in the form editor (per-field and Test with AI) */
+  AI_EDITOR_PREVIEW = "ai:editor-preview",
   /** File upload operations */
   FILE_UPLOAD = "file:upload",
   /** Video upload operations */

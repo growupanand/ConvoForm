@@ -45,6 +45,12 @@ export const RATE_LIMIT_CONFIGS = {
     prefix: RateLimitPrefix.AI,
     description: "BYOK provider connection tests",
   },
+  [RateLimitCategory.AI_EDITOR_PREVIEW]: {
+    requests: 150,
+    window: "1h",
+    prefix: RateLimitPrefix.AI,
+    description: "AI preview requests in the form editor",
+  },
   [RateLimitCategory.FILE_UPLOAD]: {
     requests: 1,
     window: "10s",

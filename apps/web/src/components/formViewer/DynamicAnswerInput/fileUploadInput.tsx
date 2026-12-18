@@ -55,7 +55,7 @@ export function FileUploadInput({
 }: Readonly<Props>) {
   const { t, resolveField, currentFormDesign, previewMode } = useFormContext();
   const theme = currentFormDesign.theme;
-  const isDesignPreview = previewMode === "design";
+  const isInertPreview = previewMode === "design" || previewMode === "ai";
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
 
@@ -88,7 +88,7 @@ export function FileUploadInput({
   });
 
   const handleFormSubmit = async (formData: FormData) => {
-    if (isDesignPreview) {
+    if (isInertPreview) {
       return;
     }
 
@@ -119,7 +119,7 @@ export function FileUploadInput({
   };
 
   const handleFileSelect = (file: File | undefined) => {
-    if (isDesignPreview) {
+    if (isInertPreview) {
       return;
     }
 
@@ -134,7 +134,7 @@ export function FileUploadInput({
     e.preventDefault();
     setDragActive(false);
 
-    if (isDesignPreview) {
+    if (isInertPreview) {
       return;
     }
 
@@ -146,7 +146,7 @@ export function FileUploadInput({
 
   const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
-    if (isDesignPreview) {
+    if (isInertPreview) {
       return;
     }
     setDragActive(true);
@@ -182,7 +182,7 @@ export function FileUploadInput({
                       <div
                         className={cn(
                           "border-2 border-dashed rounded-lg p-8 text-center transition-colors",
-                          isDesignPreview ? "cursor-default" : "cursor-pointer",
+                          isInertPreview ? "cursor-default" : "cursor-pointer",
                           dragActive
                             ? "border-blue-500 bg-blue-50"
                             : "border-gray-300 hover:border-gray-400",
@@ -195,13 +195,13 @@ export function FileUploadInput({
                         onDragOver={handleDragOver}
                         onDragLeave={handleDragLeave}
                         onClick={() => {
-                          if (isDesignPreview) {
+                          if (isInertPreview) {
                             return;
                           }
                           document.getElementById("file-input")?.click();
                         }}
                         onKeyDown={(e) => {
-                          if (isDesignPreview) {
+                          if (isInertPreview) {
                             return;
                           }
                           if (e.key === "Enter" || e.key === " ") {
@@ -210,8 +210,8 @@ export function FileUploadInput({
                           }
                         }}
                         role="button"
-                        aria-disabled={isDesignPreview}
-                        tabIndex={isDesignPreview ? -1 : 0}
+                        aria-disabled={isInertPreview}
+                        tabIndex={isInertPreview ? -1 : 0}
                       >
                         <Upload className="h-12 w-12 text-gray-400 mx-auto mb-4" />
                         <p className="text-lg font-medium text-gray-900 mb-2">
@@ -267,7 +267,7 @@ export function FileUploadInput({
                       type="file"
                       accept=".jpg,.jpeg,.pdf"
                       className="hidden"
-                      disabled={isDesignPreview}
+                      disabled={isInertPreview}
                       onChange={(e) => {
                         const file = e.target.files?.[0];
                         handleFileSelect(file);
@@ -294,7 +294,7 @@ export function FileUploadInput({
               ...getPrimaryButtonClasses(theme),
             )}
             disabled={
-              isDesignPreview || !selectedFile || uploadFileMutation.isPending
+              isInertPreview || !selectedFile || uploadFileMutation.isPending
             }
           >
             {uploadFileMutation.isPending
@@ -302,7 +302,7 @@ export function FileUploadInput({
               : t("ask.upload.uploadFile")}
           </Button>
 
-          {isDesignPreview && (
+          {isInertPreview && (
             <DesignPreviewContinueButton
               submitAnswer={submitAnswer}
               className="w-full rounded-lg text-xl h-auto py-2 font-medium"

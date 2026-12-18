@@ -35,6 +35,7 @@ import {
   useState,
 } from "react";
 import {
+  type DesignPreviewDraft,
   type FormDraftFieldsPatch,
   type FormFieldDraftPatch,
   type ViewerForm,
@@ -43,6 +44,7 @@ import {
 } from "./designDraftOverlay";
 import { FormDesignProvider, useFormDesign } from "./formDesignContext";
 import { type MockConvoFormSource, useMockConvoForm } from "./useMockConvoForm";
+import { usePreviewConvoForm } from "./usePreviewConvoForm";
 
 /** Editor preview modes: local design preview or today's live AI preview. */
 export type PreviewMode = "design" | "ai";
@@ -87,6 +89,8 @@ type FormContext = {
   getFieldDraft: (fieldId: string) => FormFieldDraftPatch | undefined;
   /** Editor only: overlay local field ordering onto the design preview. */
   updateFieldOrderDraft: (order: string[]) => void;
+  /** Editor only: unsaved design draft sent with stateless preview requests. */
+  previewDraft: DesignPreviewDraft;
 };
 
 const formContext = createContext<FormContext | undefined>(undefined);
@@ -124,6 +128,7 @@ function FormContextProviderInner({
   clearFieldDescriptionDraft,
   getFieldDraft,
   updateFieldOrderDraft,
+  previewDraft,
 }: Readonly<{
   children: React.ReactNode;
   form: ViewerForm;
@@ -142,6 +147,7 @@ function FormContextProviderInner({
   clearFieldDescriptionDraft: (fieldId: string) => void;
   getFieldDraft: (fieldId: string) => FormFieldDraftPatch | undefined;
   updateFieldOrderDraft: (order: string[]) => void;
+  previewDraft: DesignPreviewDraft;
 }>) {
   const {
     resetConversation,
@@ -243,6 +249,7 @@ function FormContextProviderInner({
         clearFieldDescriptionDraft,
         getFieldDraft,
         updateFieldOrderDraft,
+        previewDraft,
       }}
     >
       {children}
@@ -382,7 +389,20 @@ function FormContextProviderContent({
     [fieldDrafts, fieldDescriptionDrafts, fieldOrderDraft, form, formDraft],
   );
 
-  const activeForm = previewMode === "design" ? effectiveDesignForm : form;
+  const previewDraft = useMemo<DesignPreviewDraft>(
+    () => ({
+      formDraft,
+      fieldDrafts,
+      fieldDescriptionDrafts,
+      fieldOrderDraft,
+    }),
+    [fieldDrafts, fieldDescriptionDrafts, fieldOrderDraft, formDraft],
+  );
+
+  const activeForm =
+    previewMode === "design" || previewMode === "ai"
+      ? effectiveDesignForm
+      : form;
 
   // Create client-side logger and tracer instances
   const logger = useMemo(() => createNextjsLogger(), []);
@@ -411,9 +431,20 @@ function FormContextProviderContent({
   const designConvoFormHook = useMockConvoForm(
     effectiveDesignForm as MockConvoFormSource,
   );
+  const previewConvoFormHook = usePreviewConvoForm({
+    form: effectiveDesignForm,
+    draft: previewDraft,
+    language,
+    logger,
+    tracer,
+  });
 
   const convoFormHook =
-    previewMode === "design" ? designConvoFormHook : liveConvoFormHook;
+    previewMode === "design"
+      ? designConvoFormHook
+      : previewMode === "ai"
+        ? previewConvoFormHook
+        : liveConvoFormHook;
 
   const previousPreviewModeRef = useRef(previewMode);
   useEffect(() => {
@@ -424,7 +455,7 @@ function FormContextProviderContent({
     previousPreviewModeRef.current = previewMode;
 
     if (previousPreviewMode === "ai" && previewMode !== "ai") {
-      void liveConvoFormHook.resetConversation();
+      void previewConvoFormHook.resetConversation();
     }
 
     if (previewMode === "ai" && currentSection === "ending-screen") {
@@ -435,7 +466,7 @@ function FormContextProviderContent({
   }, [
     previewMode,
     currentSection,
-    liveConvoFormHook.resetConversation,
+    previewConvoFormHook.resetConversation,
     setCurrentSection,
   ]);
 
@@ -459,6 +490,7 @@ function FormContextProviderContent({
       clearFieldDescriptionDraft={clearFieldDescriptionDraft}
       getFieldDraft={getFieldDraft}
       updateFieldOrderDraft={updateFieldOrderDraft}
+      previewDraft={previewDraft}
     >
       {children}
     </FormContextProviderInner>

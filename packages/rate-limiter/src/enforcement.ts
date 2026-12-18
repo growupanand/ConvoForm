@@ -165,6 +165,23 @@ export const enforceRateLimit = {
   },
 
   /**
+   * Rate limiting for stateless AI previews in the form editor
+   * (150 requests per hour, per user)
+   * @param identifier - Unique identifier for the user/client (defaults to "anonymous")
+   * @param customErrorMessage - Optional custom error message
+   */
+  AI_EDITOR_PREVIEW: async (
+    identifier?: string,
+    customErrorMessage?: string,
+  ): Promise<void> => {
+    return enforceRateLimitInternal(
+      identifier,
+      RateLimitCategory.AI_EDITOR_PREVIEW,
+      customErrorMessage,
+    );
+  },
+
+  /**
    * Rate limiting for file upload operations (1 request per 10 seconds)
    * @param identifier - Optional unique identifier for the user/client (defaults to "anonymous")
    * @param customErrorMessage - Optional custom error message

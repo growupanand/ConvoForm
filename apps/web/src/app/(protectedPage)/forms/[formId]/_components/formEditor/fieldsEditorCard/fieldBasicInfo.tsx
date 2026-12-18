@@ -16,16 +16,29 @@ import {
   TooltipTrigger,
 } from "@convoform/ui";
 
+import { FieldQuestionPreview } from "./FieldQuestionPreview";
 import { FieldSectionHeader } from "./fieldSectionHeader";
+import { useFieldQuestionPreview } from "./useFieldQuestionPreview";
 import type { FormHookData } from "./useFieldSheet";
 
 type Props = {
   formHook: UseFormReturn<FormHookData>;
+  formFieldId: string;
   isFormBusy: boolean;
   inputRef: React.RefObject<HTMLTextAreaElement | HTMLInputElement | null>;
 };
 
-export function FieldBasicInfo({ formHook, isFormBusy, inputRef }: Props) {
+export function FieldBasicInfo({
+  formHook,
+  formFieldId,
+  isFormBusy,
+  inputRef,
+}: Props) {
+  const fieldQuestionPreview = useFieldQuestionPreview({
+    formFieldId,
+    formHook,
+  });
+
   return (
     <div>
       <FieldSectionHeader
@@ -55,6 +68,10 @@ export function FieldBasicInfo({ formHook, isFormBusy, inputRef }: Props) {
               <FormControl>
                 <Input
                   {...field}
+                  onBlur={() => {
+                    field.onBlur();
+                    fieldQuestionPreview.onContentBlur();
+                  }}
                   placeholder="Human readable name for the field"
                   disabled
                 />
@@ -85,6 +102,10 @@ export function FieldBasicInfo({ formHook, isFormBusy, inputRef }: Props) {
                     "Information you would like to collect (e.g. Tell me your full name, etc.)"
                   }
                   {...field}
+                  onBlur={() => {
+                    field.onBlur();
+                    fieldQuestionPreview.onContentBlur();
+                  }}
                   rows={4}
                   disabled={isFormBusy}
                   ref={(e) => {
@@ -100,6 +121,11 @@ export function FieldBasicInfo({ formHook, isFormBusy, inputRef }: Props) {
                 />
               </FormControl>
               <FormMessage />
+              <FieldQuestionPreview
+                key={formFieldId}
+                controller={fieldQuestionPreview}
+                isFormBusy={isFormBusy}
+              />
             </FormItem>
           )}
         />

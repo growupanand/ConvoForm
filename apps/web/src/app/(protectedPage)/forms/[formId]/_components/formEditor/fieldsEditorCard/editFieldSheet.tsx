@@ -85,6 +85,7 @@ export function EditFieldSheet({
                 <div className="mb-6 space-y-10">
                   <FieldBasicInfo
                     formHook={formHook}
+                    formFieldId={formField.id}
                     isFormBusy={isFormBusy}
                     inputRef={inputRef}
                   />

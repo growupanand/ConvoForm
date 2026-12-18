@@ -23,7 +23,15 @@ export type ViewerForm = Form & {
   formFields?: FormField[];
 };
 
-type BuildEffectiveDesignFormInput = {
+/** Unsaved editor state sent with stateless preview requests. */
+export type DesignPreviewDraft = {
+  formDraft: FormDraftFieldsPatch;
+  fieldDrafts: Record<string, FormFieldDraftPatch>;
+  fieldDescriptionDrafts: Record<string, string>;
+  fieldOrderDraft: string[] | null;
+};
+
+export type BuildEffectiveDesignFormInput = {
   form: ViewerForm;
   formDraft: FormDraftFieldsPatch;
   fieldDrafts: Record<string, FormFieldDraftPatch>;
