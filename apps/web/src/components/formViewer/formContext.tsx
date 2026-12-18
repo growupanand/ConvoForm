@@ -211,6 +211,19 @@ function FormContextProviderInner({
     }
   }, [form, previewMode]);
 
+  useEffect(() => {
+    // Returning to the welcome screen in a preview should start a fresh
+    // preview so the language can be switched again.
+    if (
+      previewMode &&
+      ((currentSection as string) === "" ||
+        currentSection === "landing-screen" ||
+        currentSection === "default-screen")
+    ) {
+      resetConversation();
+    }
+  }, [previewMode, currentSection]);
+
   // Once form submission is finished, we should show ending screen
   useEffect(() => {
     if (isFormSubmissionFinished) {

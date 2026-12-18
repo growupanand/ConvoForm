@@ -178,7 +178,7 @@ export function FormEditorCard({ form, organization }: Readonly<Props>) {
               <span>Ending screen</span>
             </div>
           </AccordionTrigger>
-          <AccordionContent forceMount className="pe-1 ps-10 pt-1">
+          <AccordionContent className="pe-1 ps-10 pt-1">
             <CustomizeEndScreenCard form={form} />
           </AccordionContent>
         </AccordionItem>
@@ -199,7 +199,7 @@ export function FormEditorCard({ form, organization }: Readonly<Props>) {
               <span>Default screen</span>
             </div>
           </AccordionTrigger>
-          <AccordionContent forceMount className="pe-1 ps-10 pt-1">
+          <AccordionContent className="pe-1 ps-10 pt-1">
             <CustomizeFormCard form={form} organization={organization} />
           </AccordionContent>
         </AccordionItem>

@@ -60,7 +60,7 @@ export function FormInfoSection({
           <span>Questions screen</span>
         </div>
       </AccordionTrigger>
-      <AccordionContent forceMount className="pe-0 ps-10 pt-1 space-y-4">
+      <AccordionContent className="pe-0 ps-10 pt-1 space-y-4">
         <div>
           <UIForm {...formHook}>
             <form onSubmit={formHook.handleSubmit(onSubmit)}>
