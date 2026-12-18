@@ -1,6 +1,7 @@
 import { z } from "zod/v4";
 
 import {
+  DEFAULT_FORM_DESIGN,
   FORM_SECTIONS_ENUMS,
   type FormSections,
 } from "../formDesigns/constants";
@@ -28,27 +29,42 @@ export const formVersionSnapshotFormSchema = selectFormSchema.omit({
   updatedAt: true,
 });
 
-/** Design rows stored in a version snapshot, without bookkeeping columns. */
+const SNAPSHOT_SCREEN_TYPES = [
+  FORM_SECTIONS_ENUMS.landingScreen,
+  FORM_SECTIONS_ENUMS.questionsScreen,
+  FORM_SECTIONS_ENUMS.endingScreen,
+] as const;
+
+/** Independent design rows stored in a new version snapshot. */
 export const formDesignSnapshotSchema = z.object({
-  screenType: z.enum([
-    FORM_SECTIONS_ENUMS.landingScreen,
-    FORM_SECTIONS_ENUMS.questionsScreen,
-    FORM_SECTIONS_ENUMS.endingScreen,
-    FORM_SECTIONS_ENUMS.defaultScreen,
-  ]),
+  screenType: z.enum(SNAPSHOT_SCREEN_TYPES),
   backgroundColor: colorCodeSchema,
   fontColor: colorCodeSchema,
-  useDefaultDesign: z.boolean(),
   theme: formDesignThemeSchema.nullable().default(null),
 });
 
 export type FormDesignSnapshot = z.infer<typeof formDesignSnapshotSchema>;
 
+/**
+ * Legacy snapshots also contain a `default-screen` row and `useDefaultDesign`
+ * flags. They are accepted on read and normalized to independent designs.
+ */
+export const storedFormDesignSnapshotSchema = z.object({
+  screenType: z.enum([...SNAPSHOT_SCREEN_TYPES, "default-screen"]),
+  backgroundColor: colorCodeSchema,
+  fontColor: colorCodeSchema,
+  useDefaultDesign: z.boolean().optional(),
+  theme: formDesignThemeSchema.nullable().default(null),
+});
+
+export type StoredFormDesignSnapshot = z.infer<
+  typeof storedFormDesignSnapshotSchema
+>;
+
 export type FormDesignSnapshotSource = {
   screenType: FormSections;
   backgroundColor: string;
   fontColor: string;
-  useDefaultDesign: boolean;
   theme?: unknown;
   createdAt?: Date | string | null;
 };
@@ -61,7 +77,7 @@ export type FormDesignSnapshotSource = {
 export const formVersionSnapshotSchema = z.object({
   form: formVersionSnapshotFormSchema,
   formFields: selectFormFieldSchema.array(),
-  formDesigns: formDesignSnapshotSchema.array().optional(),
+  formDesigns: storedFormDesignSnapshotSchema.array().optional(),
 });
 
 export type FormVersionSnapshot = z.infer<typeof formVersionSnapshotSchema>;
@@ -100,12 +116,69 @@ export function buildFormDesignSnapshots(
       screenType: row.screenType,
       backgroundColor: row.backgroundColor,
       fontColor: row.fontColor,
-      useDefaultDesign: row.useDefaultDesign,
       theme: row.theme == null ? null : resolveFormDesignTheme(row.theme),
     });
   }
 
   return snapshots.sort((first, second) =>
+    first.screenType.localeCompare(second.screenType),
+  );
+}
+
+/**
+ * Turn legacy snapshots (with a shared `default-screen` row or
+ * `useDefaultDesign` flags) into independent per-screen designs, preserving
+ * the design each screen actually rendered.
+ */
+export function normalizeFormDesignSnapshots(
+  designs: readonly StoredFormDesignSnapshot[],
+): FormDesignSnapshot[] {
+  const byType = new Map<string, StoredFormDesignSnapshot>();
+  for (const design of designs) {
+    if (!byType.has(design.screenType)) {
+      byType.set(design.screenType, design);
+    }
+  }
+
+  const legacyDefault = byType.get("default-screen");
+  const defaultDesign = legacyDefault
+    ? {
+        backgroundColor: legacyDefault.backgroundColor,
+        fontColor: legacyDefault.fontColor,
+        theme:
+          legacyDefault.theme == null
+            ? null
+            : resolveFormDesignTheme(legacyDefault.theme),
+      }
+    : null;
+
+  const normalized: FormDesignSnapshot[] = [];
+
+  for (const screenType of SNAPSHOT_SCREEN_TYPES) {
+    const row = byType.get(screenType);
+    if (row && row.useDefaultDesign !== true) {
+      normalized.push({
+        screenType,
+        backgroundColor: row.backgroundColor,
+        fontColor: row.fontColor,
+        theme: row.theme == null ? null : resolveFormDesignTheme(row.theme),
+      });
+      continue;
+    }
+
+    if (defaultDesign) {
+      normalized.push({ screenType, ...defaultDesign });
+    } else if (row) {
+      normalized.push({
+        screenType,
+        backgroundColor: DEFAULT_FORM_DESIGN.backgroundColor,
+        fontColor: DEFAULT_FORM_DESIGN.fontColor,
+        theme: null,
+      });
+    }
+  }
+
+  return normalized.sort((first, second) =>
     first.screenType.localeCompare(second.screenType),
   );
 }

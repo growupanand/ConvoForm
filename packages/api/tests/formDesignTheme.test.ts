@@ -19,10 +19,9 @@ const existingDesign = {
   id: "design_1",
   formId: "form_1",
   organizationId: "org_1",
-  screenType: "default-screen",
+  screenType: "landing-screen",
   backgroundColor: "#F9FAFB",
   fontColor: "#020817",
-  useDefaultDesign: true,
   theme: {
     buttonColor: "#111111",
     buttonTextColor: null,

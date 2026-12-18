@@ -256,10 +256,9 @@ describe("published form reads", () => {
       version,
       liveDesigns: [
         {
-          screenType: "default-screen",
+          screenType: "landing-screen",
           backgroundColor: "#FFFFFF",
           fontColor: "#111111",
-          useDefaultDesign: true,
           theme: {
             buttonColor: "#2563EB",
             buttonTextColor: "#FFFFFF",

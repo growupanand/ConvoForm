@@ -266,13 +266,12 @@ export const aiFormGenerationRouter = createTRPCRouter({
         .where(eq(form.id, savedForm.id));
 
       // Create form design configuration before the first snapshot so the
-      // published version includes the default designs.
+      // published version includes each screen's design.
       const savedFormDesigns = FORM_SECTIONS_ENUMS_VALUES.map((screenType) => ({
         formId: savedForm.id,
         organizationId,
         screenType,
         ...DEFAULT_FORM_DESIGN,
-        useDefaultDesign: true,
         theme: null,
       }));
 

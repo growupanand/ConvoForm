@@ -6,7 +6,12 @@ import {
 } from "../formDesigns/theme";
 import { DEFAULT_LANGUAGE } from "../forms/languages";
 import { getEffectiveFormTone } from "../forms/tone";
-import type { FormDesignSnapshot, FormVersionSnapshot } from "./snapshot";
+import {
+  type FormDesignSnapshot,
+  type FormVersionSnapshot,
+  type StoredFormDesignSnapshot,
+  normalizeFormDesignSnapshots,
+} from "./snapshot";
 
 /**
  * Recursively sort object keys and normalize Dates so the same content always
@@ -99,20 +104,17 @@ function normalizeFormDesignThemeForHash(theme: FormDesignSnapshot["theme"]) {
 }
 
 function normalizeFormDesignsForHash(
-  designs: readonly FormDesignSnapshot[],
+  designs: readonly StoredFormDesignSnapshot[],
 ): unknown[] {
-  return [...designs]
-    .sort((first, second) => first.screenType.localeCompare(second.screenType))
-    .map((design) => {
-      const theme = normalizeFormDesignThemeForHash(design.theme);
-      return {
-        screenType: design.screenType,
-        backgroundColor: design.backgroundColor,
-        fontColor: design.fontColor,
-        useDefaultDesign: design.useDefaultDesign,
-        ...(theme !== undefined ? { theme } : {}),
-      };
-    });
+  return normalizeFormDesignSnapshots(designs).map((design) => {
+    const theme = normalizeFormDesignThemeForHash(design.theme);
+    return {
+      screenType: design.screenType,
+      backgroundColor: design.backgroundColor,
+      fontColor: design.fontColor,
+      ...(theme !== undefined ? { theme } : {}),
+    };
+  });
 }
 
 export function hashFormVersionSnapshot(snapshot: FormVersionSnapshot): string {

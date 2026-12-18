@@ -60,10 +60,9 @@ function createFields(): FormField[] {
 
 function createDesign(theme: FormDesignTheme | null = null) {
   return {
-    screenType: FORM_SECTIONS_ENUMS.defaultScreen,
+    screenType: FORM_SECTIONS_ENUMS.landingScreen,
     backgroundColor: "#FFFFFF",
     fontColor: "#111111",
-    useDefaultDesign: true,
     theme,
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
   };

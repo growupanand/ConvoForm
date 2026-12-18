@@ -7,10 +7,7 @@ import type {
   FormDesignTheme,
   FormSections,
 } from "@convoform/db/src/schema";
-import {
-  DEFAULT_FORM_DESIGN,
-  FORM_SECTIONS_ENUMS,
-} from "@convoform/db/src/schema/formDesigns/constants";
+import { DEFAULT_FORM_DESIGN } from "@convoform/db/src/schema/formDesigns/constants";
 import { resolveScreenFormDesign } from "@convoform/db/src/schema/formDesigns/resolve";
 import { DEFAULT_FORM_DESIGN_THEME } from "@convoform/db/src/schema/formDesigns/theme";
 import {
@@ -32,7 +29,6 @@ export type ViewerFormDesignRecord = FormDesignLike & {
 export type PreviewFormDesign = {
   backgroundColor: string;
   fontColor: string;
-  useDefaultDesign: boolean;
   theme: FormDesignTheme;
 };
 
@@ -42,7 +38,6 @@ export type PreviewFormDesignMap = Partial<
 
 type FormDesignContext = {
   isLoadingFormDesign: boolean;
-  defaultFormDesign: FormDesignRenderSchema;
   getCurrentSectionFormDesign: (
     currentSection: FormSections,
   ) => FormDesignRenderSchema;
@@ -111,8 +106,8 @@ export function FormDesignProvider({
     ? false
     : isLoadingFetchedDesigns;
 
-  // Merge unsaved editor drafts over the stored rows before resolving, so the
-  // preview follows default-screen inheritance and per-screen overrides live.
+  // Merge unsaved editor drafts over the stored rows before resolving so the
+  // preview follows per-screen edits live.
   const effectiveDesigns = useMemo<ViewerFormDesignRecord[] | undefined>(() => {
     const entries = Object.entries(previewFormDesigns).flatMap(
       ([screenType, draft]) =>
@@ -135,7 +130,6 @@ export function FormDesignProvider({
         screenType,
         backgroundColor: draft.backgroundColor,
         fontColor: draft.fontColor,
-        useDefaultDesign: draft.useDefaultDesign,
         theme: draft.theme,
         createdAt: existing?.createdAt,
       });
@@ -163,16 +157,12 @@ export function FormDesignProvider({
     [disableFetchFormDesign, effectiveDesigns],
   );
 
-  const defaultFormDesign = getCurrentSectionFormDesign(
-    FORM_SECTIONS_ENUMS.defaultScreen,
-  );
   const hasPreviewOverrides = Object.keys(previewFormDesigns).length > 0;
 
   return (
     <FormViewerContext.Provider
       value={{
         isLoadingFormDesign,
-        defaultFormDesign,
         getCurrentSectionFormDesign,
         formDesigns,
         previewFormDesigns,

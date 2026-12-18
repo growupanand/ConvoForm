@@ -153,7 +153,6 @@ function createDefaultDesigns(formRow: Form) {
     organizationId: formRow.organizationId,
     screenType,
     ...DEFAULT_FORM_DESIGN,
-    useDefaultDesign: true,
     theme: null,
   }));
 }

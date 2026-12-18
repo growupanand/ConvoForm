@@ -1,4 +1,4 @@
-import { DEFAULT_FORM_DESIGN, FORM_SECTIONS_ENUMS } from "./constants";
+import { DEFAULT_FORM_DESIGN } from "./constants";
 import type { FormSections } from "./constants";
 import {
   DEFAULT_FORM_DESIGN_THEME,
@@ -10,7 +10,6 @@ export type FormDesignLike = {
   screenType: FormSections;
   backgroundColor: string;
   fontColor: string;
-  useDefaultDesign: boolean;
   theme?: unknown;
   createdAt?: Date | string;
 };
@@ -61,9 +60,8 @@ function findOldestRow(
 }
 
 /**
- * Resolve the design for one screen. The screen row supplies colors and theme
- * together, unless it is missing or uses the default theme, in which case the
- * default-screen row supplies both.
+ * Resolve the design for one screen from its own row. Screens are independent;
+ * a missing row falls back to DEFAULT_FORM_DESIGN.
  *
  * When duplicate rows exist for a screenType, the oldest row wins to match the
  * historical viewer behaviour (rows loaded oldest first, first match used).
@@ -72,26 +70,11 @@ export function resolveScreenFormDesign(
   designs: readonly FormDesignLike[] | null | undefined,
   screenType: FormSections,
 ): ResolvedFormDesign {
-  const defaultRow = findOldestRow(designs, FORM_SECTIONS_ENUMS.defaultScreen);
-  const defaultDesign = defaultRow
-    ? toResolved(defaultRow)
-    : DEFAULT_RESOLVED_FORM_DESIGN;
-
-  if (screenType === FORM_SECTIONS_ENUMS.defaultScreen) {
-    return defaultDesign;
-  }
-
   const screenRow = findOldestRow(designs, screenType);
 
-  if (!screenRow || screenRow.useDefaultDesign) {
-    return defaultDesign;
+  if (!screenRow) {
+    return DEFAULT_RESOLVED_FORM_DESIGN;
   }
 
   return toResolved(screenRow);
-}
-
-export function getDefaultScreenFormDesign(
-  designs: readonly FormDesignLike[] | null | undefined,
-): ResolvedFormDesign {
-  return resolveScreenFormDesign(designs, FORM_SECTIONS_ENUMS.defaultScreen);
 }

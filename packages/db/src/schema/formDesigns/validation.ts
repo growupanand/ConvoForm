@@ -8,7 +8,6 @@ export const screenTypeSchema = z.enum([
   "landing-screen",
   "questions-screen",
   "ending-screen",
-  "default-screen",
 ]);
 
 export const insertFormDesignSchema = createInsertSchema(formDesign, {

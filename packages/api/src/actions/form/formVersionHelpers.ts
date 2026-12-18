@@ -15,6 +15,7 @@ import {
   type FormDesignSnapshot,
   buildFormDesignSnapshots,
   buildFormVersionSnapshot,
+  normalizeFormDesignSnapshots,
 } from "@convoform/db/src/schema/formVersions/snapshot";
 import { formNotFoundError, formOrgWhere } from "../../lib/formAccess";
 import type { ActionContext } from "../../types/actionContextType";
@@ -87,7 +88,9 @@ export function materializeFormVersion(
       updatedAt: new Date(field.updatedAt),
       fieldConfiguration: restoreDateFields(field.fieldConfiguration),
     })),
-    formDesigns: version.snapshot.formDesigns,
+    formDesigns: version.snapshot.formDesigns
+      ? normalizeFormDesignSnapshots(version.snapshot.formDesigns)
+      : undefined,
     formVersionId: version.id,
   };
 }
@@ -271,11 +274,16 @@ export async function getFormPublishState(
       publishedAt: true,
       publishedBy: true,
       snapshotHash: true,
+      snapshot: true,
     },
   });
 
+  const latestVersionHash = latestVersion?.snapshot
+    ? hashFormVersionSnapshot(latestVersion.snapshot)
+    : latestVersion?.snapshotHash;
+
   return {
-    hasUnpublishedChanges: latestVersion?.snapshotHash !== draftHash,
+    hasUnpublishedChanges: latestVersionHash !== draftHash,
     latestVersion: latestVersion
       ? {
           id: latestVersion.id,

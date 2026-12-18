@@ -81,8 +81,7 @@ export function FormViewer() {
         ) : (
           <>
             {((currentSection as string) === "" ||
-              currentSection === "landing-screen" ||
-              currentSection === "default-screen") && (
+              currentSection === "landing-screen") && (
               <WelcomeScreen
                 onCTAClick={handleCTAClick}
                 postCTAClick={handlePostCTAClick}

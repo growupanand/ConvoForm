@@ -44,8 +44,6 @@ test.describe("Form design settings", () => {
     const formId = await createBlankFormForDesign(page);
     await publishForm(page);
 
-    await page.getByText("Default screen", { exact: true }).first().click();
-
     const previewStart = page
       .locator("#welcome-screen")
       .getByRole("button", { name: "Start" });
@@ -195,16 +193,13 @@ test.describe("Form design settings", () => {
     await saveDesignChanges(page);
 
     // Per-screen design: customize Questions screen and change accent + radius
-    // without changing the default screen.
+    // without changing the other screens.
     await page.getByText("Questions screen", { exact: true }).first().click();
-    const customizeButton = page.getByTestId("design-customize-screen");
-    await expect(customizeButton).toBeVisible({ timeout: 30_000 });
-    await customizeButton.click();
-    await expect(saveStatus).toContainText("Unsaved design changes");
     await page.getByRole("tab", { name: "Colors" }).click();
     await expect(accentColor).toBeVisible({ timeout: 20_000 });
     await accentColor.fill("#E11D48");
     await accentColor.blur();
+    await expect(saveStatus).toContainText("Unsaved design changes");
     await page.getByRole("tab", { name: "Shape" }).click();
     await page.getByTestId("design-radius-pill").click();
     await expect(page.getByTestId("design-radius-pill")).toHaveAttribute(
@@ -213,7 +208,7 @@ test.describe("Form design settings", () => {
     );
     await saveDesignChanges(page);
 
-    await page.getByText("Default screen", { exact: true }).first().click();
+    await page.getByText("Landing screen", { exact: true }).first().click();
     await page.getByRole("tab", { name: "Colors" }).click();
     await expect(accentColor).toHaveValue("#0F172A", { timeout: 20_000 });
   });

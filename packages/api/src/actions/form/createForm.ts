@@ -120,13 +120,12 @@ export async function createForm(ctx: Context, input: CreateFormInput) {
       .returning();
 
     // Create form Design configuration before the first snapshot so the
-    // published version includes the default designs.
+    // published version includes each screen's design.
     const savedFormDesigns = FORM_SECTIONS_ENUMS_VALUES.map((screenType) => ({
       formId: savedForm.id,
       organizationId: input.organizationId,
       screenType,
       ...DEFAULT_FORM_DESIGN,
-      useDefaultDesign: true,
       theme: null,
     }));
 
