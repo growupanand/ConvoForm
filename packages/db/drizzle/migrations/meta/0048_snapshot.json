@@ -1388,7 +1388,29 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "form_design_form_screen_unique": {
+          "name": "form_design_form_screen_unique",
+          "columns": [
+            {
+              "expression": "formId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "screenType",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "FormDesign_formId_Form_id_fk": {
           "name": "FormDesign_formId_Form_id_fk",

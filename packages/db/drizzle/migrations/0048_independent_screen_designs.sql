@@ -1,6 +1,6 @@
--- Materialize inherited designs into each screen's own row. The shared
--- default-screen row stays in place until the destructive follow-up migration
--- (0049), so the currently deployed build keeps working during deploy.
+-- Materialize inherited designs into each screen's own row, dedupe rows per
+-- screen, and add the unique index used by formDesign.create upserts. The
+-- shared default-screen row stays until the destructive 0049 cleanup.
 UPDATE "FormDesign" AS fd
 SET
   "backgroundColor" = COALESCE(def."backgroundColor", '#F9FAFB'),
@@ -55,4 +55,13 @@ WHERE NOT EXISTS (
   FROM "FormDesign" AS existing
   WHERE existing."formId" = f."id"
     AND existing."screenType"::text = s.screen_type
-);
+);--> statement-breakpoint
+DELETE FROM "FormDesign" AS fd
+USING "FormDesign" AS keep
+WHERE fd."formId" = keep."formId"
+  AND fd."screenType" = keep."screenType"
+  AND (
+    keep."createdAt" < fd."createdAt"
+    OR (keep."createdAt" = fd."createdAt" AND keep."id" < fd."id")
+  );--> statement-breakpoint
+CREATE UNIQUE INDEX "form_design_form_screen_unique" ON "FormDesign" USING btree ("formId","screenType");
