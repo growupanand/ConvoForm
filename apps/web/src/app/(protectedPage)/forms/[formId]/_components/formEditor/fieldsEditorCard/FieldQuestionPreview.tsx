@@ -2,26 +2,22 @@
 
 import { Button, Skeleton } from "@convoform/ui";
 import { RefreshCw, Sparkles } from "lucide-react";
-import type { UseFormReturn } from "react-hook-form";
-import { useFieldQuestionPreview } from "./useFieldQuestionPreview";
-import type { FormHookData } from "./useFieldSheet";
+import type { FieldQuestionPreviewController } from "./useFieldQuestionPreview";
 
 type Props = {
-  formFieldId: string;
-  formHook: UseFormReturn<FormHookData>;
+  controller: FieldQuestionPreviewController;
   isFormBusy: boolean;
 };
 
-export function FieldQuestionPreview({
-  formFieldId,
-  formHook,
-  isFormBusy,
-}: Props) {
-  const { isOpen, state, preview, regenerate } = useFieldQuestionPreview({
-    formFieldId,
-    formHook,
-  });
+export function FieldQuestionPreview({ controller, isFormBusy }: Props) {
+  const { isOpen, state, canPreview, isStale, preview, regenerate } =
+    controller;
   const isLoading = state.status === "loading";
+  const showQuestion = canPreview && Boolean(state.question);
+  const showSkeleton = isLoading && !showQuestion;
+  const showEmptyHint = isOpen && !canPreview;
+  const showError = !isLoading && state.status === "error";
+  const showStaleHint = !isLoading && state.status === "ready" && isStale;
   const showResultActions =
     !isLoading && (state.status === "ready" || state.status === "error");
 
@@ -46,13 +42,13 @@ export function FieldQuestionPreview({
           aria-live="polite"
           data-testid="field-question-preview"
         >
-          {state.status === "empty" && (
+          {showEmptyHint && (
             <p className="text-sm text-muted-foreground">
               Add a field name and description to preview the question.
             </p>
           )}
 
-          {isLoading && (
+          {showSkeleton && (
             <div
               className="space-y-2 py-0.5"
               data-testid="field-question-preview-skeleton"
@@ -62,13 +58,13 @@ export function FieldQuestionPreview({
             </div>
           )}
 
-          {!isLoading && state.status === "error" && (
+          {showError && (
             <p role="alert" className="text-sm text-red-600">
               {state.error ?? "Could not generate a preview question."}
             </p>
           )}
 
-          {!isLoading && state.question && (
+          {showQuestion && (
             <p
               className={`whitespace-pre-line text-sm leading-relaxed text-foreground ${
                 state.status === "error" ? "mt-2" : ""
@@ -76,6 +72,24 @@ export function FieldQuestionPreview({
               data-testid="field-question-preview-text"
             >
               {state.question}
+            </p>
+          )}
+
+          {isLoading && showQuestion && (
+            <p
+              className="mt-1 text-xs text-muted-foreground"
+              data-testid="field-question-preview-updating"
+            >
+              Updating question...
+            </p>
+          )}
+
+          {showStaleHint && (
+            <p
+              className="mt-1 text-xs text-muted-foreground"
+              data-testid="field-question-preview-stale"
+            >
+              Showing the last generated question. Leave the field to update it.
             </p>
           )}
 

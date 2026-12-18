@@ -967,27 +967,70 @@ test.describe("Design preview", () => {
         "What is your name?",
       );
 
-      // Changing the field content while preview is open regenerates.
-      const changedRequest = page.waitForRequest(
+      // Typing while the preview is open sends no requests: only blur does.
+      const requestsBeforeTyping = previewRequestCount;
+      await sheetDescription.fill("");
+      await sheetDescription.pressSequentially(
+        "Tell us your favourite colour",
+        { delay: 15 },
+      );
+      await page.waitForTimeout(500);
+      expect(previewRequestCount).toBe(requestsBeforeTyping);
+      // The last question stays on screen, marked as stale, while editing.
+      await expect(sheet.getByTestId("field-question-preview-text")).toHaveText(
+        "What is your name?",
+      );
+      await expect(
+        sheet.getByTestId("field-question-preview-stale"),
+      ).toBeVisible();
+
+      // Leaving the field with changed content sends exactly one request.
+      const blurRequest = page.waitForRequest(
         (request) =>
           request.url().includes("/api/preview/conversation") &&
           request.method() === "POST",
         { timeout: 30_000 },
       );
-      const changedResponse = page.waitForResponse(
+      const blurResponse = page.waitForResponse(
         (response) =>
           response.url().includes("/api/preview/conversation") &&
           response.request().method() === "POST",
         { timeout: 30_000 },
       );
-      await sheetDescription.fill("Tell us your favourite colour");
-      const changedBody = JSON.parse((await changedRequest).postData() ?? "{}");
-      expect((await changedResponse).ok()).toBeTruthy();
-      expect(changedBody.draft.fieldDrafts[firstFieldId].fieldDescription).toBe(
+      await sheetDescription.press("Tab");
+      const blurBody = JSON.parse((await blurRequest).postData() ?? "{}");
+      expect((await blurResponse).ok()).toBeTruthy();
+      expect(blurBody.draft.fieldDrafts[firstFieldId].fieldDescription).toBe(
         "Tell us your favourite colour",
       );
+      expect(previewRequestCount).toBe(requestsBeforeTyping + 1);
+      await expect(
+        sheet.getByTestId("field-question-preview-stale"),
+      ).toHaveCount(0);
 
-      // Clearing the description shows a hint instead of calling the AI.
+      // Blurring again without editing sends nothing.
+      const requestsAfterBlur = previewRequestCount;
+      await sheetDescription.click();
+      await sheetDescription.press("Tab");
+      await page.waitForTimeout(500);
+      expect(previewRequestCount).toBe(requestsAfterBlur);
+
+      // Regenerate is an explicit request of its own.
+      await expect(
+        sheet.getByRole("button", { name: "Regenerate" }),
+      ).toBeEnabled();
+      const requestsBeforeRegenerate = previewRequestCount;
+      const secondRegenerateRequest = page.waitForRequest(
+        (request) =>
+          request.url().includes("/api/preview/conversation") &&
+          request.method() === "POST",
+        { timeout: 30_000 },
+      );
+      await sheet.getByRole("button", { name: "Regenerate" }).click();
+      await secondRegenerateRequest;
+      expect(previewRequestCount).toBe(requestsBeforeRegenerate + 1);
+
+      // Clearing the description shows the hint without calling the AI.
       const requestsBeforeEmpty = previewRequestCount;
       await sheetDescription.fill("");
       await expect(
@@ -995,7 +1038,8 @@ test.describe("Design preview", () => {
           "Add a field name and description to preview the question.",
         ),
       ).toBeVisible({ timeout: 5_000 });
-      await page.waitForTimeout(300);
+      await sheetDescription.press("Tab");
+      await page.waitForTimeout(500);
       expect(previewRequestCount).toBe(requestsBeforeEmpty);
 
       await page.keyboard.press("Escape");

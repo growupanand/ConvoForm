@@ -10,6 +10,10 @@ import {
   getCachedFieldQuestion,
   setCachedFieldQuestion,
 } from "./fieldQuestionPreviewCache";
+import {
+  type FieldQuestionPreviewRequestReason,
+  shouldRequestFieldQuestionPreview,
+} from "./fieldQuestionPreviewTrigger";
 import type { FormHookData } from "./useFieldSheet";
 
 export type FieldQuestionPreviewStatus =
@@ -107,18 +111,27 @@ export function useFieldQuestionPreview({
   const [state, setState] = useState<FieldQuestionPreviewState>(INITIAL_STATE);
   const forceNextRef = useRef(false);
   const requestSeqRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const lastSuccessKeyRef = useRef<string | null>(null);
+  const inFlightKeyRef = useRef<string | null>(null);
 
   const contentKeyRef = useRef(contentKey);
   const formIdRef = useRef(form.id);
   const languageRef = useRef(language);
   const draftRef = useRef(draft);
+  const canPreviewRef = useRef(canPreview);
 
   contentKeyRef.current = contentKey;
   formIdRef.current = form.id;
   languageRef.current = language;
   draftRef.current = draft;
+  canPreviewRef.current = canPreview;
 
   useEffect(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    inFlightKeyRef.current = null;
+    lastSuccessKeyRef.current = null;
     requestSeqRef.current += 1;
     setIsOpen(false);
     setState(INITIAL_STATE);
@@ -129,37 +142,31 @@ export function useFieldQuestionPreview({
       return;
     }
 
-    const seq = ++requestSeqRef.current;
-    const key = contentKey;
+    const key = contentKeyRef.current;
     const force = forceNextRef.current;
     forceNextRef.current = false;
 
-    const invalidate = () => {
-      if (requestSeqRef.current === seq) {
-        requestSeqRef.current += 1;
-      }
-    };
-
-    if (!canPreview) {
+    if (!canPreviewRef.current) {
       setState({ status: "empty", question: null, error: null, key });
-      return invalidate;
+      return;
     }
 
     const cachedQuestion = getCachedFieldQuestion(key);
     if (!force && cachedQuestion !== undefined) {
-      setState({
-        status: "ready",
-        question: cachedQuestion,
-        error: null,
-        key,
-      });
-      return invalidate;
+      lastSuccessKeyRef.current = key;
+      setState({ status: "ready", question: cachedQuestion, error: null, key });
+      return;
     }
+
+    const seq = ++requestSeqRef.current;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    inFlightKeyRef.current = key;
 
     setState((previous) => ({
       status: "loading",
-      question:
-        cachedQuestion ?? (previous.key === key ? previous.question : null),
+      // Keep the last question on screen while a new one is generated.
+      question: cachedQuestion ?? previous.question,
       error: null,
       key,
     }));
@@ -178,6 +185,7 @@ export function useFieldQuestionPreview({
             language: languageRef.current,
             draft: draftRef.current,
           }),
+          signal: controller.signal,
         });
         const payload = (await response.json().catch(() => null)) as {
           question?: unknown;
@@ -200,32 +208,74 @@ export function useFieldQuestionPreview({
           throw new Error("Could not generate a preview question.");
         }
 
-        // Ignore a response that arrives after the field content changed.
-        if (seq !== requestSeqRef.current || contentKeyRef.current !== key) {
+        // Ignore a response that was aborted or overtaken, and one whose
+        // content the editor has moved on from.
+        if (controller.signal.aborted || seq !== requestSeqRef.current) {
+          return;
+        }
+        if (contentKeyRef.current !== key) {
           return;
         }
 
         setCachedFieldQuestion(key, question);
+        lastSuccessKeyRef.current = key;
         setState({ status: "ready", question, error: null, key });
       } catch (error) {
-        if (seq !== requestSeqRef.current || contentKeyRef.current !== key) {
+        if (controller.signal.aborted || seq !== requestSeqRef.current) {
+          return;
+        }
+        if (contentKeyRef.current !== key) {
           return;
         }
 
-        setState({
+        setState((previous) => ({
           status: "error",
-          question: getCachedFieldQuestion(key) ?? null,
+          question: getCachedFieldQuestion(key) ?? previous.question,
           error:
             error instanceof Error
               ? error.message
               : "Could not generate a preview question.",
           key,
-        });
+        }));
+      } finally {
+        if (inFlightKeyRef.current === key) {
+          inFlightKeyRef.current = null;
+        }
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+        }
       }
     })();
 
-    return invalidate;
-  }, [canPreview, contentKey, formFieldId, isOpen, requestNonce]);
+    return () => {
+      controller.abort();
+      if (requestSeqRef.current === seq) {
+        requestSeqRef.current += 1;
+      }
+    };
+  }, [formFieldId, isOpen, requestNonce]);
+
+  const requestPreviewForCurrentContent = useCallback(
+    (reason: FieldQuestionPreviewRequestReason) => {
+      const requestedKey = contentKeyRef.current;
+      if (
+        !shouldRequestFieldQuestionPreview({
+          reason,
+          isOpen,
+          canPreview: canPreviewRef.current,
+          contentKey: requestedKey,
+          lastSuccessKey: lastSuccessKeyRef.current,
+          inFlightKey: inFlightKeyRef.current,
+        })
+      ) {
+        return;
+      }
+
+      forceNextRef.current = reason === "manual";
+      setRequestNonce((nonce) => nonce + 1);
+    },
+    [isOpen],
+  );
 
   const preview = useCallback(() => {
     if (!isOpen) {
@@ -237,15 +287,26 @@ export function useFieldQuestionPreview({
   }, [isOpen]);
 
   const regenerate = useCallback(() => {
-    forceNextRef.current = true;
-    setRequestNonce((nonce) => nonce + 1);
-  }, []);
+    requestPreviewForCurrentContent("manual");
+  }, [requestPreviewForCurrentContent]);
+
+  const onContentBlur = useCallback(() => {
+    requestPreviewForCurrentContent("blur");
+  }, [requestPreviewForCurrentContent]);
+
+  const isStale = Boolean(state.question) && state.key !== contentKey;
 
   return {
     isOpen,
     state,
     canPreview,
+    isStale,
     preview,
     regenerate,
+    onContentBlur,
   };
 }
+
+export type FieldQuestionPreviewController = ReturnType<
+  typeof useFieldQuestionPreview
+>;

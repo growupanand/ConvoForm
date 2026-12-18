@@ -18,6 +18,7 @@ import {
 
 import { FieldQuestionPreview } from "./FieldQuestionPreview";
 import { FieldSectionHeader } from "./fieldSectionHeader";
+import { useFieldQuestionPreview } from "./useFieldQuestionPreview";
 import type { FormHookData } from "./useFieldSheet";
 
 type Props = {
@@ -33,6 +34,11 @@ export function FieldBasicInfo({
   isFormBusy,
   inputRef,
 }: Props) {
+  const fieldQuestionPreview = useFieldQuestionPreview({
+    formFieldId,
+    formHook,
+  });
+
   return (
     <div>
       <FieldSectionHeader
@@ -62,6 +68,10 @@ export function FieldBasicInfo({
               <FormControl>
                 <Input
                   {...field}
+                  onBlur={() => {
+                    field.onBlur();
+                    fieldQuestionPreview.onContentBlur();
+                  }}
                   placeholder="Human readable name for the field"
                   disabled
                 />
@@ -92,6 +102,10 @@ export function FieldBasicInfo({
                     "Information you would like to collect (e.g. Tell me your full name, etc.)"
                   }
                   {...field}
+                  onBlur={() => {
+                    field.onBlur();
+                    fieldQuestionPreview.onContentBlur();
+                  }}
                   rows={4}
                   disabled={isFormBusy}
                   ref={(e) => {
@@ -109,8 +123,7 @@ export function FieldBasicInfo({
               <FormMessage />
               <FieldQuestionPreview
                 key={formFieldId}
-                formFieldId={formFieldId}
-                formHook={formHook}
+                controller={fieldQuestionPreview}
                 isFormBusy={isFormBusy}
               />
             </FormItem>
