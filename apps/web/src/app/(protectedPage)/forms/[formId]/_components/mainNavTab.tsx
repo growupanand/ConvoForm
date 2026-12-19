@@ -4,6 +4,7 @@ import { Tabs, TabsList, TabsTrigger } from "@convoform/ui";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
+import { fontWeights } from "@/lib/font-weight";
 import Link from "next/link";
 
 type Props = {
@@ -83,10 +84,44 @@ export default function MainNavTab({ formId }: Readonly<Props>) {
             className="flex-1"
             disabled={link.disabled}
           >
-            <Link href={link.link}>{link.name}</Link>
+            <Link href={link.link}>
+              <TabLabel label={link.name} isActive={link.isActive} />
+            </Link>
           </TabsTrigger>
         ))}
       </TabsList>
     </Tabs>
+  );
+}
+
+/**
+ * Weight changes on selection without moving neighbours: an invisible
+ * semibold copy reserves the width, the visible label animates the variable
+ * font's weight + optical size in the same grid cell.
+ */
+function TabLabel({
+  label,
+  isActive,
+}: Readonly<{ label: string; isActive?: boolean }>) {
+  return (
+    <span className="inline-grid">
+      <span
+        className="col-start-1 row-start-1 transition-[font-variation-settings] duration-[80ms] ease-out motion-reduce:transition-none"
+        style={{
+          fontVariationSettings: isActive
+            ? fontWeights.semibold
+            : fontWeights.normal,
+        }}
+      >
+        {label}
+      </span>
+      <span
+        aria-hidden="true"
+        className="invisible col-start-1 row-start-1"
+        style={{ fontVariationSettings: fontWeights.semibold }}
+      >
+        {label}
+      </span>
+    </span>
   );
 }

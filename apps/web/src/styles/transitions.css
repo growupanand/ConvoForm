@@ -780,9 +780,6 @@
 .t-tab[aria-selected="true"] {
   color: var(--tabs-text-active);
 }
-.t-tab[aria-selected="true"] {
-  font-weight: 600;
-}
 .t-tabs-pill {
   position: absolute;
   top: 3px;
@@ -807,6 +804,13 @@
   .t-tab {
     transition: none !important;
   }
+}
+
+/* ── Fluid hover — row content keys off the lit row, not :hover ────
+   The hook marks the highlighted row with `data-fluid-hover-active`, which
+   stays true when rows scroll under a pointer at rest. */
+[data-fluid-hover-active] .form-name {
+  transform: translateX(0.25rem);
 }
 
 /* ── Checkbox check — 25-checkbox-check.md ─────────────────────────

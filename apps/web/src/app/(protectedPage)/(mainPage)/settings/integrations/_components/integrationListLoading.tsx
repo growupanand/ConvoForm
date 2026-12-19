@@ -2,17 +2,13 @@ import { Card, CardContent, CardHeader, Skeleton } from "@convoform/ui";
 
 /**
  * Loading skeleton for the IntegrationList component.
- *
- * @example
- * ```tsx
- * <Suspense fallback={<IntegrationListLoading />}>
- *   <IntegrationList />
- * </Suspense>
- * ```
  */
 export default function IntegrationListLoading() {
   return (
-    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+    <div
+      className="grid gap-6 md:grid-cols-2 lg:grid-cols-3"
+      aria-hidden="true"
+    >
       {[1].map((i) => (
         <Card key={i}>
           <CardHeader className="flex flex-row items-center gap-4">

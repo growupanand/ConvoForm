@@ -7,22 +7,32 @@ import {
   EmptyCard,
   IllustrationImageEnum,
 } from "@/components/common/emptyCard";
-import { ListCard } from "@/components/common/list";
+import { FluidHoverList } from "@/components/common/fluidHoverList";
 import { api } from "@/trpc/react";
+import { Button } from "@convoform/ui";
 import CreateFormButton from "./createFormButton";
 import { FormListItem } from "./formListItem";
+import FormListLoading from "./formListLoading";
 
 export function FormList() {
   const shouldReduceMotion = useReducedMotion();
-  const [data] = api.form.getAll.useSuspenseQuery();
+  const {
+    data,
+    isLoading: isFormsLoading,
+    isError: isFormsError,
+    refetch: refetchForms,
+  } = api.form.getAll.useQuery();
 
   const forms = data ?? [];
   const emptyForms = forms.length === 0;
 
-  const [formWithConversationsCount] =
-    api.conversation.getCountByFormIds.useSuspenseQuery({
-      formIds: forms.map((form) => form.id),
-    });
+  const { data: formWithConversationsCount } =
+    api.conversation.getCountByFormIds.useQuery(
+      {
+        formIds: forms.map((form) => form.id),
+      },
+      { enabled: forms.length > 0 },
+    );
 
   const getConversationsCount = (formId: string) => {
     return (
@@ -30,6 +40,21 @@ export function FormList() {
         ?.conversationCount ?? 0
     );
   };
+
+  if (isFormsLoading) {
+    return <FormListLoading />;
+  }
+
+  if (isFormsError && !data) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-10">
+        <p className="text-sm text-muted-foreground">Could not load forms.</p>
+        <Button variant="outline" onClick={() => refetchForms()}>
+          Try again
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="h-full">
@@ -42,7 +67,7 @@ export function FormList() {
         />
       )}
       {!emptyForms && (
-        <ListCard>
+        <FluidHoverList className="divide-border grid divide-y">
           {forms.map((form, index) => (
             <motion.div
               className="slide-down-list-item"
@@ -64,10 +89,11 @@ export function FormList() {
               <FormListItem
                 form={form}
                 conversationsCount={getConversationsCount(form.id)}
+                index={index}
               />
             </motion.div>
           ))}
-        </ListCard>
+        </FluidHoverList>
       )}
     </div>
   );

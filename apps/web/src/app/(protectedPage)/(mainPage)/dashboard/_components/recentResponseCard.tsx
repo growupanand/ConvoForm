@@ -5,6 +5,7 @@ import { InboxIcon } from "lucide-react";
 import Link from "next/link";
 
 import { EmptyCard } from "@/components/common/emptyCard";
+import { FluidHoverList } from "@/components/common/fluidHoverList";
 import { ListCard } from "@/components/common/list";
 import { ListItem } from "@/components/common/listItem";
 import { SkeletonSwap } from "@/components/common/skeletonSwap";
@@ -23,29 +24,27 @@ export function RecentResponsesCard({ take }: Readonly<{ take: number }>) {
         skeleton={<RecentResponsesListLoading />}
       >
         {data && data.length > 0 ? (
-          <ListCard>
-            {data.map((response) => (
-              <div key={response.id}>
-                <ListItem>
-                  <Link
-                    href={`/forms/${response.formId}/conversations/${response.id}`}
-                  >
-                    <div className="grid  w-full py-1">
-                      <span className="text-subtle-foreground text-xs text-nowrap">
-                        {timeAgo(response.createdAt)}
+          <FluidHoverList className="divide-border grid divide-y">
+            {data.map((response, index) => (
+              <ListItem key={response.id} index={index}>
+                <Link
+                  href={`/forms/${response.formId}/conversations/${response.id}`}
+                >
+                  <div className="grid  w-full py-1">
+                    <span className="text-subtle-foreground text-xs text-nowrap">
+                      {timeAgo(response.createdAt)}
+                    </span>
+                    <div className="flex items-baseline justify-between gap-4 w-full overflow-hidden">
+                      <span className="truncate">{response.name}</span>
+                      <span className="text-foreground text-xs truncate">
+                        {response.form.name}
                       </span>
-                      <div className="flex items-baseline justify-between gap-4 w-full overflow-hidden">
-                        <span className="truncate">{response.name}</span>
-                        <span className="text-foreground text-xs truncate">
-                          {response.form.name}
-                        </span>
-                      </div>
                     </div>
-                  </Link>
-                </ListItem>
-              </div>
+                  </div>
+                </Link>
+              </ListItem>
             ))}
-          </ListCard>
+          </FluidHoverList>
         ) : (
           <EmptyCard
             title="No recent responses"

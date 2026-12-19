@@ -12,6 +12,7 @@ import {
 import { toast } from "@convoform/ui";
 import { Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
+import IntegrationListLoading from "./integrationListLoading";
 
 /**
  * Renders a list of available integrations and handles connection/disconnection logic.
@@ -24,7 +25,12 @@ import { useRouter } from "next/navigation";
 export function IntegrationList() {
   const router = useRouter();
   const utils = api.useUtils();
-  const [integrations] = api.integration.list.useSuspenseQuery(undefined, {
+  const {
+    data: integrations,
+    isLoading,
+    isError,
+    refetch,
+  } = api.integration.list.useQuery(undefined, {
     refetchOnMount: true,
     refetchOnWindowFocus: true,
   });
@@ -58,6 +64,23 @@ export function IntegrationList() {
       disconnectMutation.mutate({ provider });
     }
   };
+
+  if (isLoading) {
+    return <IntegrationListLoading />;
+  }
+
+  if (isError && !integrations) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-10">
+        <p className="text-sm text-muted-foreground">
+          Could not load integrations.
+        </p>
+        <Button variant="outline" onClick={() => refetch()}>
+          Try again
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">

@@ -34,6 +34,7 @@ import {
   Unplug,
 } from "lucide-react";
 import { useCallback, useState } from "react";
+import { ChannelConnectionsListLoading } from "./channelConnectionsListLoading";
 import { useChannelServerHealth } from "./useChannelServerHealth";
 
 /** Channel type display metadata (icon, label, color). */
@@ -335,40 +336,67 @@ function BotRow({
 /**
  * Displays all channel connections (bots) for the current organization.
  * Each bot shows its form assignment dropdown and can be managed independently.
- * Uses `useSuspenseQuery` so a parent `<Suspense>` provides the loading state.
  *
  * When the channels-server is offline, all management actions are disabled
  * and an alert banner is shown.
- *
- * @example
- * ```tsx
- * <Suspense fallback={<ChannelConnectionsListLoading />}>
- *   <ChannelConnectionsList />
- * </Suspense>
- * ```
  */
 export function ChannelConnectionsList() {
   const { isOnline, isLoading: isHealthLoading } = useChannelServerHealth();
 
-  const [connections, { refetch: refetchConnections }] =
-    api.channelConnection.listForOrg.useSuspenseQuery(undefined, {
-      refetchOnMount: true,
-      refetchOnWindowFocus: true,
-    });
+  const {
+    data: connectionsData,
+    isLoading: isLoadingConnections,
+    isError: isConnectionsError,
+    refetch: refetchConnections,
+  } = api.channelConnection.listForOrg.useQuery(undefined, {
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
+  });
 
-  const [forms] = api.channelConnection.listOrgForms.useSuspenseQuery(
-    undefined,
-    {
-      refetchOnMount: true,
-      refetchOnWindowFocus: true,
-    },
-  );
+  const {
+    data: formsData,
+    isLoading: isLoadingForms,
+    isError: isFormsError,
+    refetch: refetchForms,
+  } = api.channelConnection.listOrgForms.useQuery(undefined, {
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
+  });
+
+  const connections = connectionsData ?? [];
+  const forms = formsData ?? [];
 
   const refetch = useCallback(() => {
-    refetchConnections();
-  }, [refetchConnections]);
+    void refetchConnections();
+    void refetchForms();
+  }, [refetchConnections, refetchForms]);
 
   const serverOffline = !isHealthLoading && !isOnline;
+
+  if (isLoadingConnections || isLoadingForms) {
+    return <ChannelConnectionsListLoading />;
+  }
+
+  if (
+    (isConnectionsError && !connectionsData) ||
+    (isFormsError && !formsData)
+  ) {
+    return (
+      <div className="space-y-4">
+        <Card className="border-dashed">
+          <CardHeader className="items-center text-center">
+            <CardTitle className="text-lg">Could not load channels</CardTitle>
+            <CardDescription>Please try again in a moment.</CardDescription>
+          </CardHeader>
+        </Card>
+        <div className="flex justify-center">
+          <Button variant="outline" onClick={refetch}>
+            Try again
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (connections.length === 0) {
     return (
