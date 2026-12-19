@@ -88,6 +88,13 @@ export const multipleChoiceInputConfigSchema = z.object({
     .boolean()
     .optional()
     .describe("Whether users can select multiple options or only one"),
+  otherPlaceholder: z
+    .string()
+    .max(500)
+    .optional()
+    .describe(
+      "Placeholder shown in the custom text input when the 'Other' option is selected",
+    ),
 });
 
 // --- DATE PICKER CONFIGURATION ---
