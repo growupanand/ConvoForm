@@ -84,12 +84,20 @@ async function expectFaqJsonLdMatchesRenderedFaq(page: Page) {
   }>;
 
   const renderedFaqs = await faqSection
-    .locator("details")
+    .locator("details, button[aria-expanded]")
     .evaluateAll((nodes) =>
-      nodes.map((node) => ({
-        question: node.querySelector("summary")?.textContent ?? "",
-        answer: node.querySelector("summary + div")?.textContent ?? "",
-      })),
+      nodes.map((node) => {
+        if (node.tagName.toLowerCase() === "details") {
+          return {
+            question: node.querySelector("summary")?.textContent ?? "",
+            answer: node.querySelector("summary + div")?.textContent ?? "",
+          };
+        }
+        return {
+          question: node.textContent ?? "",
+          answer: node.nextElementSibling?.textContent ?? "",
+        };
+      }),
     );
 
   expect(questions).toHaveLength(renderedFaqs.length);
