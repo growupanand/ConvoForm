@@ -1,10 +1,11 @@
 "use client";
 
+import { DURATION, EASE, SCALE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { MultipleChoiceInputConfigSchema } from "@convoform/db/src/schema";
 import { getOptionKey } from "@convoform/db/src/schema";
 import { Button, Checkbox, Input } from "@convoform/ui";
-import { type Variants, motion } from "motion/react";
+import { type Variants, motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { useFormContext } from "../formContext";
 import {
@@ -21,13 +22,14 @@ type Props = InputProps & {
 };
 
 const choiceButtonAnimationVariants: Variants = {
-  initial: { scale: 0 },
+  initial: { opacity: 0, scale: SCALE.large },
   animate: (index: number) => ({
+    opacity: 1,
     scale: 1,
     transition: {
-      type: "spring",
-      bounce: 0.5,
-      delay: index * 0.4, // Stagger effect with index-based delay
+      duration: DURATION.fast,
+      ease: EASE.bounce,
+      delay: Math.min(index, 3) * DURATION.stagger,
     },
   }),
 };
@@ -38,6 +40,7 @@ export function MultiChoiceInput({
   currentField,
 }: Readonly<Props>) {
   const { t, resolveField, currentFormDesign } = useFormContext();
+  const shouldReduceMotion = useReducedMotion();
   const theme = currentFormDesign.theme;
   const allowMultiple = inputConfiguration.allowMultiple;
   const [otherValue, setOtherValue] = useState("");
@@ -132,7 +135,7 @@ export function MultiChoiceInput({
             <motion.span
               variants={choiceButtonAnimationVariants}
               key={optionKey}
-              initial="initial"
+              initial={shouldReduceMotion ? false : "initial"}
               animate="animate"
               custom={index}
             >

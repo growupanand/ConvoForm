@@ -105,22 +105,12 @@ const config: Config = {
         "marketing-primary": "0 10px 26px -14px rgba(37,99,235,0.7)",
       },
       keyframes: {
-        "accordion-down": {
-          from: { height: "0" },
-          to: { height: "var(--radix-accordion-content-height)" },
-        },
-        "accordion-up": {
-          from: { height: "var(--radix-accordion-content-height)" },
-          to: { height: "0" },
-        },
         "bounce-lg": {
           "0%, 100%": { transform: "translateY(-100%)" },
           "50%": { transform: "translateY(0)" },
         },
       },
       animation: {
-        "accordion-down": "accordion-down 0.2s ease-out",
-        "accordion-up": "accordion-up 0.2s ease-out",
         "bounce-lg": "bounce-lg 1s ease-out infinite",
       },
       fontFamily: {
@@ -149,9 +139,6 @@ const config: Config = {
           "SFMono-Regular",
           "monospace",
         ],
-      },
-      transitionDuration: {
-        "2000": "2000ms",
       },
     },
   },

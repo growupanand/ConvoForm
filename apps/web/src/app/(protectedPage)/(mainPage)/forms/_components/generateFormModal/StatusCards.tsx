@@ -1,8 +1,10 @@
 "use client";
 
+import { SuccessCheck } from "@/components/common/successCheck";
+import { DISTANCE, DURATION, EASE, SCALE } from "@/lib/motion";
 import { Button, Card, CardContent } from "@convoform/ui";
-import { AlertCircle, CheckCircle2, Loader2, Wand2 } from "lucide-react";
-import { motion } from "motion/react";
+import { AlertCircle, Loader2, Wand2 } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import type { GenerationStep } from "./types";
 
 type StatusCardsProps = {
@@ -18,6 +20,8 @@ export function StatusCards({
   onRetry,
   onClose,
 }: StatusCardsProps) {
+  const shouldReduceMotion = useReducedMotion();
+
   // Processing status
   if (
     currentStep === "generating-fields" ||
@@ -46,19 +50,20 @@ export function StatusCards({
   if (currentStep === "completed") {
     return (
       <motion.div
-        initial={{ opacity: 0, scale: 0.9 }}
+        initial={
+          shouldReduceMotion ? false : { opacity: 0, scale: SCALE.large }
+        }
         animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.9 }}
+        exit={
+          shouldReduceMotion ? undefined : { opacity: 0, scale: SCALE.large }
+        }
+        transition={{
+          duration: shouldReduceMotion ? 0 : DURATION.fast,
+          ease: EASE.smoothOut,
+        }}
         className="text-center py-8"
       >
-        <motion.div
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          transition={{ type: "spring", delay: 0.2 }}
-          className="mx-auto w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mb-4"
-        >
-          <CheckCircle2 className="w-8 h-8 text-green-600" />
-        </motion.div>
+        <SuccessCheck className="mx-auto mb-4 size-16 rounded-full bg-green-100 p-3.5 text-green-600" />
         <h3 className="text-lg font-semibold text-green-700 mb-2">
           Form Generated Successfully!
         </h3>
@@ -79,9 +84,15 @@ export function StatusCards({
   if (currentStep === "error" && error) {
     return (
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
+        initial={shouldReduceMotion ? false : { opacity: 0, y: DISTANCE.base }}
         animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -20 }}
+        exit={
+          shouldReduceMotion ? undefined : { opacity: 0, y: -DISTANCE.base }
+        }
+        transition={{
+          duration: shouldReduceMotion ? 0 : DURATION.fast,
+          ease: EASE.smoothOut,
+        }}
         className="space-y-4"
       >
         <Card className="border-red-200 bg-red-50">

@@ -81,7 +81,7 @@ export function FormListItem({ form, conversationsCount }: Readonly<Props>) {
                 variant="link"
                 className="w-full justify-start ps-0 font-normal text-base  hover:no-underline "
               >
-                <span className="form-name group-hover:translate-x-1 transition-all">
+                <span className="form-name transition-transform group-hover:translate-x-1 [transition-duration:var(--duration-fast)] [transition-timing-function:var(--ease-smooth-out)] motion-reduce:transition-none">
                   {form.name}
                 </span>
               </Button>

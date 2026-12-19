@@ -4,7 +4,8 @@ import Spinner from "@/components/common/spinner";
 import { useFormContext } from "@/components/formViewer/formContext";
 import { useFormDesign } from "@/components/formViewer/formDesignContext";
 import { getFormDesignCssVariables } from "@/components/formViewer/formDesignStyles";
-import { AnimatePresence, motion } from "motion/react";
+import { DURATION, EASE } from "@/lib/motion";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 type Props = {
   children: React.ReactNode;
@@ -12,6 +13,7 @@ type Props = {
 
 export function FormDesignLayout({ children }: Readonly<Props>) {
   const { currentSection, language, dir, t } = useFormContext();
+  const shouldReduceMotion = useReducedMotion();
   const { getCurrentSectionFormDesign, isLoadingFormDesign } = useFormDesign();
 
   const currentFormDesign = getCurrentSectionFormDesign(currentSection);
@@ -29,10 +31,13 @@ export function FormDesignLayout({ children }: Readonly<Props>) {
         {isLoadingFormDesign ? (
           <motion.div
             key="loading"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: { duration: 1 } }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 1 }}
+            initial={shouldReduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+            transition={{
+              duration: shouldReduceMotion ? 0 : DURATION.slow,
+              ease: EASE.smoothOut,
+            }}
             layout={isLoadingFormDesign}
             className="w-full h-full flex items-center justify-center"
           >

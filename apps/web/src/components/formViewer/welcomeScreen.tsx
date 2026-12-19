@@ -1,8 +1,9 @@
 "use client";
 
 import { Button } from "@convoform/ui";
-import { motion, stagger, useAnimate } from "motion/react";
+import { motion, stagger, useAnimate, useReducedMotion } from "motion/react";
 
+import { BLUR, DISTANCE, DURATION, EASE, SCALE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import Spinner from "../common/spinner";
@@ -27,22 +28,35 @@ export const WelcomeScreen = ({
   fontColor,
 }: Props) => {
   const { currentFormDesign } = useFormContext();
+  const shouldReduceMotion = useReducedMotion();
   const [isStartingConversation, setIsStartingConversation] = useState(false);
   const [scope, animate] = useAnimate();
 
   const handleCTAClick = async () => {
     setIsStartingConversation(true);
     await onCTAClick();
-    await animate(scope.current, { opacity: 0 }, { duration: 0.5 });
+    if (!shouldReduceMotion) {
+      await animate(
+        scope.current,
+        { opacity: 0 },
+        { duration: DURATION.fast, ease: EASE.smoothOut },
+      );
+    }
     postCTAClick();
     setIsStartingConversation(false);
   };
 
   useEffect(() => {
+    if (shouldReduceMotion) return;
+
     const animationControls = animate(
       ".welcome-screen-text",
-      { opacity: 1, y: 0 },
-      { delay: stagger(0.2) },
+      { opacity: 1, y: 0, filter: "blur(0px)" },
+      {
+        delay: stagger(DURATION.stagger),
+        duration: DURATION.verySlow,
+        ease: EASE.smoothOut,
+      },
     );
 
     // Cleanup function to handle unmounting
@@ -51,7 +65,7 @@ export const WelcomeScreen = ({
         animationControls.stop();
       }
     };
-  }, []);
+  }, [animate, shouldReduceMotion]);
 
   return (
     <div ref={scope} id="welcome-screen" className="absolute inset-0">
@@ -63,7 +77,15 @@ export const WelcomeScreen = ({
       >
         <motion.span
           className="welcome-screen-text"
-          initial={{ opacity: 0, y: 10 }}
+          initial={
+            shouldReduceMotion
+              ? false
+              : {
+                  opacity: 0,
+                  y: DISTANCE.medium,
+                  filter: `blur(${BLUR.medium}px)`,
+                }
+          }
         >
           <h2
             style={{ color: fontColor }}
@@ -74,7 +96,15 @@ export const WelcomeScreen = ({
         </motion.span>
         <motion.span
           className="welcome-screen-text"
-          initial={{ opacity: 0, y: 10 }}
+          initial={
+            shouldReduceMotion
+              ? false
+              : {
+                  opacity: 0,
+                  y: DISTANCE.medium,
+                  filter: `blur(${BLUR.medium}px)`,
+                }
+          }
         >
           <p
             style={{ color: fontColor }}
@@ -84,12 +114,14 @@ export const WelcomeScreen = ({
           </p>
         </motion.span>
         <motion.div
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
+          initial={
+            shouldReduceMotion ? false : { scale: SCALE.large, opacity: 0 }
+          }
+          animate={{ scale: 1, opacity: 1 }}
           transition={{
-            type: "spring",
-            delay: 0.4,
-            bounce: 0.5,
+            duration: DURATION.fast,
+            ease: EASE.smoothOut,
+            delay: DURATION.micro,
           }}
           layoutId="start-conversation"
         >
@@ -105,9 +137,9 @@ export const WelcomeScreen = ({
             >
               {isStartingConversation && (
                 <motion.span
-                  initial={{ width: 0 }}
+                  initial={shouldReduceMotion ? false : { width: 0 }}
                   animate={{ width: "auto" }}
-                  transition={{ duration: 0.25 }}
+                  transition={{ duration: DURATION.fast }}
                 >
                   <Spinner />
                 </motion.span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { DURATION, EASE, SCALE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import { type ViewerTranslator, formatFileSize } from "@convoform/common";
@@ -188,9 +189,9 @@ function mapFileValidationError(
 }
 
 const stopShellMotion = {
-  initial: { opacity: 0.4, scale: 0.84 },
+  initial: { opacity: 0.4, scale: SCALE.large },
   animate: { opacity: 1, scale: 1 },
-  transition: { duration: 0.45, ease: "easeOut" as const },
+  transition: { duration: DURATION.slow, ease: EASE.smoothOut },
 };
 
 const startPulseMotion = {
