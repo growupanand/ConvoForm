@@ -1,11 +1,6 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import { PageShell } from "../_components/pageShell";
 import { ChannelConnectionsList } from "./_components/channelConnectionsList";
-import { ChannelConnectionsListLoading } from "./_components/channelConnectionsListLoading";
-
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: "Channels",
@@ -20,12 +15,10 @@ export const metadata: Metadata = {
  * <ChannelsPage />
  * ```
  */
-export default async function ChannelsPage() {
+export default function ChannelsPage() {
   return (
     <PageShell title="Channels">
-      <Suspense fallback={<ChannelConnectionsListLoading />}>
-        <ChannelConnectionsList />
-      </Suspense>
+      <ChannelConnectionsList />
     </PageShell>
   );
 }

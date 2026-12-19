@@ -8,6 +8,7 @@ import "@convoform/tailwind-config/src/globals.css";
 import "../styles/transitions.css";
 import "nprogress/nprogress.css";
 import { CSPostHogProvider } from "@/components/analytics/analyticsProvider";
+import { MotionProvider } from "@/components/motionProvider";
 import { GoogleAuthProvider } from "@/contexts/GoogleAuthContext";
 import { cn } from "@/lib/utils";
 // TODO: Disabled because getting some unexpected transitions when switching any page
@@ -106,13 +107,15 @@ try {
 } catch {}`}</script>
       </head>
       <body className="antialiased font-sans bg-background">
-        <CSPostHogProvider>
-          <TooltipProvider delayDuration={80}>
-            <GoogleAuthProvider>{children}</GoogleAuthProvider>
-          </TooltipProvider>
+        <MotionProvider>
+          <CSPostHogProvider>
+            <TooltipProvider delayDuration={80}>
+              <GoogleAuthProvider>{children}</GoogleAuthProvider>
+            </TooltipProvider>
 
-          <Toaster />
-        </CSPostHogProvider>
+            <Toaster />
+          </CSPostHogProvider>
+        </MotionProvider>
         <Script
           src="https://sponsoranysite.com/embed.js"
           data-site="JtOfXI-4o5np"

@@ -33,9 +33,14 @@ import { api } from "@/trpc/react";
 type Props = {
   form: Form;
   conversationsCount: number;
+  index?: number;
 };
 
-export function FormListItem({ form, conversationsCount }: Readonly<Props>) {
+export function FormListItem({
+  form,
+  conversationsCount,
+  index,
+}: Readonly<Props>) {
   const formSubmissionLink = getFormSubmissionLink(form.id);
   const handleCopyLinkToClipboard = async () => {
     const copied = await copyFormShareLink(formSubmissionLink, form.id);
@@ -73,95 +78,93 @@ export function FormListItem({ form, conversationsCount }: Readonly<Props>) {
     });
 
   return (
-    <div className="group">
-      <ListItem>
-        <div className="flex items-center justify-between">
-          <div className="grow">
-            <LinkN href={`/forms/${form.id}`}>
+    <ListItem index={index}>
+      <div className="flex items-center justify-between">
+        <div className="grow">
+          <LinkN href={`/forms/${form.id}`}>
+            <Button
+              variant="link"
+              className="w-full justify-start ps-0 font-normal text-base  hover:no-underline "
+            >
+              <span className="form-name transition-transform [transition-duration:var(--duration-fast)] [transition-timing-function:var(--ease-smooth-out)] motion-reduce:transition-none">
+                {form.name}
+              </span>
+            </Button>
+          </LinkN>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 text-subtle-foreground">
+            <span
+              className="flex items-center gap-2"
+              role="img"
+              aria-label={`${conversationsCount} ${conversationsCount === 1 ? "response" : "responses"}`}
+            >
+              <MessageCircle className="size-4" aria-hidden="true" />
+              {conversationsCount > 0 && (
+                <NotificationBadge inline>
+                  {conversationsCount}
+                </NotificationBadge>
+              )}
+            </span>
+          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger disabled={isDeleting} asChild>
               <Button
                 variant="link"
-                className="w-full justify-start ps-0 font-normal text-base  hover:no-underline "
+                size="icon"
+                className="h-8 w-8 hover:no-underline"
+                disabled={isDeleting}
               >
-                <span className="form-name transition-transform group-hover:translate-x-1 [transition-duration:var(--duration-fast)] [transition-timing-function:var(--ease-smooth-out)] motion-reduce:transition-none">
-                  {form.name}
-                </span>
-              </Button>
-            </LinkN>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 text-subtle-foreground">
-              <span
-                className="flex items-center gap-2"
-                role="img"
-                aria-label={`${conversationsCount} ${conversationsCount === 1 ? "response" : "responses"}`}
-              >
-                <MessageCircle className="size-4" aria-hidden="true" />
-                {conversationsCount > 0 && (
-                  <NotificationBadge inline>
-                    {conversationsCount}
-                  </NotificationBadge>
-                )}
-              </span>
-            </div>
-            <DropdownMenu>
-              <DropdownMenuTrigger disabled={isDeleting} asChild>
-                <Button
-                  variant="link"
-                  size="icon"
-                  className="h-8 w-8 hover:no-underline"
-                  disabled={isDeleting}
-                >
-                  {isDeleting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <MoreVertical className="h-4 w-4" />
-                  )}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {form.isPublished ? (
-                  <>
-                    <Link href={`/view/${form.id}`} target="_blank">
-                      <DropdownMenuItem className="cursor-pointer">
-                        <ExternalLink className="mr-2 h-4 w-4" /> Open link
-                      </DropdownMenuItem>
-                    </Link>
-
-                    <DropdownMenuItem
-                      onSelect={handleCopyLinkToClipboard}
-                      className="cursor-pointer"
-                    >
-                      <Copy className="h-4 w-4 mr-2" />
-                      <span>Copy link</span>
-                    </DropdownMenuItem>
-                  </>
+                {isDeleting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <DropdownMenuLabel className="text-muted-foreground font-normal flex items-center">
-                    <BookDashed className="mr-2 size-4" />
-                    <span>Not published</span>
-                  </DropdownMenuLabel>
+                  <MoreVertical className="h-4 w-4" />
                 )}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {form.isPublished ? (
+                <>
+                  <Link href={`/view/${form.id}`} target="_blank">
+                    <DropdownMenuItem className="cursor-pointer">
+                      <ExternalLink className="mr-2 h-4 w-4" /> Open link
+                    </DropdownMenuItem>
+                  </Link>
 
-                <ConfirmAction
-                  title="Are you sure you want to delete this form?"
-                  description="This action will delete all data related to this form. This action cannot be undone."
-                  onConfirm={handleDeleteForm}
-                  confirmText="Yes, delete form"
-                >
                   <DropdownMenuItem
-                    className="text-destructive focus:text-destructive cursor-pointer"
-                    onSelect={(e) => e.preventDefault()}
+                    onSelect={handleCopyLinkToClipboard}
+                    className="cursor-pointer"
                   >
-                    <Trash className="mr-2 h-4 w-4" />
-                    Delete form
+                    <Copy className="h-4 w-4 mr-2" />
+                    <span>Copy link</span>
                   </DropdownMenuItem>
-                </ConfirmAction>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+                </>
+              ) : (
+                <DropdownMenuLabel className="text-muted-foreground font-normal flex items-center">
+                  <BookDashed className="mr-2 size-4" />
+                  <span>Not published</span>
+                </DropdownMenuLabel>
+              )}
+
+              <ConfirmAction
+                title="Are you sure you want to delete this form?"
+                description="This action will delete all data related to this form. This action cannot be undone."
+                onConfirm={handleDeleteForm}
+                confirmText="Yes, delete form"
+              >
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive cursor-pointer"
+                  onSelect={(e) => e.preventDefault()}
+                >
+                  <Trash className="mr-2 h-4 w-4" />
+                  Delete form
+                </DropdownMenuItem>
+              </ConfirmAction>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-      </ListItem>
-    </div>
+      </div>
+    </ListItem>
   );
 }

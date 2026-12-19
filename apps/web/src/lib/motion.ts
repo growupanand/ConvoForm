@@ -2,6 +2,9 @@
  * transitions.dev motion tokens mirrored for motion/react props.
  * Keep in sync with the CSS custom properties in
  * apps/web/src/styles/transitions.css.
+ *
+ * These stay for existing motion/react call sites and the CSS-first recipes.
+ * New motion/react enters/exits use the spring tier tokens in lib/springs.ts.
  */
 export const DURATION = {
   /** per-item stagger offset */

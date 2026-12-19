@@ -35,6 +35,7 @@
   --color-emphasis-foreground: hsl(var(--emphasis-foreground));
   --color-subtle: hsl(var(--subtle));
   --color-subtle-foreground: hsl(var(--subtle-foreground));
+  --color-hover: var(--hover);
 
   --color-sidebar: hsl(var(--sidebar-background));
   --color-sidebar-foreground: hsl(var(--sidebar-foreground));
@@ -186,6 +187,9 @@
     --emphasis: 220 13% 91%;
     --emphasis-foreground: 222 56% 12%;
 
+    /* Interaction-state overlay: surface-relative hover fill */
+    --hover: rgb(0 0 0 / 0.04);
+
     --subtle: 220 14% 96%;
     --subtle-foreground: 220 9% 42%;
 
@@ -255,6 +259,8 @@
 
     --emphasis: 217.2 32.6% 17.5%;
     --emphasis-foreground: 210 40% 98%;
+
+    --hover: rgb(255 255 255 / 0.06);
 
     --subtle: 217.2 32.6% 17.5%;
     --subtle-foreground: 215 20.2% 65.1%;
