@@ -1,8 +1,7 @@
 "use client";
 
-import { useOrgId } from "@/contexts/OrgIdContext";
-
 import { ConversationsStats } from "@/components/statsComponents/conversationsStats";
+import { useOrgId } from "@/contexts/OrgIdContext";
 import { RecentResponsesCard } from "./recentResponseCard";
 
 export function DashboardContent() {

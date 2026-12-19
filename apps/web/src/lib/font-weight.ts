@@ -1,11 +1,11 @@
-// Inter (variable) weight tokens for `fontVariationSettings`. Text uses 3:
-// `normal` for text, `semibold` for headings and selected items, `bold` for
-// the display style only.
+// Variable-font weight tokens for `fontVariationSettings` (Geist labels and
+// Inter body text). Text uses 3: `normal` for text, `semibold` for headings
+// and selected items, `bold` for the display style only.
 //
 // Each weight is paired with an optical-size (`opsz`) value so that animating
 // between weights keeps the text's advance width nearly constant: a heavier
 // `wght` widens the text, and a tighter (higher) `opsz` pulls it back. The
-// vendored Inter subset declares only the `wght` axis, so `opsz` is a no-op
+// vendored font subsets declare only the `wght` axis, so `opsz` is a no-op
 // here; the ghost span still reserves the semibold width and prevents reflow.
 export const fontWeights = {
   normal: "'wght' 400, 'opsz' 14",

@@ -1,16 +1,12 @@
 "use client";
 
 import {
-  type Dispatch,
   type RefObject,
-  type SetStateAction,
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 
 export interface ItemRect {
@@ -18,123 +14,6 @@ export interface ItemRect {
   height: number;
   left: number;
   width: number;
-}
-
-export interface UseFluidHoverOptions {
-  /**
-   * With `nearest`, which direction to resolve the nearest item along.
-   *   "y"  — vertical lists (default): closest by top/height
-   *   "x"  — horizontal strips: closest by left/width
-   *   "xy" — 2-D grids: closest card across both rows AND columns,
-   *          measured by Euclidean distance to each item's center
-   */
-  axis?: "x" | "y" | "xy";
-  /**
-   * Makes an item invisible to hit-testing without unregistering it — for
-   * rows that stay mounted while clipped away (a collapsed sub-tree).
-   * Unregistering would invalidate every measurement; a skipped item keeps
-   * the set stable. Consulted per mouse move, so keep it cheap.
-   */
-  isItemDisabled?: (element: HTMLElement) => boolean;
-  /**
-   * With `nearest`, whether a click that lands between items (a gap, the
-   * padding, past the last row) is routed to the highlighted item, so what
-   * is lit is what a click hits. On by default: in a menu or a list the
-   * highlight is a promise about the click. Without `nearest` nothing is lit
-   * between items but across the seam between two rows (a few px), and only
-   * a click there is routed. Pass `false` where empty
-   * space should stay
-   * inert (rows with destructive actions, generous whitespace), or
-   * `{ maxDistance }` to route only clicks within that many pixels of the
-   * highlighted item's edge.
-   */
-  gapClick?: boolean | { maxDistance?: number };
-  /**
-   * Whether empty space lights the nearest item. Off by default: only the
-   * item under the pointer lights, and the highlight fades out over empty
-   * space (a popup's padding, the unfilled end of a grid row, a label beside
-   * a control), gliding again from the next item it lands on. Pass `true` to
-   * light the item nearest the pointer wherever it is in the container.
-   */
-  nearest?: boolean;
-  /**
-   * Whether the highlight goes to the item under the pointer when the items
-   * scroll under a pointer at rest. Off by default: in a menu or a list box
-   * the highlight is also where focus is, and moving one without the other
-   * would light an item that Enter doesn't pick. For lists whose highlight
-   * is hover only (a table's rows).
-   */
-  followScroll?: boolean;
-}
-
-/**
- * The highlighted index as a store a row can subscribe to. Read it with
- * `useFluidHoverSelect` instead of passing `activeIndex` down a context: a
- * context re-renders every row on every highlight change, a selector
- * re-renders the row the highlight left and the row it reached.
- */
-export interface FluidHoverActiveStore {
-  subscribe: (listener: () => void) => () => void;
-  get: () => number | null;
-}
-
-export interface UseFluidHoverReturn {
-  activeIndex: number | null;
-  setActiveIndex: Dispatch<SetStateAction<number | null>>;
-  /** `activeIndex` as a stable store, for rows (see `useFluidHoverSelect`). */
-  activeStore: FluidHoverActiveStore;
-  itemRects: ItemRect[];
-  /**
-   * True once every registered item has been measured and no remeasure is
-   * pending, i.e. `itemRects` describes the current item set. Gate absolutely
-   * positioned overlays on it: an overlay that mounts against a rect a later
-   * pass still corrects animates from the wrong place to the right one, which
-   * reads as the highlight sliding in from another row.
-   */
-  isMeasured: boolean;
-  /**
-   * Counts pointer entries. It steps when the pointer, having entered the
-   * container, first moves the highlight, so the highlight keyed on it fades
-   * in at the new row instead of sliding over from where it was last (a row
-   * lit from the keyboard, or one still fading out).
-   */
-  session: number;
-  /** The same count as `session`, for code that reads it outside a render. */
-  sessionRef: RefObject<number>;
-  handlers: {
-    /** Picks the item nearest the pointer. Moves that happened in a
-     *  portalled child (a row's own dropdown) are ignored. */
-    onMouseMove: (e: React.MouseEvent) => void;
-    onMouseEnter: () => void;
-    onMouseLeave: () => void;
-    /**
-     * Routes a click that lands between items (a gap, the padding, past the
-     * last row) to the highlighted item, so the highlight and the click agree:
-     * what is lit is what a click hits. A click inside an item is left to the
-     * item, and so is one on a control between items (a search field) or
-     * from a portalled child (a row's own dropdown): it never landed between
-     * these items. Disabled items (`isItemDisabled`) are never activated.
-     */
-    onClick: (e: React.MouseEvent) => void;
-  };
-  registerItem: (index: number, element: HTMLElement | null) => void;
-  /**
-   * Invalidates the published rects and runs the hook's coalesced measurement
-   * pass again, holding `isMeasured` false until it settles. Reach for it when
-   * the rects may be wrong and showing an overlay against them would misplace
-   * it: a popup that stays mounted between opens keeps its items registered,
-   * so nothing else would notice that its rects were taken while it was
-   * hidden. Registration, item resize, and container resize already trigger
-   * a pass; do not call this on `children` changes.
-   */
-  remeasure: () => void;
-  /**
-   * Re-reads the rects synchronously, keeping `isMeasured` as it is. Only for
-   * layout that moves the rows under a visible overlay frame by frame (the
-   * accordion re-measures inside its height animation). Everything else
-   * wants `remeasure`, or nothing.
-   */
-  measureItems: () => void;
 }
 
 export interface PickNearestInput {
@@ -161,8 +40,11 @@ export interface PickNearestInput {
  * otherwise the item whose center is nearest does, so a pointer in a gap, in
  * the padding, or past the last row still lands. `y` and `x` measure one
  * coordinate; `xy` measures the straight line to each center. Ties keep the
- * first item. The hook calls this once per animation frame; the docs page
- * times it.
+ * first item.
+ *
+ * The vertical lists below hit-test rows directly. This pure helper is
+ * exported and tested ahead of horizontal strips, grids and menus adopting
+ * fluid hover.
  */
 export function pickNearest({
   axis,
@@ -238,11 +120,9 @@ export function pickNearest({
  * Whether an event happened inside the element whose handler hears it.
  * React bubbles events from portalled children (a dropdown opened from a
  * row, a submenu, a tooltip) through their React ancestors, so a list's
- * handlers also hear moves, clicks and focus changes that happened in
- * another layer. The hook's own move and click handlers skip those; a
- * consumer with handlers of its own (focus, keys) can call this too. A bare
- * point with no target (a caller re-picking at a remembered position)
- * counts as the list's own.
+ * handlers also hear moves and clicks that happened in another layer. The
+ * hook's own handlers skip those. A bare point with no target counts as the
+ * list's own.
  */
 export function isOwnEvent(e: {
   currentTarget?: EventTarget | null;
@@ -298,46 +178,51 @@ function distanceToRect(r: DOMRect, point: { x: number; y: number }) {
   return Math.hypot(dx, dy);
 }
 
+export interface UseFluidHoverReturn {
+  activeIndex: number | null;
+  itemRects: ItemRect[];
+  /**
+   * True once every registered item has been measured and no remeasure is
+   * pending, i.e. `itemRects` describes the current item set. Gate absolutely
+   * positioned overlays on it: an overlay that mounts against a rect a later
+   * pass still corrects animates from the wrong place to the right one, which
+   * reads as the highlight sliding in from another row.
+   */
+  isMeasured: boolean;
+  /**
+   * Counts pointer entries. It steps when the pointer, having entered the
+   * container, first moves the highlight, so the highlight keyed on it fades
+   * in at the new row instead of sliding over from where it was last.
+   */
+  session: number;
+  handlers: {
+    /** Picks the item nearest the pointer. Moves that happened in a
+     *  portalled child (a row's own dropdown) are ignored. */
+    onMouseMove: (e: React.MouseEvent) => void;
+    onMouseEnter: () => void;
+    onMouseLeave: () => void;
+    /**
+     * Routes a click in the seam between two rows to the highlighted row, so
+     * the highlight and the click agree: what is lit is what a click hits.
+     * A click inside an item, on a control between items, or from a
+     * portalled child is left alone.
+     */
+    onClick: (e: React.MouseEvent) => void;
+  };
+  registerItem: (index: number, element: HTMLElement | null) => void;
+}
+
 export function useFluidHover<T extends HTMLElement>(
   containerRef: RefObject<T | null>,
-  options: UseFluidHoverOptions = {},
 ): UseFluidHoverReturn {
-  const {
-    axis = "y",
-    isItemDisabled,
-    gapClick = true,
-    nearest = false,
-    followScroll = false,
-  } = options;
-  const gapClickMaxDistance =
-    typeof gapClick === "object"
-      ? gapClick.maxDistance ?? Number.POSITIVE_INFINITY
-      : Number.POSITIVE_INFINITY;
   const itemsRef = useRef(new Map<number, HTMLElement>());
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   // Mirrored for handlers that read it outside a render (the gap click, a
   // row registering). Written in a layout effect, which runs before any
   // row's registration effect in the same commit.
   const activeIndexRef = useRef<number | null>(null);
-  const listenersRef = useRef(new Set<() => void>());
-  const activeStore = useMemo<FluidHoverActiveStore>(
-    () => ({
-      subscribe: (listener) => {
-        listenersRef.current.add(listener);
-        return () => {
-          listenersRef.current.delete(listener);
-        };
-      },
-      get: () => activeIndexRef.current,
-    }),
-    [],
-  );
   useIsoLayoutEffect(() => {
     activeIndexRef.current = activeIndex;
-    // The store lags `activeIndex` by this one effect, so a row rendering
-    // alongside the change reads the old value; subscribed rows re-render
-    // with the new one in this same commit, before paint.
-    listenersRef.current.forEach((listener) => listener());
   }, [activeIndex]);
 
   // The state, in the DOM: `data-fluid-hover-active` on the highlighted item
@@ -362,6 +247,7 @@ export function useFluidHover<T extends HTMLElement>(
         items.get(activeIndex)?.removeAttribute(ACTIVE_ATTR);
     };
   }, [activeIndex, containerRef]);
+
   const [itemRects, setItemRects] = useState<ItemRect[]>([]);
   const [isMeasured, setIsMeasured] = useState(false);
   const itemRectsRef = useRef<ItemRect[]>([]);
@@ -403,10 +289,9 @@ export function useFluidHover<T extends HTMLElement>(
       // motion.div). offsetTop/offsetLeft are layout values relative to the
       // offsetParent (the scroll container), matching the coordinate space
       // used by `position: absolute` children. Items nested inside positioned
-      // descendants of the container (a sidebar sub-menu's rows live inside a
-      // positioned row) accumulate those ancestors' offsets, so every rect
-      // lands in the container's own coordinate space; for a flat list the
-      // loop never runs and this is exactly the plain offsetTop/offsetLeft.
+      // descendants of the container accumulate those ancestors' offsets, so
+      // every rect lands in the container's own coordinate space; for a flat
+      // list the loop never runs and this is exactly plain offsetTop/Left.
       let top = element.offsetTop;
       let left = element.offsetLeft;
       let ancestor = element.offsetParent as HTMLElement | null;
@@ -450,10 +335,6 @@ export function useFluidHover<T extends HTMLElement>(
     return true;
   }, [containerRef]);
 
-  const measureItems = useCallback(() => {
-    runMeasurement();
-  }, [runMeasurement]);
-
   /**
    * The hook's single measurement pass: coalesces every trigger (item
    * registration, container resize) into one remeasure on the next frame and
@@ -489,8 +370,7 @@ export function useFluidHover<T extends HTMLElement>(
   }, [scheduleMeasurement]);
 
   // Observes the registered items themselves (not just the container): rows
-  // that change size in place — e.g. the site-wide size step flipping while a
-  // selection background is up — must invalidate the published rects even when
+  // that change size in place must invalidate the published rects even when
   // the container the effect below captured has since been remounted and the
   // ref points at a different element than the one being observed.
   const itemRoRef = useRef<ResizeObserver | null>(null);
@@ -527,10 +407,9 @@ export function useFluidHover<T extends HTMLElement>(
           );
         }
       }
-      // Coalesce rapid register/unregister calls (e.g. when an AnimatePresence
-      // remounts a list of rows) into a single remeasure on the next frame,
-      // so consumers don't have to manually call measureItems after the
-      // container's children swap.
+      // Coalesce rapid register/unregister calls into a single remeasure on
+      // the next frame, so consumers don't have to remeasure manually after
+      // the container's children swap.
       remeasure();
     },
     [remeasure, getItemRo],
@@ -543,63 +422,35 @@ export function useFluidHover<T extends HTMLElement>(
       const active = activeIndexRef.current;
       if (active === null) return null;
       const activeEl = itemsRef.current.get(active);
-      if (!activeEl || isItemDisabled?.(activeEl)) return null;
+      if (!activeEl) return null;
       const activeRect = activeEl.getBoundingClientRect();
       const d = distanceToRect(activeRect, point);
       if (d === 0 || d > SEAM) return null;
       for (const [index, el] of itemsRef.current) {
         if (index === active || el.contains(activeEl) || activeEl.contains(el))
           continue;
-        if (isItemDisabled?.(el)) continue;
         const r = el.getBoundingClientRect();
         if (distanceToRect(r, point) > 0 && distanceToRect(r, point) <= SEAM)
           return active;
       }
       return null;
     },
-    [isItemDisabled],
+    [],
   );
 
-  // The item at a point: the one under it, or with `nearest` the closest.
+  // The item at a point: the innermost row holding the event target; in the
+  // seam between the lit item and its neighbour, the lit item holds.
   const itemAt = useCallback(
-    (
-      container: HTMLElement,
-      point: { x: number; y: number },
-      target: Node,
-    ): number | null => {
-      if (nearest)
-        return pickNearest({
-          axis,
-          point,
-          rects: itemRectsRef.current,
-          containerRect: container.getBoundingClientRect(),
-          scroll: { x: container.scrollLeft, y: container.scrollTop },
-          border: { x: container.clientLeft, y: container.clientTop },
-          layoutSize: {
-            width: container.offsetWidth,
-            height: container.offsetHeight,
-          },
-          isDisabled: isItemDisabled
-            ? (index) => {
-                const el = itemsRef.current.get(index);
-                return !!el && isItemDisabled(el);
-              }
-            : undefined,
-        });
-      // The item under the pointer, or none. Items can nest (a sidebar
-      // row's sub-rows sit inside it): the innermost one holding the
-      // pointer wins.
+    (point: { x: number; y: number }, target: Node): number | null => {
       let next: number | null = null;
       let hit: HTMLElement | null = null;
       for (const [index, el] of itemsRef.current) {
-        if (!el.contains(target) || isItemDisabled?.(el)) continue;
+        if (!el.contains(target)) continue;
         if (!hit || hit.contains(el)) {
           hit = el;
           next = index;
         }
       }
-      // In the seam between the lit item and its neighbour (or in a parent
-      // row around sub-rows a seam apart), the lit item holds.
       const held = seamHold(point);
       if (held !== null && held !== next) {
         const heldEl = itemsRef.current.get(held);
@@ -607,13 +458,8 @@ export function useFluidHover<T extends HTMLElement>(
       }
       return next;
     },
-    [axis, isItemDisabled, nearest, seamHold],
+    [seamHold],
   );
-
-  // Where the pointer last moved inside the container, while the highlight
-  // is the pointer's: gone once it leaves, or once the highlight is set
-  // from outside (the keyboard, focus), until the pointer moves again.
-  const pointRef = useRef<{ x: number; y: number } | null>(null);
 
   const handleMouseMove = useCallback(
     (e: React.MouseEvent) => {
@@ -621,7 +467,6 @@ export function useFluidHover<T extends HTMLElement>(
       const mouseX = e.clientX;
       const mouseY = e.clientY;
       const target = e.target as Node;
-      pointRef.current = { x: mouseX, y: mouseY };
 
       if (rafIdRef.current !== null) {
         cancelAnimationFrame(rafIdRef.current);
@@ -629,18 +474,14 @@ export function useFluidHover<T extends HTMLElement>(
 
       rafIdRef.current = requestAnimationFrame(() => {
         rafIdRef.current = null;
-        const container = containerRef.current;
-        if (!container) return;
-        const next = itemAt(container, { x: mouseX, y: mouseY }, target);
+        const next = itemAt({ x: mouseX, y: mouseY }, target);
         if (sessionPendingRef.current && next !== activeIndexRef.current) {
           sessionPendingRef.current = false;
           sessionRef.current += 1;
           setSession(sessionRef.current);
         } else if (next !== null && next === activeIndexRef.current) {
-          // Entered onto the item already lit (by the keyboard, or a list
-          // that lights its first row on open): the pointer takes that
-          // highlight over, and leaving the item glides it on. Left
-          // pending, the first move off faded it out there and back in.
+          // Entered onto the item already lit: the pointer takes that
+          // highlight over, and leaving the item glides it on.
           sessionPendingRef.current = false;
         }
         // Empty space put the highlight out: the next item lit fades it in
@@ -649,60 +490,8 @@ export function useFluidHover<T extends HTMLElement>(
         setActiveIndex(next);
       });
     },
-    [containerRef, itemAt],
+    [itemAt],
   );
-
-  // Hover is what sits under the pointer, moved or not: when the items
-  // scroll under a pointer at rest, the highlight goes to the item now
-  // under it, as the browser's own :hover does, instead of riding away on
-  // the item it was on (which left a row lit under no pointer, and
-  // whatever follows :hover, like a row's checkbox, on another row). It
-  // glides there as usual: the items move one way and the highlight the
-  // other, so on screen it stays where the pointer is.
-  useEffect(() => {
-    if (!followScroll) return;
-    let frame: number | null = null;
-    const follow = () => {
-      frame = null;
-      const container = containerRef.current;
-      const point = pointRef.current;
-      if (!container || !point) return;
-      const target = document.elementFromPoint(point.x, point.y);
-      // Something else is over the container there (a popup opened from an
-      // item): the pointer is its business, and the highlight stays put.
-      if (!target || !container.contains(target)) return;
-      const next = itemAt(container, point, target);
-      if (next === activeIndexRef.current) return;
-      // As a pointer move does: after empty space, the next item lit fades
-      // the highlight in there instead of sliding from the last one.
-      if (sessionPendingRef.current && next !== null) {
-        sessionPendingRef.current = false;
-        sessionRef.current += 1;
-        setSession(sessionRef.current);
-      }
-      if (next === null) sessionPendingRef.current = true;
-      setActiveIndex(next);
-    };
-    const onScroll = () => {
-      // A touch screen has no pointer at rest: the last tap's point would
-      // drag the highlight across whatever scrolls under it.
-      if (
-        !pointRef.current ||
-        frame !== null ||
-        window.matchMedia("(hover: none)").matches
-      )
-        return;
-      frame = requestAnimationFrame(follow);
-    };
-    window.addEventListener("scroll", onScroll, {
-      capture: true,
-      passive: true,
-    });
-    return () => {
-      window.removeEventListener("scroll", onScroll, { capture: true });
-      if (frame !== null) cancelAnimationFrame(frame);
-    };
-  }, [containerRef, itemAt, followScroll]);
 
   const handleMouseEnter = useCallback(() => {
     sessionPendingRef.current = true;
@@ -713,18 +502,7 @@ export function useFluidHover<T extends HTMLElement>(
       cancelAnimationFrame(rafIdRef.current);
       rafIdRef.current = null;
     }
-    pointRef.current = null;
     setActiveIndex(null);
-  }, []);
-
-  // Set from outside (the keyboard, focus), the highlight is no longer the
-  // pointer's: a scroll that follows (the focused row brought into view)
-  // must not hand it back to the item under a pointer at rest.
-  const setActiveIndexFromOutside = useCallback<
-    Dispatch<SetStateAction<number | null>>
-  >((value) => {
-    pointRef.current = null;
-    setActiveIndex(value);
   }, []);
 
   const handleClick = useCallback(
@@ -735,9 +513,8 @@ export function useFluidHover<T extends HTMLElement>(
       for (const element of itemsRef.current.values()) {
         if (element.contains(target)) return;
       }
-      // A row that unmounted while its own click was still bubbling (a pick
-      // whose primitive re-renders the list synchronously, like a "create"
-      // row that becomes a real item) already landed; it is not a gap.
+      // A row that unmounted while its own click was still bubbling already
+      // landed; it is not a gap.
       if (!target.isConnected) return;
       // Nor is a click from something rendered through a portal (a dropdown
       // opened from a row, a submenu): it bubbles here through React, but it
@@ -749,28 +526,18 @@ export function useFluidHover<T extends HTMLElement>(
         "input, textarea, select, button, a, summary, [contenteditable], [role='textbox'], [role='searchbox'], [role='button']",
       );
       if (control) return;
-      if (gapClick === false) return;
-      // Without nearest nothing is lit between items, except across the
-      // seam between two rows, where the row just left holds. The highlight
-      // updates a frame late, so one still lit from further away must not
-      // take a click that landed in a wider gap.
-      const index = nearest
-        ? activeIndexRef.current
-        : seamHold({ x: e.clientX, y: e.clientY });
+      // Nothing is lit between items except across the seam between two
+      // rows, where the row just left holds. The highlight updates a frame
+      // late, so a click in a wider gap stays inert.
+      const index = seamHold({ x: e.clientX, y: e.clientY });
       if (index === null) return;
       const element = itemsRef.current.get(index);
-      if (!element || isItemDisabled?.(element)) return;
-      if (gapClickMaxDistance !== Number.POSITIVE_INFINITY) {
-        const r = element.getBoundingClientRect();
-        const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right);
-        const dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
-        if (Math.hypot(dx, dy) > gapClickMaxDistance) return;
-      }
+      if (!element) return;
       // A real DOM click on the item, so its own handlers (and the primitive
       // wrapping it, if any) run exactly as if the pointer had been inside.
       resolveActivator(element).click();
     },
-    [isItemDisabled, gapClick, gapClickMaxDistance, nearest, seamHold],
+    [seamHold],
   );
 
   // Remeasure when the container resizes — a reflow moves items even though
@@ -804,12 +571,9 @@ export function useFluidHover<T extends HTMLElement>(
 
   return {
     activeIndex,
-    setActiveIndex: setActiveIndexFromOutside,
-    activeStore,
     itemRects,
     isMeasured,
     session,
-    sessionRef,
     handlers: {
       onMouseMove: handleMouseMove,
       onMouseEnter: handleMouseEnter,
@@ -817,32 +581,7 @@ export function useFluidHover<T extends HTMLElement>(
       onClick: handleClick,
     },
     registerItem,
-    remeasure,
-    measureItems,
   };
-}
-
-const subscribeNever = () => () => {
-  // no-op unsubscribe for a list rendered without a fluid hover store
-};
-
-/**
- * Reads one value derived from the highlighted index, re-rendering only when
- * that value changes. The selector must return a primitive:
- *
- *   const isActive = useFluidHoverSelect(ctx?.activeStore, (i) => i === index);
- *
- * A missing store (a row rendered outside a list) reads as nothing lit.
- */
-export function useFluidHoverSelect<T>(
-  store: FluidHoverActiveStore | null | undefined,
-  select: (activeIndex: number | null) => T,
-): T {
-  return useSyncExternalStore(
-    store?.subscribe ?? subscribeNever,
-    () => select(store ? store.get() : null),
-    () => select(null),
-  );
 }
 
 /**
@@ -859,9 +598,9 @@ export function useRegisterFluidHoverItem(
   index: number | undefined,
   ref: RefObject<HTMLElement | null>,
 ) {
-  // Before paint, so a list that measures in its own layout effect (a Table
-  // snapping its fills as rows open) already sees every item at its new
-  // index: a child's layout effect runs before its parent's.
+  // Before paint, so a list that measures in its own layout effect already
+  // sees every item at its new index: a child's layout effect runs before
+  // its parent's.
   useIsoLayoutEffect(() => {
     if (!registerItem || index === undefined) return;
     registerItem(index, ref.current);

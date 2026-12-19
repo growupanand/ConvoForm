@@ -1,15 +1,17 @@
 "use client";
 
-import { type ReactNode, createContext, useContext, useRef } from "react";
+import {
+  type ReactNode,
+  createContext,
+  useContext,
+  useMemo,
+  useRef,
+} from "react";
 
 import { FluidHoverHighlight } from "@/components/fluid-hover-highlight";
-import {
-  type FluidHoverActiveStore,
-  useFluidHover,
-} from "@/hooks/use-fluid-hover";
+import { useFluidHover } from "@/hooks/use-fluid-hover";
 
 type FluidHoverListContextValue = {
-  activeStore: FluidHoverActiveStore;
   registerItem: (index: number, element: HTMLElement | null) => void;
 };
 
@@ -31,15 +33,14 @@ export function FluidHoverList({
   className,
 }: Readonly<{ children: ReactNode; className?: string }>) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const hover = useFluidHover(containerRef, { axis: "y" });
+  const hover = useFluidHover(containerRef);
+  const contextValue = useMemo(
+    () => ({ registerItem: hover.registerItem }),
+    [hover.registerItem],
+  );
 
   return (
-    <FluidHoverListContext.Provider
-      value={{
-        activeStore: hover.activeStore,
-        registerItem: hover.registerItem,
-      }}
-    >
+    <FluidHoverListContext.Provider value={contextValue}>
       <div ref={containerRef} {...hover.handlers} className="relative">
         <FluidHoverHighlight hover={hover} className="rounded-md" />
         <div className={className}>{children}</div>
