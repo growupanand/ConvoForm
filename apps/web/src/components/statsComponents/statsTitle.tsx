@@ -1,5 +1,6 @@
 "use client";
 
+import { PopInNumber } from "@/components/common/popInNumber";
 import { cn } from "@/lib/utils";
 import { Badge, SectionHeading } from "@convoform/ui";
 import type { LucideIcon } from "lucide-react";
@@ -24,7 +25,11 @@ export function StatsTitle({
       <div className="flex items-center gap-2">
         {Icon && <Icon className="h-4 w-4 inline" />}
         {title}
-        {badge && <Badge variant="secondary">{badge}</Badge>}
+        {badge && (
+          <Badge variant="secondary">
+            <PopInNumber value={badge} />
+          </Badge>
+        )}
         {children}
       </div>
     </SectionHeading>

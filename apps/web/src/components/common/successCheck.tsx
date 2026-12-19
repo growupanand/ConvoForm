@@ -33,7 +33,8 @@ export function SuccessCheck({
         className={cn("size-full", iconClassName)}
         aria-hidden="true"
       >
-        <path d="M20 6 9 17l-5-5" />
+        {/* Reversed Lucide Check path so the stroke draws left-to-right. */}
+        <path d="M4 12l5 5L20 6" />
       </svg>
     </span>
   );

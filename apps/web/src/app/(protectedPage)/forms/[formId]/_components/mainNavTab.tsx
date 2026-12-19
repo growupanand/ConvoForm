@@ -49,12 +49,13 @@ export default function MainNavTab({ formId }: Readonly<Props>) {
 
   return (
     <Tabs value={activeTab?.name} className="w-full">
-      <TabsList className="grid w-full grid-cols-3">
+      <TabsList className="w-full">
         {tabLinks.map((link) => (
           <TabsTrigger
             value={link.name}
             key={`${link.link}-${link.name}`}
             asChild
+            className="flex-1"
             disabled={link.disabled}
           >
             <Link href={link.link}>{link.name}</Link>

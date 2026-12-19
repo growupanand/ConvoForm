@@ -7,19 +7,90 @@ import { cn } from "../../lib/utils";
 
 const Tabs = TabsPrimitive.Root;
 
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
+
 const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.List>
->(({ className, ...props }, ref) => (
-  <TabsPrimitive.List
-    ref={ref}
-    className={cn(
-      "bg-emphasis text-foreground hover:text-emphasis-foreground inline-flex h-10 items-center justify-center rounded-md p-1",
-      className,
-    )}
-    {...props}
-  />
-));
+>(({ className, children, ...props }, ref) => {
+  const listRef = React.useRef<HTMLDivElement>(null);
+  const pillRef = React.useRef<HTMLSpanElement>(null);
+
+  const setListRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      listRef.current = node;
+      if (typeof ref === "function") {
+        ref(node);
+      } else if (ref) {
+        ref.current = node;
+      }
+    },
+    [ref],
+  );
+
+  const movePill = React.useCallback((animate: boolean) => {
+    const list = listRef.current;
+    const pill = pillRef.current;
+    if (!list || !pill) return;
+
+    const activeTab = list.querySelector<HTMLElement>(
+      '[role="tab"][aria-selected="true"]',
+    );
+    if (!activeTab) return;
+
+    const applyPosition = () => {
+      pill.style.transform = `translateX(${activeTab.offsetLeft}px)`;
+      pill.style.width = `${activeTab.offsetWidth}px`;
+    };
+
+    if (!animate) {
+      const previousTransition = pill.style.transition;
+      pill.style.transition = "none";
+      applyPosition();
+      void pill.offsetWidth;
+      pill.style.transition = previousTransition;
+    } else {
+      applyPosition();
+    }
+  }, []);
+
+  useIsomorphicLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+
+    movePill(false);
+
+    const mutationObserver = new MutationObserver(() => movePill(true));
+    mutationObserver.observe(list, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["aria-selected", "data-state"],
+    });
+
+    const resizeObserver = new ResizeObserver(() => movePill(false));
+    resizeObserver.observe(list);
+
+    return () => {
+      mutationObserver.disconnect();
+      resizeObserver.disconnect();
+    };
+  }, [movePill]);
+
+  return (
+    <TabsPrimitive.List
+      ref={setListRef}
+      className={cn(
+        "t-tabs relative inline-flex items-center justify-center",
+        className,
+      )}
+      {...props}
+    >
+      <span ref={pillRef} className="t-tabs-pill" aria-hidden="true" />
+      {children}
+    </TabsPrimitive.List>
+  );
+});
 TabsList.displayName = TabsPrimitive.List.displayName;
 
 const TabsTrigger = React.forwardRef<
@@ -29,7 +100,7 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      "ring-offset-background focus-visible:ring-ring data-[state=active]:bg-muted data-[state=active]:text-emphasis-foreground inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:shadow-sm",
+      "t-tab ring-offset-background focus-visible:ring-ring inline-flex items-center justify-center whitespace-nowrap text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
       className,
     )}
     {...props}

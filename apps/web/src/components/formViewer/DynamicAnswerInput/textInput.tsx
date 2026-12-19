@@ -2,19 +2,14 @@
 
 import type { TextInputConfigSchema } from "@convoform/db/src/schema";
 import { Button } from "@convoform/ui";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormMessage,
-} from "@convoform/ui";
+import { Form, FormControl, FormField, FormItem } from "@convoform/ui";
 import { Textarea } from "@convoform/ui";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod/v4";
 
 import { useAutoHeightHook } from "@/hooks/auto-height-hook";
+import { useErrorShake } from "@/hooks/use-error-shake";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { useFormContext } from "../formContext";
@@ -24,6 +19,7 @@ import {
   getPrimaryButtonClasses,
 } from "../formDesignStyles";
 import type { InputProps } from "./";
+import { DynamicFormErrorMessage } from "./formErrorMessage";
 
 type Props = InputProps & {
   inputConfiguration: TextInputConfigSchema;
@@ -55,6 +51,11 @@ export function TextInput({
   });
 
   const answerText = formHook.watch("answer");
+  const errorMessage = formHook.formState.errors.answer?.message;
+  const shakeRef = useErrorShake<HTMLTextAreaElement>(
+    errorMessage,
+    formHook.formState.submitCount,
+  );
 
   const submitPreviewAnswer = async (answer: string) => {
     await submitAnswer(answer);
@@ -89,13 +90,15 @@ export function TextInput({
             control={formHook.control}
             name="answer"
             render={({ field }) => (
-              <FormItem>
+              <FormItem
+                className={cn("t-input-wrap", errorMessage && "is-error")}
+              >
                 <FormControl>
                   <Textarea
                     autoFocus
                     rows={inputConfiguration.isParagraph ? 4 : 1}
                     className={cn(
-                      "w-full  text-2xl",
+                      "t-input w-full  text-2xl",
                       !inputConfiguration.isParagraph
                         ? cn(
                             "rounded-none border-0 bg-transparent ps-0	 focus-visible:ring-0 focus-visible:ring-transparent  focus-visible:ring-offset-0",
@@ -104,6 +107,7 @@ export function TextInput({
                               "focus-visible:ring-2 focus-visible:ring-offset-2",
                           )
                         : getBoxedInputClasses(currentFormDesign.theme),
+                      errorMessage && "is-error",
                     )}
                     placeholder={textPlaceHolder}
                     onKeyDown={(event) => {
@@ -120,13 +124,14 @@ export function TextInput({
                       }
                     }}
                     {...field}
-                    ref={(e) => {
-                      field.ref(e);
-                      inputRef.current = e;
+                    ref={(element) => {
+                      field.ref(element);
+                      inputRef.current = element;
+                      shakeRef.current = element;
                     }}
                   />
                 </FormControl>
-                <FormMessage />
+                <DynamicFormErrorMessage />
                 {!isMobile && (
                   <p className="text-xs text-muted-foreground mt-1 italic">
                     {t("ask.text.enterHint")}

@@ -34,6 +34,7 @@ import {
 import { useForm } from "react-hook-form";
 import { z } from "zod/v4";
 
+import { useErrorShake } from "@/hooks/use-error-shake";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { useFormContext } from "../formContext";
@@ -152,6 +153,10 @@ export function NumberInput({
 
   const answerText = formHook.watch("answer");
   const errorMessage = formHook.formState.errors.answer?.message;
+  const shakeRef = useErrorShake<HTMLDivElement>(
+    errorMessage,
+    formHook.formState.submitCount,
+  );
   const inputRef = useRef<HTMLInputElement>(null);
   const [subtleTransition, setSubtleTransition] = useState({
     from: answerText,
@@ -287,8 +292,19 @@ export function NumberInput({
           control={formHook.control}
           name="answer"
           render={({ field }) => (
-            <FormItem className="space-y-2">
-              <div className="grid grid-cols-[64px_minmax(0,1fr)_64px] items-center gap-3 sm:grid-cols-[80px_minmax(0,1fr)_80px] sm:gap-5">
+            <FormItem
+              className={cn(
+                "t-input-wrap space-y-2",
+                errorMessage && "is-error",
+              )}
+            >
+              <div
+                ref={shakeRef}
+                className={cn(
+                  "t-input grid grid-cols-[64px_minmax(0,1fr)_64px] items-center gap-3 sm:grid-cols-[80px_minmax(0,1fr)_80px] sm:gap-5",
+                  errorMessage && "is-error",
+                )}
+              >
                 <div className="col-start-2 row-start-1 flex min-w-0 flex-col items-center">
                   <div className="flex w-full min-w-0 items-center justify-center gap-2">
                     {negativesAllowed && (
@@ -551,23 +567,22 @@ export function NumberInput({
               )}
 
               <div className="mt-6 min-h-6 text-center">
-                {errorMessage ? (
-                  <p
-                    id={errorId}
-                    role="status"
-                    aria-live="polite"
-                    className="text-sm font-medium text-destructive-strong"
-                  >
-                    {errorMessage}
-                  </p>
-                ) : hintVisible ? (
+                <p
+                  id={errorId}
+                  role="status"
+                  aria-live="polite"
+                  className="t-error-msg text-sm font-medium text-destructive-strong"
+                >
+                  {errorMessage ?? ""}
+                </p>
+                {hintVisible && (
                   <p
                     id={hintId}
                     className="text-sm italic text-muted-foreground"
                   >
                     {t("number.enterHint")}
                   </p>
-                ) : null}
+                )}
               </div>
 
               <div className="mt-8 lg:hidden">

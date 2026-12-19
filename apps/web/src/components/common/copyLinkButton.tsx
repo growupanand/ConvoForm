@@ -1,5 +1,6 @@
 "use client";
 
+import { IconSwap } from "@/components/common/iconSwap";
 import { Button } from "@convoform/ui";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@convoform/ui";
 import { Check, Copy } from "lucide-react";
@@ -41,11 +42,11 @@ export const CopyLinkButton = ({ label, onCopy, size = "xs" }: Props) => {
           onClick={handleClick}
           aria-label={copied ? "Copied" : label}
         >
-          {copied ? (
-            <Check className="h-4 w-4" />
-          ) : (
-            <Copy className="h-4 w-4" />
-          )}
+          <IconSwap
+            state={copied ? "b" : "a"}
+            first={<Copy className="h-4 w-4" />}
+            second={<Check className="h-4 w-4" />}
+          />
           <span role="status" aria-live="polite" className="sr-only">
             {copied ? "Copied" : ""}
           </span>

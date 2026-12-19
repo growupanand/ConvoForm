@@ -25,6 +25,7 @@ import Link from "next/link";
 import { ConfirmAction } from "@/components/common/confirmAction";
 import { LinkN } from "@/components/common/linkN";
 import { ListItem } from "@/components/common/listItem";
+import { NotificationBadge } from "@/components/common/notificationBadge";
 import { copyFormShareLink } from "@/lib/analytics/copyFormShareLink";
 import { getFormSubmissionLink } from "@/lib/url";
 import { api } from "@/trpc/react";
@@ -90,8 +91,18 @@ export function FormListItem({ form, conversationsCount }: Readonly<Props>) {
 
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2 text-subtle-foreground">
-              <MessageCircle className="size-4" />
-              <span>{conversationsCount}</span>
+              <span
+                className="flex items-center gap-2"
+                role="img"
+                aria-label={`${conversationsCount} ${conversationsCount === 1 ? "response" : "responses"}`}
+              >
+                <MessageCircle className="size-4" aria-hidden="true" />
+                {conversationsCount > 0 && (
+                  <NotificationBadge inline>
+                    {conversationsCount}
+                  </NotificationBadge>
+                )}
+              </span>
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger disabled={isDeleting} asChild>

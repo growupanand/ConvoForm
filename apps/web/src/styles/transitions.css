@@ -744,3 +744,666 @@
     transition: none !important;
   }
 }
+
+/* ── Tabs sliding — 16-tabs-sliding.md ─────────────────────────────
+   Color tokens bound to the app theme below. */
+:root,
+.dark {
+  --tabs-text-muted: hsl(var(--muted-foreground));
+  --tabs-text-active: hsl(var(--emphasis-foreground));
+  --tabs-bar-bg: hsl(var(--emphasis));
+  --tabs-pill-bg: hsl(var(--card));
+}
+.t-tabs {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 48px;
+  background: var(--tabs-bar-bg);
+}
+.t-tab {
+  position: relative;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  height: 30px;
+  padding: 4px 12px;
+  color: var(--tabs-text-muted);
+  cursor: pointer;
+  border-radius: 48px;
+  z-index: 1;
+  transition: color var(--tabs-dur) var(--tabs-ease);
+}
+.t-tab:not([aria-selected="true"]):hover,
+.t-tab[aria-selected="true"] {
+  color: var(--tabs-text-active);
+}
+.t-tab[aria-selected="true"] {
+  font-weight: 600;
+}
+.t-tabs-pill {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  height: 30px;
+  width: 0;
+  background: var(--tabs-pill-bg);
+  border-radius: 48px;
+  box-shadow:
+    0 1px 3px rgb(15 23 42 / 0.14),
+    0 0 0 1px rgb(15 23 42 / 0.04);
+  transform: translateX(0);
+  transition:
+    transform var(--tabs-dur) var(--tabs-ease),
+    width var(--tabs-dur) var(--tabs-ease);
+  will-change: transform, width;
+  z-index: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-tabs-pill,
+  .t-tab {
+    transition: none !important;
+  }
+}
+
+/* ── Checkbox check — 25-checkbox-check.md ─────────────────────────
+   --check-len 24 matches the Lucide Check path (22.63 units, rounded up). */
+.t-check {
+  --check-len: 24;
+  transition:
+    background var(--check-box) var(--check-ease),
+    box-shadow var(--check-box) var(--check-ease);
+}
+.t-check svg path {
+  stroke-dasharray: var(--check-len);
+  stroke-dashoffset: var(--check-len);
+  transition: stroke-dashoffset var(--check-uncheck) var(--check-ease);
+}
+.t-check[data-state="checked"] svg path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--check-draw) var(--check-ease)
+    var(--check-delay);
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-check,
+  .t-check svg path {
+    transition: none !important;
+  }
+}
+
+/* ── Toggle — 27-toggle.md (travel tuned to the 20px switch thumb) ── */
+.t-toggle {
+  --toggle-travel: 20px;
+  transition: background var(--toggle-track) var(--toggle-ease);
+}
+.t-toggle-thumb {
+  translate: 0 0;
+  will-change: translate;
+}
+.t-toggle[data-state="checked"] .t-toggle-thumb {
+  translate: var(--toggle-travel) 0;
+}
+.t-toggle.is-init[data-state="checked"] .t-toggle-thumb {
+  animation: t-toggle-on var(--toggle-dur) var(--toggle-ease) both;
+}
+.t-toggle.is-init[data-state="unchecked"] .t-toggle-thumb {
+  animation: t-toggle-off var(--toggle-dur) var(--toggle-ease) both;
+}
+@keyframes t-toggle-on {
+  0% {
+    translate: 0 0;
+  }
+  55% {
+    translate: calc(var(--toggle-travel) + var(--toggle-ov1)) 0;
+  }
+  80% {
+    translate: calc(var(--toggle-travel) - var(--toggle-ov2)) 0;
+  }
+  100% {
+    translate: var(--toggle-travel) 0;
+  }
+}
+@keyframes t-toggle-off {
+  0% {
+    translate: var(--toggle-travel) 0;
+  }
+  55% {
+    translate: calc(0px - var(--toggle-ov1)) 0;
+  }
+  80% {
+    translate: var(--toggle-ov2) 0;
+  }
+  100% {
+    translate: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-toggle-thumb {
+    animation: none !important;
+  }
+}
+
+/* ── Toast open / close — 22-toast.md, adapted to Sonner data attrs ── */
+[data-sonner-toast].t-toast-sonner {
+  scale: var(--toast-scale);
+  filter: blur(var(--toast-blur));
+  transition:
+    opacity var(--toast-close) var(--toast-ease),
+    transform var(--toast-close) var(--toast-ease),
+    scale var(--toast-close) var(--toast-ease),
+    filter var(--toast-close) var(--toast-ease),
+    height 400ms,
+    box-shadow 200ms;
+}
+[data-sonner-toast].t-toast-sonner[data-mounted="true"]:not(
+    [data-removed="true"]
+  ) {
+  scale: 1;
+  filter: blur(0);
+  transition:
+    opacity var(--toast-open) var(--toast-ease),
+    transform var(--toast-open) var(--toast-ease),
+    scale var(--toast-open) var(--toast-ease),
+    filter var(--toast-open) var(--toast-ease),
+    height 400ms,
+    box-shadow 200ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-sonner-toast].t-toast-sonner {
+    scale: 1;
+    filter: none !important;
+    transition-duration: 0ms !important;
+  }
+}
+
+/* ── Notification badge — 03-notification-badge.md ───────────────── */
+@keyframes t-badge-slide-in {
+  from {
+    transform: translate(var(--badge-offset-x), var(--badge-offset-y));
+  }
+  to {
+    transform: translate(0, 0);
+  }
+}
+.t-badge {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  pointer-events: none;
+  will-change: transform;
+}
+.t-badge-inline {
+  position: relative;
+  top: auto;
+  right: auto;
+  display: inline-flex;
+}
+.t-badge[data-open="true"] {
+  animation: t-badge-slide-in var(--badge-slide-dur) var(--badge-slide-ease);
+}
+.t-badge-dot {
+  display: block;
+  transform-origin: center;
+  transform: scale(1);
+  opacity: 1;
+  filter: blur(0);
+  transition:
+    transform var(--badge-pop-dur) var(--badge-pop-ease),
+    opacity var(--badge-fade-dur) var(--badge-pop-ease),
+    filter var(--badge-pop-dur) var(--badge-pop-ease);
+  will-change: transform, opacity, filter;
+}
+.t-badge[data-open="false"] .t-badge-dot {
+  transform: scale(0);
+  opacity: 0;
+  filter: blur(var(--badge-blur));
+  transition:
+    transform var(--badge-pop-close-dur) var(--badge-close-ease),
+    opacity var(--badge-fade-close-dur) var(--badge-close-ease),
+    filter var(--badge-pop-close-dur) var(--badge-close-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-badge,
+  .t-badge-dot {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ── Icon swap — 09-icon-swap.md ─────────────────────────────────── */
+.t-icon-swap {
+  position: relative;
+  display: inline-grid;
+}
+.t-icon-swap .t-icon {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--icon-swap-dur) var(--icon-swap-ease),
+    filter var(--icon-swap-dur) var(--icon-swap-ease),
+    transform var(--icon-swap-dur) var(--icon-swap-ease);
+}
+.t-icon-swap[data-state="a"] .t-icon[data-icon="a"],
+.t-icon-swap[data-state="b"] .t-icon[data-icon="b"] {
+  opacity: 1;
+  filter: blur(0);
+  transform: scale(1);
+}
+.t-icon-swap[data-state="a"] .t-icon[data-icon="b"],
+.t-icon-swap[data-state="b"] .t-icon[data-icon="a"] {
+  opacity: 0;
+  filter: blur(var(--icon-swap-blur));
+  transform: scale(var(--icon-swap-start-scale));
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-icon-swap .t-icon {
+    transition: none !important;
+  }
+}
+
+/* ── Skeleton loader and reveal — 14-skeleton-reveal.md ──────────────
+   Uses grid stacking instead of absolute layers so the wrap keeps natural
+   content height. */
+.t-skel {
+  display: grid;
+}
+.t-skel-skeleton,
+.t-skel-content {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.t-skel-skeleton {
+  z-index: 1;
+  opacity: 1;
+  filter: blur(0);
+  transition:
+    opacity var(--reveal-dur) var(--reveal-ease),
+    filter var(--reveal-dur) var(--reveal-ease);
+}
+.t-skel-content {
+  z-index: 2;
+  opacity: 0;
+  filter: blur(var(--reveal-blur));
+  transition:
+    opacity var(--reveal-dur) var(--reveal-ease),
+    filter var(--reveal-dur) var(--reveal-ease);
+}
+.t-skel.is-revealed .t-skel-skeleton {
+  opacity: 0;
+  filter: blur(var(--reveal-blur));
+}
+.t-skel.is-revealed .t-skel-content {
+  opacity: 1;
+  filter: blur(0);
+}
+.t-skel.is-resetting .t-skel-skeleton,
+.t-skel.is-resetting .t-skel-content {
+  transition: none !important;
+}
+@keyframes t-skel-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: var(--pulse-min);
+  }
+}
+.t-skel-skeleton.is-pulsing > * {
+  animation: t-skel-pulse var(--pulse-dur) var(--ease-in-out)
+    var(--pulse-count);
+}
+.t-skel-bar {
+  animation: t-skel-pulse var(--pulse-dur) var(--ease-in-out) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-skel-skeleton,
+  .t-skel-content {
+    transition: none !important;
+  }
+  .t-skel-skeleton.is-pulsing > *,
+  .t-skel-bar {
+    animation: none !important;
+  }
+}
+
+/* ── Error state shake — 12-error-state-shake.md ─────────────────── */
+.t-input {
+  transition: border-color 150ms ease-out;
+  will-change: transform;
+}
+.t-input.is-error {
+  transition: border-color var(--revert-dur, 280ms) ease-out;
+}
+.t-error-msg {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--revert-dur, 280ms) ease-out,
+    visibility 0s linear var(--revert-dur, 280ms);
+}
+.t-input-wrap.is-error .t-error-msg {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity var(--revert-dur, 280ms) ease-out,
+    visibility 0s linear 0s;
+}
+.t-input.is-shaking {
+  animation: t-input-shake
+    calc(var(--shake-dur-a) * 2 + var(--shake-dur-b) * 2) linear;
+}
+@keyframes t-input-shake {
+  0% {
+    transform: translateX(0);
+    animation-timing-function: var(--shake-ease);
+  }
+  28.57% {
+    transform: translateX(var(--shake-distance));
+    animation-timing-function: var(--shake-ease);
+  }
+  57.14% {
+    transform: translateX(calc(var(--shake-distance) * -1));
+    animation-timing-function: var(--shake-ease);
+  }
+  78.57% {
+    transform: translateX(var(--shake-overshoot));
+    animation-timing-function: var(--shake-ease);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-input {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+/* ── Number pop-in — 02-number-pop-in.md ─────────────────────────── */
+.t-digit-group {
+  display: inline-flex;
+  align-items: baseline;
+}
+.t-digit-slot {
+  position: relative;
+  display: inline-block;
+}
+.t-digit-old {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  pointer-events: none;
+}
+.t-digit {
+  display: inline-block;
+  will-change: transform, opacity, filter;
+}
+.t-digit-group.is-animating .t-digit {
+  animation: t-digit-in var(--digit-dur) linear both;
+  animation-delay: calc(
+    var(--digit-stagger) * var(--digit-i, 0) + var(--digit-enter-delay)
+  );
+}
+.t-digit-group.is-animating .t-digit-old {
+  animation: t-digit-out var(--digit-exit-dur) linear both;
+  animation-delay: calc(var(--digit-stagger) * var(--digit-i, 0));
+}
+.t-digit-group.is-animating [data-stagger="1"] {
+  --digit-i: 1;
+}
+.t-digit-group.is-animating [data-stagger="2"] {
+  --digit-i: 2;
+}
+.t-digit-group.is-animating .t-digit[data-same] {
+  animation: none;
+}
+@keyframes t-digit-in {
+  0% {
+    transform: translateY(
+        calc(var(--digit-distance) * 1 + var(--digit-lift) * 0)
+      )
+      scale(var(--digit-start-scale));
+    opacity: 0;
+    filter: blur(calc(var(--digit-blur) * 1));
+  }
+  5% {
+    transform: translateY(
+        calc(var(--digit-distance) * 0.941 + var(--digit-lift) * 0.216)
+      )
+      scale(var(--digit-start-scale));
+    opacity: 0.059;
+    filter: blur(calc(var(--digit-blur) * 1));
+  }
+  10% {
+    transform: translateY(
+        calc(var(--digit-distance) * 0.755 + var(--digit-lift) * 0.648)
+      )
+      scale(var(--digit-start-scale));
+    opacity: 0.245;
+    filter: blur(calc(var(--digit-blur) * 1));
+  }
+  15% {
+    transform: translateY(
+        calc(var(--digit-distance) * 0.475 + var(--digit-lift) * 0.972)
+      )
+      scale(var(--digit-start-scale));
+    opacity: 0.525;
+    filter: blur(calc(var(--digit-blur) * 1));
+  }
+  20% {
+    transform: translateY(
+        calc(var(--digit-distance) * 0.206 + var(--digit-lift) * 0.792)
+      )
+      scale(calc(1 + (var(--digit-start-scale) - 1) * 0.792));
+    opacity: 0.794;
+    filter: blur(calc(var(--digit-blur) * 0.9));
+  }
+  25% {
+    transform: translateY(
+        calc(var(--digit-distance) * 0.041 + var(--digit-lift) * 0.392)
+      )
+      scale(calc(1 + (var(--digit-start-scale) - 1) * 0.392));
+    opacity: 0.959;
+    filter: blur(calc(var(--digit-blur) * 0.75));
+  }
+  30% {
+    transform: translateY(
+        calc(var(--digit-distance) * 0 + var(--digit-lift) * 0.033)
+      )
+      scale(calc(1 + (var(--digit-start-scale) - 1) * 0.033));
+    opacity: 1;
+    filter: blur(calc(var(--digit-blur) * 0.6));
+  }
+  35% {
+    transform: translateY(
+        calc(var(--digit-distance) * 0 + var(--digit-lift) * -0.194)
+      )
+      scale(calc(1 + (var(--digit-peak) - 1) * 0.711));
+    opacity: 1;
+    filter: blur(calc(var(--digit-blur) * 0.45));
+  }
+  40% {
+    transform: translateY(
+        calc(var(--digit-distance) * 0 + var(--digit-lift) * -0.272)
+      )
+      scale(calc(1 + (var(--digit-peak) - 1) * 0.997));
+    opacity: 1;
+    filter: blur(calc(var(--digit-blur) * 0.3));
+  }
+  45% {
+    transform: translateY(
+        calc(var(--digit-distance) * 0 + var(--digit-lift) * -0.238)
+      )
+      scale(calc(1 + (var(--digit-peak) - 1) * 0.87));
+    opacity: 1;
+    filter: blur(calc(var(--digit-blur) * 0.15));
+  }
+  50% {
+    transform: translateY(
+        calc(var(--digit-distance) * 0 + var(--digit-lift) * -0.146)
+      )
+      scale(calc(1 + (var(--digit-peak) - 1) * 0.535));
+    opacity: 1;
+    filter: blur(calc(var(--digit-blur) * 0));
+  }
+  55% {
+    transform: translateY(
+        calc(var(--digit-distance) * 0 + var(--digit-lift) * -0.05)
+      )
+      scale(calc(1 + (var(--digit-peak) - 1) * 0.183));
+    opacity: 1;
+    filter: blur(calc(var(--digit-blur) * 0));
+  }
+  60% {
+    transform: translateY(
+        calc(var(--digit-distance) * 0 + var(--digit-lift) * 0.019)
+      )
+      scale(calc(1 + (var(--digit-peak) - 1) * -0.069));
+    opacity: 1;
+    filter: blur(calc(var(--digit-blur) * 0));
+  }
+  65% {
+    transform: translateY(
+        calc(var(--digit-distance) * 0 + var(--digit-lift) * 0.05)
+      )
+      scale(calc(1 + (var(--digit-peak) - 1) * -0.185));
+    opacity: 1;
+    filter: blur(calc(var(--digit-blur) * 0));
+  }
+  70% {
+    transform: translateY(
+        calc(var(--digit-distance) * 0 + var(--digit-lift) * 0.051)
+      )
+      scale(calc(1 + (var(--digit-peak) - 1) * -0.187));
+    opacity: 1;
+    filter: blur(calc(var(--digit-blur) * 0));
+  }
+  75% {
+    transform: translateY(
+        calc(var(--digit-distance) * 0 + var(--digit-lift) * 0.035)
+      )
+      scale(calc(1 + (var(--digit-peak) - 1) * -0.128));
+    opacity: 1;
+    filter: blur(calc(var(--digit-blur) * 0));
+  }
+  80% {
+    transform: translateY(
+        calc(var(--digit-distance) * 0 + var(--digit-lift) * 0.016)
+      )
+      scale(calc(1 + (var(--digit-peak) - 1) * -0.057));
+    opacity: 1;
+    filter: blur(calc(var(--digit-blur) * 0));
+  }
+  85% {
+    transform: translateY(
+        calc(var(--digit-distance) * 0 + var(--digit-lift) * 0.002)
+      )
+      scale(calc(1 + (var(--digit-peak) - 1) * -0.007));
+    opacity: 1;
+    filter: blur(calc(var(--digit-blur) * 0));
+  }
+  90% {
+    transform: translateY(
+        calc(var(--digit-distance) * 0 + var(--digit-lift) * -0.004)
+      )
+      scale(calc(1 + (var(--digit-peak) - 1) * 0.013));
+    opacity: 1;
+    filter: blur(calc(var(--digit-blur) * 0));
+  }
+  95% {
+    transform: translateY(
+        calc(var(--digit-distance) * 0 + var(--digit-lift) * -0.003)
+      )
+      scale(calc(1 + (var(--digit-peak) - 1) * 0.011));
+    opacity: 1;
+    filter: blur(calc(var(--digit-blur) * 0));
+  }
+  100% {
+    transform: translateY(
+        calc(var(--digit-distance) * 0 + var(--digit-lift) * 0)
+      )
+      scale(1);
+    opacity: 1;
+    filter: blur(calc(var(--digit-blur) * 0));
+  }
+}
+@keyframes t-digit-out {
+  0% {
+    transform: translateY(calc(var(--digit-exit-distance) * 0))
+      scale(calc(1 + (var(--digit-start-scale) - 1) * 0));
+    opacity: 1;
+    filter: blur(calc(var(--digit-blur) * 0));
+  }
+  10% {
+    transform: translateY(calc(var(--digit-exit-distance) * -0.009))
+      scale(calc(1 + (var(--digit-start-scale) - 1) * 0.009));
+    opacity: 1;
+    filter: blur(calc(var(--digit-blur) * 0.009));
+  }
+  20% {
+    transform: translateY(calc(var(--digit-exit-distance) * -0.042))
+      scale(calc(1 + (var(--digit-start-scale) - 1) * 0.042));
+    opacity: 1;
+    filter: blur(calc(var(--digit-blur) * 0.042));
+  }
+  30% {
+    transform: translateY(calc(var(--digit-exit-distance) * -0.112))
+      scale(calc(1 + (var(--digit-start-scale) - 1) * 0.112));
+    opacity: 1;
+    filter: blur(calc(var(--digit-blur) * 0.112));
+  }
+  40% {
+    transform: translateY(calc(var(--digit-exit-distance) * -0.252))
+      scale(calc(1 + (var(--digit-start-scale) - 1) * 0.252));
+    opacity: 1;
+    filter: blur(calc(var(--digit-blur) * 0.252));
+  }
+  50% {
+    transform: translateY(calc(var(--digit-exit-distance) * -0.5))
+      scale(calc(1 + (var(--digit-start-scale) - 1) * 0.5));
+    opacity: 0.833;
+    filter: blur(calc(var(--digit-blur) * 0.5));
+  }
+  60% {
+    transform: translateY(calc(var(--digit-exit-distance) * -0.748))
+      scale(calc(1 + (var(--digit-start-scale) - 1) * 0.748));
+    opacity: 0.42;
+    filter: blur(calc(var(--digit-blur) * 0.748));
+  }
+  70% {
+    transform: translateY(calc(var(--digit-exit-distance) * -0.888))
+      scale(calc(1 + (var(--digit-start-scale) - 1) * 0.888));
+    opacity: 0.187;
+    filter: blur(calc(var(--digit-blur) * 0.888));
+  }
+  80% {
+    transform: translateY(calc(var(--digit-exit-distance) * -0.958))
+      scale(calc(1 + (var(--digit-start-scale) - 1) * 0.958));
+    opacity: 0.069;
+    filter: blur(calc(var(--digit-blur) * 0.958));
+  }
+  90% {
+    transform: translateY(calc(var(--digit-exit-distance) * -0.991))
+      scale(calc(1 + (var(--digit-start-scale) - 1) * 0.991));
+    opacity: 0.015;
+    filter: blur(calc(var(--digit-blur) * 0.991));
+  }
+  100% {
+    transform: translateY(calc(var(--digit-exit-distance) * -1))
+      scale(calc(1 + (var(--digit-start-scale) - 1) * 1));
+    opacity: 0;
+    filter: blur(calc(var(--digit-blur) * 1));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-digit-group .t-digit {
+    animation: none !important;
+  }
+  .t-digit-group .t-digit-old {
+    display: none;
+  }
+}
