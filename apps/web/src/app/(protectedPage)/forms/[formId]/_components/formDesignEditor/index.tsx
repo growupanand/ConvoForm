@@ -238,7 +238,7 @@ export function FormDesignEditor({ organizationId, formId }: Readonly<Props>) {
             aria-label="Reset to default look"
             disabled={isDefaultDesign || isSaving}
             onClick={handleResetDesign}
-            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <RotateCcw className="size-3.5" />
           </button>
@@ -289,7 +289,7 @@ export function FormDesignEditor({ organizationId, formId }: Readonly<Props>) {
                 <button
                   type="button"
                   data-testid="design-discard-changes"
-                  className="shrink-0 text-[11px] font-medium text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  className="shrink-0 text-[11px] font-medium text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                   Discard
                 </button>

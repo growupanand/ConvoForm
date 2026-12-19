@@ -156,7 +156,7 @@ export function MultiChoiceInputConfiguration({ formHook }: Readonly<Props>) {
         </Button>
       </div>
       <FormItem>
-        <FormControl className="!mt-0">
+        <FormControl className="mt-0!">
           <ToggleButton
             className="w-full justify-between"
             label="Allow 'Other' option"
@@ -201,7 +201,7 @@ export function MultiChoiceInputConfiguration({ formHook }: Readonly<Props>) {
         name="fieldConfiguration.inputConfiguration.allowMultiple"
         render={({ field }) => (
           <FormItem>
-            <FormControl className="!mt-0">
+            <FormControl className="mt-0!">
               <ToggleButton
                 className="w-full justify-between"
                 label="Allow multiple selections"

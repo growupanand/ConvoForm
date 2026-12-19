@@ -72,7 +72,7 @@ export function ThemePresetPicker({
             disabled={disabled}
             onClick={() => onSelect(preset)}
             className={cn(
-              "flex flex-col gap-1.5 rounded-lg border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60",
+              "flex flex-col gap-1.5 rounded-lg border p-2 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60",
               isSelected
                 ? "border-foreground/40 ring-1 ring-foreground/25"
                 : "border-border hover:border-foreground/25",

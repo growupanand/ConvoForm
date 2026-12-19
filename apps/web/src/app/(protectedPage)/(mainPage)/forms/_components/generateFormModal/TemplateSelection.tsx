@@ -46,7 +46,7 @@ export function TemplateSelection({
                 whileTap={{ scale: 0.98 }}
               >
                 <Card
-                  className={`cursor-pointer transition-all hover:shadow-sm ${
+                  className={`cursor-pointer transition-all hover:shadow-xs ${
                     selectedTemplateId === template.id
                       ? "ring-2 ring-brand-500 bg-brand-50"
                       : "hover:bg-muted/30"
@@ -77,7 +77,7 @@ export function TemplateSelection({
               >
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Card className="cursor-pointer transition-all hover:shadow-sm hover:bg-muted/30">
+                    <Card className="cursor-pointer transition-all hover:shadow-xs hover:bg-muted/30">
                       <CardContent className="p-3">
                         <div className="flex items-center justify-between">
                           <span className="text-sm font-medium">

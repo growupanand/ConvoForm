@@ -82,9 +82,9 @@ export function UseCases() {
           <li key={useCase.href} className="min-w-0">
             <Link
               href={useCase.href}
-              className="block h-full rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className="block h-full rounded-lg outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
-              <div className="h-full rounded-lg border border-border bg-card p-6 shadow-sm transition-shadow hover:shadow-md">
+              <div className="h-full rounded-lg border border-border bg-card p-6 shadow-xs transition-shadow hover:shadow-md">
                 <div className="mb-3 flex items-center space-x-3">
                   {useCase.icon}
                   <h3 className="min-w-0 break-words text-lg font-semibold text-card-foreground">

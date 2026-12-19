@@ -46,7 +46,7 @@ export function DesignPreviewCard({
 
   return (
     <div
-      className="mb-4 rounded-xl border p-4 shadow-sm transition-colors"
+      className="mb-4 rounded-xl border p-4 shadow-xs transition-colors"
       style={{ backgroundColor, color: fontColor }}
     >
       <p className="text-[10px] font-medium uppercase tracking-[0.08em] opacity-60">

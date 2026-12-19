@@ -250,7 +250,7 @@ export function RepeatableGroupCell({
   return (
     <details className="group w-full min-w-0">
       <summary
-        className={`cursor-pointer list-none rounded-md text-sm outline-none transition-colors hover:bg-emphasis/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden [&::marker]:hidden ${
+        className={`cursor-pointer list-none rounded-md text-sm outline-hidden transition-colors hover:bg-emphasis/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden [&::marker]:hidden ${
           label
             ? "grid w-full grid-cols-2 items-center gap-4"
             : "inline-flex items-center gap-2"

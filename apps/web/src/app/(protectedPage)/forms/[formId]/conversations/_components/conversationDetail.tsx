@@ -252,11 +252,11 @@ function ChannelDetailsPopover({
 
   return (
     <Popover>
-      <PopoverTrigger className="hover:underline flex items-center gap-1.5 decoration-primary underline-offset-4 outline-none">
+      <PopoverTrigger className="hover:underline flex items-center gap-1.5 decoration-primary underline-offset-4 outline-hidden">
         {channelName}
         <Info className="size-3.5 text-subtle-foreground" />
       </PopoverTrigger>
-      <PopoverContent className="w-72 p-4 outline-none" sideOffset={10}>
+      <PopoverContent className="w-72 p-4 outline-hidden" sideOffset={10}>
         <div className="space-y-4">
           <h4 className="font-semibold text-sm leading-none">
             {channelName} Profile

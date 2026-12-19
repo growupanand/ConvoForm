@@ -104,7 +104,7 @@ export function StageControl({
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="relative inline-grid size-8 shrink-0 place-items-center rounded-full border-[1.25px] border-marketing-hair bg-marketing-paper text-marketing-label transition-colors duration-150 before:absolute before:-inset-2 before:rounded-full before:content-[''] hover:border-marketing-blue-300 hover:text-marketing-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marketing-blue-600 focus-visible:ring-offset-2 focus-visible:ring-offset-marketing-paper"
+      className="relative inline-grid size-8 shrink-0 place-items-center rounded-full border-[1.25px] border-marketing-hair bg-marketing-paper text-marketing-label transition-colors duration-150 before:absolute before:-inset-2 before:rounded-full before:content-[''] hover:border-marketing-blue-300 hover:text-marketing-blue-600 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-marketing-blue-600 focus-visible:ring-offset-2 focus-visible:ring-offset-marketing-paper"
     >
       {status === "playing" ? (
         <PauseIcon />

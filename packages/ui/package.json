@@ -42,7 +42,7 @@
     "react-day-picker": "^9.5.1",
     "react-hook-form": "catalog:",
     "sonner": "^1.7.2",
-    "tailwind-merge": "^2.6.0",
+    "tailwind-merge": "^3.7.3",
     "vaul": "^1.1.2"
   },
   "devDependencies": {

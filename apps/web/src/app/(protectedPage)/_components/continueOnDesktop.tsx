@@ -75,7 +75,7 @@ export function ContinueOnDesktop() {
           <div className="flex flex-col gap-3">
             <Button
               type="button"
-              className={`!h-auto !whitespace-normal w-full break-all px-4 py-3 ${marketingPrimaryButtonClass}`}
+              className={`h-auto! whitespace-normal! w-full break-all px-4 py-3 ${marketingPrimaryButtonClass}`}
               disabled={sendLink.isPending || emailLocked}
               onClick={() => sendLink.mutate()}
             >

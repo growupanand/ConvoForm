@@ -69,11 +69,12 @@
     "remark-gfm": "^4.0.0",
     "server-only": "0.0.1",
     "superjson": "^2.2.1",
-    "tailwind-merge": "^2.6.0",
+    "tailwind-merge": "^3.7.3",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@convoform/tsconfig": "workspace:*",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/mdx": "^2.0.13",
     "@types/node": "catalog:",
     "@types/nprogress": "^0.2.3",
@@ -82,9 +83,8 @@
     "@types/react": "catalog:",
     "@types/react-csv": "^1.1.10",
     "@types/react-dom": "catalog:",
-    "autoprefixer": "^10.0.1",
     "postcss": "^8",
-    "tailwindcss": "^3.4.17",
+    "tailwindcss": "^4.3.5",
     "typescript": "catalog:"
   }
 }

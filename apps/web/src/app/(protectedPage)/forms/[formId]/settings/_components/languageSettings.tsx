@@ -275,7 +275,7 @@ export function LanguageSettings({ formId }: { formId: string }) {
               <button
                 type="button"
                 aria-label="Default language locked. Turn off every additional language to change it."
-                className="inline-flex rounded-sm text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex rounded-sm text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Lock className="size-3.5" aria-hidden="true" />
               </button>

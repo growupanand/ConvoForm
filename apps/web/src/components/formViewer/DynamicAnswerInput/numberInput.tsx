@@ -316,7 +316,7 @@ export function NumberInput({
                         onMouseDown={(event) => event.preventDefault()}
                         onClick={handleSignToggle}
                         className={cn(
-                          "flex size-11 shrink-0 items-center justify-center rounded-full border border-input bg-background text-lg font-semibold text-muted-foreground shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:bg-muted hover:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                          "flex size-11 shrink-0 items-center justify-center rounded-full border border-input bg-background text-lg font-semibold text-muted-foreground shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:bg-muted hover:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                           getAccentFocusClass(theme),
                         )}
                       >
@@ -372,7 +372,7 @@ export function NumberInput({
                           aria-describedby={describedBy || undefined}
                           style={{ width: inputWidth, outline: "none" }}
                           className={cn(
-                            "relative z-10 min-w-0 max-w-full appearance-none border-0 bg-transparent px-0 text-center font-semibold leading-none tracking-[-0.04em] tabular-nums text-transparent caret-foreground outline-0 selection:bg-primary/20 placeholder:text-2xl placeholder:font-medium placeholder:tracking-normal placeholder:text-muted-foreground/50 focus:outline-none focus-visible:outline-none sm:placeholder:text-3xl",
+                            "relative z-10 min-w-0 max-w-full appearance-none border-0 bg-transparent px-0 text-center font-semibold leading-none tracking-[-0.04em] tabular-nums text-transparent caret-foreground outline-0 selection:bg-primary/20 placeholder:text-2xl placeholder:font-medium placeholder:tracking-normal placeholder:text-muted-foreground/50 focus:outline-hidden focus-visible:outline-hidden sm:placeholder:text-3xl",
                             valueSizeClass,
                           )}
                           onChange={(event) => {

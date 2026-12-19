@@ -4,7 +4,7 @@
   "rsc": true,
   "tsx": true,
   "tailwind": {
-    "config": "@convoform/tailwind-config/src/tailwind.config.ts",
+    "config": "",
     "css": "@convoform/tailwind-config/src/globals.css",
     "baseColor": "slate",
     "cssVariables": true,
