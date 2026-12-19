@@ -464,7 +464,7 @@ export function NumberInput({
 
                   <span className="mt-3 inline-flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
                     <span className="size-1 rounded-full bg-muted-foreground/50" />
-                    Tap the number to type
+                    {t("number.tapHint")}
                   </span>
                 </div>
 

@@ -564,10 +564,16 @@ export const conversationRouter = createTRPCRouter({
       }),
     )
     .query(async ({ input, ctx }) => {
+      // Snapshot labels and affixes come from the newest conversation for the
+      // field. Older responses still contribute to the numeric aggregates.
+      const latestSnapshotOrder = sql`${conversation.createdAt} DESC, ${conversation.id} DESC`;
       const results = await ctx.db
         .select({
           fieldId: sql<string>`resp->>'id'`.as("fieldId"),
-          fieldName: sql<string>`resp->>'fieldName'`.as("fieldName"),
+          fieldName:
+            sql<string>`(array_agg(resp->>'fieldName' ORDER BY ${latestSnapshotOrder}))[1]`.as(
+              "fieldName",
+            ),
           count: count().as("count"),
           min: sql<string>`min((resp->>'fieldValue')::numeric)`.as("min"),
           max: sql<string>`max((resp->>'fieldValue')::numeric)`.as("max"),
@@ -576,12 +582,12 @@ export const conversationRouter = createTRPCRouter({
           ),
           prefix: sql<
             string | null
-          >`max(resp->'fieldConfiguration'->'inputConfiguration'->>'prefix')`.as(
+          >`(array_agg(resp->'fieldConfiguration'->'inputConfiguration'->>'prefix' ORDER BY ${latestSnapshotOrder}))[1]`.as(
             "prefix",
           ),
           suffix: sql<
             string | null
-          >`max(resp->'fieldConfiguration'->'inputConfiguration'->>'suffix')`.as(
+          >`(array_agg(resp->'fieldConfiguration'->'inputConfiguration'->>'suffix' ORDER BY ${latestSnapshotOrder}))[1]`.as(
             "suffix",
           ),
         })
@@ -599,7 +605,7 @@ export const conversationRouter = createTRPCRouter({
             sql`resp->>'fieldValue' ~ '^-?[0-9]+(\\.[0-9]+)?$'`,
           ),
         )
-        .groupBy(sql`resp->>'id'`, sql`resp->>'fieldName'`);
+        .groupBy(sql`resp->>'id'`);
 
       const stats: Array<{
         fieldId: string;

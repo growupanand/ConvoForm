@@ -42,6 +42,7 @@
   "number.suffixDescription": "Suffix: {suffix}",
   "number.answer": "Answer",
   "number.enterHint": "Press Enter to submit",
+  "number.tapHint": "Tap the number to type",
   "number.error.required": "Please enter a number.",
   "number.error.notANumber": "Enter a number, for example 25.",
   "number.error.wholeNumber": "Enter a whole number.",

@@ -3,20 +3,58 @@ import { buildResponseCompletedPayload } from "../src/actions/webhook/buildWebho
 import { formatFieldValueForExport } from "../src/lib/videoAnswer";
 import { conversationRouter } from "../src/router/conversation";
 
+function collectSqlParts(value: unknown): string {
+  const parts: string[] = [];
+
+  const walk = (node: unknown) => {
+    if (!node) return;
+    if (typeof node === "string") {
+      parts.push(node);
+      return;
+    }
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item);
+      return;
+    }
+    if (typeof node !== "object") return;
+
+    const record = node as Record<string, unknown>;
+    if (record.value !== undefined) walk(record.value);
+    if (record.sql !== undefined) walk(record.sql);
+    if (typeof record.name === "string") parts.push(record.name);
+    if (Array.isArray(record.queryChunks)) {
+      for (const chunk of record.queryChunks) walk(chunk);
+    }
+  };
+
+  walk(value);
+  return parts.join(" ");
+}
+
 describe("conversationRouter numberStats", () => {
   let mockDb: any;
   let mockCtx: any;
   let groupByResult: unknown[] = [];
+  let groupByArgs: unknown[] = [];
+  let selectArgs: Record<string, unknown> = {};
 
   beforeEach(() => {
     groupByResult = [];
+    groupByArgs = [];
+    selectArgs = {};
     mockDb = {
-      select: mock(() => ({
-        from: mock().mockReturnThis(),
-        innerJoin: mock().mockReturnThis(),
-        where: mock().mockReturnThis(),
-        groupBy: mock(async () => groupByResult),
-      })),
+      select: mock((selection: Record<string, unknown>) => {
+        selectArgs = selection;
+        return {
+          from: mock().mockReturnThis(),
+          innerJoin: mock().mockReturnThis(),
+          where: mock().mockReturnThis(),
+          groupBy: mock(async (...args: unknown[]) => {
+            groupByArgs = args;
+            return groupByResult;
+          }),
+        };
+      }),
     };
 
     mockCtx = {
@@ -83,8 +121,56 @@ describe("conversationRouter numberStats", () => {
         suffix: "yrs",
       },
     ]);
-    // Same-named fields stay separate because grouping includes field id.
+    // Same-named fields stay separate because they have different field ids.
     expect(result).toHaveLength(2);
+  });
+
+  it("groups by field id only and takes latest snapshot metadata", async () => {
+    groupByResult = [
+      {
+        fieldId: "field_renamed",
+        fieldName: "Age in years",
+        count: "2",
+        min: "18",
+        max: "40",
+        average: "29",
+        prefix: "₹",
+        suffix: "yrs",
+      },
+    ];
+
+    const caller = conversationRouter.createCaller(mockCtx);
+    const result = await caller.numberStats({ formId: "form_123" });
+
+    expect(result).toEqual([
+      {
+        fieldId: "field_renamed",
+        fieldName: "Age in years",
+        count: 2,
+        min: 18,
+        max: 40,
+        average: 29,
+        prefix: "₹",
+        suffix: "yrs",
+      },
+    ]);
+
+    expect(groupByArgs).toHaveLength(1);
+    expect(collectSqlParts(groupByArgs[0])).toContain("resp->>'id'");
+    expect(collectSqlParts(groupByArgs[0])).not.toContain("fieldName");
+
+    const fieldNameSql = collectSqlParts(selectArgs.fieldName);
+    expect(fieldNameSql).toContain("array_agg");
+    expect(fieldNameSql).toContain("ORDER BY");
+    expect(fieldNameSql).toContain("createdAt");
+
+    for (const key of ["prefix", "suffix"] as const) {
+      const sqlText = collectSqlParts(selectArgs[key]);
+      expect(sqlText).toContain("array_agg");
+      expect(sqlText).toContain("ORDER BY");
+      expect(sqlText).toContain("createdAt");
+      expect(sqlText).not.toContain("max(");
+    }
   });
 
   it("skips non-finite aggregate rows", async () => {

@@ -243,6 +243,54 @@ describe("validateNumberAnswer", () => {
     ).toBe("12.25");
   });
 
+  it("treats leading-zero comma values as decimals, not thousands grouping", () => {
+    const decimalConfig = { ...defaultConfig, allowDecimals: true };
+
+    expect(validateNumberAnswer("0,125", decimalConfig)).toEqual({
+      isValid: true,
+      answer: "0.125",
+      errorCode: null,
+    });
+    expect(validateNumberAnswer("0,125", defaultConfig).errorCode).toBe(
+      "wholeNumber",
+    );
+    expect(validateNumberAnswer("1,250", decimalConfig)).toEqual({
+      isValid: true,
+      answer: "1250",
+      errorCode: null,
+    });
+    expect(validateNumberAnswer("1,250", defaultConfig).answer).toBe("1250");
+    expect(normalizeNumberPastedText("0,125")).toBe("0.125");
+    expect(normalizeNumberPastedText("1,250")).toBe("1250");
+  });
+
+  it("accepts all-zero fractional parts on whole-number fields", () => {
+    const cases: Array<[string, string]> = [
+      ["1.0", "1"],
+      ["12.00", "12"],
+      ["-1.0", "-1"],
+      ["0.00", "0"],
+    ];
+
+    for (const [input, expected] of cases) {
+      expect(validateNumberAnswer(input, defaultConfig)).toEqual({
+        isValid: true,
+        answer: expected,
+        errorCode: null,
+      });
+    }
+
+    expect(validateNumberAnswer("1.50", defaultConfig).errorCode).toBe(
+      "wholeNumber",
+    );
+    expect(
+      validateNumberAnswer("1.050", {
+        ...defaultConfig,
+        allowDecimals: true,
+      }).answer,
+    ).toBe("1.05");
+  });
+
   it("normalizes Unicode digits and minus signs", () => {
     const config = { ...defaultConfig, min: -100, max: 100 };
     expect(validateNumberAnswer("٢٥", config).answer).toBe("25");
@@ -379,6 +427,7 @@ describe("stepper and slider helpers", () => {
   it("uses the documented start values from an empty input", () => {
     expect(getNumberStepStartValue(1, { min: 5 })).toBe(5);
     expect(getNumberStepStartValue(1, {})).toBe(0);
+    expect(getNumberStepStartValue(1, { max: -5 })).toBe(-5);
 
     expect(getNumberStepStartValue(-1, { max: -5 })).toBe(-5);
     expect(getNumberStepStartValue(-1, { min: 5 })).toBe(5);
@@ -386,6 +435,7 @@ describe("stepper and slider helpers", () => {
 
     expect(stepNumberValue(null, 1, { min: 5 })).toBe(5);
     expect(stepNumberValue(null, 1, {})).toBe(0);
+    expect(stepNumberValue(null, 1, { max: -5 })).toBe(-5);
     expect(stepNumberValue(null, -1, { max: -5 })).toBe(-5);
     expect(stepNumberValue(null, -1, { min: 5 })).toBe(5);
   });

@@ -204,7 +204,7 @@ function sanitizeNumericText(
     // Commas alongside a decimal point are grouping separators.
     text = text.replace(/,/g, "");
   } else if (text.includes(",")) {
-    const groupedInteger = /^\d{1,3}(,\d{3})+$/.test(text);
+    const groupedInteger = /^[1-9]\d{0,2}(,\d{3})+$/.test(text);
     if (groupedInteger) {
       text = text.replace(/,/g, "");
     } else {
@@ -310,7 +310,6 @@ function canonicalizeNormalizedNumberText(normalized: string) {
   const sign = match[1] === "-" ? "-" : "";
   const integerPart = match[2] ?? "0";
   const fractionPart = match[3] ?? match[4] ?? "";
-  const hasFractionDigits = fractionPart.length > 0;
 
   const trimmedInteger = integerPart.replace(/^0+(?=\d)/, "") || "0";
   const trimmedFraction = fractionPart.replace(/0+$/, "");
@@ -319,7 +318,7 @@ function canonicalizeNormalizedNumberText(normalized: string) {
     : trimmedInteger;
   const canonical = magnitude === "0" ? "0" : `${sign}${magnitude}`;
 
-  return { canonical, hasFractionDigits };
+  return { canonical, hasFractionDigits: trimmedFraction.length > 0 };
 }
 
 /**
@@ -428,7 +427,7 @@ export function getNumberStepStartValue(
   config: Partial<Pick<NumberInputConfigSchema, "min" | "max">>,
 ) {
   if (direction > 0) {
-    return config.min ?? 0;
+    return clampNumberToConfig(config.min ?? 0, config);
   }
 
   if (config.max !== undefined && config.max < 0) {

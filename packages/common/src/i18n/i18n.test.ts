@@ -23,6 +23,15 @@ describe("viewer dictionaries", () => {
     }
   });
 
+  it("localizes the number field tap hint", () => {
+    expect(createTranslator("en").t("number.tapHint")).toBe(
+      "Tap the number to type",
+    );
+    expect(createTranslator("hi").t("number.tapHint")).toBe(
+      "टाइप करने के लिए संख्या पर टैप करें",
+    );
+  });
+
   it("selects plural forms and interpolates parameters", () => {
     const translator = createTranslator("en");
 

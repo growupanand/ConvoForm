@@ -42,6 +42,7 @@
   "number.suffixDescription": "प्रत्यय: {suffix}",
   "number.answer": "जवाब दें",
   "number.enterHint": "जमा करने के लिए Enter दबाएँ",
+  "number.tapHint": "टाइप करने के लिए संख्या पर टैप करें",
   "number.error.required": "कृपया एक संख्या दर्ज करें।",
   "number.error.notANumber": "एक संख्या दर्ज करें, उदाहरण के लिए 25।",
   "number.error.wholeNumber": "पूर्ण संख्या दर्ज करें।",
