@@ -1,3 +1,4 @@
+import { PopInNumber } from "@/components/common/popInNumber";
 import { cn } from "@/lib/utils";
 import {
   Card,
@@ -33,7 +34,7 @@ export const StatsCard = ({
           {icon}
         </CardHeader>
         <CardContent className="px-4 pb-2 text-xl font-bold text-foreground">
-          {primaryValue}
+          <PopInNumber value={primaryValue} />
         </CardContent>
       </div>
       {description && (

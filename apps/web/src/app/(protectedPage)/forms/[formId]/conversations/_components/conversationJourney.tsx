@@ -135,7 +135,7 @@ function JourneyNodeItem({
           <span className="mt-0.5 flex items-center gap-1 text-xs leading-4 text-subtle-foreground">
             <span className="min-w-0">{node.subtitle}</span>
             {hasPopover && (
-              <ChevronDown className="size-3 shrink-0 transition-transform duration-150 group-hover:text-foreground group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
+              <ChevronDown className="size-3 shrink-0 transition-transform [transition-duration:var(--duration-fast)] [transition-timing-function:var(--ease-smooth-out)] group-hover:text-foreground group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
             )}
           </span>
         )}

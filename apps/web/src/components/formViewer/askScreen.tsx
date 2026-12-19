@@ -3,8 +3,10 @@ import type { UseConvoFormReturnType } from "@convoform/react";
 import { Badge } from "@convoform/ui";
 import { Loader2 } from "lucide-react";
 
-import { AnimatePresence, motion } from "motion/react";
+import { DISTANCE, DURATION, EASE } from "@/lib/motion";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
+import { TextStateSwap } from "../common/textStateSwap";
 import { TypingCursor, TypingEffect } from "../common/typingEffect";
 import { DynamicAnswerInput } from "./DynamicAnswerInput";
 import { useFormContext } from "./formContext";
@@ -25,6 +27,7 @@ export const AskScreen = ({
   fontColor,
 }: Props) => {
   const { t, resolveField, previewMode } = useFormContext();
+  const shouldReduceMotion = useReducedMotion();
   const isDesignPreview = previewMode === "design";
   const displayField = currentField ? resolveField(currentField) : undefined;
   const isEmptyQuestion =
@@ -86,48 +89,48 @@ export const AskScreen = ({
       layout="position"
       layoutDependency={isEmptyQuestion}
     >
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={currentField?.id}
-          initial={{ opacity: 0, translateY: 20 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          exit={{ opacity: 0, translateY: -20 }}
-          transition={{
-            duration: isDesignPreview ? 0 : 0.75,
-            ease: "easeInOut",
-          }}
-          className="text-subtle-foreground font-medium max-lg:mt-10 text-xl text-left flex items-center gap-2"
-        >
-          {displayField?.fieldName}
-          {isRepeatableGroup && (
-            <Badge
-              variant="secondary"
-              className="uppercase tracking-wider text-[11px]"
-            >
-              {t("ask.quickEntry")}
-            </Badge>
-          )}
-        </motion.div>
-      </AnimatePresence>
+      <div className="text-subtle-foreground font-medium max-lg:mt-10 text-xl text-left flex items-center gap-2">
+        <TextStateSwap
+          text={displayField?.fieldName ?? ""}
+          instant={isDesignPreview}
+        />
+        {isRepeatableGroup && (
+          <Badge
+            variant="secondary"
+            className="uppercase tracking-wider text-[11px]"
+          >
+            {t("ask.quickEntry")}
+          </Badge>
+        )}
+      </div>
       {!isRepeatableGroup && (
         <div className="mb-10 w-full whitespace-pre-line text-left leading-6 text-2xl lg:text-justify lg:leading-7 transition-colors duration-500">
           <AnimatePresence mode="wait">
             {isEmptyQuestion && !isDesignPreview && (
               <motion.div
-                initial={{ opacity: 0 }}
+                key="typing-cursor"
+                initial={shouldReduceMotion ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
-                transition={{ delay: 0.25 }}
+                transition={{
+                  duration: shouldReduceMotion ? 0 : DURATION.quick,
+                  ease: EASE.smoothOut,
+                }}
               >
                 <TypingCursor />
               </motion.div>
             )}
             {!isEmptyQuestion && (
               <motion.div
+                key="question"
                 style={{ color: fontColor }}
-                initial={{ opacity: 0 }}
+                initial={shouldReduceMotion ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: isDesignPreview ? 0 : 0.25 }}
+                exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+                transition={{
+                  duration:
+                    isDesignPreview || shouldReduceMotion ? 0 : DURATION.quick,
+                  ease: EASE.smoothOut,
+                }}
                 className="min-h-fit"
               >
                 {isDesignPreview ? (
@@ -154,12 +157,19 @@ export const AskScreen = ({
                     : "w-full max-lg:mt-auto max-lg:pb-20"
             }
             variants={{
-              hidden: { opacity: 0, translateY: -20 },
+              hidden: {
+                opacity: shouldReduceMotion ? 1 : 0,
+                translateY: shouldReduceMotion ? 0 : -DISTANCE.base,
+              },
               visible: { opacity: 1, translateY: 0 },
             }}
-            initial="hidden"
+            initial={shouldReduceMotion ? false : "hidden"}
             animate="visible"
-            transition={{ duration: isDesignPreview ? 0 : 0.25 }}
+            transition={{
+              duration:
+                isDesignPreview || shouldReduceMotion ? 0 : DURATION.fast,
+              ease: EASE.smoothOut,
+            }}
           >
             <DynamicAnswerInput
               fieldConfiguration={currentField.fieldConfiguration}

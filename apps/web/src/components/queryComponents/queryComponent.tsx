@@ -1,3 +1,4 @@
+import { SkeletonSwap } from "@/components/common/skeletonSwap";
 import { Button } from "@convoform/ui";
 import type { UseQueryResult } from "@tanstack/react-query";
 
@@ -18,10 +19,6 @@ export function QueryComponent<TData, TError>({
 }: Props<TData, TError>) {
   const { isPending, isError, data, refetch } = query;
 
-  if (isPending) {
-    return loadingComponent ?? <Spinner />;
-  }
-
   if (isError) {
     return (
       errorComponent?.(refetch) ?? (
@@ -32,9 +29,12 @@ export function QueryComponent<TData, TError>({
     );
   }
 
-  if (data) {
-    return children?.(data) ?? null;
-  }
-
-  return null;
+  return (
+    <SkeletonSwap
+      isLoading={isPending}
+      skeleton={loadingComponent ?? <Spinner />}
+    >
+      {data ? children?.(data) : null}
+    </SkeletonSwap>
+  );
 }

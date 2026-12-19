@@ -1,10 +1,12 @@
 import Image from "next/image";
 
+import { DISTANCE, DURATION, EASE, SCALE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { Button } from "@convoform/ui";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { BrandLogo } from "../common/brandLogo";
+import { SuccessCheck } from "../common/successCheck";
 import { useFormContext } from "./formContext";
 import { getPrimaryButtonClasses } from "./formDesignStyles";
 
@@ -17,6 +19,7 @@ type Props = {
 
 export const EndScreen = (props: Props) => {
   const { t, currentFormDesign } = useFormContext();
+  const shouldReduceMotion = useReducedMotion();
   const { fontColor } = props;
   const message = props.endScreenMessage;
   const ctaButtonLabel = props.endScreenCTALabel || t("common.closeWindow");
@@ -26,10 +29,19 @@ export const EndScreen = (props: Props) => {
     <div className="absolute inset-0 flex flex-col items-center justify-center">
       <div>
         <motion.div
-          initial={{ opacity: 0, y: -10 }}
+          initial={
+            shouldReduceMotion ? false : { opacity: 0, y: -DISTANCE.base }
+          }
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
+          transition={{
+            duration: shouldReduceMotion ? 0 : DURATION.verySlow,
+            delay: shouldReduceMotion ? 0 : DURATION.micro,
+            ease: EASE.smoothOut,
+          }}
         >
+          <div className="mb-6 flex justify-center">
+            <SuccessCheck className="size-16 rounded-full border-2 border-current p-3.5 text-[var(--cf-accent,hsl(var(--primary)))]" />
+          </div>
           <h1
             style={{ color: fontColor }}
             className="whitespace-break-spaces break-words text-center font-extrabold text-4xl   transition-colors duration-500"
@@ -40,9 +52,15 @@ export const EndScreen = (props: Props) => {
 
         {showCTAButton ? (
           <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ type: "spring", bounce: 0.5, delay: 0.6 }}
+            initial={
+              shouldReduceMotion ? false : { scale: SCALE.large, opacity: 0 }
+            }
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{
+              duration: shouldReduceMotion ? 0 : DURATION.fast,
+              ease: EASE.smoothOut,
+              delay: shouldReduceMotion ? 0 : DURATION.micro * 2,
+            }}
           >
             <div className="flex items-center justify-center mt-10">
               <Button
@@ -66,9 +84,15 @@ export const EndScreen = (props: Props) => {
           </motion.div>
         ) : (
           <motion.div
-            initial={{ opacity: 0, y: -10 }}
+            initial={
+              shouldReduceMotion ? false : { opacity: 0, y: -DISTANCE.base }
+            }
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.6 }}
+            transition={{
+              duration: shouldReduceMotion ? 0 : DURATION.verySlow,
+              delay: shouldReduceMotion ? 0 : DURATION.micro * 2,
+              ease: EASE.smoothOut,
+            }}
           >
             <p className="text-muted-foreground text-center text-lg mt-6">
               {t("common.youCanCloseWindow")}

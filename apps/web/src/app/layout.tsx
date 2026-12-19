@@ -107,7 +107,7 @@ try {
       </head>
       <body className="antialiased font-sans bg-background">
         <CSPostHogProvider>
-          <TooltipProvider delayDuration={200}>
+          <TooltipProvider delayDuration={80}>
             <GoogleAuthProvider>{children}</GoogleAuthProvider>
           </TooltipProvider>
 

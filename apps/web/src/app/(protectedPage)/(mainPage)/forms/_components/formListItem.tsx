@@ -25,6 +25,7 @@ import Link from "next/link";
 import { ConfirmAction } from "@/components/common/confirmAction";
 import { LinkN } from "@/components/common/linkN";
 import { ListItem } from "@/components/common/listItem";
+import { NotificationBadge } from "@/components/common/notificationBadge";
 import { copyFormShareLink } from "@/lib/analytics/copyFormShareLink";
 import { getFormSubmissionLink } from "@/lib/url";
 import { api } from "@/trpc/react";
@@ -81,7 +82,7 @@ export function FormListItem({ form, conversationsCount }: Readonly<Props>) {
                 variant="link"
                 className="w-full justify-start ps-0 font-normal text-base  hover:no-underline "
               >
-                <span className="form-name group-hover:translate-x-1 transition-all">
+                <span className="form-name transition-transform group-hover:translate-x-1 [transition-duration:var(--duration-fast)] [transition-timing-function:var(--ease-smooth-out)] motion-reduce:transition-none">
                   {form.name}
                 </span>
               </Button>
@@ -90,8 +91,18 @@ export function FormListItem({ form, conversationsCount }: Readonly<Props>) {
 
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2 text-subtle-foreground">
-              <MessageCircle className="size-4" />
-              <span>{conversationsCount}</span>
+              <span
+                className="flex items-center gap-2"
+                role="img"
+                aria-label={`${conversationsCount} ${conversationsCount === 1 ? "response" : "responses"}`}
+              >
+                <MessageCircle className="size-4" aria-hidden="true" />
+                {conversationsCount > 0 && (
+                  <NotificationBadge inline>
+                    {conversationsCount}
+                  </NotificationBadge>
+                )}
+              </span>
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger disabled={isDeleting} asChild>

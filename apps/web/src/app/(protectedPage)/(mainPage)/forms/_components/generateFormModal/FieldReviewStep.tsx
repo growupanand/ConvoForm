@@ -1,8 +1,9 @@
 "use client";
 
+import { DISTANCE, DURATION, EASE, SCALE } from "@/lib/motion";
 import { Badge, Button, Card, CardContent } from "@convoform/ui";
 import { CheckCircle2, Eye, Trash2, X } from "lucide-react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import type { GeneratedField } from "./types";
 
@@ -63,6 +64,7 @@ export function FieldReviewStep({
   onFieldsConfirmed,
   onBack,
 }: FieldReviewStepProps) {
+  const shouldReduceMotion = useReducedMotion();
   const [selectedFields, setSelectedFields] =
     useState<GeneratedField[]>(fields);
   const [viewingField, setViewingField] = useState<GeneratedField | null>(null);
@@ -81,9 +83,13 @@ export function FieldReviewStep({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={shouldReduceMotion ? false : { opacity: 0, y: DISTANCE.base }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -20 }}
+      exit={shouldReduceMotion ? undefined : { opacity: 0, y: -DISTANCE.base }}
+      transition={{
+        duration: shouldReduceMotion ? 0 : DURATION.fast,
+        ease: EASE.smoothOut,
+      }}
       className="space-y-6"
     >
       <div className="space-y-2">
@@ -101,11 +107,19 @@ export function FieldReviewStep({
         {selectedFields.map((field, index) => (
           <motion.div
             key={field.fieldName}
-            initial={{ opacity: 0, x: -20 }}
+            initial={
+              shouldReduceMotion ? false : { opacity: 0, x: -DISTANCE.base }
+            }
             animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: index * 0.1 }}
+            transition={{
+              delay: shouldReduceMotion
+                ? 0
+                : Math.min(index, 5) * DURATION.stagger,
+              duration: shouldReduceMotion ? 0 : DURATION.fast,
+              ease: EASE.smoothOut,
+            }}
           >
-            <Card className="hover:shadow-sm transition-all">
+            <Card className="hover:shadow-sm transition-shadow">
               <CardContent className="p-4">
                 <div className="flex items-start justify-between">
                   <div className="flex-1 min-w-0">
@@ -174,16 +188,30 @@ export function FieldReviewStep({
       {/* Field Detail Modal */}
       {viewingField && (
         <motion.div
-          initial={{ opacity: 0 }}
+          initial={shouldReduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+          exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+          transition={{
+            duration: shouldReduceMotion ? 0 : DURATION.fast,
+            ease: EASE.smoothOut,
+          }}
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
           onClick={() => setViewingField(null)}
         >
           <motion.div
-            initial={{ scale: 0.9, opacity: 0 }}
+            initial={
+              shouldReduceMotion ? false : { scale: SCALE.large, opacity: 0 }
+            }
             animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.9, opacity: 0 }}
+            exit={
+              shouldReduceMotion
+                ? undefined
+                : { scale: SCALE.large, opacity: 0 }
+            }
+            transition={{
+              duration: shouldReduceMotion ? 0 : DURATION.fast,
+              ease: EASE.smoothOut,
+            }}
             className="bg-background rounded-lg p-6 max-w-md w-full max-h-[80vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >

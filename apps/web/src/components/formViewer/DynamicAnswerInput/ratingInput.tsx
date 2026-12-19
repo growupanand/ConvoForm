@@ -1,10 +1,11 @@
 "use client";
 
+import { DURATION, EASE, SCALE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { RatingInputConfigSchema } from "@convoform/db/src/schema";
 import { Button } from "@convoform/ui";
 import { Heart, Star, ThumbsUp } from "lucide-react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { cloneElement, useState } from "react";
 import { useFormContext } from "../formContext";
 import {
@@ -24,6 +25,7 @@ export function RatingInput({
   currentField,
 }: Readonly<Props>) {
   const { t, resolveField, currentFormDesign } = useFormContext();
+  const shouldReduceMotion = useReducedMotion();
   const theme = currentFormDesign.theme;
   const accentFocusClass = getAccentFocusClass(theme);
   const [rating, setRating] = useState<number | null>(null);
@@ -73,12 +75,14 @@ export function RatingInput({
               // biome-ignore lint/suspicious/noArrayIndexKey: <explanation>
               key={index}
               type="button"
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
+              initial={
+                shouldReduceMotion ? false : { scale: SCALE.large, opacity: 0 }
+              }
+              animate={{ scale: 1, opacity: 1 }}
               transition={{
-                type: "spring",
-                bounce: 0.5,
-                delay: index * 0.1,
+                duration: DURATION.fast,
+                ease: EASE.bounce,
+                delay: Math.min(index, 3) * DURATION.stagger,
               }}
               className={cn(
                 "relative focus:outline-none",

@@ -1,10 +1,11 @@
 "use client";
 
+import { DISTANCE, DURATION, EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { Button } from "@convoform/ui";
 import { Progress } from "@convoform/ui";
 import { RotateCcw } from "lucide-react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { ConfirmAction } from "../common/confirmAction";
 import { useFormContext } from "./formContext";
 import {
@@ -17,6 +18,7 @@ export function TopProgressBar({
   onReset,
 }: { totalProgressPercentage: number; onReset: () => void }) {
   const { t, currentFormDesign } = useFormContext();
+  const shouldReduceMotion = useReducedMotion();
   const accentIndicatorClass = getAccentProgressIndicatorClass(
     currentFormDesign.theme,
   );
@@ -31,7 +33,7 @@ export function TopProgressBar({
           confirmText={t("progress.confirmReset")}
           cancelText={t("common.cancel")}
         >
-          <motion.span layoutId="start-conversation">
+          <span>
             <Button
               variant="ghost"
               size="sm"
@@ -40,13 +42,29 @@ export function TopProgressBar({
               <RotateCcw className="size-4 me-2" />
               {t("progress.startOver")}
             </Button>
-          </motion.span>
+          </span>
         </ConfirmAction>
         <motion.div
-          initial={{ opacity: 0, translateY: -10 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          exit={{ opacity: 0, transition: { duration: 0.8 } }}
-          transition={{ duration: 1, delay: 1 }}
+          initial={
+            shouldReduceMotion ? false : { opacity: 0, y: -DISTANCE.base }
+          }
+          animate={{ opacity: 1, y: 0 }}
+          exit={
+            shouldReduceMotion
+              ? undefined
+              : {
+                  opacity: 0,
+                  transition: {
+                    duration: DURATION.quick,
+                    ease: EASE.smoothOut,
+                  },
+                }
+          }
+          transition={{
+            duration: shouldReduceMotion ? 0 : DURATION.fast,
+            delay: shouldReduceMotion ? 0 : DURATION.micro,
+            ease: EASE.smoothOut,
+          }}
           className="w-full"
         >
           <Progress

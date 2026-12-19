@@ -35,7 +35,7 @@ const progressVariants = cva(
 );
 
 const indicatorVariants = cva(
-  "h-full flex items-center duration-2000 transition-all ease-in-out",
+  "h-full flex items-center transition-transform [transition-duration:var(--duration-slow)] [transition-timing-function:var(--ease-smooth-out)]",
   {
     variants: {
       variant: {

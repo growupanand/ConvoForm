@@ -1,8 +1,9 @@
 "use client";
 
+import { DISTANCE, DURATION, EASE } from "@/lib/motion";
 import { Progress } from "@convoform/ui";
 import { Check, Loader2 } from "lucide-react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { steps } from "./constants";
 import type { GenerationStep } from "./types";
 
@@ -12,6 +13,8 @@ type ProgressStepsProps = {
 };
 
 export function ProgressSteps({ currentStep, progress }: ProgressStepsProps) {
+  const shouldReduceMotion = useReducedMotion();
+
   const renderProgressStep = (step: (typeof steps)[number], index: number) => {
     const isActive = currentStep === step.id;
     const isCompleted = progress > step.progress || currentStep === "completed";
@@ -21,13 +24,17 @@ export function ProgressSteps({ currentStep, progress }: ProgressStepsProps) {
       <motion.div
         key={step.id}
         className="flex items-center gap-3"
-        initial={{ opacity: 0, x: -20 }}
+        initial={shouldReduceMotion ? false : { opacity: 0, x: -DISTANCE.base }}
         animate={{ opacity: 1, x: 0 }}
-        transition={{ delay: index * 0.1 }}
+        transition={{
+          delay: shouldReduceMotion ? 0 : Math.min(index, 5) * DURATION.stagger,
+          duration: shouldReduceMotion ? 0 : DURATION.fast,
+          ease: EASE.smoothOut,
+        }}
       >
         <div
           className={`
-          flex items-center justify-center w-8 h-8 rounded-full border-2 transition-all duration-300
+          flex items-center justify-center w-8 h-8 rounded-full border-2 transition-colors duration-300
           ${
             isCompleted
               ? "bg-green-500 border-green-500 text-white"
@@ -62,9 +69,13 @@ export function ProgressSteps({ currentStep, progress }: ProgressStepsProps) {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={shouldReduceMotion ? false : { opacity: 0, y: DISTANCE.base }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -20 }}
+      exit={shouldReduceMotion ? undefined : { opacity: 0, y: -DISTANCE.base }}
+      transition={{
+        duration: shouldReduceMotion ? 0 : DURATION.fast,
+        ease: EASE.smoothOut,
+      }}
       className="space-y-6"
     >
       {/* Progress Overview */}

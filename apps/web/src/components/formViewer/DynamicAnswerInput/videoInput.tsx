@@ -1,5 +1,6 @@
 "use client";
 
+import { DURATION, EASE, SCALE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import { type ViewerTranslator, formatFileSize } from "@convoform/common";
@@ -10,7 +11,7 @@ import {
 } from "@convoform/db/src/schema";
 import { Button } from "@convoform/ui";
 import { Camera, RefreshCw, Upload, Video } from "lucide-react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import {
   type ChangeEvent,
   useCallback,
@@ -188,9 +189,9 @@ function mapFileValidationError(
 }
 
 const stopShellMotion = {
-  initial: { opacity: 0.4, scale: 0.84 },
+  initial: { opacity: 0.4, scale: SCALE.large },
   animate: { opacity: 1, scale: 1 },
-  transition: { duration: 0.45, ease: "easeOut" as const },
+  transition: { duration: DURATION.slow, ease: EASE.smoothOut },
 };
 
 const startPulseMotion = {
@@ -217,6 +218,16 @@ export function VideoInput({
 }: Readonly<Props>) {
   const { convoFormHook, t, resolveField, currentFormDesign, previewMode } =
     useFormContext();
+  const shouldReduceMotion = useReducedMotion();
+  const stopShellProps = shouldReduceMotion
+    ? { initial: false, animate: { opacity: 1, scale: 1 } }
+    : stopShellMotion;
+  const startPulseProps = shouldReduceMotion
+    ? { initial: false, animate: { opacity: 0, scale: 1.4 } }
+    : startPulseMotion;
+  const startNoteProps = shouldReduceMotion
+    ? { initial: false, animate: { opacity: 0, y: -6 } }
+    : startNoteMotion;
   const theme = currentFormDesign.theme;
   const isInertPreview = previewMode === "design" || previewMode === "ai";
   const accentFocusClass = getAccentFocusClass(theme);
@@ -867,19 +878,19 @@ export function VideoInput({
           }}
         >
           <motion.div
-            {...stopShellMotion}
+            {...stopShellProps}
             className="group relative flex size-[8.5rem] items-center justify-center"
           >
             <motion.span
               aria-hidden="true"
-              {...startPulseMotion}
+              {...startPulseProps}
               className="pointer-events-none absolute inset-0 rounded-full border-2 border-destructive/60"
             />
 
             <div className="pointer-events-none absolute bottom-full left-1/2 mb-3 -translate-x-1/2">
               <motion.p
                 aria-hidden="true"
-                {...startNoteMotion}
+                {...startNoteProps}
                 className="whitespace-nowrap rounded-full bg-destructive px-3 py-1.5 text-xs font-semibold text-white shadow-lg"
               >
                 {t("video.overlay.recordingStarted")}
@@ -1306,12 +1317,16 @@ export function VideoInput({
             <motion.button
               ref={focusRef}
               layoutId="capture-control"
-              transition={{
-                type: "spring",
-                stiffness: 260,
-                damping: 30,
-                mass: 0.9,
-              }}
+              transition={
+                shouldReduceMotion
+                  ? { duration: 0 }
+                  : {
+                      type: "spring",
+                      stiffness: 260,
+                      damping: 30,
+                      mass: 0.9,
+                    }
+              }
               type="button"
               onClick={startRecording}
               aria-label={t("video.preview.startAria")}

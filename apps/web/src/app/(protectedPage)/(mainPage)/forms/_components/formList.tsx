@@ -1,6 +1,7 @@
 "use client";
 
-import { motion } from "motion/react";
+import { DURATION, EASE } from "@/lib/motion";
+import { motion, useReducedMotion } from "motion/react";
 
 import {
   EmptyCard,
@@ -12,6 +13,7 @@ import CreateFormButton from "./createFormButton";
 import { FormListItem } from "./formListItem";
 
 export function FormList() {
+  const shouldReduceMotion = useReducedMotion();
   const [data] = api.form.getAll.useSuspenseQuery();
 
   const forms = data ?? [];
@@ -44,9 +46,19 @@ export function FormList() {
           {forms.map((form, index) => (
             <motion.div
               className="slide-down-list-item"
-              initial={{ opacity: 0, translate: "0 -0.5rem" }}
+              initial={
+                shouldReduceMotion
+                  ? false
+                  : { opacity: 0, translate: "0 -0.5rem" }
+              }
               animate={{ opacity: 1, translate: 0 }}
-              transition={{ delay: index * 0.1, duration: 0.2 }}
+              transition={{
+                delay: shouldReduceMotion
+                  ? 0
+                  : Math.min(index, 5) * DURATION.stagger,
+                duration: shouldReduceMotion ? 0 : DURATION.fast,
+                ease: EASE.smoothOut,
+              }}
               key={form.id}
             >
               <FormListItem
