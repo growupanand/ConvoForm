@@ -9,7 +9,6 @@ import {
   PHOTO_UPLOAD_ACCEPT_ATTRIBUTE,
   type PhotoInputConfigSchema,
   type PhotoSource,
-  normalizePhotoMimeType,
 } from "@convoform/db/src/schema";
 import { Button } from "@convoform/ui";
 import {
@@ -47,11 +46,16 @@ import {
   uploadBlobWithProgress,
 } from "./mediaUpload";
 import {
+  type PhotoProcessResult,
+  canUseNativeCameraFallback,
   captureVideoFrameAsJpeg,
   getPhotoCameraConstraints,
   getPhotoCaptureAttribute,
   getPhotoSourceActions,
+  isMobileOrTouchDevice,
+  normalizePhotoInputMimeType,
   processPhotoFile,
+  shouldDisposeCameraStream,
 } from "./photoHelpers";
 
 type Props = InputProps & {
@@ -101,16 +105,20 @@ function mapCameraError(
   error: unknown,
   t: Translate,
   source: PhotoSource,
+  isTouchDevice: boolean,
 ): { message: string; code: CameraErrorCode } {
   const name = error instanceof Error ? error.name : "";
   const message = error instanceof Error ? error.message : "";
+  const desktopCameraOnly = source === "camera" && !isTouchDevice;
 
   if (name === "NotAllowedError" || name === "PermissionDeniedError") {
     return {
       code: "permission",
       message:
         source === "camera"
-          ? t("photo.error.permissionBlockedCameraOnly")
+          ? desktopCameraOnly
+            ? t("photo.error.cameraDesktopFallback")
+            : t("photo.error.permissionBlockedCameraOnly")
           : t("photo.error.permissionBlocked"),
     };
   }
@@ -124,7 +132,9 @@ function mapCameraError(
       code: "notFound",
       message:
         source === "camera"
-          ? t("photo.error.notFoundCameraOnly")
+          ? desktopCameraOnly
+            ? t("photo.error.cameraDesktopFallback")
+            : t("photo.error.notFoundCameraOnly")
           : t("photo.error.notFound"),
     };
   }
@@ -145,7 +155,9 @@ function mapCameraError(
 
   return {
     code: "failed",
-    message: t("photo.error.startFailed"),
+    message: desktopCameraOnly
+      ? t("photo.error.cameraDesktopFallback")
+      : t("photo.error.startFailed"),
   };
 }
 
@@ -202,18 +214,18 @@ function mapUploadError(error: unknown, t: Translate) {
 }
 
 function mapProcessError(
-  code: "unsupported" | "tooLarge" | "unreadable",
-  sizeBytes: number,
+  result: Extract<PhotoProcessResult, { ok: false }>,
+  fallbackSizeBytes: number,
   t: Translate,
 ) {
-  if (code === "unsupported") {
+  if (result.code === "unsupported") {
     return t("photo.error.unsupported");
   }
 
-  if (code === "tooLarge") {
+  if (result.code === "tooLarge") {
     return t("photo.error.tooLarge", {
-      size: formatFileSize(sizeBytes),
-      limit: formatFileSize(PHOTO_LIMITS.MAX_INPUT_SIZE),
+      size: formatFileSize(result.sizeBytes ?? fallbackSizeBytes),
+      limit: formatFileSize(result.limitBytes ?? PHOTO_LIMITS.MAX_INPUT_SIZE),
     });
   }
 
@@ -243,6 +255,7 @@ export function PhotoInput({
 
   const [state, setState] = useState<PhotoState>("idle");
   const [cameraSupported, setCameraSupported] = useState(false);
+  const [isTouchDevice, setIsTouchDevice] = useState(false);
   const [facingMode, setFacingMode] = useState<"user" | "environment">(
     cameraSetting === "environment" ? "environment" : "user",
   );
@@ -267,6 +280,10 @@ export function PhotoInput({
   const abortUploadRef = useRef<(() => void) | null>(null);
   const objectUrlRef = useRef<string | null>(null);
   const submittingRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const cameraRequestIdRef = useRef(0);
+  const hasNativeCameraFallback =
+    canCapture && canUseNativeCameraFallback(source, isTouchDevice);
 
   const createUploadMutation = api.photo.createUpload.useMutation();
   const completeUploadMutation = api.photo.completeUpload.useMutation();
@@ -281,6 +298,7 @@ export function PhotoInput({
       typeof navigator !== "undefined" &&
       typeof navigator.mediaDevices?.getUserMedia === "function";
     setCameraSupported(supported);
+    setIsTouchDevice(isMobileOrTouchDevice());
   }, []);
 
   // Bind the live stream to the camera preview. Only the front camera preview
@@ -316,7 +334,10 @@ export function PhotoInput({
   }, [state, t]);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
+      cameraRequestIdRef.current += 1;
       releaseStream();
       abortUploadRef.current?.();
       if (objectUrlRef.current) {
@@ -341,6 +362,7 @@ export function PhotoInput({
 
   const acquireCamera = useCallback(
     async (nextFacingMode: "user" | "environment") => {
+      const requestId = ++cameraRequestIdRef.current;
       setErrorMessage(null);
       setCameraErrorCode(null);
 
@@ -361,6 +383,17 @@ export function PhotoInput({
           getPhotoCameraConstraints(effectiveFacingMode),
         );
 
+        if (
+          shouldDisposeCameraStream({
+            requestId,
+            activeRequestId: cameraRequestIdRef.current,
+            isMounted: isMountedRef.current,
+          })
+        ) {
+          releaseMediaStream(stream);
+          return;
+        }
+
         streamRef.current = stream;
         setFacingMode(effectiveFacingMode);
         setState("camera");
@@ -375,8 +408,18 @@ export function PhotoInput({
           setCameraInputCount(0);
         }
       } catch (error) {
+        if (
+          shouldDisposeCameraStream({
+            requestId,
+            activeRequestId: cameraRequestIdRef.current,
+            isMounted: isMountedRef.current,
+          })
+        ) {
+          return;
+        }
+
         releaseStream();
-        const mapped = mapCameraError(error, t, source);
+        const mapped = mapCameraError(error, t, source, isTouchDevice);
         setCameraErrorCode(mapped.code);
         setErrorMessage(mapped.message);
         // A failed retake keeps the existing photo in review; an initial
@@ -384,10 +427,11 @@ export function PhotoInput({
         setState(objectUrlRef.current ? "review" : "permission-error");
       }
     },
-    [cameraSetting, releaseStream, source, t],
+    [cameraSetting, isTouchDevice, releaseStream, source, t],
   );
 
   const closeCamera = useCallback(() => {
+    cameraRequestIdRef.current += 1;
     releaseStream();
     setErrorMessage(null);
     setCameraErrorCode(null);
@@ -454,7 +498,7 @@ export function PhotoInput({
 
       const result = await processPhotoFile(file);
       if (!result.ok) {
-        setErrorMessage(mapProcessError(result.code, file.size, t));
+        setErrorMessage(mapProcessError(result, file.size, t));
         setState(hadExistingCapture ? "review" : "idle");
         return;
       }
@@ -485,8 +529,8 @@ export function PhotoInput({
 
     try {
       const mimeType =
-        normalizePhotoMimeType(capturedBlob.type) ||
-        normalizePhotoMimeType(capturedMimeType) ||
+        normalizePhotoInputMimeType(capturedBlob.type) ||
+        normalizePhotoInputMimeType(capturedMimeType) ||
         "image/jpeg";
 
       const upload = await createUploadMutation.mutateAsync({
@@ -544,8 +588,10 @@ export function PhotoInput({
     if (capturedFrom === "camera" && canCapture) {
       if (cameraSupported) {
         void acquireCamera(facingMode);
-      } else {
+      } else if (hasNativeCameraFallback) {
         cameraInputRef.current?.click();
+      } else {
+        setErrorMessage(t("photo.error.cameraDesktopFallback"));
       }
       return;
     }
@@ -563,6 +609,13 @@ export function PhotoInput({
   const handleTakePhotoClick = () => {
     if (cameraSupported) {
       void acquireCamera(facingMode);
+      return;
+    }
+
+    if (!hasNativeCameraFallback) {
+      setCameraErrorCode("notFound");
+      setErrorMessage(t("photo.error.cameraDesktopFallback"));
+      setState("permission-error");
       return;
     }
 
@@ -654,7 +707,9 @@ export function PhotoInput({
     ? cameraSupported
       ? t("photo.idle.hint", { edge: PHOTO_LIMITS.MAX_EDGE_PX })
       : source === "camera"
-        ? t("photo.idle.cameraUnavailableCameraOnly")
+        ? isTouchDevice
+          ? t("photo.idle.cameraUnavailableCameraOnly")
+          : t("photo.error.cameraDesktopFallback")
         : t("photo.idle.cameraUnavailable")
     : t("photo.idle.hint", { edge: PHOTO_LIMITS.MAX_EDGE_PX });
 
@@ -1047,7 +1102,7 @@ export function PhotoInput({
               </Button>
             )}
 
-            {canCapture && (
+            {hasNativeCameraFallback && (
               <Button
                 ref={
                   !(cameraSupported && cameraErrorCode !== "notFound")
@@ -1105,7 +1160,7 @@ export function PhotoInput({
           onChange={(event) => void handleFileSelection(event, "upload")}
         />
       )}
-      {canCapture && (
+      {hasNativeCameraFallback && (
         <input
           ref={cameraInputRef}
           type="file"

@@ -191,6 +191,7 @@
 
   "photo.error.permissionBlocked": "Camera access was blocked. Check this site's permissions in your browser settings, then try again. If this page opened inside another app, open it in Safari or Chrome.",
   "photo.error.permissionBlockedCameraOnly": "Camera access was blocked. Allow camera access in your browser settings and try again. You can also take a photo with your phone's camera.",
+  "photo.error.cameraDesktopFallback": "Camera access isn't available on this device. Allow camera access in your browser settings, or open this form on a phone or another device with a camera.",
   "photo.error.notFound": "No camera was found on this device. You can take a photo with your phone's camera or upload a photo instead.",
   "photo.error.notFoundCameraOnly": "No camera was found on this device. You can still take a photo with your phone's camera.",
   "photo.error.cameraBusy": "The camera is being used by another app. Close the other app and try again, or use the fallback below.",

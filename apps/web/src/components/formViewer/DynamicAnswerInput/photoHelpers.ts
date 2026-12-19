@@ -72,6 +72,7 @@ export type PhotoProcessResult =
       ok: false;
       code: "unsupported" | "tooLarge" | "unreadable";
       sizeBytes?: number;
+      limitBytes?: number;
     };
 
 const EXTENSION_MIME_TYPES: Record<string, string> = {
@@ -83,11 +84,25 @@ const EXTENSION_MIME_TYPES: Record<string, string> = {
   heif: PHOTO_MIME_TYPE_HEIF,
 };
 
+const MIME_TYPE_ALIASES: Record<string, string> = {
+  "image/jpg": PHOTO_MIME_TYPE_JPEG,
+  "image/heic-sequence": PHOTO_MIME_TYPE_HEIC,
+  "image/heif-sequence": PHOTO_MIME_TYPE_HEIF,
+};
+
+/** Normalize MIME aliases and sequence types to the stored base types. */
+export function normalizePhotoInputMimeType(
+  mimeType: string | null | undefined,
+) {
+  const normalized = normalizePhotoMimeType(mimeType);
+  return MIME_TYPE_ALIASES[normalized] ?? normalized;
+}
+
 /** Resolve the declared MIME type, falling back to the file extension. */
 export function getPhotoInputMimeType(
   file: Pick<File, "type" | "name">,
 ): string {
-  const normalized = normalizePhotoMimeType(file.type);
+  const normalized = normalizePhotoInputMimeType(file.type);
   if (normalized) {
     return normalized;
   }
@@ -174,6 +189,66 @@ export function getPhotoSourceActions(source: PhotoSource) {
     canCapture: source === "both" || source === "camera",
     canUpload: source === "both" || source === "upload",
   };
+}
+
+export function isMobileOrTouchDevice(device?: {
+  userAgent?: string;
+  maxTouchPoints?: number;
+  coarsePointer?: boolean;
+}): boolean {
+  if (device) {
+    if (
+      device.userAgent &&
+      /Android|iPhone|iPad|iPod|Mobile/i.test(device.userAgent)
+    ) {
+      return true;
+    }
+    if ((device.maxTouchPoints ?? 0) > 0) {
+      return true;
+    }
+    return device.coarsePointer === true;
+  }
+
+  if (typeof navigator === "undefined") {
+    return false;
+  }
+
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent ?? "")) {
+    return true;
+  }
+
+  if ((navigator.maxTouchPoints ?? 0) > 0) {
+    return true;
+  }
+
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(pointer: coarse)").matches
+  );
+}
+
+/**
+ * The native capture input still opens a gallery picker on desktop browsers.
+ * Only expose it for camera-only fields on mobile/touch devices.
+ */
+export function canUseNativeCameraFallback(
+  source: PhotoSource,
+  isTouchDevice: boolean,
+) {
+  return source !== "camera" || isTouchDevice;
+}
+
+/**
+ * A getUserMedia call must be discarded and its tracks stopped when the
+ * component unmounted or another request superseded it.
+ */
+export function shouldDisposeCameraStream(params: {
+  requestId: number;
+  activeRequestId: number;
+  isMounted: boolean;
+}) {
+  return !params.isMounted || params.requestId !== params.activeRequestId;
 }
 
 export function getPhotoCameraConstraints(camera: PhotoCamera) {
@@ -330,6 +405,10 @@ export async function processPhotoFile(
       ok: false,
       code: validation.code,
       sizeBytes: validation.sizeBytes,
+      limitBytes:
+        validation.code === "tooLarge"
+          ? PHOTO_LIMITS.MAX_INPUT_SIZE
+          : undefined,
     };
   }
 
@@ -364,7 +443,12 @@ export async function processPhotoFile(
     });
 
     if (rendered.blob.size > PHOTO_LIMITS.MAX_UPLOAD_SIZE) {
-      return { ok: false, code: "tooLarge", sizeBytes: rendered.blob.size };
+      return {
+        ok: false,
+        code: "tooLarge",
+        sizeBytes: rendered.blob.size,
+        limitBytes: PHOTO_LIMITS.MAX_UPLOAD_SIZE,
+      };
     }
 
     return {

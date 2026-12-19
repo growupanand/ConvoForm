@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from "bun:test";
 import { PHOTO_LIMITS } from "@convoform/db/src/schema";
 import { TRPCError } from "@trpc/server";
 import {
@@ -407,6 +415,35 @@ describe("photoRouter completeUpload", () => {
 
     expect(result.fileId).toBe("existing_file");
     expect(storage.copyObject).not.toHaveBeenCalled();
+  });
+
+  it("keeps the saved photo when analytics fails after commit", async () => {
+    const consoleError = spyOn(console, "error").mockImplementation(
+      () => undefined,
+    );
+    const { db } = createDbMock();
+    analyticsTrackMock.mockRejectedValueOnce(new Error("PostHog unavailable"));
+    const caller = router.createCaller(createCtx(db));
+
+    try {
+      const result = await caller.completeUpload(validCompleteInput);
+
+      expect(result.fileId).toBe("file_1");
+      expect(storage.copyObject).toHaveBeenCalledWith(
+        validPhotoKey,
+        "photos/org_1/form_1/conv_1/abcdef123456.jpg",
+      );
+      // The pending object is cleaned up once, but the saved final object is
+      // never deleted when analytics fails.
+      expect(storage.deleteFile).toHaveBeenCalledTimes(1);
+      expect(storage.deleteFile).toHaveBeenCalledWith(validPhotoKey);
+      expect(storage.deleteFile).not.toHaveBeenCalledWith(
+        "photos/org_1/form_1/conv_1/abcdef123456.jpg",
+      );
+      expect(consoleError).toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it("rejects a key outside the conversation prefix", async () => {

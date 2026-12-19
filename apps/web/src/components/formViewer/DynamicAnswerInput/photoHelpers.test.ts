@@ -1,7 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import { PHOTO_LIMITS } from "@convoform/db/src/schema";
+import { releaseMediaStream } from "./mediaHooks";
 import {
   type PhotoCanvasLike,
+  canUseNativeCameraFallback,
   captureVideoFrameAsJpeg,
   decodeWithImageBitmap,
   getHeicFallbackMimeType,
@@ -10,9 +12,12 @@ import {
   getPhotoInputMimeType,
   getPhotoOutputDimensions,
   getPhotoSourceActions,
+  isMobileOrTouchDevice,
   isPhotoHeicOrHeif,
+  normalizePhotoInputMimeType,
   processPhotoFile,
   renderDecodedPhotoToJpeg,
+  shouldDisposeCameraStream,
   validatePhotoInputFile,
 } from "./photoHelpers";
 
@@ -47,6 +52,38 @@ describe("photo input validation", () => {
     ).toBe(true);
   });
 
+  it("normalizes image/jpg and HEIC/HEIF sequence MIME types", () => {
+    expect(normalizePhotoInputMimeType("image/jpg")).toBe("image/jpeg");
+    expect(
+      getPhotoInputMimeType(makeFile("photo.jpg", "image/jpg", 1024)),
+    ).toBe("image/jpeg");
+    expect(
+      validatePhotoInputFile(makeFile("photo.jpg", "image/jpg", 1024)),
+    ).toEqual({ isValid: true, mimeType: "image/jpeg" });
+
+    expect(
+      getPhotoInputMimeType(
+        makeFile("photo.heic", "image/heic-sequence", 1024),
+      ),
+    ).toBe("image/heic");
+    expect(
+      validatePhotoInputFile(
+        makeFile("photo.heic", "image/heic-sequence", 1024),
+      ),
+    ).toEqual({ isValid: true, mimeType: "image/heic" });
+
+    expect(
+      getPhotoInputMimeType(
+        makeFile("photo.heif", "image/heif-sequence", 1024),
+      ),
+    ).toBe("image/heif");
+    expect(
+      validatePhotoInputFile(
+        makeFile("photo.heif", "image/heif-sequence", 1024),
+      ),
+    ).toEqual({ isValid: true, mimeType: "image/heif" });
+  });
+
   it("rejects unsupported types", () => {
     for (const type of ["image/gif", "image/svg+xml", "application/pdf"]) {
       const result = validatePhotoInputFile(makeFile("photo", type, 1024));
@@ -63,6 +100,20 @@ describe("photo input validation", () => {
       isValid: false,
       code: "tooLarge",
       sizeBytes: PHOTO_LIMITS.MAX_INPUT_SIZE + 1,
+    });
+    expect(
+      processPhotoFile(
+        makeFile(
+          "photo.jpg",
+          "image/jpeg",
+          PHOTO_LIMITS.MAX_INPUT_SIZE + 1,
+        ) as File,
+      ),
+    ).resolves.toMatchObject({
+      ok: false,
+      code: "tooLarge",
+      sizeBytes: PHOTO_LIMITS.MAX_INPUT_SIZE + 1,
+      limitBytes: PHOTO_LIMITS.MAX_INPUT_SIZE,
     });
   });
 
@@ -132,7 +183,7 @@ describe("photo resizing and orientation", () => {
 });
 
 describe("photo rendering", () => {
-  function createFakeCanvas() {
+  function createFakeCanvas(outputBlob?: Blob) {
     let drawArgs: unknown[] | undefined;
     let fillArgs: unknown[] | undefined;
     const context = {
@@ -166,7 +217,9 @@ describe("photo rendering", () => {
       toBlob: (callback, type, quality) => {
         toBlobType = type;
         toBlobQuality = quality;
-        callback(new Blob(["jpeg"], { type: type ?? "image/jpeg" }));
+        callback(
+          outputBlob ?? new Blob(["jpeg"], { type: type ?? "image/jpeg" }),
+        );
       },
     };
 
@@ -245,6 +298,59 @@ describe("photo rendering", () => {
     }
   });
 
+  it("normalizes HEIC/HEIF sequence passthrough uploads to base types", async () => {
+    for (const [type, expected] of [
+      ["image/heic-sequence", "image/heic"],
+      ["image/heif-sequence", "image/heif"],
+    ] as const) {
+      const file = new File([new Uint8Array([1, 2, 3])], "photo.heic", {
+        type,
+      });
+
+      const result = await processPhotoFile(file, {
+        decode: async () => {
+          throw new Error("cannot decode HEIC");
+        },
+      });
+
+      expect(result).toMatchObject({
+        ok: true,
+        mimeType: expected,
+        passthrough: true,
+      });
+      if (result.ok) {
+        expect(result.blob.type).toBe(expected);
+      }
+    }
+  });
+
+  it("reports the 10 MB upload limit when compressed JPEG is still too large", async () => {
+    const oversizedBlob = new Blob(
+      [new Uint8Array(PHOTO_LIMITS.MAX_UPLOAD_SIZE + 1)],
+      { type: "image/jpeg" },
+    );
+    const fake = createFakeCanvas(oversizedBlob);
+    const source = {
+      width: 1000,
+      height: 800,
+    } as unknown as CanvasImageSource;
+
+    const result = await processPhotoFile(
+      new File([new Uint8Array([1])], "photo.png", { type: "image/png" }),
+      {
+        decode: async () => ({ source, width: 1000, height: 800 }),
+        createCanvas: () => fake.canvas,
+      },
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      code: "tooLarge",
+      sizeBytes: PHOTO_LIMITS.MAX_UPLOAD_SIZE + 1,
+      limitBytes: PHOTO_LIMITS.MAX_UPLOAD_SIZE,
+    });
+  });
+
   it("rejects a HEIC original that is too large to pass through", async () => {
     const file = {
       name: "photo.heic",
@@ -280,7 +386,11 @@ describe("photo rendering", () => {
       type: "image/jpeg",
       size: PHOTO_LIMITS.MAX_INPUT_SIZE + 1,
     } as File);
-    expect(oversized).toMatchObject({ ok: false, code: "tooLarge" });
+    expect(oversized).toMatchObject({
+      ok: false,
+      code: "tooLarge",
+      limitBytes: PHOTO_LIMITS.MAX_INPUT_SIZE,
+    });
 
     expect(decoded).toBe(false);
   });
@@ -338,5 +448,90 @@ describe("photo source modes and camera constraints", () => {
     expect(getPhotoCaptureAttribute("user")).toBe("user");
     expect(getPhotoCaptureAttribute("environment")).toBe("environment");
     expect(getPhotoCaptureAttribute("choice")).toBe("environment");
+  });
+
+  it("detects mobile/touch devices for the native camera fallback", () => {
+    expect(
+      isMobileOrTouchDevice({
+        userAgent:
+          "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile",
+        maxTouchPoints: 0,
+        coarsePointer: false,
+      }),
+    ).toBe(true);
+    expect(
+      isMobileOrTouchDevice({
+        userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)",
+        maxTouchPoints: 0,
+        coarsePointer: false,
+      }),
+    ).toBe(false);
+    expect(
+      isMobileOrTouchDevice({
+        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        maxTouchPoints: 5,
+        coarsePointer: false,
+      }),
+    ).toBe(true);
+    expect(
+      isMobileOrTouchDevice({
+        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        maxTouchPoints: 0,
+        coarsePointer: true,
+      }),
+    ).toBe(true);
+  });
+
+  it("only exposes the native capture fallback on desktop in mixed mode", () => {
+    expect(canUseNativeCameraFallback("camera", false)).toBe(false);
+    expect(canUseNativeCameraFallback("camera", true)).toBe(true);
+    expect(canUseNativeCameraFallback("both", false)).toBe(true);
+    expect(canUseNativeCameraFallback("upload", false)).toBe(true);
+  });
+
+  it("disposes late camera streams after unmount or supersession", () => {
+    expect(
+      shouldDisposeCameraStream({
+        requestId: 1,
+        activeRequestId: 1,
+        isMounted: true,
+      }),
+    ).toBe(false);
+    expect(
+      shouldDisposeCameraStream({
+        requestId: 1,
+        activeRequestId: 1,
+        isMounted: false,
+      }),
+    ).toBe(true);
+    expect(
+      shouldDisposeCameraStream({
+        requestId: 1,
+        activeRequestId: 2,
+        isMounted: true,
+      }),
+    ).toBe(true);
+  });
+
+  it("stops every track on a released media stream", () => {
+    let stoppedTracks = 0;
+    const stream = {
+      getTracks: () => [
+        {
+          stop: () => {
+            stoppedTracks += 1;
+          },
+        },
+        {
+          stop: () => {
+            stoppedTracks += 1;
+          },
+        },
+      ],
+    } as unknown as MediaStream;
+
+    releaseMediaStream(stream);
+
+    expect(stoppedTracks).toBe(2);
   });
 });

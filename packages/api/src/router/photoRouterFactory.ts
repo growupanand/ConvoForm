@@ -435,18 +435,24 @@ export function createPhotoRouter(deps: PhotoRouterDeps) {
             return row;
           });
 
-          await deps.analytics.track("photo:complete", {
-            distinctId: ctx.auth.userId ?? undefined,
-            properties: {
-              fileId: savedFile.id,
-              organizationId: conversation.organizationId,
-              formId: conversation.formId,
-              conversationId: conversation.id,
-              fieldId: field.id,
-              mimeType,
-              fileSize: savedFile.fileSize,
-            },
-          });
+          try {
+            await deps.analytics.track("photo:complete", {
+              distinctId: ctx.auth.userId ?? undefined,
+              properties: {
+                fileId: savedFile.id,
+                organizationId: conversation.organizationId,
+                formId: conversation.formId,
+                conversationId: conversation.id,
+                fieldId: field.id,
+                mimeType,
+                fileSize: savedFile.fileSize,
+              },
+            });
+          } catch (analyticsError) {
+            // The upload is already committed; analytics must never trigger
+            // cleanup of the saved R2 object or fail the answer.
+            console.error("Failed to track photo completion:", analyticsError);
+          }
 
           return { fileId: savedFile.id };
         } catch (error) {

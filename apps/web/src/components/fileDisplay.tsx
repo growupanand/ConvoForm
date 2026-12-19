@@ -152,6 +152,7 @@ export function FileDisplay({
           reason="unavailable"
           onRetry={() => void photoMetadataQuery.refetch()}
           isRetrying={photoMetadataQuery.isFetching}
+          triggerId={triggerId}
         />
       );
     }
@@ -734,11 +735,13 @@ function PhotoUnavailableCard({
   reason,
   onRetry,
   isRetrying,
+  triggerId,
 }: {
   className?: string;
   reason: "deleted" | "unavailable";
   onRetry?: () => void;
   isRetrying?: boolean;
+  triggerId?: string;
 }) {
   return (
     <Card
@@ -757,6 +760,7 @@ function PhotoUnavailableCard({
         </div>
         {onRetry && (
           <Button
+            id={triggerId}
             type="button"
             size="sm"
             variant="outline"
@@ -771,18 +775,20 @@ function PhotoUnavailableCard({
   );
 }
 
-function PhotoLoadErrorCard({
+export function PhotoLoadErrorCard({
   fileId,
   metadata,
   className,
   onRetry,
   isRetrying,
+  triggerId,
 }: {
   fileId: string;
   metadata: PhotoMetadata;
   className?: string;
   onRetry: () => Promise<void> | void;
   isRetrying: boolean;
+  triggerId?: string;
 }) {
   return (
     <Card className={cn("border-muted", className)} data-photo-load-error>
@@ -801,6 +807,7 @@ function PhotoLoadErrorCard({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <Button
+            id={triggerId}
             type="button"
             size="sm"
             variant="outline"
@@ -824,20 +831,23 @@ function PhotoLoadErrorCard({
   );
 }
 
-function PhotoDownloadTile({
+export function PhotoDownloadTile({
   fileId,
   metadata,
   className,
   display,
+  triggerId,
 }: {
   fileId: string;
   metadata: PhotoMetadata;
   className?: string;
   display: FileDisplayAppearance;
+  triggerId?: string;
 }) {
   if (display === "chat") {
     return (
       <button
+        id={triggerId}
         type="button"
         data-chat-media="photo"
         data-photo-download-tile
@@ -872,6 +882,7 @@ function PhotoDownloadTile({
 
   return (
     <button
+      id={triggerId}
       type="button"
       data-photo-download-tile
       onClick={() => triggerPhotoDownload(fileId)}
@@ -953,6 +964,7 @@ function PhotoFileDisplay({
           metadata={metadata}
           className={className}
           display={display}
+          triggerId={triggerId}
         />
       );
     }
@@ -964,6 +976,7 @@ function PhotoFileDisplay({
         className={className}
         onRetry={handleRetry}
         isRetrying={isRetrying}
+        triggerId={triggerId}
       />
     );
   }
