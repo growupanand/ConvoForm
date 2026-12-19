@@ -2,6 +2,7 @@ import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { INPUT_TYPES } from "./constants";
 import { formField } from "./formField";
+import { numberInputConfigSchema } from "./number";
 import { photoInputConfigSchema } from "./photo";
 import { repeatableGroupInputConfigSchema } from "./repeatableGroup";
 import { videoInputConfigSchema } from "./video";
@@ -200,6 +201,19 @@ export const fileUploadInputConfigSchema = z.object({
 });
 
 /**
+ * Schema for a number field configuration
+ * Collects a numeric answer with optional bounds, stepper and slider settings.
+ */
+export const numberFieldConfigurationSchema = z.object({
+  inputType: z
+    .literal(inputTypeEnum.enum.number)
+    .describe("Type of input field - number for numeric answers"),
+  inputConfiguration: numberInputConfigSchema.describe(
+    "Configuration options for the number field including bounds, step and affixes",
+  ),
+});
+
+/**
  * ======== SCHEMAS FOR FIELD CONFIGURATION ========
  */
 
@@ -328,6 +342,7 @@ export const photoFieldConfigurationSchema = z.object({
 export const fieldConfigurationSchema = z
   .discriminatedUnion("inputType", [
     textFieldConfigurationSchema,
+    numberFieldConfigurationSchema,
     multipleChoiceFieldConfigurationSchema,
     datePickerFieldConfigurationSchema,
     ratingFieldConfigurationSchema,

@@ -165,3 +165,51 @@ export function createPhotoFieldMessages(
     reprompt: (error) => (error?.trim() ? error : t("photo.repromptDefault")),
   };
 }
+
+export type NumberFieldErrorCode =
+  | "required"
+  | "notANumber"
+  | "wholeNumber"
+  | "between"
+  | "atLeast"
+  | "atMost";
+
+export type NumberFieldMessagesShape = {
+  error: (
+    code: NumberFieldErrorCode,
+    params?: { min?: number; max?: number },
+  ) => string;
+  reprompt: (error?: string) => string;
+};
+
+export function createNumberFieldMessages(
+  translator: ViewerTranslator,
+): NumberFieldMessagesShape {
+  const { t } = translator;
+
+  return {
+    error: (code, params = {}) => {
+      switch (code) {
+        case "required":
+          return t("number.error.required");
+        case "notANumber":
+          return t("number.error.notANumber");
+        case "wholeNumber":
+          return t("number.error.wholeNumber");
+        case "between":
+          return t("number.error.between", {
+            min: params.min ?? "",
+            max: params.max ?? "",
+          });
+        case "atLeast":
+          return t("number.error.atLeast", { min: params.min ?? "" });
+        case "atMost":
+          return t("number.error.atMost", { max: params.max ?? "" });
+      }
+    },
+    reprompt: (error) =>
+      error?.trim()
+        ? t("number.reprompt", { error })
+        : t("number.repromptDefault"),
+  };
+}

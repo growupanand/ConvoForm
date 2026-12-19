@@ -2,6 +2,7 @@ import {
   type FormField as FormFieldSchema,
   type InputTypeSchema,
   getRepeatableGroupDefaultConfig,
+  numberInputConfigSchema,
   photoInputConfigSchema,
   updateFormFieldSchema,
   videoInputConfigSchema,
@@ -66,6 +67,10 @@ type UseFieldSheetProps = {
 function getDefaultInputConfiguration(inputType: InputTypeSchema) {
   if (inputType === "repeatableGroup") {
     return getRepeatableGroupDefaultConfig();
+  }
+
+  if (inputType === "number") {
+    return numberInputConfigSchema.parse({});
   }
 
   if (inputType === "video") {
@@ -169,7 +174,8 @@ export function useFieldSheet({
     if (
       inputType === "repeatableGroup" ||
       inputType === "video" ||
-      inputType === "photo"
+      inputType === "photo" ||
+      inputType === "number"
     ) {
       formHook.setValue(
         "fieldConfiguration",
@@ -185,7 +191,8 @@ export function useFieldSheet({
     if (
       currentConfiguration.inputType === "repeatableGroup" ||
       currentConfiguration.inputType === "video" ||
-      currentConfiguration.inputType === "photo"
+      currentConfiguration.inputType === "photo" ||
+      currentConfiguration.inputType === "number"
     ) {
       formHook.setValue(
         "fieldConfiguration",

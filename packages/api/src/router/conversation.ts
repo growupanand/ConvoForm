@@ -557,6 +557,96 @@ export const conversationRouter = createTRPCRouter({
         };
       });
     }),
+  numberStats: orgProtectedProcedure
+    .input(
+      z.object({
+        formId: z.string().min(1),
+      }),
+    )
+    .query(async ({ input, ctx }) => {
+      // Snapshot labels and affixes come from the newest conversation for the
+      // field. Older responses still contribute to the numeric aggregates.
+      const latestSnapshotOrder = sql`${conversation.createdAt} DESC, ${conversation.id} DESC`;
+      const results = await ctx.db
+        .select({
+          fieldId: sql<string>`resp->>'id'`.as("fieldId"),
+          fieldName:
+            sql<string>`(array_agg(resp->>'fieldName' ORDER BY ${latestSnapshotOrder}))[1]`.as(
+              "fieldName",
+            ),
+          count: count().as("count"),
+          min: sql<string>`min((resp->>'fieldValue')::numeric)`.as("min"),
+          max: sql<string>`max((resp->>'fieldValue')::numeric)`.as("max"),
+          average: sql<string>`avg((resp->>'fieldValue')::numeric)`.as(
+            "average",
+          ),
+          prefix: sql<
+            string | null
+          >`(array_agg(resp->'fieldConfiguration'->'inputConfiguration'->>'prefix' ORDER BY ${latestSnapshotOrder}))[1]`.as(
+            "prefix",
+          ),
+          suffix: sql<
+            string | null
+          >`(array_agg(resp->'fieldConfiguration'->'inputConfiguration'->>'suffix' ORDER BY ${latestSnapshotOrder}))[1]`.as(
+            "suffix",
+          ),
+        })
+        .from(conversation)
+        .innerJoin(
+          sql`unnest(${conversation.formFieldResponses}) as resp`,
+          sql`true`,
+        )
+        .where(
+          and(
+            eq(conversation.organizationId, ctx.orgId),
+            eq(conversation.formId, input.formId),
+            notOwnerPreview(conversation),
+            sql`resp->'fieldConfiguration'->>'inputType' = 'number'`,
+            sql`resp->>'fieldValue' ~ '^-?[0-9]+(\\.[0-9]+)?$'`,
+          ),
+        )
+        .groupBy(sql`resp->>'id'`);
+
+      const stats: Array<{
+        fieldId: string;
+        fieldName: string;
+        count: number;
+        min: number;
+        max: number;
+        average: number;
+        prefix: string | null;
+        suffix: string | null;
+      }> = [];
+
+      for (const row of results) {
+        const countValue = Number(row.count);
+        const minValue = Number(row.min);
+        const maxValue = Number(row.max);
+        const averageValue = Number(row.average);
+
+        if (
+          !Number.isFinite(countValue) ||
+          !Number.isFinite(minValue) ||
+          !Number.isFinite(maxValue) ||
+          !Number.isFinite(averageValue)
+        ) {
+          continue;
+        }
+
+        stats.push({
+          fieldId: row.fieldId,
+          fieldName: row.fieldName,
+          count: countValue,
+          min: minValue,
+          max: maxValue,
+          average: Math.round(averageValue * 100) / 100,
+          prefix: row.prefix ?? null,
+          suffix: row.suffix ?? null,
+        });
+      }
+
+      return stats;
+    }),
   getDemoFormResponses: publicProcedure
     .input(
       z.object({

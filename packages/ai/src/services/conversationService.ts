@@ -1,5 +1,7 @@
 import {
+  type NumberFieldMessagesShape,
   type ViewerTranslator,
+  createNumberFieldMessages,
   createPhotoFieldMessages,
   createRepeatableGroupMessages,
   createTranslator,
@@ -11,6 +13,7 @@ import type {
   LanguageCode,
 } from "@convoform/db/src/schema";
 import { languageCodeSchema } from "@convoform/db/src/schema";
+import { validateNumberAnswer } from "@convoform/db/src/schema/formFields/number";
 import {
   type RepeatableGroupMessages,
   formatRepeatableGroupEntriesForTranscript,
@@ -258,6 +261,10 @@ export class ConversationService {
     ) as unknown as PhotoFieldMessages;
   }
 
+  private getNumberFieldMessages(): NumberFieldMessagesShape {
+    return createNumberFieldMessages(this.translator);
+  }
+
   private getRepeatableGroupDisplayChildLabels(
     field: FormFieldResponses,
   ): Record<string, string> {
@@ -422,6 +429,33 @@ export class ConversationService {
             answer: ratingValidation.isValid
               ? ratingValidation.answer
               : sanitizedAnswerText,
+          },
+        };
+      } else if (fieldConfig.inputType === inputTypeEnum.enum.number) {
+        const numberValidation = validateNumberAnswer(
+          sanitizedAnswerText,
+          fieldConfig.inputConfiguration,
+        );
+
+        if (!numberValidation.isValid) {
+          const error = this.getNumberFieldMessages().error(
+            numberValidation.errorCode,
+            {
+              min: fieldConfig.inputConfiguration.min,
+              max: fieldConfig.inputConfiguration.max,
+            },
+          );
+          this.logger.info("Number answer rejected", {
+            fieldId: currentField.id,
+            reason: numberValidation.errorCode,
+          });
+          return await this.generateFollowupQuestionStream(currentField, error);
+        }
+
+        validatedAnswer = {
+          object: {
+            isValid: true,
+            answer: numberValidation.answer,
           },
         };
       } else if (fieldConfig.inputType === inputTypeEnum.enum.video) {
@@ -905,6 +939,15 @@ export class ConversationService {
         error: validationError,
         messages: this.getPhotoFieldMessages(),
       });
+
+      await this.conversationManager.addAIMessage(question);
+      return this.createFixedTextStream(question);
+    }
+
+    if (
+      currentField.fieldConfiguration.inputType === inputTypeEnum.enum.number
+    ) {
+      const question = this.getNumberFieldMessages().reprompt(validationError);
 
       await this.conversationManager.addAIMessage(question);
       return this.createFixedTextStream(question);

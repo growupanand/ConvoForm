@@ -9,6 +9,24 @@ Used for short or long text responses.
   - `maxLength`: Character limit.
   - `isParagraph`: Multi-line support.
 
+## Number (`number`)
+Collect a numeric answer such as age, budget, quantity or years of experience.
+- **Configuration**:
+  - `placeholder`: Optional hint inside the input.
+  - `min` / `max`: Inclusive bounds. `max` must be greater than `min`.
+  - `step`: Stepper and slider increment (default `1`).
+  - `allowDecimals`: Allow decimal values (off by default; whole numbers only
+    when off).
+  - `showSlider`: Show a slider when both `min` and `max` are set.
+  - `prefix` / `suffix`: Display-only affixes such as `₹`, `$`, `%` or `yrs`.
+- **Behaviour**:
+  - Mobile shows a numeric or decimal keypad, with − / + stepper buttons and an
+    optional slider.
+  - Answers are validated on the client and server and stored as canonical
+    numeric strings (for example `007` → `7`, `1.50` → `1.5`); prefix and
+    suffix are never stored or exported.
+  - Responses show min / max / average stats per field.
+
 ## Multiple Choice (`multipleChoice`)
 Select from predefined options.
 - **Configuration**:

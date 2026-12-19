@@ -49,6 +49,8 @@ const fieldContentTranslationSchema = z
     placeholder: z.string().trim().min(1).max(500).optional(),
     lowLabel: z.string().trim().min(1).max(100).optional(),
     highLabel: z.string().trim().min(1).max(100).optional(),
+    prefix: z.string().trim().min(1).max(100).optional(),
+    suffix: z.string().trim().min(1).max(100).optional(),
     helpText: z.string().trim().min(1).max(2000).optional(),
     /** Option key (`option.id ?? option.value`) to translated label. */
     options: z
@@ -229,6 +231,8 @@ export type ResolvedFieldText = {
   placeholder?: string;
   lowLabel?: string;
   highLabel?: string;
+  prefix?: string;
+  suffix?: string;
   helpText?: string;
   /** Option key to displayed label. Empty for non-choice fields. */
   options: Record<string, string>;
@@ -255,10 +259,12 @@ export function resolveFieldText(
     placeholder:
       config.inputType === "text"
         ? config.inputConfiguration.placeholder
-        : config.inputType === "multipleChoice" &&
-            config.inputConfiguration.options.some((option) => option.isOther)
-          ? config.inputConfiguration.otherPlaceholder
-          : undefined,
+        : config.inputType === "number"
+          ? config.inputConfiguration.placeholder
+          : config.inputType === "multipleChoice" &&
+              config.inputConfiguration.options.some((option) => option.isOther)
+            ? config.inputConfiguration.otherPlaceholder
+            : undefined,
     lowLabel:
       config.inputType === "rating"
         ? config.inputConfiguration.lowLabel
@@ -266,6 +272,14 @@ export function resolveFieldText(
     highLabel:
       config.inputType === "rating"
         ? config.inputConfiguration.highLabel
+        : undefined,
+    prefix:
+      config.inputType === "number"
+        ? config.inputConfiguration.prefix
+        : undefined,
+    suffix:
+      config.inputType === "number"
+        ? config.inputConfiguration.suffix
         : undefined,
     helpText:
       config.inputType === "fileUpload" ||
@@ -315,6 +329,8 @@ export function resolveFieldText(
       translatedValue(translated.lowLabel, source.lowLabel) ?? undefined,
     highLabel:
       translatedValue(translated.highLabel, source.highLabel) ?? undefined,
+    prefix: translatedValue(translated.prefix, source.prefix) ?? undefined,
+    suffix: translatedValue(translated.suffix, source.suffix) ?? undefined,
     helpText:
       translatedValue(translated.helpText, source.helpText) ?? undefined,
     options: Object.fromEntries(
@@ -352,7 +368,13 @@ type TranslationTarget =
   | {
       kind: "fieldConfig";
       fieldId: string;
-      key: "placeholder" | "lowLabel" | "highLabel" | "helpText";
+      key:
+        | "placeholder"
+        | "lowLabel"
+        | "highLabel"
+        | "prefix"
+        | "suffix"
+        | "helpText";
     }
   | { kind: "option"; fieldId: string; optionKey: string }
   | { kind: "childField"; fieldId: string; childName: string };
@@ -443,6 +465,17 @@ export function collectTranslatableStrings(
       );
     }
 
+    if (config.inputType === "number") {
+      addFieldConfig(
+        field.id,
+        "placeholder",
+        config.inputConfiguration.placeholder,
+        100,
+      );
+      addFieldConfig(field.id, "prefix", config.inputConfiguration.prefix, 100);
+      addFieldConfig(field.id, "suffix", config.inputConfiguration.suffix, 100);
+    }
+
     if (config.inputType === "rating") {
       addFieldConfig(
         field.id,
@@ -519,7 +552,13 @@ export function collectTranslatableStrings(
 
   function addFieldConfig(
     fieldId: string,
-    key: "placeholder" | "lowLabel" | "highLabel" | "helpText",
+    key:
+      | "placeholder"
+      | "lowLabel"
+      | "highLabel"
+      | "prefix"
+      | "suffix"
+      | "helpText",
     text: string | undefined,
     maxLength: number,
   ) {
@@ -714,6 +753,8 @@ function getTranslationAtPath(
     rest === "placeholder" ||
     rest === "lowLabel" ||
     rest === "highLabel" ||
+    rest === "prefix" ||
+    rest === "suffix" ||
     rest === "helpText"
   ) {
     return fieldTranslation[rest];

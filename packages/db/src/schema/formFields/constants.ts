@@ -1,5 +1,6 @@
 export const INPUT_TYPES = [
   "text",
+  "number",
   "multipleChoice",
   "datePicker",
   "rating",
@@ -27,6 +28,11 @@ export const INPUT_TYPES_MAP: InputTypeMap = {
     name: "Text",
     description: "Respondent can type an answer",
     saveExactValue: false,
+  },
+  number: {
+    name: "Number",
+    description: "Respondent enters a number",
+    saveExactValue: true,
   },
   multipleChoice: {
     name: "Multiple Choice",
