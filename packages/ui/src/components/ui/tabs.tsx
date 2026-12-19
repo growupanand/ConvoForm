@@ -10,12 +10,23 @@ const Tabs = TabsPrimitive.Root;
 const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
+type TabsListProps = React.ComponentPropsWithoutRef<
+  typeof TabsPrimitive.List
+> & {
+  /**
+   * Tab index to slide the indicator from on mount. Used when the tab bar is
+   * remounted by a route change so the pill still animates between tabs.
+   */
+  initialIndicatorIndex?: number;
+};
+
 const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,
-  React.ComponentPropsWithoutRef<typeof TabsPrimitive.List>
->(({ className, children, ...props }, ref) => {
+  TabsListProps
+>(({ className, children, initialIndicatorIndex, ...props }, ref) => {
   const listRef = React.useRef<HTMLDivElement>(null);
   const pillRef = React.useRef<HTMLSpanElement>(null);
+  const [initialIndex] = React.useState(initialIndicatorIndex);
 
   const setListRef = React.useCallback(
     (node: HTMLDivElement | null) => {
@@ -29,37 +40,70 @@ const TabsList = React.forwardRef<
     [ref],
   );
 
-  const movePill = React.useCallback((animate: boolean) => {
+  const placePill = React.useCallback(
+    (pill: HTMLSpanElement, tab: HTMLElement) => {
+      pill.style.transform = `translateX(${tab.offsetLeft}px)`;
+      pill.style.width = `${tab.offsetWidth}px`;
+    },
+    [],
+  );
+
+  const movePill = React.useCallback(
+    (animate: boolean) => {
+      const list = listRef.current;
+      const pill = pillRef.current;
+      if (!list || !pill) return;
+
+      const activeTab = list.querySelector<HTMLElement>(
+        '[role="tab"][aria-selected="true"]',
+      );
+      if (!activeTab) return;
+
+      if (!animate) {
+        const previousTransition = pill.style.transition;
+        pill.style.transition = "none";
+        placePill(pill, activeTab);
+        void pill.offsetWidth;
+        pill.style.transition = previousTransition;
+      } else {
+        placePill(pill, activeTab);
+      }
+    },
+    [placePill],
+  );
+
+  useIsomorphicLayoutEffect(() => {
     const list = listRef.current;
     const pill = pillRef.current;
     if (!list || !pill) return;
 
-    const activeTab = list.querySelector<HTMLElement>(
-      '[role="tab"][aria-selected="true"]',
+    const tabs = Array.from(list.querySelectorAll<HTMLElement>('[role="tab"]'));
+    const activeTab = tabs.find(
+      (tab) => tab.getAttribute("aria-selected") === "true",
     );
-    if (!activeTab) return;
+    const previousTab =
+      typeof initialIndex === "number" ? tabs[initialIndex] : undefined;
 
-    const applyPosition = () => {
-      pill.style.transform = `translateX(${activeTab.offsetLeft}px)`;
-      pill.style.width = `${activeTab.offsetWidth}px`;
-    };
+    let raf = 0;
 
-    if (!animate) {
+    if (
+      previousTab &&
+      activeTab &&
+      previousTab !== activeTab &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      const targetTab = activeTab;
       const previousTransition = pill.style.transition;
       pill.style.transition = "none";
-      applyPosition();
+      placePill(pill, previousTab);
       void pill.offsetWidth;
       pill.style.transition = previousTransition;
+      raf = window.requestAnimationFrame(() => {
+        placePill(pill, targetTab);
+      });
     } else {
-      applyPosition();
+      movePill(false);
     }
-  }, []);
-
-  useIsomorphicLayoutEffect(() => {
-    const list = listRef.current;
-    if (!list) return;
-
-    movePill(false);
 
     const mutationObserver = new MutationObserver(() => movePill(true));
     mutationObserver.observe(list, {
@@ -68,14 +112,21 @@ const TabsList = React.forwardRef<
       attributeFilter: ["aria-selected", "data-state"],
     });
 
-    const resizeObserver = new ResizeObserver(() => movePill(false));
+    let lastWidth = list.clientWidth;
+    const resizeObserver = new ResizeObserver(() => {
+      if (list.clientWidth === lastWidth) return;
+      lastWidth = list.clientWidth;
+      window.cancelAnimationFrame(raf);
+      movePill(false);
+    });
     resizeObserver.observe(list);
 
     return () => {
+      window.cancelAnimationFrame(raf);
       mutationObserver.disconnect();
       resizeObserver.disconnect();
     };
-  }, [movePill]);
+  }, [initialIndex, movePill, placePill]);
 
   return (
     <TabsPrimitive.List

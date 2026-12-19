@@ -1,8 +1,8 @@
 "use client";
 
-import { Skeleton } from "@convoform/ui";
 import { Tabs, TabsList, TabsTrigger } from "@convoform/ui";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 
 import Link from "next/link";
 
@@ -18,6 +18,10 @@ export type NavLink = {
   disabled?: boolean;
   activeClassName?: string;
 };
+
+// Keeps the active tab across route-level remounts so the pill can slide
+// from the previous tab instead of snapping.
+const lastActiveTabByForm = new Map<string, string>();
 
 export default function MainNavTab({ formId }: Readonly<Props>) {
   const pathName = usePathname();
@@ -46,10 +50,31 @@ export default function MainNavTab({ formId }: Readonly<Props>) {
   ] as NavLink[];
 
   const activeTab = tabLinks.find((link) => link.isActive);
+  const activeTabName = activeTab?.name;
+  const activeTabIndex = tabLinks.findIndex((link) => link.isActive);
+  const previousTabName = lastActiveTabByForm.get(currentFormId);
+  const previousTabIndex = previousTabName
+    ? tabLinks.findIndex((link) => link.name === previousTabName)
+    : -1;
+
+  const initialIndicatorIndexRef = useRef<number | undefined>(
+    previousTabIndex >= 0 && previousTabIndex !== activeTabIndex
+      ? previousTabIndex
+      : undefined,
+  );
+
+  useEffect(() => {
+    if (activeTabName) {
+      lastActiveTabByForm.set(currentFormId, activeTabName);
+    }
+  }, [currentFormId, activeTabName]);
 
   return (
     <Tabs value={activeTab?.name} className="w-full">
-      <TabsList className="w-full">
+      <TabsList
+        className="w-full"
+        initialIndicatorIndex={initialIndicatorIndexRef.current}
+      >
         {tabLinks.map((link) => (
           <TabsTrigger
             value={link.name}
@@ -65,17 +90,3 @@ export default function MainNavTab({ formId }: Readonly<Props>) {
     </Tabs>
   );
 }
-
-export const MainNavTabSkeleton = () => {
-  return (
-    <div className="w-full py-3">
-      <div className="grid h-8 grid-cols-3 gap-4">
-        <Skeleton className=" w-full" />
-        <Skeleton className="w-full" />
-        <Skeleton className="w-full" />
-      </div>
-    </div>
-  );
-};
-
-MainNavTab.Skeleton = MainNavTabSkeleton;
