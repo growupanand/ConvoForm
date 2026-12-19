@@ -1,17 +1,12 @@
 "use client";
 
+import { useErrorShake } from "@/hooks/use-error-shake";
 import { cn } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import { formatFileSize } from "@convoform/common";
 import type { FileUploadInputConfigSchema } from "@convoform/db/src/schema";
 import { Badge, Button } from "@convoform/ui";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormMessage,
-} from "@convoform/ui";
+import { Form, FormControl, FormField, FormItem } from "@convoform/ui";
 import { toast } from "@convoform/ui";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FileText, Upload, X } from "lucide-react";
@@ -27,6 +22,7 @@ import {
 } from "../formDesignStyles";
 import type { InputProps } from "./";
 import { DesignPreviewContinueButton } from "./designPreviewContinue";
+import { DynamicFormErrorMessage } from "./formErrorMessage";
 
 type Props = InputProps & {
   inputConfiguration: FileUploadInputConfigSchema;
@@ -69,6 +65,12 @@ export function FileUploadInput({
       file: undefined,
     },
   });
+
+  const errorMessage = formHook.formState.errors.file?.message;
+  const shakeRef = useErrorShake<HTMLDivElement>(
+    errorMessage,
+    formHook.formState.submitCount,
+  );
 
   const { convoFormHook } = useFormContext();
   const { conversation } = convoFormHook;
@@ -175,9 +177,17 @@ export function FileUploadInput({
             control={formHook.control}
             name="file"
             render={() => (
-              <FormItem>
+              <FormItem
+                className={cn("t-input-wrap", errorMessage && "is-error")}
+              >
                 <FormControl>
-                  <div className="space-y-4">
+                  <div
+                    ref={shakeRef}
+                    className={cn(
+                      "t-input space-y-4",
+                      errorMessage && "is-error",
+                    )}
+                  >
                     {!selectedFile ? (
                       <div
                         className={cn(
@@ -275,7 +285,7 @@ export function FileUploadInput({
                     />
                   </div>
                 </FormControl>
-                <FormMessage />
+                <DynamicFormErrorMessage />
               </FormItem>
             )}
           />

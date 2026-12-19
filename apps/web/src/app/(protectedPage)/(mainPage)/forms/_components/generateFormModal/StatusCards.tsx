@@ -1,5 +1,6 @@
 "use client";
 
+import { ShimmerText } from "@/components/common/shimmerText";
 import { SuccessCheck } from "@/components/common/successCheck";
 import { DISTANCE, DURATION, EASE, SCALE } from "@/lib/motion";
 import { Button, Card, CardContent } from "@convoform/ui";
@@ -28,18 +29,22 @@ export function StatusCards({
     currentStep === "generating-metadata" ||
     currentStep === "saving-form"
   ) {
+    const processingMessage =
+      currentStep === "generating-fields"
+        ? "Creating form fields based on your description..."
+        : currentStep === "generating-metadata"
+          ? "Generating form title, description and messages..."
+          : "Saving your new form...";
+
     return (
       <Card className="border-brand-200 bg-brand-50">
         <CardContent className="pt-4">
           <div className="flex items-center gap-2 text-brand-700">
             <Wand2 className="w-4 h-4" />
-            <span className="text-sm font-medium">
-              {currentStep === "generating-fields" &&
-                "Creating form fields based on your description..."}
-              {currentStep === "generating-metadata" &&
-                "Generating form title, description and messages..."}
-              {currentStep === "saving-form" && "Saving your new form..."}
-            </span>
+            <ShimmerText
+              text={processingMessage}
+              className="text-sm font-medium"
+            />
           </div>
         </CardContent>
       </Card>

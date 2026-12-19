@@ -33,7 +33,7 @@ export function TopProgressBar({
           confirmText={t("progress.confirmReset")}
           cancelText={t("common.cancel")}
         >
-          <motion.span layoutId="start-conversation">
+          <span>
             <Button
               variant="ghost"
               size="sm"
@@ -42,7 +42,7 @@ export function TopProgressBar({
               <RotateCcw className="size-4 me-2" />
               {t("progress.startOver")}
             </Button>
-          </motion.span>
+          </span>
         </ConfirmAction>
         <motion.div
           initial={

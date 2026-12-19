@@ -2,6 +2,7 @@
 
 import Dot from "@/components/common/dot";
 import { cn } from "@/lib/utils";
+import { type Variants, motion, useReducedMotion } from "motion/react";
 import { SIZES_MAP } from "./constants";
 
 export type DotSize = keyof typeof SIZES_MAP;
@@ -12,8 +13,6 @@ type Props = {
   animate?: boolean;
   className?: string;
 };
-
-import { type Variants, motion } from "motion/react";
 
 const dotVariants: Variants = {
   initial: {
@@ -37,6 +36,9 @@ export function AnimatedTypingDots({
   animate = true,
   className,
 }: Readonly<Props>) {
+  const shouldReduceMotion = useReducedMotion();
+  const shouldAnimate = animate && !shouldReduceMotion;
+
   return (
     <div
       className={cn("align-middle inline-flex items-center gap-1", className)}
@@ -45,9 +47,9 @@ export function AnimatedTypingDots({
         <motion.div
           // biome-ignore lint/suspicious/noArrayIndexKey: <explanation>
           key={index}
-          variants={animate ? dotVariants : undefined}
-          initial="initial"
-          animate="animate"
+          variants={shouldAnimate ? dotVariants : undefined}
+          initial={shouldAnimate ? "initial" : false}
+          animate={shouldAnimate ? "animate" : undefined}
           custom={index}
         >
           <Dot className={cn(SIZES_MAP[size], dotClassName)} />

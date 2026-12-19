@@ -123,7 +123,6 @@ export const WelcomeScreen = ({
             ease: EASE.smoothOut,
             delay: DURATION.micro,
           }}
-          layoutId="start-conversation"
         >
           <motion.span>
             <Button

@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback } from "react";
+import { BLUR, DISTANCE, DURATION, EASE } from "@/lib/motion";
+import {
+  AnimatePresence,
+  type Variants,
+  motion,
+  useReducedMotion,
+} from "motion/react";
+import { useCallback, useState } from "react";
 
 import { AskScreen } from "@/components/formViewer/askScreen";
 import { EndScreen } from "@/components/formViewer/endScreen";
@@ -10,6 +17,36 @@ import { TopProgressBar } from "@/components/formViewer/topProgressBar";
 import { WelcomeScreen } from "@/components/formViewer/welcomeScreen";
 import { useFormContext } from "./formContext";
 import { getFormDesignCssVariables } from "./formDesignStyles";
+
+const SCREEN_ORDER = {
+  welcome: 0,
+  questions: 1,
+  ending: 2,
+} as const;
+
+type ViewerScreen = keyof typeof SCREEN_ORDER;
+
+/** transitions.dev "page side-by-side" recipe, driven by motion/react. */
+const screenVariants: Variants = {
+  enter: (direction: number) => ({
+    opacity: 0,
+    x: direction > 0 ? DISTANCE.base : -DISTANCE.base,
+    filter: `blur(${BLUR.medium}px)`,
+  }),
+  center: {
+    opacity: 1,
+    x: 0,
+    filter: "blur(0px)",
+    transition: { duration: DURATION.fast, ease: EASE.smoothOut },
+  },
+  exit: (direction: number) => ({
+    opacity: 0,
+    x: direction > 0 ? -DISTANCE.base : DISTANCE.base,
+    filter: `blur(${BLUR.medium}px)`,
+    pointerEvents: "none",
+    transition: { duration: DURATION.fast, ease: EASE.smoothOut },
+  }),
+};
 
 export function FormViewer() {
   const {
@@ -24,6 +61,7 @@ export function FormViewer() {
     clearError,
     formText,
   } = useFormContext();
+  const shouldReduceMotion = useReducedMotion();
 
   const {
     submitAnswer,
@@ -39,6 +77,33 @@ export function FormViewer() {
   );
 
   const shouldShowProgressBar = currentSection === "questions-screen";
+
+  const activeScreen: ViewerScreen | null =
+    (currentSection as string) === "" || currentSection === "landing-screen"
+      ? "welcome"
+      : currentSection === "questions-screen"
+        ? "questions"
+        : currentSection === "ending-screen"
+          ? "ending"
+          : null;
+
+  const [navigation, setNavigation] = useState<{
+    screen: ViewerScreen | null;
+    direction: number;
+  }>({ screen: activeScreen, direction: 1 });
+
+  const direction =
+    navigation.screen === activeScreen
+      ? navigation.direction
+      : activeScreen !== null && navigation.screen !== null
+        ? SCREEN_ORDER[activeScreen] >= SCREEN_ORDER[navigation.screen]
+          ? 1
+          : -1
+        : 1;
+
+  if (navigation.screen !== activeScreen) {
+    setNavigation({ screen: activeScreen, direction });
+  }
 
   const handleCTAClick = useCallback(async () => {
     try {
@@ -79,37 +144,49 @@ export function FormViewer() {
             fontColor={currentFormDesign.fontColor}
           />
         ) : (
-          <>
-            {((currentSection as string) === "" ||
-              currentSection === "landing-screen") && (
-              <WelcomeScreen
-                onCTAClick={handleCTAClick}
-                postCTAClick={handlePostCTAClick}
-                title={formText.welcomeScreenTitle}
-                message={formText.welcomeScreenMessage}
-                CTALabel={formText.welcomeScreenCTALabel}
-                fontColor={currentFormDesign.fontColor}
-              />
-            )}
+          activeScreen && (
+            <AnimatePresence initial={false} custom={direction} mode="sync">
+              <motion.div
+                key={activeScreen}
+                custom={direction}
+                variants={screenVariants}
+                initial={shouldReduceMotion ? false : "enter"}
+                animate="center"
+                exit={shouldReduceMotion ? undefined : "exit"}
+                className="absolute inset-0"
+              >
+                {activeScreen === "welcome" && (
+                  <WelcomeScreen
+                    onCTAClick={handleCTAClick}
+                    postCTAClick={handlePostCTAClick}
+                    title={formText.welcomeScreenTitle}
+                    message={formText.welcomeScreenMessage}
+                    CTALabel={formText.welcomeScreenCTALabel}
+                    fontColor={currentFormDesign.fontColor}
+                  />
+                )}
 
-            {currentSection === "questions-screen" && (
-              <AskScreen
-                currentQuestion={currentQuestionText}
-                isFormBusy={isBusy}
-                submitAnswer={submitAnswer}
-                currentField={currentField}
-                fontColor={currentFormDesign.fontColor}
-              />
-            )}
-            {currentSection === "ending-screen" && (
-              <EndScreen
-                endScreenMessage={endScreenMessage}
-                endScreenCTALabel={formText.endScreenCTALabel || undefined}
-                endScreenCTAUrl={form.endScreenCTAUrl || undefined}
-                fontColor={currentFormDesign.fontColor}
-              />
-            )}
-          </>
+                {activeScreen === "questions" && (
+                  <AskScreen
+                    currentQuestion={currentQuestionText}
+                    isFormBusy={isBusy}
+                    submitAnswer={submitAnswer}
+                    currentField={currentField}
+                    fontColor={currentFormDesign.fontColor}
+                  />
+                )}
+
+                {activeScreen === "ending" && (
+                  <EndScreen
+                    endScreenMessage={endScreenMessage}
+                    endScreenCTALabel={formText.endScreenCTALabel || undefined}
+                    endScreenCTAUrl={form.endScreenCTAUrl || undefined}
+                    fontColor={currentFormDesign.fontColor}
+                  />
+                )}
+              </motion.div>
+            </AnimatePresence>
+          )
         )}
       </div>
     </div>
