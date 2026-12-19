@@ -45,6 +45,8 @@ export function MultiChoiceInput({
   const [showOtherInput, setShowOtherInput] = useState(false);
 
   const resolvedField = currentField ? resolveField(currentField) : undefined;
+  const otherPlaceholder =
+    resolvedField?.placeholder || t("ask.choice.specifyPlaceholder");
 
   const getOptionLabel = (option: { id?: string; value: string }) =>
     resolvedField?.options[getOptionKey(option)] ?? option.value;
@@ -174,7 +176,7 @@ export function MultiChoiceInput({
         {showOtherInput && (
           <Input
             type="text"
-            placeholder={t("ask.choice.specifyPlaceholder")}
+            placeholder={otherPlaceholder}
             value={otherValue}
             onChange={(e) => setOtherValue(e.target.value)}
             className={cn("w-full mb-2", ...getBoxedInputClasses(theme))}

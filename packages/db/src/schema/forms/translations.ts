@@ -255,7 +255,10 @@ export function resolveFieldText(
     placeholder:
       config.inputType === "text"
         ? config.inputConfiguration.placeholder
-        : undefined,
+        : config.inputType === "multipleChoice" &&
+            config.inputConfiguration.options.some((option) => option.isOther)
+          ? config.inputConfiguration.otherPlaceholder
+          : undefined,
     lowLabel:
       config.inputType === "rating"
         ? config.inputConfiguration.lowLabel
@@ -469,6 +472,15 @@ export function collectTranslatableStrings(
     }
 
     if (config.inputType === "multipleChoice") {
+      if (config.inputConfiguration.options.some((option) => option.isOther)) {
+        addFieldConfig(
+          field.id,
+          "placeholder",
+          config.inputConfiguration.otherPlaceholder,
+          500,
+        );
+      }
+
       for (const option of config.inputConfiguration.options) {
         if (!option.value.trim()) continue;
         strings.push({

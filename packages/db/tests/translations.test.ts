@@ -343,10 +343,70 @@ describe("translation helpers", () => {
     ).toBe("कुछ और लिखा");
   });
 
+  it("resolves and collects the other option placeholder", () => {
+    const choiceField = createField({
+      inputType: "multipleChoice",
+      inputConfiguration: {
+        options: [
+          { id: "opt_1", value: "Yes" },
+          { id: "opt_2", value: "Other", isOther: true },
+        ],
+        otherPlaceholder: "Please tell us more",
+      },
+    });
+
+    const strings = collectTranslatableStrings(form, [choiceField]);
+    const placeholderString = strings.find(
+      (string) => string.path === `fields.${choiceField.id}.placeholder`,
+    );
+    expect(placeholderString?.text).toBe("Please tell us more");
+    expect(placeholderString?.maxLength).toBe(500);
+
+    const block = applyTranslationsPatch({
+      form,
+      fields: [choiceField],
+      language: "hi",
+      patch: {
+        [`fields.${choiceField.id}.placeholder`]: "कृपया बताएँ",
+      },
+    });
+    const translatedForm = { ...form, translations: { hi: block } };
+
+    expect(
+      resolveFieldText(translatedForm, "hi", choiceField).placeholder,
+    ).toBe("कृपया बताएँ");
+    expect(
+      resolveFieldText(translatedForm, "en", choiceField).placeholder,
+    ).toBe("Please tell us more");
+  });
+
+  it("ignores the other placeholder when the other option is disabled", () => {
+    const choiceField = createField({
+      inputType: "multipleChoice",
+      inputConfiguration: {
+        options: [
+          { id: "opt_1", value: "Yes" },
+          { id: "opt_2", value: "No" },
+        ],
+        otherPlaceholder: "Please tell us more",
+      },
+    });
+
+    expect(
+      collectTranslatableStrings(form, [choiceField]).some(
+        (string) => string.path === `fields.${choiceField.id}.placeholder`,
+      ),
+    ).toBe(false);
+    expect(
+      resolveFieldText(form, "en", choiceField).placeholder,
+    ).toBeUndefined();
+  });
+
   it("accepts choice options with and without an id", () => {
     expect(() =>
       multipleChoiceInputConfigSchema.parse({
         options: [{ value: "Yes" }, { id: "opt_2", value: "No" }],
+        otherPlaceholder: "Please specify...",
       }),
     ).not.toThrow();
   });

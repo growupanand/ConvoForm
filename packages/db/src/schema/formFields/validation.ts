@@ -61,7 +61,7 @@ const choiceOptionSchema = z.object({
   value: z
     .string()
     .min(1)
-    .max(100, "Option label cannot exceed 50 characters")
+    .max(100, "Option label cannot exceed 100 characters")
     .describe("The text label displayed for this choice option"),
   /**
    * Optional flag to indicate that this is an "other" option.
@@ -88,6 +88,13 @@ export const multipleChoiceInputConfigSchema = z.object({
     .boolean()
     .optional()
     .describe("Whether users can select multiple options or only one"),
+  otherPlaceholder: z
+    .string()
+    .max(500)
+    .optional()
+    .describe(
+      "Placeholder shown in the custom text input when the 'Other' option is selected",
+    ),
 });
 
 // --- DATE PICKER CONFIGURATION ---

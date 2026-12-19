@@ -1,15 +1,22 @@
 "use client";
 
 import { Button, FormDescription } from "@convoform/ui";
-import { FormControl, FormField, FormItem, FormMessage } from "@convoform/ui";
+import {
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@convoform/ui";
 import { Input } from "@convoform/ui";
 import { Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { type UseFormReturn, useFieldArray } from "react-hook-form";
 
 import { ToggleButton } from "@/components/common/toggleButton";
 import { createOptionId } from "@/lib/createId";
 import { cn } from "@/lib/utils";
+import { OptionalText } from ".";
 import type { FormHookData } from "../useFieldSheet";
 
 type Props = {
@@ -26,17 +33,11 @@ export function MultiChoiceInputConfiguration({ formHook }: Readonly<Props>) {
   });
 
   const hasMinimumRequiredChoices = fields.length <= 2;
-  const [hasOtherOption, setHasOtherOption] = useState(false);
+  const hasOtherOption = fields.some((field) => field.isOther);
+  const lastOtherLabel = useRef("Other");
   const allowMultiple = formHook.watch(
     "fieldConfiguration.inputConfiguration.allowMultiple",
   );
-
-  // Initialize state based on existing options
-  useEffect(() => {
-    if (fields.some((field) => field.isOther)) {
-      setHasOtherOption(true);
-    }
-  }, []);
 
   useEffect(() => {
     if (fields && fields.length === 0) {
@@ -45,29 +46,44 @@ export function MultiChoiceInputConfiguration({ formHook }: Readonly<Props>) {
     }
   }, [fields]);
 
+  const rememberOtherLabel = () => {
+    const configuration = formHook.getValues("fieldConfiguration");
+    if (configuration.inputType !== "multipleChoice") {
+      return;
+    }
+    const otherLabel = (configuration.inputConfiguration.options ?? [])
+      .find((option) => option.isOther)
+      ?.value.trim();
+    if (otherLabel) {
+      lastOtherLabel.current = otherLabel;
+    }
+  };
+
   // Remove "Other" option when allowMultiple becomes true
   useEffect(() => {
-    if (allowMultiple && hasOtherOption) {
-      // Remove any "Other" option
+    if (allowMultiple) {
       const otherIndex = fields.findIndex((field) => field.isOther);
       if (otherIndex !== -1) {
+        rememberOtherLabel();
         remove(otherIndex);
-        setHasOtherOption(false);
       }
     }
   }, [allowMultiple]);
 
   // Handle "Other" option toggle
   const handleOtherOptionToggle = (enabled: boolean) => {
-    setHasOtherOption(enabled);
-
     if (enabled) {
       // Add an "Other" option
-      append({ value: "Other", isOther: true, id: createOptionId() });
+      append({
+        value: lastOtherLabel.current,
+        isOther: true,
+        id: createOptionId(),
+      });
     } else {
       // Remove any "Other" option
       const otherIndex = fields.findIndex((field) => field.isOther);
       if (otherIndex !== -1) {
+        rememberOtherLabel();
         remove(otherIndex);
       }
     }
@@ -92,8 +108,7 @@ export function MultiChoiceInputConfiguration({ formHook }: Readonly<Props>) {
                           <Input
                             {...field}
                             placeholder="Type a choice name"
-                            disabled={fields[index]?.isOther}
-                            maxLength={fields[index]?.isOther ? undefined : 100}
+                            maxLength={100}
                             showValueCount
                           />
                         </FormControl>
@@ -154,6 +169,32 @@ export function MultiChoiceInputConfiguration({ formHook }: Readonly<Props>) {
           />
         </FormControl>
       </FormItem>
+      {hasOtherOption && (
+        <FormField
+          control={formHook.control}
+          name="fieldConfiguration.inputConfiguration.otherPlaceholder"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>
+                Other option placeholder <OptionalText />
+              </FormLabel>
+              <FormControl>
+                <Input
+                  {...field}
+                  value={field.value ?? ""}
+                  placeholder="Please specify..."
+                  maxLength={500}
+                />
+              </FormControl>
+              <FormDescription>
+                Shown in the text box after the respondent selects the "Other"
+                option. Leave empty to use the default placeholder.
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      )}
       {/* Allow Multiple Selection checkbox */}
       <FormField
         control={formHook.control}
