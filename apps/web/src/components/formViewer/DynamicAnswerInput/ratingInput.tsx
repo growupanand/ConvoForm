@@ -85,10 +85,10 @@ export function RatingInput({
                 delay: Math.min(index, 3) * DURATION.stagger,
               }}
               className={cn(
-                "relative focus:outline-none",
+                "relative focus:outline-hidden",
                 accentFocusClass,
                 accentFocusClass &&
-                  "focus-visible:outline-none focus-visible:ring-2",
+                  "focus-visible:outline-hidden focus-visible:ring-2",
               )}
               onClick={() => handleRatingSelect(index + 1)}
               onMouseEnter={() => setHoveredRating(index + 1)}

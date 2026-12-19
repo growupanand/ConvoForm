@@ -272,7 +272,7 @@ export function FileDisplay({
               type="button"
               data-chat-media="document"
               className={cn(
-                "flex w-full max-w-[300px] items-center gap-3 rounded-xl border bg-card p-2.5 text-left shadow-sm transition-colors hover:bg-accent/30",
+                "flex w-full max-w-[300px] items-center gap-3 rounded-xl border bg-card p-2.5 text-left shadow-xs transition-colors hover:bg-accent/30",
                 className,
               )}
               aria-label={`Open file ${fileMetadata.originalName}`}
@@ -304,7 +304,7 @@ export function FileDisplay({
             </button>
           ) : (
             <div className="flex items-baseline gap-2 w-full cursor-pointer hover:bg-accent/50 rounded-md p-1 transition-colors">
-              <div className="flex-shrink-0">
+              <div className="shrink-0">
                 {getFileIcon(fileMetadata.mimeType)}
               </div>
               <div className="flex-1 min-w-0">
@@ -485,7 +485,7 @@ function VideoFileDisplay({
               type="button"
               data-chat-media="video"
               className={cn(
-                "group block w-full max-w-[280px] overflow-hidden rounded-xl border bg-card text-left shadow-sm transition-colors hover:bg-accent/30",
+                "group block w-full max-w-[280px] overflow-hidden rounded-xl border bg-card text-left shadow-xs transition-colors hover:bg-accent/30",
                 className,
               )}
               aria-label={`Play video ${metadata.originalName}`}
@@ -510,7 +510,7 @@ function VideoFileDisplay({
 
                 <span
                   aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent"
+                  className="absolute inset-0 bg-linear-to-t from-black/35 via-transparent to-transparent"
                 />
                 <span
                   aria-hidden="true"
@@ -562,7 +562,7 @@ function VideoFileDisplay({
 
                 <span
                   aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-t from-black/25 to-transparent"
+                  className="absolute inset-0 bg-linear-to-t from-black/25 to-transparent"
                 />
               </span>
 
@@ -853,7 +853,7 @@ export function PhotoDownloadTile({
         data-photo-download-tile
         onClick={() => triggerPhotoDownload(fileId)}
         className={cn(
-          "flex w-full max-w-[280px] flex-col gap-2 rounded-xl border bg-card p-4 text-left shadow-sm transition-colors hover:bg-accent/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          "flex w-full max-w-[280px] flex-col gap-2 rounded-xl border bg-card p-4 text-left shadow-xs transition-colors hover:bg-accent/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
           className,
         )}
         aria-label={`Download photo ${metadata.originalName}`}
@@ -887,7 +887,7 @@ export function PhotoDownloadTile({
       data-photo-download-tile
       onClick={() => triggerPhotoDownload(fileId)}
       className={cn(
-        "group flex w-full items-center gap-3 rounded-lg border border-dashed p-2 text-left transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        "group flex w-full items-center gap-3 rounded-lg border border-dashed p-2 text-left transition-colors hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         className,
       )}
       aria-label={`Download photo ${metadata.originalName}`}
@@ -988,7 +988,7 @@ function PhotoFileDisplay({
         type="button"
         data-chat-media="photo"
         className={cn(
-          "group block w-full max-w-[280px] overflow-hidden rounded-xl border bg-card text-left shadow-sm transition-colors hover:bg-accent/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          "group block w-full max-w-[280px] overflow-hidden rounded-xl border bg-card text-left shadow-xs transition-colors hover:bg-accent/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
           className,
         )}
         aria-label={`View photo ${metadata.originalName}`}
@@ -1023,7 +1023,7 @@ function PhotoFileDisplay({
         id={triggerId}
         type="button"
         className={cn(
-          "group flex w-full items-center gap-3 rounded-lg p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          "group flex w-full items-center gap-3 rounded-lg p-0 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
           className,
         )}
         aria-label={`View photo ${metadata.originalName}`}
@@ -1058,7 +1058,7 @@ function PhotoFileDisplay({
         id={triggerId}
         type="button"
         className={cn(
-          "flex w-full items-center gap-2 rounded-md p-1 text-left transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          "flex w-full items-center gap-2 rounded-md p-1 text-left transition-colors hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
           className,
         )}
         aria-label={`View photo ${metadata.originalName}`}
@@ -1240,7 +1240,7 @@ function FileDisplaySkeleton({
 
   return (
     <div className="flex items-center gap-2 flex-1">
-      <Skeleton className="h-4 w-4 flex-shrink-0" />
+      <Skeleton className="h-4 w-4 shrink-0" />
       <div className="flex-1">
         <Skeleton className="h-4 w-24" />
       </div>

@@ -493,7 +493,7 @@ export function RepeatableGroupInput({
           tabIndex={-1}
           role="group"
           aria-label={t("group.reviewAria")}
-          className="outline-none"
+          className="outline-hidden"
         >
           <div className="grid gap-2 sm:flex sm:items-center sm:justify-end">
             {!hasReachedMax && (

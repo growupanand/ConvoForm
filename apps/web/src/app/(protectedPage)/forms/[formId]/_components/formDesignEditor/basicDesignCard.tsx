@@ -284,9 +284,9 @@ export function BasicDesignCard({
             aria-selected={activeTab === tab.id}
             onClick={() => setActiveTab(tab.id)}
             className={cn(
-              "min-h-8 rounded-md px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+              "min-h-8 rounded-md px-2 text-xs transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
               activeTab === tab.id
-                ? "bg-background font-semibold text-foreground shadow-sm ring-1 ring-foreground/10"
+                ? "bg-background font-semibold text-foreground shadow-xs ring-1 ring-foreground/10"
                 : "font-medium text-muted-foreground hover:bg-background/50 hover:text-foreground",
             )}
           >
@@ -387,7 +387,7 @@ export function BasicDesignCard({
                   }))
                 }
                 className={cn(
-                  "flex min-h-[72px] flex-col items-center justify-center gap-2 rounded-lg border text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60",
+                  "flex min-h-[72px] flex-col items-center justify-center gap-2 rounded-lg border text-xs font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60",
                   active
                     ? "border-foreground/40 bg-muted/30 ring-1 ring-foreground/25"
                     : "border-border hover:border-foreground/25",

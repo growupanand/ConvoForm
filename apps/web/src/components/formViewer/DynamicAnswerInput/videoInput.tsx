@@ -842,7 +842,7 @@ export function VideoInput({
         />
 
         <header
-          className="relative z-10 flex flex-col gap-3 bg-gradient-to-b from-black/85 via-black/55 to-transparent px-5 pb-20"
+          className="relative z-10 flex flex-col gap-3 bg-linear-to-b from-black/85 via-black/55 to-transparent px-5 pb-20"
           style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}
         >
           <div className="flex items-center">
@@ -872,7 +872,7 @@ export function VideoInput({
         </header>
 
         <div
-          className="relative z-10 mt-auto flex flex-col items-center gap-2 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-5 pt-24"
+          className="relative z-10 mt-auto flex flex-col items-center gap-2 bg-linear-to-t from-black/85 via-black/40 to-transparent px-5 pt-24"
           style={{
             paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
           }}
@@ -944,7 +944,7 @@ export function VideoInput({
               aria-label={t("video.overlay.stopAria", {
                 remaining: formatRemainingTime(remainingSeconds),
               })}
-              className="group/stop relative z-10 flex size-28 flex-col items-center justify-center gap-1.5 rounded-full bg-black/60 text-white shadow-2xl backdrop-blur-md transition-[background-color,box-shadow,transform] duration-150 hover:bg-black/75 hover:shadow-[0_0_0_1px_rgba(255,255,255,0.2),0_10px_30px_rgba(0,0,0,0.45)] focus-visible:bg-black/75 focus-visible:shadow-[0_0_0_1px_rgba(255,255,255,0.2),0_10px_30px_rgba(0,0,0,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-95"
+              className="group/stop relative z-10 flex size-28 flex-col items-center justify-center gap-1.5 rounded-full bg-black/60 text-white shadow-2xl backdrop-blur-md transition-[background-color,box-shadow,transform] duration-150 hover:bg-black/75 hover:shadow-[0_0_0_1px_rgba(255,255,255,0.2),0_10px_30px_rgba(0,0,0,0.45)] focus-visible:bg-black/75 focus-visible:shadow-[0_0_0_1px_rgba(255,255,255,0.2),0_10px_30px_rgba(0,0,0,0.45)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-95"
             >
               <span className="relative block h-[26px] w-full">
                 <span className="absolute inset-0 flex items-center justify-center text-[26px] font-semibold leading-none tracking-[-0.02em] tabular-nums [text-shadow:0_1px_5px_rgba(0,0,0,0.7)] transition-[opacity,transform] duration-150 group-hover/stop:-translate-y-[5px] group-hover/stop:opacity-0 group-focus-visible/stop:-translate-y-[5px] group-focus-visible/stop:opacity-0">
@@ -1021,7 +1021,7 @@ export function VideoInput({
             className="max-h-full max-w-full rounded-xl bg-black object-contain"
           />
           {state === "uploading" && (
-            <span className="pointer-events-none absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
+            <span className="pointer-events-none absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-xs">
               <span
                 aria-hidden="true"
                 className="size-3 animate-spin rounded-full border-2 border-white/30 border-t-white motion-reduce:animate-none"
@@ -1201,7 +1201,7 @@ export function VideoInput({
                 type="button"
                 onClick={() => galleryInputRef.current?.click()}
                 className={cn(
-                  "inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                  "inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                   accentFocusClass,
                 )}
               >
@@ -1214,7 +1214,7 @@ export function VideoInput({
                 type="button"
                 onClick={() => cameraInputRef.current?.click()}
                 className={cn(
-                  "inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                  "inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                   accentFocusClass,
                 )}
               >
@@ -1230,7 +1230,7 @@ export function VideoInput({
         <div
           ref={statusRef}
           tabIndex={-1}
-          className="flex min-h-11 items-center gap-2 rounded-xl border p-4 text-sm focus:outline-none"
+          className="flex min-h-11 items-center gap-2 rounded-xl border p-4 text-sm focus:outline-hidden"
         >
           <span className="size-2 animate-pulse rounded-full bg-foreground motion-reduce:animate-none" />
           {t("video.state.requesting")}
@@ -1241,7 +1241,7 @@ export function VideoInput({
         <div
           ref={statusRef}
           tabIndex={-1}
-          className="flex min-h-11 items-center gap-2 rounded-xl border p-4 text-sm focus:outline-none"
+          className="flex min-h-11 items-center gap-2 rounded-xl border p-4 text-sm focus:outline-hidden"
         >
           <span className="size-2 animate-pulse rounded-full bg-foreground motion-reduce:animate-none" />
           {t("video.state.validating")}
@@ -1331,7 +1331,7 @@ export function VideoInput({
               onClick={startRecording}
               aria-label={t("video.preview.startAria")}
               className={cn(
-                "flex size-[4.5rem] shrink-0 items-center justify-center rounded-full border-4 border-border bg-background transition-transform hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-95",
+                "flex size-[4.5rem] shrink-0 items-center justify-center rounded-full border-4 border-border bg-background transition-transform hover:border-foreground/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-95",
                 accentFocusClass,
               )}
             >

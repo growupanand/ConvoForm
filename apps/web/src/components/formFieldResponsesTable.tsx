@@ -55,7 +55,7 @@ export function FormFieldResponsesTable({
                       onClick={() =>
                         document.getElementById(photoTriggerId)?.click()
                       }
-                      className="inline-flex items-center gap-1.5 rounded-sm text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      className="inline-flex items-center gap-1.5 rounded-sm text-left transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                       aria-label={`View photo answer for ${columnName}`}
                     >
                       <ImageIcon
@@ -103,7 +103,7 @@ export function FormFieldResponsesTable({
                       onClick={() =>
                         document.getElementById(videoTriggerId)?.click()
                       }
-                      className="inline-flex items-center gap-1.5 rounded-sm text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      className="inline-flex items-center gap-1.5 rounded-sm text-left transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                       aria-label={`Play video answer for ${columnName}`}
                     >
                       <CirclePlay

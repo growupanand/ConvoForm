@@ -161,7 +161,7 @@ function JourneyNodeItem({
       )}
       {node.webhook ? (
         <Popover>
-          <PopoverTrigger className="group flex w-full items-start gap-3 rounded-md text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:block">
+          <PopoverTrigger className="group flex w-full items-start gap-3 rounded-md text-left outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:block">
             {nodeContent}
           </PopoverTrigger>
           <PopoverContent

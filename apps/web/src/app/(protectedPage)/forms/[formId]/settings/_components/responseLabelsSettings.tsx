@@ -486,7 +486,7 @@ export function ResponseLabelsSettings({ formId }: Readonly<Props>) {
                                     ? `choices-error-${category.id}`
                                     : undefined
                                 }
-                                className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 pr-1 text-sm outline-none [field-sizing:content] max-w-[18rem] placeholder:text-muted-foreground"
+                                className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 pr-1 text-sm outline-hidden [field-sizing:content] max-w-[18rem] placeholder:text-muted-foreground"
                                 onChange={(event) =>
                                   updateTag(category.id, (current) => ({
                                     ...current,
@@ -502,7 +502,7 @@ export function ResponseLabelsSettings({ formId }: Readonly<Props>) {
                               <button
                                 type="button"
                                 aria-label={`Remove choice ${option.trim() || optionIndex + 1}`}
-                                className="flex size-8 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                className="flex size-8 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                                 onClick={() =>
                                   updateTag(category.id, (current) => ({
                                     ...current,

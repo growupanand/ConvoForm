@@ -199,7 +199,7 @@ export function FileUploadInput({
                           getCornerRadiusClass(theme),
                           getAccentFocusClass(theme),
                           getAccentFocusClass(theme) &&
-                            "focus-visible:outline-none focus-visible:ring-2",
+                            "focus-visible:outline-hidden focus-visible:ring-2",
                         )}
                         onDrop={handleDrop}
                         onDragOver={handleDragOver}

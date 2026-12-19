@@ -37,7 +37,7 @@ export function LanguageSwitcher() {
     <div
       role="group"
       aria-label={t("language.switcherLabel")}
-      className="absolute end-3 top-3 z-20 flex items-center gap-1 rounded-full border bg-background/85 p-1 shadow-sm backdrop-blur"
+      className="absolute end-3 top-3 z-20 flex items-center gap-1 rounded-full border bg-background/85 p-1 shadow-xs backdrop-blur-sm"
     >
       <Languages
         aria-hidden="true"

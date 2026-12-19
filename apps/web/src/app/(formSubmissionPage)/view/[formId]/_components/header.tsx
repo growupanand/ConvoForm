@@ -21,7 +21,7 @@ export function FormSubmissionPageHeader({
   const organizationName = formText.organizationName;
 
   return (
-    <header className="border-b bg-white/80 shadow-sm backdrop-blur-2xl ">
+    <header className="border-b bg-white/80 shadow-xs backdrop-blur-2xl ">
       <div className=" flex items-center justify-start gap-3 p-3 lg:container">
         {showOrganizationLogo && organizationLogoUrl && (
           <Image

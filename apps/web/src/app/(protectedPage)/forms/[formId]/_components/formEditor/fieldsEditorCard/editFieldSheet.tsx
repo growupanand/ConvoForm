@@ -103,7 +103,7 @@ export function EditFieldSheet({
               {hasMoreSettings && (
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 bottom-0 flex h-12 items-end justify-center bg-gradient-to-t from-background via-background/90 to-transparent pb-1 text-[11px] font-medium text-muted-foreground"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 flex h-12 items-end justify-center bg-linear-to-t from-background via-background/90 to-transparent pb-1 text-[11px] font-medium text-muted-foreground"
                 >
                   Scroll for more settings
                 </div>

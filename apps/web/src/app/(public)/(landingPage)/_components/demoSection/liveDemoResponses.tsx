@@ -150,7 +150,7 @@ function ResponsesTable({ responses }: { responses: DemoFormResponse[] }) {
   return (
     <ScrollArea className="h-full min-h-[300px] rounded-none">
       <Table>
-        <TableHeader className="sticky top-0 z-30 bg-marketing-surface/95 backdrop-blur-sm">
+        <TableHeader className="sticky top-0 z-30 bg-marketing-surface/95 backdrop-blur-xs">
           <TableRow>
             <TableHead className="w-[200px]">Submission</TableHead>
             <TableHead className="text-center">Status</TableHead>

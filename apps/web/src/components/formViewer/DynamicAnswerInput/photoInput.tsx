@@ -734,7 +734,7 @@ export function PhotoInput({
         />
 
         <header
-          className="relative z-10 flex flex-col gap-2 bg-gradient-to-b from-black/85 via-black/55 to-transparent px-5 pb-20"
+          className="relative z-10 flex flex-col gap-2 bg-linear-to-b from-black/85 via-black/55 to-transparent px-5 pb-20"
           style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}
         >
           {(currentQuestion || resolvedField?.fieldName || helpText) && (
@@ -754,7 +754,7 @@ export function PhotoInput({
         </header>
 
         <div
-          className="relative z-10 mt-auto flex flex-col items-center gap-4 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-5 pt-24"
+          className="relative z-10 mt-auto flex flex-col items-center gap-4 bg-linear-to-t from-black/85 via-black/40 to-transparent px-5 pt-24"
           style={{
             paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
           }}
@@ -771,7 +771,7 @@ export function PhotoInput({
             onClick={() => void capturePhoto()}
             aria-label={t("photo.camera.captureAria")}
             className={cn(
-              "flex size-20 items-center justify-center rounded-full border-4 border-white/80 bg-white/20 transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-95 motion-reduce:transition-none",
+              "flex size-20 items-center justify-center rounded-full border-4 border-white/80 bg-white/20 transition-transform hover:scale-[1.03] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-95 motion-reduce:transition-none",
               accentFocusClass,
             )}
           >
@@ -878,7 +878,7 @@ export function PhotoInput({
           )}
 
           {state === "uploading" && (
-            <span className="pointer-events-none absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
+            <span className="pointer-events-none absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-xs">
               <span
                 aria-hidden="true"
                 className="size-3 animate-spin rounded-full border-2 border-white/30 border-t-white motion-reduce:animate-none"
@@ -1064,7 +1064,7 @@ export function PhotoInput({
         <div
           ref={statusRef}
           tabIndex={-1}
-          className="flex min-h-11 items-center gap-2 rounded-xl border p-4 text-sm focus:outline-none"
+          className="flex min-h-11 items-center gap-2 rounded-xl border p-4 text-sm focus:outline-hidden"
         >
           <span className="size-2 animate-pulse rounded-full bg-foreground motion-reduce:animate-none" />
           {t("photo.state.requesting")}
@@ -1075,7 +1075,7 @@ export function PhotoInput({
         <div
           ref={statusRef}
           tabIndex={-1}
-          className="flex min-h-11 items-center gap-2 rounded-xl border p-4 text-sm focus:outline-none"
+          className="flex min-h-11 items-center gap-2 rounded-xl border p-4 text-sm focus:outline-hidden"
         >
           <span className="size-2 animate-pulse rounded-full bg-foreground motion-reduce:animate-none" />
           {t("photo.state.processing")}

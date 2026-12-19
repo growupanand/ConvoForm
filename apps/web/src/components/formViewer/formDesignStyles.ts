@@ -220,7 +220,7 @@ export function getAccentSwitcherActiveClasses(
   return [
     "bg-[var(--cf-accent,hsl(var(--foreground)))]",
     "text-[var(--cf-accent-text,hsl(var(--background)))]",
-    "focus-visible:outline-none",
+    "focus-visible:outline-hidden",
     "focus-visible:ring-2",
     "focus-visible:ring-[color:var(--cf-accent,hsl(var(--ring)))]",
   ];

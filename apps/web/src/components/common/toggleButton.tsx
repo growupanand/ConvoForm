@@ -36,7 +36,7 @@ export function ToggleButton({
         )}
         asChild
       >
-        <div className="space-x-4 flex !items-start">
+        <div className="space-x-4 flex items-start!">
           <div className="grid space-y-1">
             <span
               className={cn("flex items-center gap-2 text-base", labelClass)}

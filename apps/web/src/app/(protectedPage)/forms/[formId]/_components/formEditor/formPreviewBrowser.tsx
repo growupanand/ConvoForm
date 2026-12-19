@@ -30,7 +30,7 @@ type Props = {
 };
 
 const previewSegmentClass =
-  "inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-transparent px-2.5 text-sm font-medium leading-none text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1";
+  "inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-transparent px-2.5 text-sm font-medium leading-none text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1";
 
 const previewActiveSegmentClass =
   "inline-flex h-8 cursor-help items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-background px-2.5 text-sm font-medium leading-none text-foreground ring-1 ring-inset ring-border/70";

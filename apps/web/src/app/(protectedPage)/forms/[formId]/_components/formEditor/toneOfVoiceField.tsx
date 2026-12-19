@@ -59,7 +59,7 @@ export function ToneOfVoiceField({ formHook, isSavingForm }: Readonly<Props>) {
                         disabled={isSavingForm}
                         onClick={() => field.onChange(option.id)}
                         className={cn(
-                          "h-8 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed",
+                          "h-8 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed",
                           selected
                             ? "border-foreground/30 bg-foreground text-background"
                             : "border-border bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground disabled:opacity-60",

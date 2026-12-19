@@ -119,7 +119,7 @@ export function FieldReviewStep({
               ease: EASE.smoothOut,
             }}
           >
-            <Card className="hover:shadow-sm transition-shadow">
+            <Card className="hover:shadow-xs transition-shadow">
               <CardContent className="p-4">
                 <div className="flex items-start justify-between">
                   <div className="flex-1 min-w-0">
