@@ -14,7 +14,10 @@ Select from predefined options.
 - **Configuration**:
   - `options`: List of choices.
   - `allowMultiple`: Allow selecting more than one option.
-  - `isOther`: Allow user to type a custom answer (per option).
+  - `isOther`: Allow user to type a custom answer (per option). The "Other"
+    option's label is editable in the form editor, up to 100 characters; its
+    free-text box shows `otherPlaceholder` when set, otherwise the localized
+    default.
   - `otherPlaceholder`: Optional placeholder for the custom text input shown
     when the "Other" option is selected. Falls back to the viewer's localized
     default when empty.

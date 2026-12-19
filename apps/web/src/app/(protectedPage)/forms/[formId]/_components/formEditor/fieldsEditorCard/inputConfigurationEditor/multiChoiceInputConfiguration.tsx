@@ -10,7 +10,7 @@ import {
 } from "@convoform/ui";
 import { Input } from "@convoform/ui";
 import { Plus, Trash2 } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { type UseFormReturn, useFieldArray } from "react-hook-form";
 
 import { ToggleButton } from "@/components/common/toggleButton";
@@ -34,6 +34,7 @@ export function MultiChoiceInputConfiguration({ formHook }: Readonly<Props>) {
 
   const hasMinimumRequiredChoices = fields.length <= 2;
   const hasOtherOption = fields.some((field) => field.isOther);
+  const lastOtherLabel = useRef("Other");
   const allowMultiple = formHook.watch(
     "fieldConfiguration.inputConfiguration.allowMultiple",
   );
@@ -45,11 +46,25 @@ export function MultiChoiceInputConfiguration({ formHook }: Readonly<Props>) {
     }
   }, [fields]);
 
+  const rememberOtherLabel = () => {
+    const configuration = formHook.getValues("fieldConfiguration");
+    if (configuration.inputType !== "multipleChoice") {
+      return;
+    }
+    const otherLabel = (configuration.inputConfiguration.options ?? [])
+      .find((option) => option.isOther)
+      ?.value.trim();
+    if (otherLabel) {
+      lastOtherLabel.current = otherLabel;
+    }
+  };
+
   // Remove "Other" option when allowMultiple becomes true
   useEffect(() => {
     if (allowMultiple) {
       const otherIndex = fields.findIndex((field) => field.isOther);
       if (otherIndex !== -1) {
+        rememberOtherLabel();
         remove(otherIndex);
       }
     }
@@ -59,11 +74,16 @@ export function MultiChoiceInputConfiguration({ formHook }: Readonly<Props>) {
   const handleOtherOptionToggle = (enabled: boolean) => {
     if (enabled) {
       // Add an "Other" option
-      append({ value: "Other", isOther: true, id: createOptionId() });
+      append({
+        value: lastOtherLabel.current,
+        isOther: true,
+        id: createOptionId(),
+      });
     } else {
       // Remove any "Other" option
       const otherIndex = fields.findIndex((field) => field.isOther);
       if (otherIndex !== -1) {
+        rememberOtherLabel();
         remove(otherIndex);
       }
     }
