@@ -486,6 +486,7 @@ export function createPhotoRouter(deps: PhotoRouterDeps) {
             createdAt: true,
             expiresAt: true,
             isDeleted: true,
+            storedPath: true,
           },
         });
 
@@ -496,6 +497,15 @@ export function createPhotoRouter(deps: PhotoRouterDeps) {
           });
         }
 
+        // Include the short-lived view URL here so response rendering needs
+        // one request per photo instead of a separate getViewUrl round trip.
+        const viewUrl = fileRecord.isDeleted
+          ? null
+          : await deps.fileStorageService.getPlaybackUrl({
+              storedPath: fileRecord.storedPath,
+              expiresInSeconds: PHOTO_VIEW_URL_EXPIRES_IN_SECONDS,
+            });
+
         return {
           id: fileRecord.id,
           originalName: fileRecord.originalName,
@@ -505,6 +515,7 @@ export function createPhotoRouter(deps: PhotoRouterDeps) {
           uploadedAt: fileRecord.createdAt,
           expiresAt: fileRecord.expiresAt,
           isDeleted: fileRecord.isDeleted,
+          viewUrl,
         };
       }),
 

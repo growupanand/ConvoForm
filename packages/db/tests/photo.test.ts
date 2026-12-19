@@ -5,7 +5,9 @@ import {
   INPUT_TYPES_MAP,
 } from "../src/schema/formFields/constants";
 import {
+  PHOTO_ACCEPT_ATTRIBUTE,
   PHOTO_LIMITS,
+  PHOTO_UPLOAD_ACCEPT_ATTRIBUTE,
   formatPhotoAnswerForExport,
   getPhotoAnswerPath,
   getPhotoFileExtension,
@@ -125,6 +127,13 @@ describe("photo mime and path helpers", () => {
     expect(getPhotoFileExtension("image/heic")).toBe("heic");
     expect(getPhotoFileExtension("image/heif")).toBe("heif");
     expect(getPhotoFileExtension("image/png")).toBe("png");
+  });
+
+  it("keeps native capture broad while narrowing the gallery picker", () => {
+    expect(PHOTO_ACCEPT_ATTRIBUTE).toBe("image/*");
+    expect(PHOTO_UPLOAD_ACCEPT_ATTRIBUTE).toContain("image/jpeg");
+    expect(PHOTO_UPLOAD_ACCEPT_ATTRIBUTE).toContain("image/heic");
+    expect(PHOTO_UPLOAD_ACCEPT_ATTRIBUTE).not.toBe("image/*");
   });
 
   it("identifies photo rows by their storage prefix", () => {

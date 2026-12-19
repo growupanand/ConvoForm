@@ -3,7 +3,10 @@
 import { cn } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import { formatFileSize } from "@convoform/common";
-import { getPhotoAnswerPath } from "@convoform/db/src/schema";
+import {
+  getPhotoAnswerPath,
+  isHeicOrHeifMimeType,
+} from "@convoform/db/src/schema";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,6 +22,7 @@ import {
   CardContent,
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogTitle,
   DialogTrigger,
   Popover,
@@ -143,7 +147,12 @@ export function FileDisplay({
 
     if (photoMetadataQuery.error || !photoMetadata) {
       return (
-        <PhotoUnavailableCard className={className} reason="unavailable" />
+        <PhotoUnavailableCard
+          className={className}
+          reason="unavailable"
+          onRetry={() => void photoMetadataQuery.refetch()}
+          isRetrying={photoMetadataQuery.isFetching}
+        />
       );
     }
 
@@ -154,6 +163,10 @@ export function FileDisplay({
         className={className}
         display={display}
         triggerId={triggerId}
+        onRetry={async () => {
+          await photoMetadataQuery.refetch();
+        }}
+        isRetrying={photoMetadataQuery.isFetching}
         onDeleted={() => setIsDeletedLocally(true)}
       />
     );
@@ -700,6 +713,7 @@ type PhotoMetadata = {
   uploadedAt: Date | string;
   expiresAt: Date | string | null;
   isDeleted: boolean;
+  viewUrl: string | null;
 };
 
 function getPhotoDownloadHref(fileId: string) {
@@ -718,16 +732,20 @@ function triggerPhotoDownload(fileId: string) {
 function PhotoUnavailableCard({
   className,
   reason,
+  onRetry,
+  isRetrying,
 }: {
   className?: string;
   reason: "deleted" | "unavailable";
+  onRetry?: () => void;
+  isRetrying?: boolean;
 }) {
   return (
     <Card
       className={cn("border-muted", className)}
       data-photo-unavailable={reason}
     >
-      <CardContent className="p-3">
+      <CardContent className="flex items-center justify-between gap-2 p-3">
         <div className="flex items-center gap-2 text-muted-foreground">
           <ImageOff className="h-4 w-4" aria-hidden="true" />
           <div>
@@ -736,6 +754,70 @@ function PhotoUnavailableCard({
               <span className="block text-xs">This photo was deleted.</span>
             )}
           </div>
+        </div>
+        {onRetry && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={onRetry}
+            disabled={isRetrying}
+          >
+            {isRetrying ? "Retrying…" : "Retry"}
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function PhotoLoadErrorCard({
+  fileId,
+  metadata,
+  className,
+  onRetry,
+  isRetrying,
+}: {
+  fileId: string;
+  metadata: PhotoMetadata;
+  className?: string;
+  onRetry: () => Promise<void> | void;
+  isRetrying: boolean;
+}) {
+  return (
+    <Card className={cn("border-muted", className)} data-photo-load-error>
+      <CardContent className="flex items-center gap-2 p-3">
+        <ImageOff
+          className="h-4 w-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <div className="min-w-0 flex-1">
+          <span className="block text-sm font-medium">
+            Could not load the photo.
+          </span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {metadata.originalName}
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void onRetry()}
+            disabled={isRetrying}
+          >
+            {isRetrying ? "Retrying…" : "Retry"}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => triggerPhotoDownload(fileId)}
+            aria-label={`Download photo ${metadata.originalName}`}
+          >
+            <Download className="size-4" aria-hidden="true" />
+          </Button>
         </div>
       </CardContent>
     </Card>
@@ -825,6 +907,8 @@ function PhotoFileDisplay({
   display,
   triggerId,
   onDeleted,
+  onRetry,
+  isRetrying,
 }: {
   fileId: string;
   metadata: PhotoMetadata;
@@ -832,18 +916,11 @@ function PhotoFileDisplay({
   display: FileDisplayAppearance;
   triggerId?: string;
   onDeleted: () => void;
+  onRetry: () => Promise<void> | void;
+  isRetrying: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
-
-  const viewQuery = api.photo.getViewUrl.useQuery(
-    { fileId },
-    {
-      retry: false,
-      staleTime: 14 * 60 * 1000,
-      refetchOnWindowFocus: false,
-    },
-  );
 
   const deleteMutation = api.photo.delete.useMutation({
     onSuccess: () => {
@@ -858,18 +935,35 @@ function PhotoFileDisplay({
 
   useEffect(() => {
     setImageFailed(false);
-  }, [viewQuery.data?.viewUrl]);
+  }, [metadata.viewUrl]);
 
-  const viewUrl = viewQuery.data?.viewUrl;
-  const imageUnavailable = imageFailed || viewQuery.isError;
+  const viewUrl = metadata.viewUrl ?? undefined;
+  const isHeic = isHeicOrHeifMimeType(metadata.mimeType);
+  const imageUnavailable = !viewUrl || imageFailed;
+  const handleRetry = async () => {
+    await onRetry();
+    setImageFailed(false);
+  };
 
-  if (imageUnavailable) {
+  if (imageUnavailable && !isOpen) {
+    if (isHeic) {
+      return (
+        <PhotoDownloadTile
+          fileId={fileId}
+          metadata={metadata}
+          className={className}
+          display={display}
+        />
+      );
+    }
+
     return (
-      <PhotoDownloadTile
+      <PhotoLoadErrorCard
         fileId={fileId}
         metadata={metadata}
         className={className}
-        display={display}
+        onRetry={handleRetry}
+        isRetrying={isRetrying}
       />
     );
   }
@@ -893,7 +987,7 @@ function PhotoFileDisplay({
               alt={metadata.originalName}
               loading="eager"
               decoding="async"
-              className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+              className="h-full w-full object-cover transition-transform duration-200 motion-reduce:transition-none group-hover:scale-[1.02]"
               onError={() => setImageFailed(true)}
             />
           ) : (
@@ -928,7 +1022,7 @@ function PhotoFileDisplay({
               alt={metadata.originalName}
               loading="lazy"
               decoding="async"
-              className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+              className="h-full w-full object-cover transition-transform duration-200 motion-reduce:transition-none group-hover:scale-[1.03]"
               onError={() => setImageFailed(true)}
             />
           ) : (
@@ -986,6 +1080,9 @@ function PhotoFileDisplay({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-w-[min(92vw,56rem)] border-none bg-transparent p-0 shadow-none [&>button]:text-foreground">
         <DialogTitle className="sr-only">Photo preview</DialogTitle>
+        <DialogDescription className="sr-only">
+          Preview, download or delete this photo answer.
+        </DialogDescription>
         <div className="space-y-3 rounded-xl bg-card p-4 text-card-foreground shadow-2xl">
           <div className="min-w-0 pr-8">
             <h4 className="truncate text-sm font-medium">
@@ -998,19 +1095,41 @@ function PhotoFileDisplay({
           </div>
 
           <div className="flex max-h-[70vh] min-h-48 items-center justify-center overflow-auto rounded-lg bg-black">
-            {viewUrl ? (
+            {viewUrl && !imageFailed ? (
               <img
                 src={viewUrl}
                 alt={metadata.originalName}
                 className="max-h-[70vh] w-auto max-w-full object-contain"
                 onError={() => setImageFailed(true)}
               />
-            ) : viewQuery.isLoading ? (
-              <Spinner size="sm" label="Loading photo" />
             ) : (
-              <p className="p-4 text-sm text-destructive-strong">
-                Could not load the photo. Try again.
-              </p>
+              <div className="flex flex-col items-center gap-3 p-6 text-center">
+                <ImageOff className="size-8 text-white/70" aria-hidden="true" />
+                <p className="text-sm text-white/80">
+                  Could not load the photo.
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void handleRetry()}
+                    disabled={isRetrying}
+                    className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white"
+                  >
+                    {isRetrying ? "Retrying…" : "Retry"}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => triggerPhotoDownload(fileId)}
+                    className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white"
+                  >
+                    Download
+                  </Button>
+                </div>
+              </div>
             )}
           </div>
 

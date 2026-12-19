@@ -555,7 +555,7 @@ describe("photoRouter organization scoping", () => {
     thumbnailPath: null,
   };
 
-  it("returns metadata for the owning organization", async () => {
+  it("returns metadata and a view URL for the owning organization", async () => {
     const { db } = createDbMock({ file });
     const caller = router.createCaller(createCtx(db));
 
@@ -567,7 +567,23 @@ describe("photoRouter organization scoping", () => {
       mimeType: "image/jpeg",
       fileSize: 1000,
       isDeleted: false,
+      viewUrl: "https://r2.example/view",
     });
+    expect(storage.getPlaybackUrl).toHaveBeenCalledWith(
+      expect.objectContaining({ storedPath: file.storedPath }),
+    );
+  });
+
+  it("returns a deleted photo without signing a view URL", async () => {
+    storage.getPlaybackUrl.mockClear();
+    const { db } = createDbMock({ file: { ...file, isDeleted: true } });
+    const caller = router.createCaller(createCtx(db));
+
+    const result = await caller.getMetadata({ fileId: "file_1" });
+
+    expect(result.isDeleted).toBe(true);
+    expect(result.viewUrl).toBeNull();
+    expect(storage.getPlaybackUrl).not.toHaveBeenCalled();
   });
 
   it("rejects metadata from another organization or a missing file", async () => {

@@ -6,6 +6,7 @@ import { type ViewerTranslator, formatFileSize } from "@convoform/common";
 import {
   PHOTO_ACCEPT_ATTRIBUTE,
   PHOTO_LIMITS,
+  PHOTO_UPLOAD_ACCEPT_ATTRIBUTE,
   type PhotoInputConfigSchema,
   type PhotoSource,
   normalizePhotoMimeType,
@@ -25,7 +26,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
 import { useFormContext } from "../formContext";
 import {
   getAccentFocusClass,
@@ -34,6 +34,18 @@ import {
 } from "../formDesignStyles";
 import type { InputProps } from "./";
 import { DesignPreviewContinueButton } from "./designPreviewContinue";
+import {
+  releaseMediaStream,
+  useFocusOnStateChange,
+  useMediaStreamPreview,
+  useWarnBeforeUnload,
+} from "./mediaHooks";
+import { FullScreenMediaDialog } from "./mediaOverlay";
+import {
+  MediaStorageError,
+  MediaUploadCancelledError,
+  uploadBlobWithProgress,
+} from "./mediaUpload";
 import {
   captureVideoFrameAsJpeg,
   getPhotoCameraConstraints,
@@ -77,22 +89,13 @@ function isPhotoOverlayState(state: PhotoState) {
   );
 }
 
-class PhotoUploadCancelledError extends Error {
-  constructor() {
-    super("Upload cancelled");
-    this.name = "PhotoUploadCancelledError";
-  }
-}
-
-class PhotoStorageError extends Error {
-  code: "tooLargeForStorage" | "storageUnreachable" | "uploadFailed";
-
-  constructor(code: PhotoStorageError["code"], message: string) {
-    super(message);
-    this.name = "PhotoStorageError";
-    this.code = code;
-  }
-}
+const PHOTO_UPLOAD_ERROR_MESSAGES = {
+  tooLarge: "This photo is too large for storage.",
+  uploadFailed: "Upload failed. Check your connection and try again.",
+  storageUnreachable:
+    "Photo storage is not reachable. Check your connection and try again.",
+  logLabel: "Photo upload request failed",
+} as const;
 
 function mapCameraError(
   error: unknown,
@@ -147,11 +150,11 @@ function mapCameraError(
 }
 
 function mapUploadError(error: unknown, t: Translate) {
-  if (error instanceof PhotoUploadCancelledError) {
+  if (error instanceof MediaUploadCancelledError) {
     return t("photo.error.uploadCancelled");
   }
 
-  if (error instanceof PhotoStorageError) {
+  if (error instanceof MediaStorageError) {
     if (error.code === "tooLargeForStorage") {
       return t("photo.error.storageTooLarge");
     }
@@ -163,6 +166,25 @@ function mapUploadError(error: unknown, t: Translate) {
 
   const message = error instanceof Error ? error.message : "";
   const lower = message.toLowerCase();
+
+  if (lower.includes("already been submitted")) {
+    return t("photo.error.alreadySubmitted");
+  }
+
+  if (lower.includes("no longer accepting responses")) {
+    return t("photo.error.formClosed");
+  }
+
+  if (lower.includes("too many upload attempts")) {
+    return t("photo.error.rateLimited");
+  }
+
+  if (
+    lower.includes("could not be accepted") ||
+    lower.includes("invalid photo upload")
+  ) {
+    return t("photo.error.uploadRejected");
+  }
 
   if (lower.includes("too large")) {
     return t("photo.error.tooLargeUpload");
@@ -196,66 +218,6 @@ function mapProcessError(
   }
 
   return t("photo.error.unreadable");
-}
-
-function uploadBlobWithProgress(options: {
-  url: string;
-  headers: Record<string, string>;
-  blob: Blob;
-  onProgress: (percent: number) => void;
-  onRequestCreated: (abort: () => void) => void;
-}) {
-  return new Promise<void>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", options.url);
-
-    for (const [name, value] of Object.entries(options.headers)) {
-      xhr.setRequestHeader(name, value);
-    }
-
-    options.onRequestCreated(() => xhr.abort());
-
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable && event.total > 0) {
-        options.onProgress(Math.round((event.loaded / event.total) * 100));
-      }
-    };
-
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        options.onProgress(100);
-        resolve();
-        return;
-      }
-
-      reject(
-        new PhotoStorageError(
-          xhr.status === 413 ? "tooLargeForStorage" : "uploadFailed",
-          xhr.status === 413
-            ? "This photo is too large for storage."
-            : "Upload failed. Check your connection and try again.",
-        ),
-      );
-    };
-
-    xhr.onerror = () => {
-      console.error("Photo upload request failed", {
-        status: xhr.status,
-        statusText: xhr.statusText,
-        url: options.url.split("?")[0],
-      });
-      reject(
-        new PhotoStorageError(
-          "storageUnreachable",
-          "Photo storage is not reachable. Check your connection and try again.",
-        ),
-      );
-    };
-
-    xhr.onabort = () => reject(new PhotoUploadCancelledError());
-
-    xhr.send(options.blob);
-  });
 }
 
 export function PhotoInput({
@@ -305,17 +267,13 @@ export function PhotoInput({
   const abortUploadRef = useRef<(() => void) | null>(null);
   const objectUrlRef = useRef<string | null>(null);
   const submittingRef = useRef(false);
-  const hasMountedRef = useRef(false);
 
   const createUploadMutation = api.photo.createUpload.useMutation();
   const completeUploadMutation = api.photo.completeUpload.useMutation();
 
   const releaseStream = useCallback(() => {
-    streamRef.current?.getTracks().forEach((track) => track.stop());
+    releaseMediaStream(streamRef.current, previewRef.current);
     streamRef.current = null;
-    if (previewRef.current) {
-      previewRef.current.srcObject = null;
-    }
   }, []);
 
   useEffect(() => {
@@ -327,30 +285,19 @@ export function PhotoInput({
 
   // Bind the live stream to the camera preview. Only the front camera preview
   // is mirrored; the captured photo is never mirrored.
-  useEffect(() => {
-    if (state !== "camera" || !previewRef.current || !streamRef.current) {
-      return;
-    }
+  useMediaStreamPreview({
+    videoRef: previewRef,
+    streamRef,
+    activeKey: state === "camera" ? state : null,
+  });
 
-    previewRef.current.srcObject = streamRef.current;
-    void previewRef.current.play().catch(() => {
-      // Autoplay may be blocked; the preview still shows the first frame.
-    });
-  }, [state]);
+  useFocusOnStateChange(state, () =>
+    state === "requesting-permission" || state === "processing"
+      ? statusRef.current
+      : focusRef.current,
+  );
 
-  useEffect(() => {
-    if (!hasMountedRef.current) {
-      hasMountedRef.current = true;
-      return;
-    }
-
-    const target =
-      state === "requesting-permission" || state === "processing"
-        ? statusRef.current
-        : focusRef.current;
-    const frame = requestAnimationFrame(() => target?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, [state]);
+  useWarnBeforeUnload(state === "uploading");
 
   useEffect(() => {
     if (state === "requesting-permission") {
@@ -367,100 +314,6 @@ export function PhotoInput({
       setAnnouncement(t("photo.announcement.submitted"));
     }
   }, [state, t]);
-
-  useEffect(() => {
-    if (state !== "uploading") {
-      return;
-    }
-
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [state]);
-
-  // Lock the page behind the full-screen camera and review dialogs.
-  useEffect(() => {
-    if (!isPhotoOverlayState(state)) {
-      return;
-    }
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [state]);
-
-  // Keep keyboard focus inside the full-screen dialog.
-  useEffect(() => {
-    if (!isPhotoOverlayState(state)) {
-      return;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Tab") {
-        return;
-      }
-
-      const dialog = document.querySelector<HTMLElement>(
-        '[role="dialog"][aria-modal="true"]',
-      );
-      if (!dialog) {
-        return;
-      }
-
-      const focusables = Array.from(
-        dialog.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        ),
-      ).filter((element) => element.getClientRects().length > 0);
-
-      if (focusables.length === 0) {
-        return;
-      }
-
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (!first || !last) {
-        return;
-      }
-
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [state]);
-
-  useEffect(() => {
-    if (state !== "camera") {
-      return;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") {
-        return;
-      }
-
-      event.preventDefault();
-      releaseStream();
-      setState("idle");
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [releaseStream, state]);
 
   useEffect(() => {
     return () => {
@@ -494,7 +347,7 @@ export function PhotoInput({
       if (typeof window !== "undefined" && window.isSecureContext === false) {
         setCameraErrorCode("insecure");
         setErrorMessage(t("photo.error.insecure"));
-        setState("permission-error");
+        setState(objectUrlRef.current ? "review" : "permission-error");
         return;
       }
 
@@ -526,11 +379,20 @@ export function PhotoInput({
         const mapped = mapCameraError(error, t, source);
         setCameraErrorCode(mapped.code);
         setErrorMessage(mapped.message);
-        setState("permission-error");
+        // A failed retake keeps the existing photo in review; an initial
+        // attempt shows the camera recovery panel.
+        setState(objectUrlRef.current ? "review" : "permission-error");
       }
     },
     [cameraSetting, releaseStream, source, t],
   );
+
+  const closeCamera = useCallback(() => {
+    releaseStream();
+    setErrorMessage(null);
+    setCameraErrorCode(null);
+    setState(objectUrlRef.current ? "review" : "idle");
+  }, [releaseStream]);
 
   const capturePhoto = useCallback(async () => {
     const video = previewRef.current;
@@ -550,6 +412,11 @@ export function PhotoInput({
     try {
       const captured = await captureVideoFrameAsJpeg(video);
       releaseStream();
+
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
+      }
 
       const url = URL.createObjectURL(captured.blob);
       objectUrlRef.current = url;
@@ -580,17 +447,19 @@ export function PhotoInput({
         return;
       }
 
-      discardCapture();
+      const hadExistingCapture = objectUrlRef.current !== null;
       setCameraErrorCode(null);
+      setErrorMessage(null);
       setState("processing");
 
       const result = await processPhotoFile(file);
       if (!result.ok) {
         setErrorMessage(mapProcessError(result.code, file.size, t));
-        setState("idle");
+        setState(hadExistingCapture ? "review" : "idle");
         return;
       }
 
+      discardCapture();
       const url = URL.createObjectURL(result.blob);
       objectUrlRef.current = url;
       setCapturedBlob(result.blob);
@@ -635,6 +504,7 @@ export function PhotoInput({
         onRequestCreated: (abort) => {
           abortUploadRef.current = abort;
         },
+        messages: PHOTO_UPLOAD_ERROR_MESSAGES,
       });
 
       const completed = await completeUploadMutation.mutateAsync({
@@ -670,22 +540,22 @@ export function PhotoInput({
 
   const retake = () => {
     const capturedFrom = capturedSource;
-    discardCapture();
 
     if (capturedFrom === "camera" && canCapture) {
       if (cameraSupported) {
         void acquireCamera(facingMode);
       } else {
-        setState("idle");
         cameraInputRef.current?.click();
       }
       return;
     }
 
-    setState("idle");
     if (capturedFrom === "upload") {
       uploadInputRef.current?.click();
-    } else if (capturedFrom === "native-camera") {
+      return;
+    }
+
+    if (capturedFrom === "native-camera") {
       cameraInputRef.current?.click();
     }
   };
@@ -697,6 +567,19 @@ export function PhotoInput({
     }
 
     cameraInputRef.current?.click();
+  };
+
+  const handleReviewEscape = () => {
+    if (state === "uploading") {
+      if (uploadProgress < 100) {
+        cancelUpload();
+      }
+      return;
+    }
+
+    discardCapture();
+    setCameraErrorCode(null);
+    setState("idle");
   };
 
   const hasMultipleCameras = cameraSetting === "choice" && cameraInputCount > 1;
@@ -776,304 +659,288 @@ export function PhotoInput({
     : t("photo.idle.hint", { edge: PHOTO_LIMITS.MAX_EDGE_PX });
 
   const cameraOverlay =
-    state === "camera" && typeof document !== "undefined"
-      ? createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("photo.camera.aria")}
-            className="fixed left-0 top-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-black text-white"
-          >
-            <p role="status" aria-live="polite" className="sr-only">
-              {announcement}
-            </p>
-            <video
-              ref={previewRef}
-              autoPlay
-              muted
-              playsInline
-              aria-label={t("photo.camera.liveAria")}
-              className={cn(
-                "absolute inset-0 h-full w-full object-contain",
-                facingMode === "user" && "scale-x-[-1]",
-              )}
-            />
+    state === "camera" ? (
+      <FullScreenMediaDialog
+        ariaLabel={t("photo.camera.aria")}
+        announcement={announcement}
+        className="fixed left-0 top-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-black text-white"
+        onEscape={closeCamera}
+      >
+        <video
+          ref={previewRef}
+          autoPlay
+          muted
+          playsInline
+          aria-label={t("photo.camera.liveAria")}
+          className={cn(
+            "absolute inset-0 h-full w-full object-contain",
+            facingMode === "user" && "scale-x-[-1]",
+          )}
+        />
 
-            <header
-              className="relative z-10 flex flex-col gap-2 bg-gradient-to-b from-black/85 via-black/55 to-transparent px-5 pb-20"
-              style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}
-            >
-              {(currentQuestion || resolvedField?.fieldName || helpText) && (
-                <div className="max-w-[65ch] space-y-1">
-                  {(currentQuestion || resolvedField?.fieldName) && (
-                    <p className="line-clamp-2 text-sm font-medium text-white/90 [text-shadow:0_1px_6px_rgba(0,0,0,0.75)]">
-                      {currentQuestion || resolvedField?.fieldName}
-                    </p>
-                  )}
-                  {helpText && (
-                    <p className="line-clamp-2 text-xs text-white/75 [text-shadow:0_1px_4px_rgba(0,0,0,0.75)]">
-                      {helpText}
-                    </p>
-                  )}
-                </div>
-              )}
-            </header>
-
-            <div
-              className="relative z-10 mt-auto flex flex-col items-center gap-4 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-5 pt-24"
-              style={{
-                paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
-              }}
-            >
-              {errorMessage && (
-                <p role="alert" className="text-sm text-red-300">
-                  {errorMessage}
+        <header
+          className="relative z-10 flex flex-col gap-2 bg-gradient-to-b from-black/85 via-black/55 to-transparent px-5 pb-20"
+          style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}
+        >
+          {(currentQuestion || resolvedField?.fieldName || helpText) && (
+            <div className="max-w-[65ch] space-y-1">
+              {(currentQuestion || resolvedField?.fieldName) && (
+                <p className="line-clamp-2 text-sm font-medium text-white/90 [text-shadow:0_1px_6px_rgba(0,0,0,0.75)]">
+                  {currentQuestion || resolvedField?.fieldName}
                 </p>
               )}
-
-              <button
-                ref={focusRef}
-                type="button"
-                onClick={() => void capturePhoto()}
-                aria-label={t("photo.camera.captureAria")}
-                className={cn(
-                  "flex size-20 items-center justify-center rounded-full border-4 border-white/80 bg-white/20 transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-95 motion-reduce:transition-none",
-                  accentFocusClass,
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className="size-14 rounded-full bg-white"
-                />
-              </button>
-
-              <div className="flex items-center gap-4">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className={cn(
-                    "min-h-11 px-3 text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black",
-                    ...getButtonChromeClasses(theme),
-                  )}
-                  onClick={() => {
-                    releaseStream();
-                    setErrorMessage(null);
-                    setCameraErrorCode(null);
-                    setState("idle");
-                  }}
-                >
-                  {t("photo.camera.cancel")}
-                </Button>
-
-                {hasMultipleCameras && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className={cn(
-                      "min-h-11 gap-2 px-3 text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black",
-                      ...getButtonChromeClasses(theme),
-                    )}
-                    onClick={() =>
-                      void acquireCamera(
-                        facingMode === "user" ? "environment" : "user",
-                      )
-                    }
-                  >
-                    <RefreshCw className="size-4" />
-                    {t("photo.camera.switchCamera")}
-                  </Button>
-                )}
-              </div>
+              {helpText && (
+                <p className="line-clamp-2 text-xs text-white/75 [text-shadow:0_1px_4px_rgba(0,0,0,0.75)]">
+                  {helpText}
+                </p>
+              )}
             </div>
-          </div>,
-          document.body,
-        )
-      : null;
+          )}
+        </header>
+
+        <div
+          className="relative z-10 mt-auto flex flex-col items-center gap-4 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-5 pt-24"
+          style={{
+            paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
+          }}
+        >
+          {errorMessage && (
+            <p role="alert" className="text-sm text-red-300">
+              {errorMessage}
+            </p>
+          )}
+
+          <button
+            ref={focusRef}
+            type="button"
+            onClick={() => void capturePhoto()}
+            aria-label={t("photo.camera.captureAria")}
+            className={cn(
+              "flex size-20 items-center justify-center rounded-full border-4 border-white/80 bg-white/20 transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-95 motion-reduce:transition-none",
+              accentFocusClass,
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className="size-14 rounded-full bg-white"
+            />
+          </button>
+
+          <div className="flex items-center gap-4">
+            <Button
+              type="button"
+              variant="ghost"
+              className={cn(
+                "min-h-11 px-3 text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black",
+                ...getButtonChromeClasses(theme),
+              )}
+              onClick={closeCamera}
+            >
+              {t("photo.camera.cancel")}
+            </Button>
+
+            {hasMultipleCameras && (
+              <Button
+                type="button"
+                variant="ghost"
+                className={cn(
+                  "min-h-11 gap-2 px-3 text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black",
+                  ...getButtonChromeClasses(theme),
+                )}
+                onClick={() =>
+                  void acquireCamera(
+                    facingMode === "user" ? "environment" : "user",
+                  )
+                }
+              >
+                <RefreshCw className="size-4" />
+                {t("photo.camera.switchCamera")}
+              </Button>
+            )}
+          </div>
+        </div>
+      </FullScreenMediaDialog>
+    ) : null;
 
   const reviewOverlay =
     (state === "review" ||
       state === "uploading" ||
       state === "upload-failed") &&
-    capturedUrl &&
-    typeof document !== "undefined"
-      ? createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={
-              state === "uploading"
+    capturedUrl ? (
+      <FullScreenMediaDialog
+        ariaLabel={
+          state === "uploading"
+            ? t("photo.review.uploadingTitle")
+            : state === "upload-failed"
+              ? t("photo.review.failedTitle")
+              : t("photo.review.aria")
+        }
+        announcement={announcement}
+        onEscape={
+          state === "uploading" && uploadProgress >= 100
+            ? undefined
+            : handleReviewEscape
+        }
+      >
+        <header
+          className="flex items-center justify-between gap-4 px-5 pb-3"
+          style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}
+        >
+          <div>
+            <p className="text-sm font-medium">
+              {state === "uploading"
                 ? t("photo.review.uploadingTitle")
                 : state === "upload-failed"
                   ? t("photo.review.failedTitle")
-                  : t("photo.review.aria")
-            }
-            className="fixed left-0 top-0 z-50 flex h-[100dvh] w-full flex-col bg-black text-white"
-          >
-            <p role="status" aria-live="polite" className="sr-only">
-              {announcement}
+                  : t("photo.review.title")}
             </p>
-            <header
-              className="flex items-center justify-between gap-4 px-5 pb-3"
-              style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}
+            <p className="text-xs text-white/60">
+              {capturedBlob
+                ? formatFileSize(capturedBlob.size)
+                : formatFileSize(0)}
+            </p>
+          </div>
+        </header>
+
+        <div className="relative flex min-h-0 flex-1 items-center justify-center px-3">
+          {previewFailed ? (
+            <div
+              data-photo-preview-fallback
+              className="flex max-w-sm flex-col items-center gap-3 rounded-xl border border-white/20 bg-white/5 p-6 text-center"
             >
-              <div>
-                <p className="text-sm font-medium">
-                  {state === "uploading"
-                    ? t("photo.review.uploadingTitle")
-                    : state === "upload-failed"
-                      ? t("photo.review.failedTitle")
-                      : t("photo.review.title")}
-                </p>
-                <p className="text-xs text-white/60">
-                  {capturedBlob
-                    ? formatFileSize(capturedBlob.size)
-                    : formatFileSize(0)}
-                </p>
-              </div>
-            </header>
-
-            <div className="relative flex min-h-0 flex-1 items-center justify-center px-3">
-              {previewFailed ? (
-                <div
-                  data-photo-preview-fallback
-                  className="flex max-w-sm flex-col items-center gap-3 rounded-xl border border-white/20 bg-white/5 p-6 text-center"
-                >
-                  <ImageIcon
-                    className="size-10 text-white/80"
-                    aria-hidden="true"
-                  />
-                  <p className="text-sm text-white/80">
-                    {t("photo.review.noPreview")}
-                  </p>
-                </div>
-              ) : (
-                <img
-                  src={capturedUrl}
-                  alt={t("photo.review.alt")}
-                  onError={() => setPreviewFailed(true)}
-                  className="max-h-full max-w-full rounded-xl bg-black object-contain"
-                />
-              )}
-
-              {state === "uploading" && (
-                <span className="pointer-events-none absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
-                  <span
-                    aria-hidden="true"
-                    className="size-3 animate-spin rounded-full border-2 border-white/30 border-t-white motion-reduce:animate-none"
-                  />
-                  {t("photo.review.uploadingBadge")}
-                </span>
-              )}
+              <ImageIcon className="size-10 text-white/80" aria-hidden="true" />
+              <p className="text-sm text-white/80">
+                {t("photo.review.noPreview")}
+              </p>
             </div>
+          ) : (
+            <img
+              src={capturedUrl}
+              alt={t("photo.review.alt")}
+              onError={() => setPreviewFailed(true)}
+              className="max-h-full max-w-full rounded-xl bg-black object-contain"
+            />
+          )}
 
-            <footer
-              className="space-y-3 px-5 pt-4"
-              style={{
-                paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
-              }}
-            >
-              {state === "uploading" ? (
-                <>
-                  <div className="flex items-center justify-between gap-3 text-sm">
-                    <span>
-                      {uploadProgress >= 100
-                        ? t("photo.review.finishing")
-                        : t("photo.review.uploading")}
-                    </span>
-                    <span className="tabular-nums text-white/70">
-                      {uploadProgress}%
-                    </span>
-                  </div>
-                  <div
-                    className="h-1 w-full overflow-hidden rounded-full bg-white/20"
-                    role="progressbar"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={uploadProgress}
-                    aria-label={t("photo.review.uploadProgressAria", {
-                      percent: uploadProgress,
-                    })}
-                  >
-                    <div
-                      className={cn(
-                        "h-full rounded-full transition-[width] duration-300",
-                        uploadProgress >= 100 ? "bg-emerald-400" : "bg-white",
-                      )}
-                      style={{ width: `${uploadProgress}%` }}
-                    />
-                  </div>
-                  <p className="text-center text-xs text-white/60">
-                    {t("photo.review.keepOpen")}
-                  </p>
-                  <Button
-                    ref={focusRef}
-                    type="button"
-                    variant="outline"
-                    onClick={cancelUpload}
-                    className="min-h-11 w-full border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
-                  >
-                    {t("photo.review.cancelUpload")}
-                  </Button>
-                </>
-              ) : state === "upload-failed" ? (
-                <>
-                  {errorMessage && (
-                    <p role="alert" className="text-sm text-red-300">
-                      {errorMessage}
-                    </p>
+          {state === "uploading" && (
+            <span className="pointer-events-none absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
+              <span
+                aria-hidden="true"
+                className="size-3 animate-spin rounded-full border-2 border-white/30 border-t-white motion-reduce:animate-none"
+              />
+              {t("photo.review.uploadingBadge")}
+            </span>
+          )}
+        </div>
+
+        <footer
+          className="space-y-3 px-5 pt-4"
+          style={{
+            paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
+          }}
+        >
+          {state === "uploading" ? (
+            <>
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <span>
+                  {uploadProgress >= 100
+                    ? t("photo.review.finishing")
+                    : t("photo.review.uploading")}
+                </span>
+                <span className="tabular-nums text-white/70">
+                  {uploadProgress}%
+                </span>
+              </div>
+              <div
+                className="h-1 w-full overflow-hidden rounded-full bg-white/20"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={uploadProgress}
+                aria-label={t("photo.review.uploadProgressAria", {
+                  percent: uploadProgress,
+                })}
+              >
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none",
+                    uploadProgress >= 100 ? "bg-emerald-400" : "bg-white",
                   )}
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <Button
-                      ref={focusRef}
-                      type="button"
-                      onClick={() => void uploadPhoto()}
-                      className="min-h-12 flex-1 bg-white text-foreground hover:bg-white/90 focus-visible:ring-white focus-visible:ring-offset-black"
-                    >
-                      {t("photo.review.retryUpload")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={retake}
-                      className="min-h-12 flex-1 border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
-                    >
-                      {retakeLabel}
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  {errorMessage && (
-                    <p role="alert" className="text-sm text-red-300">
-                      {errorMessage}
-                    </p>
-                  )}
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <Button
-                      ref={focusRef}
-                      type="button"
-                      onClick={() => void uploadPhoto()}
-                      disabled={!conversationId || !fieldId}
-                      className="min-h-12 flex-1 bg-white text-foreground hover:bg-white/90 focus-visible:ring-white focus-visible:ring-offset-black"
-                    >
-                      {t("photo.review.usePhoto")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={retake}
-                      className="min-h-12 flex-1 border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
-                    >
-                      {retakeLabel}
-                    </Button>
-                  </div>
-                </>
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+              <p className="text-center text-xs text-white/60">
+                {t("photo.review.keepOpen")}
+              </p>
+              {uploadProgress < 100 && (
+                <Button
+                  ref={focusRef}
+                  type="button"
+                  variant="outline"
+                  onClick={cancelUpload}
+                  className="min-h-11 w-full border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
+                >
+                  {t("photo.review.cancelUpload")}
+                </Button>
               )}
-            </footer>
-          </div>,
-          document.body,
-        )
-      : null;
+            </>
+          ) : state === "upload-failed" ? (
+            <>
+              {errorMessage && (
+                <p role="alert" className="text-sm text-red-300">
+                  {errorMessage}
+                </p>
+              )}
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button
+                  ref={focusRef}
+                  type="button"
+                  onClick={() => void uploadPhoto()}
+                  className="min-h-12 flex-1 bg-white text-foreground hover:bg-white/90 focus-visible:ring-white focus-visible:ring-offset-black"
+                >
+                  {t("photo.review.retryUpload")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={retake}
+                  className="min-h-12 flex-1 border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
+                >
+                  {retakeLabel}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              {errorMessage && (
+                <p role="alert" className="text-sm text-red-300">
+                  {errorMessage}
+                </p>
+              )}
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button
+                  ref={focusRef}
+                  type="button"
+                  onClick={() => void uploadPhoto()}
+                  disabled={!conversationId || !fieldId}
+                  className="min-h-12 flex-1 bg-white text-foreground hover:bg-white/90 focus-visible:ring-white focus-visible:ring-offset-black"
+                >
+                  {t("photo.review.usePhoto")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={retake}
+                  className="min-h-12 flex-1 border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
+                >
+                  {retakeLabel}
+                </Button>
+              </div>
+            </>
+          )}
+        </footer>
+      </FullScreenMediaDialog>
+    ) : null;
 
   return (
     <div className="w-full min-w-0 space-y-4" data-photo-state={state}>
@@ -1233,7 +1100,7 @@ export function PhotoInput({
         <input
           ref={uploadInputRef}
           type="file"
-          accept={PHOTO_ACCEPT_ATTRIBUTE}
+          accept={PHOTO_UPLOAD_ACCEPT_ATTRIBUTE}
           className="hidden"
           onChange={(event) => void handleFileSelection(event, "upload")}
         />

@@ -81,6 +81,10 @@ export const PHOTO_VIEW_URL_EXPIRES_IN_SECONDS = 15 * 60;
 
 export const PHOTO_ACCEPT_ATTRIBUTE = "image/*";
 
+/** Explicit accept list for the gallery upload input; native capture keeps image/*. */
+export const PHOTO_UPLOAD_ACCEPT_ATTRIBUTE =
+  "image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif";
+
 /** Final R2 prefix for answered and pending photos. */
 export const PHOTO_STORED_PATH_PREFIX = "photos/";
 
