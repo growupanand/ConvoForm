@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import type { Viewport } from "next";
 import Script from "next/script";
 import "@convoform/tailwind-config/src/globals.css";
+import "../styles/transitions.css";
 import "nprogress/nprogress.css";
 import { CSPostHogProvider } from "@/components/analytics/analyticsProvider";
 import { GoogleAuthProvider } from "@/contexts/GoogleAuthContext";

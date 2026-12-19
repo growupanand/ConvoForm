@@ -16,6 +16,8 @@ const getFieldTypeIcon = (inputType: string) => {
   switch (inputType) {
     case "text":
       return "📝";
+    case "number":
+      return "🔢";
     case "multipleChoice":
       return "☑️";
     case "datePicker":
@@ -37,6 +39,8 @@ const getFieldTypeLabel = (inputType: string) => {
   switch (inputType) {
     case "text":
       return "Text Input";
+    case "number":
+      return "Number";
     case "multipleChoice":
       return "Multiple Choice";
     case "datePicker":

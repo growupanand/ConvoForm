@@ -41,6 +41,8 @@ const FIELD_KEY_LABELS = {
   placeholder: "Placeholder",
   lowLabel: "Low",
   highLabel: "High",
+  prefix: "Prefix",
+  suffix: "Suffix",
   helpText: "Help text",
 } as const;
 

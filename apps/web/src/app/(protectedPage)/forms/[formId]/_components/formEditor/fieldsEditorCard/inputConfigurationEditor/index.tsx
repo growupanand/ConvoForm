@@ -6,6 +6,7 @@ import type { FormHookData } from "../useFieldSheet";
 import { DatePickerInputConfiguration } from "./datePickerInputConfiguration";
 import { FileUploadInputConfiguration } from "./fileUploadInputConfiguration";
 import { MultiChoiceInputConfiguration } from "./multiChoiceInputConfiguration";
+import { NumberInputConfiguration } from "./numberInputConfiguration";
 import { PhotoInputConfiguration } from "./photoInputConfiguration";
 import { RatingInputConfiguration } from "./ratingInputConfiguration";
 import { RepeatableGroupInputConfiguration } from "./repeatableGroupInputConfiguration";
@@ -39,6 +40,8 @@ export function InputConfigurationEditor({
         return <VideoInputConfiguration formHook={formHook} />;
       case "photo":
         return <PhotoInputConfiguration formHook={formHook} />;
+      case "number":
+        return <NumberInputConfiguration formHook={formHook} />;
       default:
         return null;
     }

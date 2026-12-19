@@ -15,5 +15,11 @@ export function formatFieldValueForExport(
     return formatPhotoAnswerForExport(fieldValue, inputType, getBaseUrl());
   }
 
+  // Number answers are already stored as canonical numeric strings. Exports
+  // carry that value without a prefix or suffix.
+  if (inputType === "number") {
+    return fieldValue ?? "";
+  }
+
   return formatVideoAnswerForExport(fieldValue, inputType, getBaseUrl());
 }

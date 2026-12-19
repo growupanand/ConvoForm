@@ -77,6 +77,33 @@ describe("empty response cells", () => {
 
     expect(textOf(element)).toContain("No file uploaded");
   });
+
+  it("renders a number answer with its visual prefix and suffix", () => {
+    const numberConfig = {
+      inputType: "number" as const,
+      inputConfiguration: {
+        prefix: "₹",
+        suffix: "yrs",
+        allowDecimals: false,
+        showSlider: false,
+      },
+    };
+
+    expect(textOf(renderCellValue("1250", numberConfig))).toBe("₹1250 yrs");
+    expect(
+      textOf(
+        renderCellValue("1250", {
+          inputType: "number",
+          inputConfiguration: {
+            suffix: "%",
+            allowDecimals: false,
+            showSlider: false,
+          },
+        }),
+      ),
+    ).toBe("1250%");
+    expect(textOf(renderCellValue("", numberConfig))).toBe("");
+  });
 });
 
 describe("client table export", () => {

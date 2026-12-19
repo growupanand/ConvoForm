@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 
 import { FileUploadInput } from "./fileUploadInput";
 import { MultiChoiceInput } from "./multiChoiceInput";
+import { NumberInput } from "./numberInput";
 import { RatingInput } from "./ratingInput";
 import { RepeatableGroupInput } from "./repeatableGroupInput";
 import { TextInput } from "./textInput";
@@ -66,6 +67,14 @@ export function DynamicAnswerInput({
     case "text":
       return (
         <TextInput
+          inputConfiguration={fieldConfiguration.inputConfiguration}
+          {...inputProps}
+        />
+      );
+
+    case "number":
+      return (
+        <NumberInput
           inputConfiguration={fieldConfiguration.inputConfiguration}
           {...inputProps}
         />

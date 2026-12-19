@@ -1,7 +1,9 @@
 import { FileDisplay } from "@/components/fileDisplay"; // Add import for file display
 import { formatDate, formatDateTime } from "@/lib/utils";
 import {
+  type NumberInputConfigSchema,
   type RepeatableGroupInputConfigSchema,
+  formatNumberWithAffixes,
   getPhotoAnswerPath,
   getRepeatableGroupResponseEntries,
   getVideoAnswerPath,
@@ -187,6 +189,15 @@ export function renderCellValue(
     return <span className="text-muted-foreground italic">Not answered</span>;
   }
 
+  // Number answers are stored as canonical plain numbers; prefix/suffix are
+  // display-only.
+  if (isNumberField(fieldConfig)) {
+    if (!value) return "";
+    return formatNumberWithAffixes(value, fieldConfig.inputConfiguration, {
+      group: false,
+    });
+  }
+
   // Group answers are JSON strings. Only the response's snapshotted input type
   // decides whether to parse them; a text answer that looks like JSON stays
   // plain text.
@@ -328,6 +339,15 @@ function isRepeatableGroupField(
   inputConfiguration: RepeatableGroupInputConfigSchema;
 } {
   return config?.inputType === "repeatableGroup";
+}
+
+function isNumberField(
+  config: FormFieldResponses["fieldConfiguration"],
+): config is {
+  inputType: "number";
+  inputConfiguration: NumberInputConfigSchema;
+} {
+  return config?.inputType === "number";
 }
 
 function isVideoField(

@@ -4,6 +4,7 @@ import {
   fileUploadFieldConfigurationSchema,
   inputTypeEnum,
   multipleChoiceFieldConfigurationSchema,
+  numberInputConfigSchema,
   ratingFieldConfigurationSchema,
   textFieldConfigurationSchema,
 } from "@convoform/db/src/schema";
@@ -53,9 +54,56 @@ export const datePickerFieldConfigurationSchema = z.object({
     ),
 });
 
+/**
+ * AI-compatible number field configuration. Refinements are applied later with
+ * the real `numberInputConfigSchema`; invalid generated configs fall back to
+ * `text` during post-processing.
+ */
+export const numberFieldConfigurationSchema = z.object({
+  inputType: z
+    .literal(inputTypeEnum.enum.number)
+    .describe("Type of input field - number for numeric answers"),
+  inputConfiguration: z
+    .object({
+      placeholder: z
+        .string()
+        .optional()
+        .describe("Placeholder hint shown inside the number input"),
+      min: z.number().optional().describe("Smallest allowed value (inclusive)"),
+      max: z
+        .number()
+        .optional()
+        .describe("Largest allowed value (inclusive); must exceed min"),
+      step: z
+        .number()
+        .optional()
+        .describe("Step size for the stepper and slider; defaults to 1"),
+      allowDecimals: z
+        .boolean()
+        .optional()
+        .describe("Whether decimal values are allowed"),
+      showSlider: z
+        .boolean()
+        .optional()
+        .describe("Show a slider when both min and max are set"),
+      prefix: z
+        .string()
+        .optional()
+        .describe("Optional visual prefix such as a currency symbol"),
+      suffix: z
+        .string()
+        .optional()
+        .describe("Optional visual suffix such as % or yrs"),
+    })
+    .describe(
+      "Configuration options specific to number fields including bounds, step and affixes",
+    ),
+});
+
 export const fieldConfigurationSchema = z
   .discriminatedUnion("inputType", [
     textFieldConfigurationSchema,
+    numberFieldConfigurationSchema,
     multipleChoiceFieldConfigurationSchema,
     datePickerFieldConfigurationSchema,
     ratingFieldConfigurationSchema,
@@ -157,6 +205,23 @@ export async function generateFormFields(params: GenerateFormFieldsParams) {
             inputConfig.maxDate = convertToISOTimestamp(inputConfig.maxDate);
           }
         }
+
+        if (field.fieldConfiguration?.inputType === "number") {
+          const parsedNumberConfig = numberInputConfigSchema.safeParse(
+            field.fieldConfiguration.inputConfiguration,
+          );
+
+          if (!parsedNumberConfig.success) {
+            field.fieldConfiguration = {
+              inputType: "text",
+              inputConfiguration: {},
+            };
+          } else {
+            field.fieldConfiguration.inputConfiguration =
+              parsedNumberConfig.data;
+          }
+        }
+
         return field;
       });
     }
@@ -205,6 +270,14 @@ fieldConfiguration: { inputType: "text", inputConfiguration: { placeholder?: str
 - Use isParagraph: true for long text (comments, descriptions)
 - Use maxLength for character limits
 - Use placeholder for hints
+
+**number**
+fieldConfiguration: { inputType: "number", inputConfiguration: { placeholder?: string, min?: number, max?: number, step?: number, allowDecimals?: boolean, showSlider?: boolean, prefix?: string, suffix?: string } }
+- Use for age, quantity, budget (with a prefix such as "₹"), team size, years of experience
+- Set min: 0 for counts and quantities that cannot be negative
+- Set allowDecimals: true for money and measurements
+- Use prefix and suffix for currency or units (for example prefix: "₹", suffix: "yrs")
+- Set showSlider: true only when both min and max are set
 
 **multipleChoice**
 fieldConfiguration: { inputType: "multipleChoice", inputConfiguration: { options: [{ value: string }], allowMultiple?: boolean } }
