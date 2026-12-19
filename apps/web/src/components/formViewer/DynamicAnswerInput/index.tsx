@@ -36,6 +36,18 @@ const VideoInput = dynamic(
   },
 );
 
+// getUserMedia, image decoding and the photo UI stay out of every form load
+// until a photo field is actually active.
+const PhotoInput = dynamic(
+  () => import("./photoInput").then((module) => module.PhotoInput),
+  {
+    ssr: false,
+    loading: () => (
+      <div aria-hidden="true" className="h-24 w-full rounded-xl bg-muted" />
+    ),
+  },
+);
+
 export type InputProps = {
   currentField: ExtraStreamData["currentField"];
   submitAnswer: UseConvoFormReturnType["submitAnswer"];
@@ -102,6 +114,14 @@ export function DynamicAnswerInput({
     case "video":
       return (
         <VideoInput
+          inputConfiguration={fieldConfiguration.inputConfiguration}
+          {...inputProps}
+        />
+      );
+
+    case "photo":
+      return (
+        <PhotoInput
           inputConfiguration={fieldConfiguration.inputConfiguration}
           {...inputProps}
         />

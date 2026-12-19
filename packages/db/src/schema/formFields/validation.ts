@@ -2,6 +2,7 @@ import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { INPUT_TYPES } from "./constants";
 import { formField } from "./formField";
+import { photoInputConfigSchema } from "./photo";
 import { repeatableGroupInputConfigSchema } from "./repeatableGroup";
 import { videoInputConfigSchema } from "./video";
 
@@ -301,6 +302,19 @@ export const videoFieldConfigurationSchema = z.object({
 });
 
 /**
+ * Schema for a photo field configuration.
+ * The respondent takes a photo with the camera or uploads one.
+ */
+export const photoFieldConfigurationSchema = z.object({
+  inputType: z
+    .literal(inputTypeEnum.enum.photo)
+    .describe("Type of input field - photo for collecting a single image"),
+  inputConfiguration: photoInputConfigSchema.describe(
+    "Configuration options for the photo field including source and camera",
+  ),
+});
+
+/**
  * Union schema for all field configurations
  * Allows for validation of any supported field type
  */
@@ -313,6 +327,7 @@ export const fieldConfigurationSchema = z
     fileUploadFieldConfigurationSchema,
     repeatableGroupFieldConfigurationSchema,
     videoFieldConfigurationSchema,
+    photoFieldConfigurationSchema,
   ])
   .describe(
     "Complete configuration for a form field including type-specific settings",

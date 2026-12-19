@@ -59,3 +59,34 @@ camera/file picker when recording is unavailable.
   given in the chat are not carried over to the web conversation.
 - **Availability**: Video fields are available to every organization. Forms can
   contain one video field at a time.
+
+## Photo (`photo`)
+Respondents take a photo with their camera or upload one, review it, and submit
+it. Photos are stored and displayed only; there is no AI vision.
+- **Configuration**:
+  - `source`: `both` (Default), `camera` or `upload`.
+  - `camera`: `user` (front), `environment` (back), or `choice`. Hidden when
+    `source` is `upload`.
+  - `helpText`: Optional instructions.
+- **Limits and processing**:
+  - One photo per field. A form can have several photo fields, alongside
+    `fileUpload` and `video`.
+  - Accepts JPEG, PNG, WebP and HEIC/HEIF images up to 30 MB. The browser resizes
+    the longest edge to at most 2048 px, flattens transparency onto white,
+    exports JPEG at 0.85 and strips EXIF metadata including GPS.
+  - HEIC/HEIF originals up to 10 MB are uploaded unchanged when the browser
+    cannot decode them.
+  - The server accepts up to 10 MB per photo.
+  - Photos are kept until deleted (no retention expiry). Uploads that are never
+    submitted expire after 24 hours.
+  - Organizations get 1 GB of all-time photo storage, separate from the 100 MB
+    document quota and the 1 GB video quota. Photos do not count against the
+    one-file-per-response cap.
+  - Viewing and downloading requires a signed-in member of the organization;
+    exports use the stable `/api/photo/{fileId}` link.
+- **Channels**: Telegram and WhatsApp respondents cannot take a photo in chat.
+  They are asked to open the web form link to continue. Answers already given in
+  the chat are not carried over to the web conversation.
+- **Editor previews**: Instant Design Preview and Test with AI show the photo
+  controls as inactive with a Continue button and write nothing to the database
+  or R2.

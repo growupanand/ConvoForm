@@ -63,6 +63,12 @@ export const RATE_LIMIT_CONFIGS = {
     prefix: RateLimitPrefix.FILE,
     description: "Video upload operations",
   },
+  [RateLimitCategory.PHOTO_UPLOAD]: {
+    requests: 5,
+    window: "60s",
+    prefix: RateLimitPrefix.FILE,
+    description: "Photo upload operations",
+  },
   [RateLimitCategory.DESKTOP_HANDOFF]: {
     requests: 3,
     window: "1d",

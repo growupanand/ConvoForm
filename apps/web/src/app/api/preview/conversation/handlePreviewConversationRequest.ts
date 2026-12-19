@@ -206,10 +206,11 @@ async function createPreviewStreamResponse(
             id: updatedConversation.id,
           });
         },
-        // Preview conversations have no conversation row or uploaded video.
+        // Preview conversations have no conversation row or uploaded media.
         // The inert media step sends a placeholder answer, which is stored in
         // memory and must advance to the next question without DB validation.
         validateVideoAnswer: async () => ({ valid: true }),
+        validatePhotoAnswer: async () => ({ valid: true }),
       });
 
       const stream = await run(coreService);

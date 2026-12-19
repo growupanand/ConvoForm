@@ -144,3 +144,24 @@ export function createVideoFieldMessages(
     reprompt: (error) => (error?.trim() ? error : t("video.repromptDefault")),
   };
 }
+
+export type PhotoFieldMessagesShape = {
+  channelQuestion: (params: {
+    fieldName: string;
+    fieldDescription: string;
+    url: string;
+  }) => string;
+  reprompt: (error?: string) => string;
+};
+
+export function createPhotoFieldMessages(
+  translator: ViewerTranslator,
+): PhotoFieldMessagesShape {
+  const { t } = translator;
+
+  return {
+    channelQuestion: ({ fieldName, fieldDescription, url }) =>
+      t("photo.channelQuestion", { fieldName, fieldDescription, url }),
+    reprompt: (error) => (error?.trim() ? error : t("photo.repromptDefault")),
+  };
+}

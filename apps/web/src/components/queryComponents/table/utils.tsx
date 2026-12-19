@@ -2,6 +2,7 @@ import { FileDisplay } from "@/components/fileDisplay"; // Add import for file d
 import { formatDate, formatDateTime } from "@/lib/utils";
 import {
   type RepeatableGroupInputConfigSchema,
+  getPhotoAnswerPath,
   getRepeatableGroupResponseEntries,
   getVideoAnswerPath,
 } from "@convoform/db/src/schema";
@@ -72,9 +73,15 @@ export function getFlatConversationTableData(
         acc[data.fieldName] = includeTime
           ? formatDateTime(value)
           : formatDate(value);
-      } else if (config.inputType === "video" && value) {
+      } else if (
+        (config.inputType === "video" || config.inputType === "photo") &&
+        value
+      ) {
         // A stable link, never the raw FileUpload id.
-        const path = getVideoAnswerPath(value);
+        const path =
+          config.inputType === "photo"
+            ? getPhotoAnswerPath(value)
+            : getVideoAnswerPath(value);
         acc[data.fieldName] =
           typeof window !== "undefined"
             ? `${window.location.origin}${path}`
@@ -170,6 +177,14 @@ export function renderCellValue(
     return (
       <span className="text-muted-foreground italic">No video recorded</span>
     );
+  }
+
+  // Photo answers are FileUpload ids under the photos/ prefix.
+  if (isPhotoField(fieldConfig)) {
+    if (value && typeof value === "string") {
+      return <FileDisplay fileId={value} kind="photo" />;
+    }
+    return <span className="text-muted-foreground italic">Not answered</span>;
   }
 
   // Group answers are JSON strings. Only the response's snapshotted input type
@@ -322,4 +337,13 @@ function isVideoField(
   inputConfiguration: any; // Video config is not needed to render the cell
 } {
   return config?.inputType === "video";
+}
+
+function isPhotoField(
+  config: FormFieldResponses["fieldConfiguration"],
+): config is {
+  inputType: "photo";
+  inputConfiguration: any; // Photo config is not needed to render the cell
+} {
+  return config?.inputType === "photo";
 }

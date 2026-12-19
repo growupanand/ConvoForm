@@ -18,7 +18,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
 import { useFormContext } from "../formContext";
 import {
   getAccentFocusClass,
@@ -27,6 +26,18 @@ import {
 } from "../formDesignStyles";
 import type { InputProps } from "./";
 import { DesignPreviewContinueButton } from "./designPreviewContinue";
+import {
+  releaseMediaStream,
+  useFocusOnStateChange,
+  useMediaStreamPreview,
+  useWarnBeforeUnload,
+} from "./mediaHooks";
+import { FullScreenMediaDialog } from "./mediaOverlay";
+import {
+  MediaStorageError,
+  MediaUploadCancelledError,
+  uploadBlobWithProgress,
+} from "./mediaUpload";
 import {
   clampVideoDuration,
   formatRemainingTime,
@@ -68,22 +79,13 @@ function isVideoOverlayState(state: RecorderState) {
   );
 }
 
-class VideoUploadCancelledError extends Error {
-  constructor() {
-    super("Upload cancelled");
-    this.name = "VideoUploadCancelledError";
-  }
-}
-
-class VideoStorageError extends Error {
-  code: "tooLargeForStorage" | "storageUnreachable" | "uploadFailed";
-
-  constructor(code: VideoStorageError["code"], message: string) {
-    super(message);
-    this.name = "VideoStorageError";
-    this.code = code;
-  }
-}
+const VIDEO_UPLOAD_ERROR_MESSAGES = {
+  tooLarge: "This video is too large for storage.",
+  uploadFailed: "Upload failed. Check your connection and try again.",
+  storageUnreachable:
+    "Video storage is not reachable. Check your connection and try again.",
+  logLabel: "Video upload request failed",
+} as const;
 
 function mapCameraError(error: unknown, t: Translate) {
   const name = error instanceof Error ? error.name : "";
@@ -117,11 +119,11 @@ function mapCameraError(error: unknown, t: Translate) {
 }
 
 function mapUploadError(error: unknown, t: Translate) {
-  if (error instanceof VideoUploadCancelledError) {
+  if (error instanceof MediaUploadCancelledError) {
     return t("video.error.uploadCancelled");
   }
 
-  if (error instanceof VideoStorageError) {
+  if (error instanceof MediaStorageError) {
     if (error.code === "tooLargeForStorage") {
       return t("video.error.storageTooLarge");
     }
@@ -207,66 +209,6 @@ const startNoteMotion = {
   },
 };
 
-function uploadBlobWithProgress(options: {
-  url: string;
-  headers: Record<string, string>;
-  blob: Blob;
-  onProgress: (percent: number) => void;
-  onRequestCreated: (abort: () => void) => void;
-}) {
-  return new Promise<void>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", options.url);
-
-    for (const [name, value] of Object.entries(options.headers)) {
-      xhr.setRequestHeader(name, value);
-    }
-
-    options.onRequestCreated(() => xhr.abort());
-
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable && event.total > 0) {
-        options.onProgress(Math.round((event.loaded / event.total) * 100));
-      }
-    };
-
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        options.onProgress(100);
-        resolve();
-        return;
-      }
-
-      reject(
-        new VideoStorageError(
-          xhr.status === 413 ? "tooLargeForStorage" : "uploadFailed",
-          xhr.status === 413
-            ? "This video is too large for storage."
-            : "Upload failed. Check your connection and try again.",
-        ),
-      );
-    };
-
-    xhr.onerror = () => {
-      console.error("Video upload request failed", {
-        status: xhr.status,
-        statusText: xhr.statusText,
-        url: options.url.split("?")[0],
-      });
-      reject(
-        new VideoStorageError(
-          "storageUnreachable",
-          "Video storage is not reachable. Check your connection and try again.",
-        ),
-      );
-    };
-
-    xhr.onabort = () => reject(new VideoUploadCancelledError());
-
-    xhr.send(options.blob);
-  });
-}
-
 export function VideoInput({
   inputConfiguration,
   submitAnswer,
@@ -321,7 +263,6 @@ export function VideoInput({
   const previewRef = useRef<HTMLVideoElement | null>(null);
   const focusRef = useRef<HTMLButtonElement | null>(null);
   const statusRef = useRef<HTMLDivElement | null>(null);
-  const hasMountedRef = useRef(false);
   const lastAnnouncedRemainingRef = useRef(maxDurationSeconds);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
@@ -330,11 +271,8 @@ export function VideoInput({
   const completeUploadMutation = api.video.completeUpload.useMutation();
 
   const releaseStream = useCallback(() => {
-    streamRef.current?.getTracks().forEach((track) => track.stop());
+    releaseMediaStream(streamRef.current, previewRef.current);
     streamRef.current = null;
-    if (previewRef.current) {
-      previewRef.current.srcObject = null;
-    }
   }, []);
 
   useEffect(() => {
@@ -355,34 +293,19 @@ export function VideoInput({
 
   // Mirror the live front camera only in the preview. The recorded file is
   // never mirrored.
-  useEffect(() => {
-    if (
-      (state !== "preview" && state !== "recording") ||
-      !previewRef.current ||
-      !streamRef.current
-    ) {
-      return;
-    }
+  useMediaStreamPreview({
+    videoRef: previewRef,
+    streamRef,
+    activeKey: state === "preview" || state === "recording" ? state : null,
+  });
 
-    previewRef.current.srcObject = streamRef.current;
-    void previewRef.current.play().catch(() => {
-      // Autoplay may be blocked; the preview still shows the first frame.
-    });
-  }, [state]);
+  useFocusOnStateChange(state, () =>
+    state === "requesting-permission" || state === "validating"
+      ? statusRef.current
+      : focusRef.current,
+  );
 
-  useEffect(() => {
-    if (!hasMountedRef.current) {
-      hasMountedRef.current = true;
-      return;
-    }
-
-    const target =
-      state === "requesting-permission" || state === "validating"
-        ? statusRef.current
-        : focusRef.current;
-    const frame = requestAnimationFrame(() => target?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, [state]);
+  useWarnBeforeUnload(state === "uploading");
 
   useEffect(() => {
     if (state !== "recording") {
@@ -413,20 +336,6 @@ export function VideoInput({
   }, [maxDurationSeconds, state, t]);
 
   useEffect(() => {
-    if (state !== "uploading") {
-      return;
-    }
-
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [state]);
-
-  useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.visibilityState !== "hidden") {
         return;
@@ -444,70 +353,6 @@ export function VideoInput({
     return () =>
       document.removeEventListener("visibilitychange", handleVisibilityChange);
   }, [releaseStream, state]);
-
-  // The recording and review views are full-screen. Lock the page behind them
-  // so a stray scroll cannot move the form while the camera is live.
-  useEffect(() => {
-    if (!isVideoOverlayState(state)) {
-      return;
-    }
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [state]);
-
-  // Keep keyboard focus inside the full-screen recording/review dialog. The
-  // page behind is still in the DOM, so without this a Tab could land on a
-  // control that is visually covered by the camera view.
-  useEffect(() => {
-    if (!isVideoOverlayState(state)) {
-      return;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Tab") {
-        return;
-      }
-
-      const dialog = document.querySelector<HTMLElement>(
-        '[role="dialog"][aria-modal="true"]',
-      );
-      if (!dialog) {
-        return;
-      }
-
-      const focusables = Array.from(
-        dialog.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), video[controls], [tabindex]:not([tabindex="-1"])',
-        ),
-      ).filter((element) => element.getClientRects().length > 0);
-
-      if (focusables.length === 0) {
-        return;
-      }
-
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (!first || !last) {
-        return;
-      }
-
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [state]);
 
   useEffect(() => {
     return () => {
@@ -616,24 +461,6 @@ export function VideoInput({
     },
     [maxDurationSeconds],
   );
-
-  useEffect(() => {
-    if (state !== "recording") {
-      return;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") {
-        return;
-      }
-
-      event.preventDefault();
-      stopRecording("manual");
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [state, stopRecording]);
 
   const handleRecorderStop = useCallback(() => {
     const recorder = recorderRef.current;
@@ -843,6 +670,7 @@ export function VideoInput({
         onRequestCreated: (abort) => {
           abortUploadRef.current = abort;
         },
+        messages: VIDEO_UPLOAD_ERROR_MESSAGES,
       });
 
       let thumbnailKey: string | undefined;
@@ -859,6 +687,7 @@ export function VideoInput({
             onRequestCreated: () => {
               // The poster is not cancelled separately from the video upload.
             },
+            messages: VIDEO_UPLOAD_ERROR_MESSAGES,
           });
           thumbnailKey = upload.thumbnail.key;
         } catch (error) {
@@ -980,338 +809,323 @@ export function VideoInput({
   const ringCircumference = 2 * Math.PI * 54;
 
   const recordingOverlay =
-    state === "recording" && typeof document !== "undefined"
-      ? createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("video.overlay.recording")}
-            className="fixed left-0 top-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-black text-white"
-          >
-            <p role="status" aria-live="polite" className="sr-only">
-              {announcement}
-            </p>
-            <video
-              ref={previewRef}
-              autoPlay
-              muted
-              playsInline
-              aria-label={t("video.overlay.liveAria")}
-              className={cn(
-                "absolute inset-0 h-full w-full object-contain",
-                cameraSetting === "choice" &&
-                  facingMode === "user" &&
-                  "scale-x-[-1]",
+    state === "recording" ? (
+      <FullScreenMediaDialog
+        ariaLabel={t("video.overlay.recording")}
+        announcement={announcement}
+        className="fixed left-0 top-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-black text-white"
+        onEscape={() => stopRecording("manual")}
+      >
+        <video
+          ref={previewRef}
+          autoPlay
+          muted
+          playsInline
+          aria-label={t("video.overlay.liveAria")}
+          className={cn(
+            "absolute inset-0 h-full w-full object-contain",
+            cameraSetting === "choice" &&
+              facingMode === "user" &&
+              "scale-x-[-1]",
+          )}
+        />
+
+        <header
+          className="relative z-10 flex flex-col gap-3 bg-gradient-to-b from-black/85 via-black/55 to-transparent px-5 pb-20"
+          style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}
+        >
+          <div className="flex items-center">
+            <span className="inline-flex items-center gap-2 rounded-full border border-destructive/40 bg-destructive/20 px-2.5 py-1.5 text-[13px] font-semibold">
+              <span
+                aria-hidden="true"
+                className="size-2 animate-pulse rounded-full bg-destructive motion-reduce:animate-none"
+              />
+              {t("video.overlay.recordingBadge")}
+            </span>
+          </div>
+
+          {(currentQuestion || resolvedField?.fieldName || helpText) && (
+            <div className="max-w-[65ch] space-y-1">
+              {(currentQuestion || resolvedField?.fieldName) && (
+                <p className="line-clamp-2 text-sm font-medium text-white/90 [text-shadow:0_1px_6px_rgba(0,0,0,0.75)]">
+                  {currentQuestion || resolvedField?.fieldName}
+                </p>
               )}
+              {helpText && (
+                <p className="line-clamp-2 text-xs text-white/75 [text-shadow:0_1px_4px_rgba(0,0,0,0.75)]">
+                  {helpText}
+                </p>
+              )}
+            </div>
+          )}
+        </header>
+
+        <div
+          className="relative z-10 mt-auto flex flex-col items-center gap-2 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-5 pt-24"
+          style={{
+            paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
+          }}
+        >
+          <motion.div
+            {...stopShellMotion}
+            className="group relative flex size-[8.5rem] items-center justify-center"
+          >
+            <motion.span
+              aria-hidden="true"
+              {...startPulseMotion}
+              className="pointer-events-none absolute inset-0 rounded-full border-2 border-destructive/60"
             />
 
-            <header
-              className="relative z-10 flex flex-col gap-3 bg-gradient-to-b from-black/85 via-black/55 to-transparent px-5 pb-20"
-              style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}
-            >
-              <div className="flex items-center">
-                <span className="inline-flex items-center gap-2 rounded-full border border-destructive/40 bg-destructive/20 px-2.5 py-1.5 text-[13px] font-semibold">
-                  <span
-                    aria-hidden="true"
-                    className="size-2 animate-pulse rounded-full bg-destructive motion-reduce:animate-none"
-                  />
-                  {t("video.overlay.recordingBadge")}
-                </span>
-              </div>
-
-              {(currentQuestion || resolvedField?.fieldName || helpText) && (
-                <div className="max-w-[65ch] space-y-1">
-                  {(currentQuestion || resolvedField?.fieldName) && (
-                    <p className="line-clamp-2 text-sm font-medium text-white/90 [text-shadow:0_1px_6px_rgba(0,0,0,0.75)]">
-                      {currentQuestion || resolvedField?.fieldName}
-                    </p>
-                  )}
-                  {helpText && (
-                    <p className="line-clamp-2 text-xs text-white/75 [text-shadow:0_1px_4px_rgba(0,0,0,0.75)]">
-                      {helpText}
-                    </p>
-                  )}
-                </div>
-              )}
-            </header>
+            <div className="pointer-events-none absolute bottom-full left-1/2 mb-3 -translate-x-1/2">
+              <motion.p
+                aria-hidden="true"
+                {...startNoteMotion}
+                className="whitespace-nowrap rounded-full bg-destructive px-3 py-1.5 text-xs font-semibold text-white shadow-lg"
+              >
+                {t("video.overlay.recordingStarted")}
+              </motion.p>
+            </div>
 
             <div
-              className="relative z-10 mt-auto flex flex-col items-center gap-2 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-5 pt-24"
-              style={{
-                paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
-              }}
+              className="pointer-events-none absolute inset-0 z-20 transition-[filter] duration-150 group-hover:drop-shadow-[0_0_8px_rgba(239,68,68,0.55)]"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(recordingProgress)}
+              aria-label={t("video.overlay.recordingProgressAria", {
+                elapsed: elapsedSeconds,
+                max: maxDurationSeconds,
+              })}
             >
-              <motion.div
-                {...stopShellMotion}
-                className="group relative flex size-[8.5rem] items-center justify-center"
+              <svg
+                aria-hidden="true"
+                className="size-full -rotate-90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]"
+                viewBox="0 0 120 120"
               >
-                <motion.span
-                  aria-hidden="true"
-                  {...startPulseMotion}
-                  className="pointer-events-none absolute inset-0 rounded-full border-2 border-destructive/60"
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="54"
+                  fill="none"
+                  strokeWidth={6}
+                  className="stroke-white/60"
                 />
-
-                <div className="pointer-events-none absolute bottom-full left-1/2 mb-3 -translate-x-1/2">
-                  <motion.p
-                    aria-hidden="true"
-                    {...startNoteMotion}
-                    className="whitespace-nowrap rounded-full bg-destructive px-3 py-1.5 text-xs font-semibold text-white shadow-lg"
-                  >
-                    {t("video.overlay.recordingStarted")}
-                  </motion.p>
-                </div>
-
-                <div
-                  className="pointer-events-none absolute inset-0 z-20 transition-[filter] duration-150 group-hover:drop-shadow-[0_0_8px_rgba(239,68,68,0.55)]"
-                  role="progressbar"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={Math.round(recordingProgress)}
-                  aria-label={t("video.overlay.recordingProgressAria", {
-                    elapsed: elapsedSeconds,
-                    max: maxDurationSeconds,
-                  })}
-                >
-                  <svg
-                    aria-hidden="true"
-                    className="size-full -rotate-90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]"
-                    viewBox="0 0 120 120"
-                  >
-                    <circle
-                      cx="60"
-                      cy="60"
-                      r="54"
-                      fill="none"
-                      strokeWidth={6}
-                      className="stroke-white/60"
-                    />
-                    <circle
-                      cx="60"
-                      cy="60"
-                      r="54"
-                      fill="none"
-                      strokeWidth={6}
-                      strokeLinecap="round"
-                      strokeDasharray={ringCircumference}
-                      strokeDashoffset={
-                        ringCircumference * (1 - recordingProgress / 100)
-                      }
-                      className="stroke-destructive transition-[stroke-dashoffset] duration-1000 motion-reduce:transition-none"
-                    />
-                  </svg>
-                </div>
-
-                <button
-                  ref={focusRef}
-                  type="button"
-                  onClick={() => stopRecording("manual")}
-                  aria-label={t("video.overlay.stopAria", {
-                    remaining: formatRemainingTime(remainingSeconds),
-                  })}
-                  className="group/stop relative z-10 flex size-28 flex-col items-center justify-center gap-1.5 rounded-full bg-black/60 text-white shadow-2xl backdrop-blur-md transition-[background-color,box-shadow,transform] duration-150 hover:bg-black/75 hover:shadow-[0_0_0_1px_rgba(255,255,255,0.2),0_10px_30px_rgba(0,0,0,0.45)] focus-visible:bg-black/75 focus-visible:shadow-[0_0_0_1px_rgba(255,255,255,0.2),0_10px_30px_rgba(0,0,0,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-95"
-                >
-                  <span className="relative block h-[26px] w-full">
-                    <span className="absolute inset-0 flex items-center justify-center text-[26px] font-semibold leading-none tracking-[-0.02em] tabular-nums [text-shadow:0_1px_5px_rgba(0,0,0,0.7)] transition-[opacity,transform] duration-150 group-hover/stop:-translate-y-[5px] group-hover/stop:opacity-0 group-focus-visible/stop:-translate-y-[5px] group-focus-visible/stop:opacity-0">
-                      {formatRemainingTime(remainingSeconds)}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-0 flex translate-y-1 items-center justify-center text-[18px] font-semibold tracking-[0.01em] text-white opacity-0 transition-[opacity,transform] duration-150 group-hover/stop:translate-y-0 group-hover/stop:opacity-100 group-focus-visible/stop:translate-y-0 group-focus-visible/stop:opacity-100"
-                    >
-                      {t("video.overlay.stop")}
-                    </span>
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="size-4 rounded-[3px] bg-white transition-transform duration-150 group-hover/stop:scale-[1.2] group-focus-visible/stop:scale-[1.2]"
-                  />
-                </button>
-              </motion.div>
-
-              <p className="text-xs text-white/80">
-                {t("video.overlay.autoStop", {
-                  seconds: maxDurationSeconds,
-                  size: formatFileSize(getVideoSizeSoftStopBytes()),
-                })}
-              </p>
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="54"
+                  fill="none"
+                  strokeWidth={6}
+                  strokeLinecap="round"
+                  strokeDasharray={ringCircumference}
+                  strokeDashoffset={
+                    ringCircumference * (1 - recordingProgress / 100)
+                  }
+                  className="stroke-destructive transition-[stroke-dashoffset] duration-1000 motion-reduce:transition-none"
+                />
+              </svg>
             </div>
-          </div>,
-          document.body,
-        )
-      : null;
+
+            <button
+              ref={focusRef}
+              type="button"
+              onClick={() => stopRecording("manual")}
+              aria-label={t("video.overlay.stopAria", {
+                remaining: formatRemainingTime(remainingSeconds),
+              })}
+              className="group/stop relative z-10 flex size-28 flex-col items-center justify-center gap-1.5 rounded-full bg-black/60 text-white shadow-2xl backdrop-blur-md transition-[background-color,box-shadow,transform] duration-150 hover:bg-black/75 hover:shadow-[0_0_0_1px_rgba(255,255,255,0.2),0_10px_30px_rgba(0,0,0,0.45)] focus-visible:bg-black/75 focus-visible:shadow-[0_0_0_1px_rgba(255,255,255,0.2),0_10px_30px_rgba(0,0,0,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-95"
+            >
+              <span className="relative block h-[26px] w-full">
+                <span className="absolute inset-0 flex items-center justify-center text-[26px] font-semibold leading-none tracking-[-0.02em] tabular-nums [text-shadow:0_1px_5px_rgba(0,0,0,0.7)] transition-[opacity,transform] duration-150 group-hover/stop:-translate-y-[5px] group-hover/stop:opacity-0 group-focus-visible/stop:-translate-y-[5px] group-focus-visible/stop:opacity-0">
+                  {formatRemainingTime(remainingSeconds)}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-0 flex translate-y-1 items-center justify-center text-[18px] font-semibold tracking-[0.01em] text-white opacity-0 transition-[opacity,transform] duration-150 group-hover/stop:translate-y-0 group-hover/stop:opacity-100 group-focus-visible/stop:translate-y-0 group-focus-visible/stop:opacity-100"
+                >
+                  {t("video.overlay.stop")}
+                </span>
+              </span>
+              <span
+                aria-hidden="true"
+                className="size-4 rounded-[3px] bg-white transition-transform duration-150 group-hover/stop:scale-[1.2] group-focus-visible/stop:scale-[1.2]"
+              />
+            </button>
+          </motion.div>
+
+          <p className="text-xs text-white/80">
+            {t("video.overlay.autoStop", {
+              seconds: maxDurationSeconds,
+              size: formatFileSize(getVideoSizeSoftStopBytes()),
+            })}
+          </p>
+        </div>
+      </FullScreenMediaDialog>
+    ) : null;
 
   const reviewOverlay =
     (state === "review" ||
       state === "uploading" ||
       state === "upload-failed") &&
-    capturedUrl &&
-    typeof document !== "undefined"
-      ? createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={
-              state === "uploading"
-                ? t("video.overlay.uploadingAria")
+    capturedUrl ? (
+      <FullScreenMediaDialog
+        ariaLabel={
+          state === "uploading"
+            ? t("video.overlay.uploadingAria")
+            : state === "upload-failed"
+              ? t("video.overlay.uploadFailedAria")
+              : t("video.overlay.reviewAria")
+        }
+        announcement={announcement}
+      >
+        <header
+          className="flex items-center justify-between gap-4 px-5 pb-3"
+          style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}
+        >
+          <div>
+            <p className="text-sm font-medium">
+              {state === "uploading"
+                ? t("video.review.uploadingTitle")
                 : state === "upload-failed"
-                  ? t("video.overlay.uploadFailedAria")
-                  : t("video.overlay.reviewAria")
-            }
-            className="fixed left-0 top-0 z-50 flex h-[100dvh] w-full flex-col bg-black text-white"
-          >
-            <p role="status" aria-live="polite" className="sr-only">
-              {announcement}
+                  ? t("video.review.failedTitle")
+                  : t("video.review.title")}
             </p>
-            <header
-              className="flex items-center justify-between gap-4 px-5 pb-3"
-              style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}
-            >
-              <div>
-                <p className="text-sm font-medium">
-                  {state === "uploading"
-                    ? t("video.review.uploadingTitle")
-                    : state === "upload-failed"
-                      ? t("video.review.failedTitle")
-                      : t("video.review.title")}
-                </p>
-                <p className="text-xs text-white/60">
-                  {formatRemainingTime(Math.round(capturedDuration))} ·{" "}
-                  {capturedBlob
-                    ? formatFileSize(capturedBlob.size)
-                    : formatFileSize(0)}
-                </p>
-              </div>
-            </header>
+            <p className="text-xs text-white/60">
+              {formatRemainingTime(Math.round(capturedDuration))} ·{" "}
+              {capturedBlob
+                ? formatFileSize(capturedBlob.size)
+                : formatFileSize(0)}
+            </p>
+          </div>
+        </header>
 
-            <div className="relative flex min-h-0 flex-1 items-center justify-center px-3">
-              {/* biome-ignore lint/a11y/useMediaCaption: respondent-recorded clips have no captions */}
-              <video
-                src={capturedUrl}
-                controls
-                playsInline
-                preload="metadata"
-                aria-label={t("video.overlay.recordedAria")}
-                className="max-h-full max-w-full rounded-xl bg-black object-contain"
+        <div className="relative flex min-h-0 flex-1 items-center justify-center px-3">
+          {/* biome-ignore lint/a11y/useMediaCaption: respondent-recorded clips have no captions */}
+          <video
+            src={capturedUrl}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={t("video.overlay.recordedAria")}
+            className="max-h-full max-w-full rounded-xl bg-black object-contain"
+          />
+          {state === "uploading" && (
+            <span className="pointer-events-none absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
+              <span
+                aria-hidden="true"
+                className="size-3 animate-spin rounded-full border-2 border-white/30 border-t-white motion-reduce:animate-none"
               />
-              {state === "uploading" && (
-                <span className="pointer-events-none absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
-                  <span
-                    aria-hidden="true"
-                    className="size-3 animate-spin rounded-full border-2 border-white/30 border-t-white motion-reduce:animate-none"
-                  />
-                  {t("video.review.uploadingBadge")}
-                </span>
-              )}
-            </div>
+              {t("video.review.uploadingBadge")}
+            </span>
+          )}
+        </div>
 
-            <footer
-              className="space-y-3 px-5 pt-4"
-              style={{
-                paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
-              }}
-            >
-              {state === "uploading" ? (
-                <>
-                  <div className="flex items-center justify-between gap-3 text-sm">
-                    <span>
-                      {uploadProgress >= 100
-                        ? t("video.review.finishing")
-                        : t("video.review.uploading")}
-                    </span>
-                    <span className="tabular-nums text-white/70">
-                      {uploadProgress}%
-                    </span>
-                  </div>
-                  <div
-                    className="h-1 w-full overflow-hidden rounded-full bg-white/20"
-                    role="progressbar"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={uploadProgress}
-                    aria-label={t("video.review.uploadProgressAria", {
-                      percent: uploadProgress,
-                    })}
-                  >
-                    <div
-                      className={cn(
-                        "h-full rounded-full transition-[width] duration-300",
-                        uploadProgress >= 100 ? "bg-emerald-400" : "bg-white",
-                      )}
-                      style={{ width: `${uploadProgress}%` }}
-                    />
-                  </div>
-                  <p className="text-center text-xs text-white/60">
-                    {t("video.review.keepOpen")}
-                  </p>
-                  <Button
-                    ref={focusRef}
-                    type="button"
-                    variant="outline"
-                    onClick={cancelUpload}
-                    className="min-h-11 w-full border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
-                  >
-                    {t("video.review.cancelUpload")}
-                  </Button>
-                </>
-              ) : state === "upload-failed" ? (
-                <>
-                  {errorMessage && (
-                    <p role="alert" className="text-sm text-red-300">
-                      {errorMessage}
-                    </p>
+        <footer
+          className="space-y-3 px-5 pt-4"
+          style={{
+            paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
+          }}
+        >
+          {state === "uploading" ? (
+            <>
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <span>
+                  {uploadProgress >= 100
+                    ? t("video.review.finishing")
+                    : t("video.review.uploading")}
+                </span>
+                <span className="tabular-nums text-white/70">
+                  {uploadProgress}%
+                </span>
+              </div>
+              <div
+                className="h-1 w-full overflow-hidden rounded-full bg-white/20"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={uploadProgress}
+                aria-label={t("video.review.uploadProgressAria", {
+                  percent: uploadProgress,
+                })}
+              >
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none",
+                    uploadProgress >= 100 ? "bg-emerald-400" : "bg-white",
                   )}
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <Button
-                      ref={focusRef}
-                      type="button"
-                      onClick={() => void uploadVideo()}
-                      className="min-h-12 flex-1 bg-white text-foreground hover:bg-white/90 focus-visible:ring-white focus-visible:ring-offset-black"
-                    >
-                      {t("video.review.retryUpload")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={startOver}
-                      className="min-h-12 flex-1 border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
-                    >
-                      {t("video.review.recordAgain")}
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  {errorMessage && (
-                    <p role="alert" className="text-sm text-red-300">
-                      {errorMessage}
-                    </p>
-                  )}
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <Button
-                      ref={focusRef}
-                      type="button"
-                      onClick={() => void uploadVideo()}
-                      disabled={!conversationId || !fieldId}
-                      className="min-h-12 flex-1 bg-white text-foreground hover:bg-white/90 focus-visible:ring-white focus-visible:ring-offset-black"
-                    >
-                      {t("video.review.useVideo")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={retake}
-                      className="min-h-12 flex-1 border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
-                    >
-                      {t("video.review.retake")}
-                    </Button>
-                  </div>
-                </>
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+              <p className="text-center text-xs text-white/60">
+                {t("video.review.keepOpen")}
+              </p>
+              <Button
+                ref={focusRef}
+                type="button"
+                variant="outline"
+                onClick={cancelUpload}
+                className="min-h-11 w-full border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
+              >
+                {t("video.review.cancelUpload")}
+              </Button>
+            </>
+          ) : state === "upload-failed" ? (
+            <>
+              {errorMessage && (
+                <p role="alert" className="text-sm text-red-300">
+                  {errorMessage}
+                </p>
               )}
-            </footer>
-          </div>,
-          document.body,
-        )
-      : null;
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button
+                  ref={focusRef}
+                  type="button"
+                  onClick={() => void uploadVideo()}
+                  className="min-h-12 flex-1 bg-white text-foreground hover:bg-white/90 focus-visible:ring-white focus-visible:ring-offset-black"
+                >
+                  {t("video.review.retryUpload")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={startOver}
+                  className="min-h-12 flex-1 border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
+                >
+                  {t("video.review.recordAgain")}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              {errorMessage && (
+                <p role="alert" className="text-sm text-red-300">
+                  {errorMessage}
+                </p>
+              )}
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button
+                  ref={focusRef}
+                  type="button"
+                  onClick={() => void uploadVideo()}
+                  disabled={!conversationId || !fieldId}
+                  className="min-h-12 flex-1 bg-white text-foreground hover:bg-white/90 focus-visible:ring-white focus-visible:ring-offset-black"
+                >
+                  {t("video.review.useVideo")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={retake}
+                  className="min-h-12 flex-1 border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
+                >
+                  {t("video.review.retake")}
+                </Button>
+              </div>
+            </>
+          )}
+        </footer>
+      </FullScreenMediaDialog>
+    ) : null;
 
   return (
     <div className="w-full min-w-0 space-y-4" data-video-state={state}>

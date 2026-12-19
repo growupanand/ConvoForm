@@ -5,6 +5,7 @@ import {
   fileUpload,
   notOwnerPreview,
 } from "@convoform/db/src/schema";
+import { PHOTO_LIMITS } from "@convoform/db/src/schema/formFields/photo";
 import { VIDEO_LIMITS } from "@convoform/db/src/schema/formFields/video";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { createTRPCRouter } from "../trpc";
@@ -29,8 +30,8 @@ export const usageRouter = createTRPCRouter({
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
-    // Get file storage usage for current month only, excluding videos.
-    // Videos have their own all-time quota below.
+    // Get file storage usage for current month only, excluding videos and
+    // photos. Both media types have their own all-time quotas below.
     const [storageResult] = await ctx.db
       .select({ value: sum(fileUpload.fileSize) })
       .from(fileUpload)
@@ -39,6 +40,7 @@ export const usageRouter = createTRPCRouter({
           eq(fileUpload.organizationId, ctx.orgId),
           gte(fileUpload.createdAt, startOfMonth),
           notLike(fileUpload.mimeType, "video/%"),
+          notLike(fileUpload.storedPath, "photos/%"),
         ),
       );
 
@@ -54,9 +56,22 @@ export const usageRouter = createTRPCRouter({
         ),
       );
 
+    // Photo storage is all-time and only counts non-deleted rows.
+    const [photoStorageResult] = await ctx.db
+      .select({ value: sum(fileUpload.fileSize) })
+      .from(fileUpload)
+      .where(
+        and(
+          eq(fileUpload.organizationId, ctx.orgId),
+          eq(fileUpload.isDeleted, false),
+          like(fileUpload.storedPath, "photos/%"),
+        ),
+      );
+
     const conversationsCount = conversationsResult.value;
     const storageUsed = Number(storageResult?.value || 0); // Convert to number, default to 0
     const videoStorageUsed = Number(videoStorageResult?.value || 0);
+    const photoStorageUsed = Number(photoStorageResult?.value || 0);
 
     return [
       {
@@ -81,6 +96,14 @@ export const usageRouter = createTRPCRouter({
         readableValue: formatFileSize(videoStorageUsed),
         limit: VIDEO_LIMITS.MAX_STORAGE_PER_ORG,
         readableLimit: formatFileSize(VIDEO_LIMITS.MAX_STORAGE_PER_ORG),
+        limitPeriod: "total",
+      },
+      {
+        label: "Photo Storage",
+        value: photoStorageUsed,
+        readableValue: formatFileSize(photoStorageUsed),
+        limit: PHOTO_LIMITS.MAX_STORAGE_PER_ORG,
+        readableLimit: formatFileSize(PHOTO_LIMITS.MAX_STORAGE_PER_ORG),
         limitPeriod: "total",
       },
     ];

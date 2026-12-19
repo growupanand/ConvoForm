@@ -287,6 +287,14 @@ function renderFieldValue(field: {
         );
     }
 
+    if (field.inputType === "photo" && field.fieldValue) {
+        return (
+            <Link href={field.fieldValue} className="text-gray-900 underline">
+                View photo
+            </Link>
+        );
+    }
+
     if (field.inputType !== "repeatableGroup" || !field.fieldValue) {
         return field.fieldValue || "-";
     }

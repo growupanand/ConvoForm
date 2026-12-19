@@ -2,6 +2,7 @@ import { db, eq } from "@convoform/db";
 import type { FieldConfiguration } from "@convoform/db/src/schema";
 import {
   fileUploadInputConfigSchema,
+  photoInputConfigSchema,
   repeatableGroupInputConfigSchema,
   videoInputConfigSchema,
 } from "@convoform/db/src/schema";
@@ -106,7 +107,7 @@ function trackPreviewRequests(page: Page) {
       hits.preview.push(url);
     }
     if (
-      /fileUpload\.uploadFile|video\.(createUpload|completeUpload)|\/api\/(video|file)/i.test(
+      /fileUpload\.uploadFile|video\.(createUpload|completeUpload)|photo\.(createUpload|completeUpload)|\/api\/(video|photo|file)/i.test(
         url,
       )
     ) {
@@ -164,6 +165,14 @@ test.describe("Design preview", () => {
           configuration: {
             inputType: "video",
             inputConfiguration: videoInputConfigSchema.parse({}),
+          },
+        },
+        {
+          name: "ID photo",
+          description: "Take a clear photo of your ID",
+          configuration: {
+            inputType: "photo",
+            inputConfiguration: photoInputConfigSchema.parse({}),
           },
         },
       ],
@@ -242,6 +251,21 @@ test.describe("Design preview", () => {
       const videoPreview = page.locator('[data-video-state="design-preview"]');
       await expect(videoPreview).toBeVisible({ timeout: 10_000 });
       await expect(videoPreview.getByRole("button").first()).toBeDisabled();
+      await page.getByTestId("design-preview-continue").click();
+
+      await expect(
+        preview.getByText("Take a clear photo of your ID"),
+      ).toBeVisible({
+        timeout: 5_000,
+      });
+      const photoPreview = page.locator('[data-photo-state="design-preview"]');
+      await expect(photoPreview).toBeVisible({ timeout: 10_000 });
+      await expect(
+        photoPreview.getByRole("button", { name: "Take photo" }),
+      ).toBeDisabled();
+      await expect(
+        photoPreview.getByRole("button", { name: "Upload photo" }),
+      ).toBeDisabled();
       await page.getByTestId("design-preview-continue").click();
 
       await expect(
@@ -603,12 +627,20 @@ test.describe("Design preview", () => {
             inputConfiguration: videoInputConfigSchema.parse({}),
           },
         },
+        {
+          name: "ID photo",
+          description: "Take a clear photo of your ID",
+          configuration: {
+            inputType: "photo",
+            inputConfiguration: photoInputConfigSchema.parse({}),
+          },
+        },
       ],
       enabledLanguages: ["hi"],
       endScreenMessage: "Preview finished",
     });
-    const [textFieldId, fileFieldId, videoFieldId] = fieldIds;
-    if (!textFieldId || !fileFieldId || !videoFieldId) {
+    const [textFieldId, fileFieldId, videoFieldId, photoFieldId] = fieldIds;
+    if (!textFieldId || !fileFieldId || !videoFieldId || !photoFieldId) {
       throw new Error("Seeded form is missing preview fields");
     }
 
@@ -770,7 +802,8 @@ test.describe("Design preview", () => {
         "Ada Lovelace",
       );
 
-      // Video is inert too; its placeholder is stored and the form completes.
+      // Video is inert too; its placeholder is stored and advances to the
+      // photo field.
       const videoPreview = page.locator('[data-video-state="design-preview"]');
       await expect(videoPreview).toBeVisible({ timeout: 15_000 });
       await expect(videoPreview.getByRole("button").first()).toBeDisabled();
@@ -800,13 +833,48 @@ test.describe("Design preview", () => {
         "Design preview sample answer",
       );
 
+      // Photo is inert too; its placeholder is stored and the form completes.
+      const photoPreview = page.locator('[data-photo-state="design-preview"]');
+      await expect(photoPreview).toBeVisible({ timeout: 15_000 });
+      await expect(
+        photoPreview.getByRole("button", { name: "Take photo" }),
+      ).toBeDisabled();
+      await expect(
+        photoPreview.getByRole("button", { name: "Upload photo" }),
+      ).toBeDisabled();
+      const photoRequestPromise = page.waitForRequest(
+        (request) =>
+          request.url().includes("/api/preview/conversation") &&
+          request.method() === "POST",
+        { timeout: 30_000 },
+      );
+      const photoResponsePromise = page.waitForResponse(
+        (response) =>
+          response.url().includes("/api/preview/conversation") &&
+          response.request().method() === "POST",
+        { timeout: 30_000 },
+      );
+      await page.getByTestId("design-preview-continue").click();
+      const photoRequestBody = JSON.parse(
+        (await photoRequestPromise).postData() ?? "{}",
+      );
+      expect((await photoResponsePromise).ok()).toBeTruthy();
+      expect(photoRequestBody).toMatchObject({
+        type: "existing",
+        answerText: "Design preview sample answer",
+        state: { currentFieldId: photoFieldId },
+      });
+      expect(photoRequestBody.state.fieldValue[videoFieldId]).toBe(
+        "Design preview sample answer",
+      );
+
       await expect(
         page.getByRole("heading", { name: "Preview finished" }),
       ).toBeVisible({ timeout: 15_000 });
 
       await page.waitForTimeout(300);
       expect(tracking.hits.conversation).toEqual([]);
-      expect(tracking.hits.preview.length).toBeGreaterThanOrEqual(4);
+      expect(tracking.hits.preview.length).toBeGreaterThanOrEqual(5);
       expect(tracking.hits.media).toEqual([]);
       expect(fileChooserOpened).toBe(false);
       expect(

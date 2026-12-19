@@ -1,5 +1,6 @@
 import {
   type ViewerTranslator,
+  createPhotoFieldMessages,
   createRepeatableGroupMessages,
   createTranslator,
   createVideoFieldMessages,
@@ -43,6 +44,11 @@ import {
 import type { ConversationManager } from "../managers/conversationManager";
 import { extractFieldInputType } from "../utils";
 import type { ConversationAIMetadata } from "../utils/llmAnalyticsUtils";
+import {
+  type PhotoFieldMessages,
+  formatPhotoChannelQuestion,
+  formatPhotoReprompt,
+} from "../utils/photoField";
 import { validateSaveExactRatingAnswer } from "../utils/validateRatingAnswer";
 import {
   type VideoFieldMessages,
@@ -96,6 +102,12 @@ export type ConversationServiceDeps = {
    */
   validateVideoAnswer?: VideoAnswerValidator;
   /**
+   * Verifies that a submitted photo file belongs to this conversation and
+   * organization, is not deleted, and is actually a photo. Injected so the
+   * engine stays independent of the database layer.
+   */
+  validatePhotoAnswer?: PhotoAnswerValidator;
+  /**
    * Web clients render the end screen from the conversation snapshot, so the
    * synthetic end message must not be streamed into the question UI. Channel
    * clients still need the message as plain text.
@@ -121,6 +133,12 @@ export type VideoAnswerValidator = (
   input: VideoAnswerValidationInput,
 ) => Promise<VideoAnswerValidationResult>;
 
+export type PhotoAnswerValidationInput = VideoAnswerValidationInput;
+export type PhotoAnswerValidationResult = VideoAnswerValidationResult;
+export type PhotoAnswerValidator = (
+  input: PhotoAnswerValidationInput,
+) => Promise<PhotoAnswerValidationResult>;
+
 export class ConversationService {
   private conversationManager: ConversationManager;
   private streamId: string;
@@ -130,6 +148,7 @@ export class ConversationService {
   private checkAnswerSufficiency: typeof checkAnswerSufficiency;
   private includeEndMessageInStream: boolean;
   private validateVideoAnswer: VideoAnswerValidator;
+  private validatePhotoAnswer: PhotoAnswerValidator;
   private defaultLanguage: LanguageCode;
   private translator: ViewerTranslator;
 
@@ -150,6 +169,12 @@ export class ConversationService {
       (async () => ({
         valid: false,
         error: "Video answers are not available right now.",
+      }));
+    this.validatePhotoAnswer =
+      deps.validatePhotoAnswer ??
+      (async () => ({
+        valid: false,
+        error: "Photo answers are not available right now.",
       }));
 
     const conversation = conversationManager.getConversation();
@@ -225,6 +250,12 @@ export class ConversationService {
     return createVideoFieldMessages(
       this.translator,
     ) as unknown as VideoFieldMessages;
+  }
+
+  private getPhotoFieldMessages(): PhotoFieldMessages {
+    return createPhotoFieldMessages(
+      this.translator,
+    ) as unknown as PhotoFieldMessages;
   }
 
   private getRepeatableGroupDisplayChildLabels(
@@ -419,6 +450,32 @@ export class ConversationService {
             answer: sanitizedAnswerText,
           },
         };
+      } else if (fieldConfig.inputType === inputTypeEnum.enum.photo) {
+        const photoValidation = await this.validatePhotoAnswer({
+          conversationId: this.conversationManager.getConversation().id,
+          organizationId:
+            this.conversationManager.getConversation().organizationId,
+          fieldId: currentField.id,
+          fileId: sanitizedAnswerText,
+        });
+
+        if (!photoValidation.valid) {
+          this.logger.info("Photo answer rejected", {
+            fieldId: currentField.id,
+            reason: photoValidation.error,
+          });
+          return await this.generateFollowupQuestionStream(
+            currentField,
+            photoValidation.error,
+          );
+        }
+
+        validatedAnswer = {
+          object: {
+            isValid: true,
+            answer: sanitizedAnswerText,
+          },
+        };
       } else {
         validatedAnswer = {
           object: {
@@ -560,6 +617,20 @@ export class ConversationService {
         displayField,
         conversation.formId,
         this.getVideoFieldMessages(),
+      );
+
+      await this.conversationManager.replaceLastAIMessage(question, language);
+      return this.createFixedTextStream(question);
+    }
+
+    if (
+      currentField.fieldConfiguration.inputType === inputTypeEnum.enum.photo &&
+      conversation.channelType !== null
+    ) {
+      const question = formatPhotoChannelQuestion(
+        displayField,
+        conversation.formId,
+        this.getPhotoFieldMessages(),
       );
 
       await this.conversationManager.replaceLastAIMessage(question, language);
@@ -823,6 +894,22 @@ export class ConversationService {
       return this.createFixedTextStream(question);
     }
 
+    if (
+      currentField.fieldConfiguration.inputType === inputTypeEnum.enum.photo
+    ) {
+      const conversation = this.conversationManager.getConversation();
+      const question = formatPhotoReprompt({
+        field: displayField,
+        formId: conversation.formId,
+        isChannel: conversation.channelType !== null,
+        error: validationError,
+        messages: this.getPhotoFieldMessages(),
+      });
+
+      await this.conversationManager.addAIMessage(question);
+      return this.createFixedTextStream(question);
+    }
+
     const streamTextResult = streamFieldQuestion(
       {
         ...this.conversationManager.getConversation(),
@@ -885,6 +972,20 @@ export class ConversationService {
         displayField,
         this.conversationManager.getConversation().formId,
         this.getVideoFieldMessages(),
+      );
+
+      await this.conversationManager.addAIMessage(question);
+      return this.createFixedTextStream(question);
+    }
+
+    if (
+      nextField.fieldConfiguration.inputType === inputTypeEnum.enum.photo &&
+      this.conversationManager.getConversation().channelType !== null
+    ) {
+      const question = formatPhotoChannelQuestion(
+        displayField,
+        this.conversationManager.getConversation().formId,
+        this.getPhotoFieldMessages(),
       );
 
       await this.conversationManager.addAIMessage(question);

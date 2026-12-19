@@ -1,6 +1,10 @@
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import {
+  PHOTO_MIME_TYPE_HEIC,
+  PHOTO_MIME_TYPE_HEIF,
+} from "../formFields/photo";
+import {
   VIDEO_ALLOWED_MIME_TYPES,
   VIDEO_REPORTED_DURATION_MAX_SECONDS,
 } from "../formFields/video";
@@ -21,6 +25,8 @@ export const insertFileUploadSchema = createInsertSchema(fileUpload, {
     "image/jpeg",
     "image/jpg",
     "application/pdf",
+    PHOTO_MIME_TYPE_HEIC,
+    PHOTO_MIME_TYPE_HEIF,
     ...VIDEO_ALLOWED_MIME_TYPES,
   ]),
   fileSize: z

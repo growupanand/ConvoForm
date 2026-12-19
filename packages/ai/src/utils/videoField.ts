@@ -55,7 +55,7 @@ export function formatVideoReprompt(options: {
   return messages.reprompt(error);
 }
 
-function getWebFormLink(formId: string) {
+export function getWebFormLink(formId: string) {
   return `${getAppBaseUrl()}/view/${formId}`;
 }
 

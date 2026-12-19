@@ -2,6 +2,7 @@ import {
   type FormField as FormFieldSchema,
   type InputTypeSchema,
   getRepeatableGroupDefaultConfig,
+  photoInputConfigSchema,
   updateFormFieldSchema,
   videoInputConfigSchema,
 } from "@convoform/db/src/schema";
@@ -69,6 +70,10 @@ function getDefaultInputConfiguration(inputType: InputTypeSchema) {
 
   if (inputType === "video") {
     return videoInputConfigSchema.parse({});
+  }
+
+  if (inputType === "photo") {
+    return photoInputConfigSchema.parse({});
   }
 
   return {};
@@ -161,7 +166,11 @@ export function useFieldSheet({
       return;
     }
 
-    if (inputType === "repeatableGroup" || inputType === "video") {
+    if (
+      inputType === "repeatableGroup" ||
+      inputType === "video" ||
+      inputType === "photo"
+    ) {
       formHook.setValue(
         "fieldConfiguration",
         {
@@ -175,7 +184,8 @@ export function useFieldSheet({
 
     if (
       currentConfiguration.inputType === "repeatableGroup" ||
-      currentConfiguration.inputType === "video"
+      currentConfiguration.inputType === "video" ||
+      currentConfiguration.inputType === "photo"
     ) {
       formHook.setValue(
         "fieldConfiguration",

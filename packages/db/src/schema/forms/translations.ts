@@ -265,7 +265,9 @@ export function resolveFieldText(
         ? config.inputConfiguration.highLabel
         : undefined,
     helpText:
-      config.inputType === "fileUpload" || config.inputType === "video"
+      config.inputType === "fileUpload" ||
+      config.inputType === "video" ||
+      config.inputType === "photo"
         ? config.inputConfiguration.helpText
         : undefined,
     options:
@@ -453,7 +455,11 @@ export function collectTranslatableStrings(
       );
     }
 
-    if (config.inputType === "fileUpload" || config.inputType === "video") {
+    if (
+      config.inputType === "fileUpload" ||
+      config.inputType === "video" ||
+      config.inputType === "photo"
+    ) {
       addFieldConfig(
         field.id,
         "helpText",

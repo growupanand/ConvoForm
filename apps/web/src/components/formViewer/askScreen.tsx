@@ -32,6 +32,7 @@ export const AskScreen = ({
   const isRepeatableGroup =
     currentField?.fieldConfiguration.inputType === "repeatableGroup";
   const isVideoField = currentField?.fieldConfiguration.inputType === "video";
+  const isPhotoField = currentField?.fieldConfiguration.inputType === "photo";
   const [isQuestionSettled, setIsQuestionSettled] = useState(false);
   const [pendingAnswer, setPendingAnswer] = useState<string | null>(null);
 
@@ -148,7 +149,9 @@ export const AskScreen = ({
                 ? "w-full max-lg:pb-10"
                 : isVideoField
                   ? "video-field-wrapper w-full max-lg:mt-auto max-lg:pb-20"
-                  : "w-full max-lg:mt-auto max-lg:pb-20"
+                  : isPhotoField
+                    ? "photo-field-wrapper w-full max-lg:mt-auto max-lg:pb-20"
+                    : "w-full max-lg:mt-auto max-lg:pb-20"
             }
             variants={{
               hidden: { opacity: 0, translateY: -20 },
