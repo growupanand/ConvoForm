@@ -26,6 +26,8 @@ export enum RateLimitCategory {
   FILE_UPLOAD = "file:upload",
   /** Video upload operations */
   VIDEO_UPLOAD = "video:upload",
+  /** Photo upload operations */
+  PHOTO_UPLOAD = "photo:upload",
   /** Continue-on-desktop email for a signed-in user */
   DESKTOP_HANDOFF = "email:desktop-handoff",
 }

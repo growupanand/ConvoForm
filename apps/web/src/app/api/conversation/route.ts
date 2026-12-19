@@ -17,6 +17,7 @@ import {
   createConversation,
   getTrustedConversationForRespondent,
   patchConversation,
+  validatePhotoAnswer,
   validateVideoAnswer,
 } from "@convoform/api/src/actions/conversation";
 import { isFormOrganizationMember } from "@convoform/api/src/actions/conversation/isFormOrganizationMember";
@@ -257,6 +258,8 @@ export async function POST(request: NextRequest) {
               tracer,
               validateVideoAnswer: (input) =>
                 validateVideoAnswer(input, { db }),
+              validatePhotoAnswer: (input) =>
+                validatePhotoAnswer(input, { db }),
             });
 
             const initialConversationStream = await coreService.initialize();
@@ -383,6 +386,7 @@ export async function POST(request: NextRequest) {
           onUpdateConversation,
           tracer,
           validateVideoAnswer: (input) => validateVideoAnswer(input, { db }),
+          validatePhotoAnswer: (input) => validatePhotoAnswer(input, { db }),
           // The end screen renders from the final conversation snapshot.
           includeEndMessageInStream: false,
         });

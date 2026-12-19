@@ -4,12 +4,13 @@ import { AnimatedTypingDots } from "@/components/common/typingDots";
 import { FileDisplay } from "@/components/fileDisplay";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@convoform/ui";
+import type { TranscriptFileKind } from "./transcriptFileKinds";
 
 type Props = {
   transcript: Transcript[];
   isBusy?: boolean;
   className?: HTMLElement["className"];
-  fileKinds?: Record<string, "video" | "document">;
+  fileKinds?: Record<string, TranscriptFileKind>;
 };
 
 export default function TranscriptCard({
@@ -73,7 +74,7 @@ const UserMessageBox = ({
   fileKinds,
 }: {
   message: string;
-  fileKinds?: Record<string, "video" | "document">;
+  fileKinds?: Record<string, TranscriptFileKind>;
 }) => {
   // Check if the message is a file ID (typical format: lowercase alphanumeric string)
   // File IDs are usually 24+ characters long and contain only lowercase letters and numbers

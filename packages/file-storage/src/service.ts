@@ -10,6 +10,13 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import {
+  PHOTO_LIMITS,
+  PHOTO_UPLOAD_URL_EXPIRES_IN_SECONDS,
+  getPhotoFileExtension,
+  isAllowedPhotoUploadMimeType,
+  normalizePhotoMimeType,
+} from "@convoform/db/src/schema/formFields/photo";
+import {
   VIDEO_LIMITS,
   getThumbnailFileExtension,
   getVideoFileExtension,
@@ -23,6 +30,8 @@ import { BETA_LIMITS, getR2Config } from "./config";
 
 export const VIDEO_PENDING_PREFIX = "video-pending";
 export const VIDEO_FINAL_PREFIX = "videos";
+export const PHOTO_PENDING_PREFIX = "photo-pending";
+export const PHOTO_FINAL_PREFIX = "photos";
 
 export type VideoUploadUrlInput = {
   organizationId: string;
@@ -38,6 +47,16 @@ export type VideoUploadUrlResult = {
   headers: Record<string, string>;
   expiresInSeconds: number;
 };
+
+export type PhotoUploadUrlInput = {
+  organizationId: string;
+  formId: string;
+  conversationId: string;
+  mimeType: string;
+  sizeBytes: number;
+};
+
+export type PhotoUploadUrlResult = VideoUploadUrlResult;
 
 export type VideoThumbnailUploadUrlInput = {
   organizationId: string;
@@ -256,6 +275,26 @@ export class FileStorageService {
   }
 
   /**
+   * Build the prefix every pending photo key for a conversation must use.
+   * `completeUpload` derives this server-side and never trusts client input.
+   */
+  getPhotoPendingPrefix(input: {
+    organizationId: string;
+    formId: string;
+    conversationId: string;
+  }) {
+    return `${PHOTO_PENDING_PREFIX}/${input.organizationId}/${input.formId}/${input.conversationId}`;
+  }
+
+  /** Deterministic final key for a pending photo key. */
+  getFinalPhotoKey(pendingKey: string) {
+    return pendingKey.replace(
+      new RegExp(`^${PHOTO_PENDING_PREFIX}/`),
+      `${PHOTO_FINAL_PREFIX}/`,
+    );
+  }
+
+  /**
    * Create a presigned PUT for a direct browser-to-R2 video upload.
    *
    * Content-Type and Content-Length are signed, so the browser must send the
@@ -342,6 +381,52 @@ export class FileStorageService {
       url,
       headers: { "Content-Type": mimeType },
       expiresInSeconds: VIDEO_LIMITS.UPLOAD_URL_EXPIRES_IN_SECONDS,
+    };
+  }
+
+  /**
+   * Create a presigned PUT for a direct browser-to-R2 photo upload.
+   *
+   * Content-Type and Content-Length are signed, so the browser must send the
+   * same values. Size is re-checked after the upload with HeadObject because
+   * R2 does not support presigned POST size policies.
+   */
+  async createPhotoUploadUrl(
+    input: PhotoUploadUrlInput,
+  ): Promise<PhotoUploadUrlResult> {
+    if (!isAllowedPhotoUploadMimeType(input.mimeType)) {
+      throw new Error("Unsupported photo type");
+    }
+
+    if (
+      !Number.isInteger(input.sizeBytes) ||
+      input.sizeBytes < 1 ||
+      input.sizeBytes > PHOTO_LIMITS.MAX_UPLOAD_SIZE
+    ) {
+      throw new Error("Photo size is outside the allowed limit");
+    }
+
+    const mimeType = normalizePhotoMimeType(input.mimeType);
+    const prefix = this.getPhotoPendingPrefix(input);
+    const extension = getPhotoFileExtension(mimeType);
+    const key = `${prefix}/${randomUUID().replaceAll("-", "")}.${extension}`;
+
+    const command = new PutObjectCommand({
+      Bucket: this.config.R2_BUCKET_NAME,
+      Key: key,
+      ContentType: mimeType,
+      ContentLength: input.sizeBytes,
+    });
+
+    const url = await getSignedUrl(this.client, command, {
+      expiresIn: PHOTO_UPLOAD_URL_EXPIRES_IN_SECONDS,
+    });
+
+    return {
+      key,
+      url,
+      headers: { "Content-Type": mimeType },
+      expiresInSeconds: PHOTO_UPLOAD_URL_EXPIRES_IN_SECONDS,
     };
   }
 

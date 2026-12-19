@@ -1,7 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import type { ReactElement } from "react";
-import { hasVideoAnswer } from "./formFieldResponsesTable";
-import { renderCellValue } from "./queryComponents/table/utils";
+import { hasPhotoAnswer, hasVideoAnswer } from "./formFieldResponsesTable";
+import {
+  getFlatConversationTableData,
+  renderCellValue,
+} from "./queryComponents/table/utils";
 
 function textOf(element: ReactElement | string | null) {
   if (element === null || typeof element === "string") {
@@ -25,6 +28,19 @@ describe("hasVideoAnswer", () => {
   });
 });
 
+describe("hasPhotoAnswer", () => {
+  it("treats an empty photo value as unanswered", () => {
+    expect(hasPhotoAnswer("")).toBe(false);
+    expect(hasPhotoAnswer("   ")).toBe(false);
+    expect(hasPhotoAnswer(null)).toBe(false);
+    expect(hasPhotoAnswer(undefined)).toBe(false);
+  });
+
+  it("treats a file id as answered", () => {
+    expect(hasPhotoAnswer("file_123")).toBe(true);
+  });
+});
+
 describe("empty response cells", () => {
   it("renders an empty video answer without mounting FileDisplay", () => {
     const element = renderCellValue("", {
@@ -35,6 +51,24 @@ describe("empty response cells", () => {
     expect(textOf(element)).toContain("No video recorded");
   });
 
+  it("renders an empty photo answer as not answered without mounting FileDisplay", () => {
+    const element = renderCellValue("", {
+      inputType: "photo",
+      inputConfiguration: { source: "both", camera: "choice" },
+    } as never) as ReactElement;
+
+    expect(textOf(element)).toContain("Not answered");
+  });
+
+  it("renders a photo value with the photo FileDisplay kind", () => {
+    const element = renderCellValue("file_photo", {
+      inputType: "photo",
+      inputConfiguration: { source: "both", camera: "choice" },
+    } as never) as ReactElement;
+
+    expect((element.props as { kind?: string }).kind).toBe("photo");
+  });
+
   it("renders an empty document answer without mounting FileDisplay", () => {
     const element = renderCellValue("", {
       inputType: "fileUpload",
@@ -42,5 +76,22 @@ describe("empty response cells", () => {
     } as never) as ReactElement;
 
     expect(textOf(element)).toContain("No file uploaded");
+  });
+});
+
+describe("client table export", () => {
+  it("uses the stable photo link in flattened CSV data", () => {
+    const data = getFlatConversationTableData([
+      {
+        fieldName: "ID photo",
+        fieldValue: "photo_123",
+        fieldConfiguration: {
+          inputType: "photo",
+          inputConfiguration: { source: "both", camera: "choice" },
+        },
+      },
+    ]);
+
+    expect(data["ID photo"]).toMatch(/\/api\/photo\/photo_123$/);
   });
 });

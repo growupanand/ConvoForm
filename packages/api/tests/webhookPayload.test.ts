@@ -89,6 +89,27 @@ describe("webhook payload", () => {
     expect(payload.data.fields[0]?.inputType).toBe("video");
   });
 
+  it("renders photo answers as a stable link, not the raw file id", () => {
+    const payload = buildResponseCompletedPayload({
+      conversation: {
+        ...conversation,
+        formFieldResponses: [
+          {
+            fieldName: "ID photo",
+            fieldValue: "photo_file_123",
+            fieldConfiguration: { inputType: "photo" },
+          },
+        ],
+      },
+      formName: "Photo form",
+    });
+
+    expect(payload.data.fields[0]?.fieldValue).toMatch(
+      /\/api\/photo\/photo_file_123$/,
+    );
+    expect(payload.data.fields[0]?.inputType).toBe("photo");
+  });
+
   it("includes captured tracking params in metadata", () => {
     const payload = buildResponseCompletedPayload({
       conversation: {

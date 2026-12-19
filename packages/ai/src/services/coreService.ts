@@ -52,6 +52,11 @@ export class CoreService {
      * The web route and channel server inject a database-backed validator.
      */
     validateVideoAnswer?: ConversationServiceDeps["validateVideoAnswer"];
+    /**
+     * Verifies a submitted photo file belongs to this conversation and org.
+     * The web route and channel server inject a database-backed validator.
+     */
+    validatePhotoAnswer?: ConversationServiceDeps["validatePhotoAnswer"];
   }) {
     this.conversationManager = new ConversationManager({
       conversation: opts.conversation,
@@ -68,6 +73,7 @@ export class CoreService {
       {
         includeEndMessageInStream: opts.includeEndMessageInStream,
         validateVideoAnswer: opts.validateVideoAnswer,
+        validatePhotoAnswer: opts.validatePhotoAnswer,
       } satisfies ConversationServiceDeps,
     );
   }

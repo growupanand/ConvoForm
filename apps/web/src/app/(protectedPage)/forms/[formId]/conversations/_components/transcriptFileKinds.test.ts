@@ -9,6 +9,10 @@ describe("buildTranscriptFileKinds", () => {
         fieldConfiguration: { inputType: "video" },
       },
       {
+        fieldValue: "photo_1",
+        fieldConfiguration: { inputType: "photo" },
+      },
+      {
         fieldValue: "doc_1",
         fieldConfiguration: { inputType: "fileUpload" },
       },
@@ -24,6 +28,7 @@ describe("buildTranscriptFileKinds", () => {
 
     expect(kinds).toEqual({
       video_1: "video",
+      photo_1: "photo",
       doc_1: "document",
     });
   });

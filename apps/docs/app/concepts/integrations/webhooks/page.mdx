@@ -65,8 +65,9 @@ Only one event type is sent: `response.completed`.
 | `data.formId` / `data.formName` | The form that produced the response. |
 | `data.submittedAt` | When the respondent submitted the form. |
 | `data.fields` | One entry per answered field, with `fieldName`, `fieldValue` and the snapshotted `inputType`. |
-| `data.fields[].inputType` | The field type at submission time. `repeatableGroup` answers are JSON-encoded arrays of objects (one object per entry, keyed by child field name). `video` answers are stable links to the recorded clip. |
+| `data.fields[].inputType` | The field type at submission time. `repeatableGroup` answers are JSON-encoded arrays of objects (one object per entry, keyed by child field name). `video` and `photo` answers are stable links to the uploaded media. |
 | `data.fields[].fieldValue` (video) | A link to the video. It redirects to a short-lived playback URL, but it requires a signed-in organization member to open. There is no public download URL. |
+| `data.fields[].fieldValue` (photo) | A link to the photo. It redirects to a short-lived view URL, but it requires a signed-in organization member to open. Append `?download=1` to force a download. There is no public URL. |
 | `data.metadata.source` | The channel the response came from, such as `web` or `telegram`. |
 | `data.metadata.language` | The language the respondent filled the form in, such as `hi`. Omitted for responses created before multi-language forms. |
 | `data.metadata.trackingParams` | URL parameters captured from the form link, keyed by the hidden field name. Omitted when none were captured. |

@@ -13,8 +13,8 @@ type Props = {
 
 /**
  * Design preview only: step past an input whose real control is intentionally
- * inert in the editor (file upload, video recording) without starting an
- * upload or calling the conversation API.
+ * inert in the editor (file upload, video recording, photo capture) without
+ * starting an upload or calling the conversation API.
  */
 export function DesignPreviewContinueButton({
   submitAnswer,

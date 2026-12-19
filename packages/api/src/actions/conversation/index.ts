@@ -5,4 +5,5 @@ export {
   getTrustedConversationForRespondent,
 } from "./getTrustedConversationForRespondent";
 export { patchConversation } from "./patchConversation";
+export { validatePhotoAnswer } from "./validatePhotoAnswer";
 export { validateVideoAnswer } from "./validateVideoAnswer";

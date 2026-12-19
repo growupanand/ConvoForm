@@ -14,7 +14,7 @@
  */
 
 import { CoreService } from "@convoform/ai";
-import type { VideoAnswerValidator } from "@convoform/ai";
+import type { PhotoAnswerValidator, VideoAnswerValidator } from "@convoform/ai";
 import type { CoreConversation } from "@convoform/db/src/schema";
 import { getLogger } from "@convoform/logger";
 import type { ILogger } from "@convoform/logger";
@@ -63,6 +63,13 @@ export interface ConversationOperations {
    * lightweight test doubles can omit it; the engine fails closed.
    */
   validateVideoAnswer?: VideoAnswerValidator;
+
+  /**
+   * Validate a photo answer. Channels cannot take photos, so this is mostly
+   * used to reject typed file ids from channel respondents. Optional so
+   * lightweight test doubles can omit it; the engine fails closed.
+   */
+  validatePhotoAnswer?: PhotoAnswerValidator;
 }
 
 /**
@@ -237,6 +244,7 @@ export class ChannelConversationHandler {
       conversation,
       onUpdateConversation: operations.updateConversation,
       validateVideoAnswer: operations.validateVideoAnswer,
+      validatePhotoAnswer: operations.validatePhotoAnswer,
       tracer: this.tracer,
     });
 
@@ -300,6 +308,7 @@ export class ChannelConversationHandler {
       conversation,
       onUpdateConversation: operations.updateConversation,
       validateVideoAnswer: operations.validateVideoAnswer,
+      validatePhotoAnswer: operations.validatePhotoAnswer,
       tracer: this.tracer,
     });
 

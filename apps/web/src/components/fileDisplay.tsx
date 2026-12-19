@@ -3,6 +3,7 @@
 import { cn } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import { formatFileSize } from "@convoform/common";
+import { getPhotoAnswerPath } from "@convoform/db/src/schema";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,6 +17,10 @@ import {
   Button,
   Card,
   CardContent,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -27,6 +32,8 @@ import {
   File,
   FileImage,
   FileText,
+  Image as ImageIcon,
+  ImageOff,
   Play,
   Trash2,
   Video,
@@ -34,7 +41,7 @@ import {
 import { useEffect, useState } from "react";
 import Spinner from "./common/spinner";
 
-type FileDisplayKind = "video" | "document";
+type FileDisplayKind = "video" | "photo" | "document";
 type FileDisplayAppearance = "compact" | "thumbnail" | "chat";
 
 interface FileDisplayProps {
@@ -64,7 +71,17 @@ export function FileDisplay({
   const [isDownloading, setIsDownloading] = useState(false);
   const [isDeletedLocally, setIsDeletedLocally] = useState(false);
 
-  const shouldCheckVideo = kind !== "document";
+  const isPhoto = kind === "photo";
+  const shouldCheckVideo = kind !== "document" && !isPhoto;
+  const photoMetadataQuery = api.photo.getMetadata.useQuery(
+    { fileId },
+    {
+      enabled: Boolean(fileId) && isPhoto,
+      retry: false,
+      staleTime: 30_000,
+      meta: { suppressErrorToast: true },
+    },
+  );
   const videoMetadataQuery = api.video.getMetadata.useQuery(
     { fileId },
     {
@@ -76,6 +93,7 @@ export function FileDisplay({
   );
 
   const videoMetadata = videoMetadataQuery.data;
+  const photoMetadata = photoMetadataQuery.data;
 
   const documentMetadataQuery = api.fileUpload.getFileMetadata.useQuery(
     { fileId },
@@ -113,6 +131,33 @@ export function FileDisplay({
     setIsDownloading(true);
     downloadMutation.mutate({ fileId });
   };
+
+  if (isPhoto) {
+    if (photoMetadataQuery.isLoading) {
+      return <FileDisplaySkeleton display={display} />;
+    }
+
+    if (isDeletedLocally || photoMetadata?.isDeleted) {
+      return <PhotoUnavailableCard className={className} reason="deleted" />;
+    }
+
+    if (photoMetadataQuery.error || !photoMetadata) {
+      return (
+        <PhotoUnavailableCard className={className} reason="unavailable" />
+      );
+    }
+
+    return (
+      <PhotoFileDisplay
+        fileId={fileId}
+        metadata={photoMetadata}
+        className={className}
+        display={display}
+        triggerId={triggerId}
+        onDeleted={() => setIsDeletedLocally(true)}
+      />
+    );
+  }
 
   if (isDeletedLocally || Boolean(videoMetadata?.isDeleted)) {
     return (
@@ -643,6 +688,385 @@ function VideoFileDisplay({
         </PopoverContent>
       </Popover>
     </div>
+  );
+}
+
+type PhotoMetadata = {
+  id: string;
+  originalName: string;
+  mimeType: string;
+  fileSize: number;
+  downloadCount: number;
+  uploadedAt: Date | string;
+  expiresAt: Date | string | null;
+  isDeleted: boolean;
+};
+
+function getPhotoDownloadHref(fileId: string) {
+  return `${getPhotoAnswerPath(fileId)}?download=1`;
+}
+
+function triggerPhotoDownload(fileId: string) {
+  const link = document.createElement("a");
+  link.href = getPhotoDownloadHref(fileId);
+  link.rel = "noopener";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+function PhotoUnavailableCard({
+  className,
+  reason,
+}: {
+  className?: string;
+  reason: "deleted" | "unavailable";
+}) {
+  return (
+    <Card
+      className={cn("border-muted", className)}
+      data-photo-unavailable={reason}
+    >
+      <CardContent className="p-3">
+        <div className="flex items-center gap-2 text-muted-foreground">
+          <ImageOff className="h-4 w-4" aria-hidden="true" />
+          <div>
+            <span className="block text-sm font-medium">Photo unavailable</span>
+            {reason === "deleted" && (
+              <span className="block text-xs">This photo was deleted.</span>
+            )}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function PhotoDownloadTile({
+  fileId,
+  metadata,
+  className,
+  display,
+}: {
+  fileId: string;
+  metadata: PhotoMetadata;
+  className?: string;
+  display: FileDisplayAppearance;
+}) {
+  if (display === "chat") {
+    return (
+      <button
+        type="button"
+        data-chat-media="photo"
+        data-photo-download-tile
+        onClick={() => triggerPhotoDownload(fileId)}
+        className={cn(
+          "flex w-full max-w-[280px] flex-col gap-2 rounded-xl border bg-card p-4 text-left shadow-sm transition-colors hover:bg-accent/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          className,
+        )}
+        aria-label={`Download photo ${metadata.originalName}`}
+      >
+        <span className="flex size-10 items-center justify-center rounded-lg bg-muted">
+          <ImageIcon
+            className="size-5 text-muted-foreground"
+            aria-hidden="true"
+          />
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-medium">
+            {metadata.originalName}
+          </span>
+          <span className="block text-xs text-muted-foreground">
+            {formatFileSize(metadata.fileSize)}
+          </span>
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
+          <Download className="size-3.5" aria-hidden="true" />
+          Download photo
+        </span>
+      </button>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      data-photo-download-tile
+      onClick={() => triggerPhotoDownload(fileId)}
+      className={cn(
+        "group flex w-full items-center gap-3 rounded-lg border border-dashed p-2 text-left transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        className,
+      )}
+      aria-label={`Download photo ${metadata.originalName}`}
+    >
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-emphasis text-muted-foreground">
+        <ImageIcon className="size-5" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">
+          {metadata.originalName}
+        </span>
+        <span className="block truncate text-xs text-muted-foreground">
+          {formatFileSize(metadata.fileSize)} · Download photo
+        </span>
+      </span>
+      <Download
+        className="size-4 shrink-0 text-muted-foreground"
+        aria-hidden="true"
+      />
+    </button>
+  );
+}
+
+function PhotoFileDisplay({
+  fileId,
+  metadata,
+  className,
+  display,
+  triggerId,
+  onDeleted,
+}: {
+  fileId: string;
+  metadata: PhotoMetadata;
+  className?: string;
+  display: FileDisplayAppearance;
+  triggerId?: string;
+  onDeleted: () => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
+
+  const viewQuery = api.photo.getViewUrl.useQuery(
+    { fileId },
+    {
+      retry: false,
+      staleTime: 14 * 60 * 1000,
+      refetchOnWindowFocus: false,
+    },
+  );
+
+  const deleteMutation = api.photo.delete.useMutation({
+    onSuccess: () => {
+      toast.success("Photo deleted");
+      setIsOpen(false);
+      onDeleted();
+    },
+    onError: () => {
+      toast.error("Failed to delete photo");
+    },
+  });
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [viewQuery.data?.viewUrl]);
+
+  const viewUrl = viewQuery.data?.viewUrl;
+  const imageUnavailable = imageFailed || viewQuery.isError;
+
+  if (imageUnavailable) {
+    return (
+      <PhotoDownloadTile
+        fileId={fileId}
+        metadata={metadata}
+        className={className}
+        display={display}
+      />
+    );
+  }
+
+  const trigger =
+    display === "chat" ? (
+      <button
+        id={triggerId}
+        type="button"
+        data-chat-media="photo"
+        className={cn(
+          "group block w-full max-w-[280px] overflow-hidden rounded-xl border bg-card text-left shadow-sm transition-colors hover:bg-accent/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          className,
+        )}
+        aria-label={`View photo ${metadata.originalName}`}
+      >
+        <span className="relative block aspect-[4/3] w-full overflow-hidden bg-emphasis">
+          {viewUrl ? (
+            <img
+              src={viewUrl}
+              alt={metadata.originalName}
+              loading="eager"
+              decoding="async"
+              className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+              onError={() => setImageFailed(true)}
+            />
+          ) : (
+            <span className="flex h-full w-full items-center justify-center text-muted-foreground">
+              <Spinner size="sm" label="Loading photo" />
+            </span>
+          )}
+        </span>
+        <span className="flex items-center justify-between gap-2 border-t border-border/60 px-2.5 py-1.5">
+          <span className="truncate text-xs font-medium">
+            {metadata.originalName}
+          </span>
+          <span className="shrink-0 text-[11px] text-muted-foreground">
+            {formatFileSize(metadata.fileSize)}
+          </span>
+        </span>
+      </button>
+    ) : display === "thumbnail" ? (
+      <button
+        id={triggerId}
+        type="button"
+        className={cn(
+          "group flex w-full items-center gap-3 rounded-lg p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          className,
+        )}
+        aria-label={`View photo ${metadata.originalName}`}
+      >
+        <span className="photo-thumb-image relative shrink-0 overflow-hidden rounded-lg bg-emphasis">
+          {viewUrl ? (
+            <img
+              src={viewUrl}
+              alt={metadata.originalName}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+              onError={() => setImageFailed(true)}
+            />
+          ) : (
+            <span className="flex h-full w-full items-center justify-center text-muted-foreground">
+              <ImageIcon className="size-5" aria-hidden="true" />
+            </span>
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium group-hover:underline group-hover:underline-offset-4">
+            {metadata.originalName}
+          </span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {formatFileSize(metadata.fileSize)}
+          </span>
+        </span>
+      </button>
+    ) : (
+      <button
+        id={triggerId}
+        type="button"
+        className={cn(
+          "flex w-full items-center gap-2 rounded-md p-1 text-left transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          className,
+        )}
+        aria-label={`View photo ${metadata.originalName}`}
+      >
+        <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-emphasis">
+          {viewUrl ? (
+            <img
+              src={viewUrl}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover"
+              onError={() => setImageFailed(true)}
+            />
+          ) : (
+            <ImageIcon className="size-4" aria-hidden="true" />
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">
+            {metadata.originalName}
+          </span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {formatFileSize(metadata.fileSize)}
+          </span>
+        </span>
+      </button>
+    );
+
+  return (
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent className="max-w-[min(92vw,56rem)] border-none bg-transparent p-0 shadow-none [&>button]:text-foreground">
+        <DialogTitle className="sr-only">Photo preview</DialogTitle>
+        <div className="space-y-3 rounded-xl bg-card p-4 text-card-foreground shadow-2xl">
+          <div className="min-w-0 pr-8">
+            <h4 className="truncate text-sm font-medium">
+              {metadata.originalName}
+            </h4>
+            <p className="text-xs text-muted-foreground">
+              {formatFileSize(metadata.fileSize)} ·{" "}
+              {new Date(metadata.uploadedAt).toLocaleDateString()}
+            </p>
+          </div>
+
+          <div className="flex max-h-[70vh] min-h-48 items-center justify-center overflow-auto rounded-lg bg-black">
+            {viewUrl ? (
+              <img
+                src={viewUrl}
+                alt={metadata.originalName}
+                className="max-h-[70vh] w-auto max-w-full object-contain"
+                onError={() => setImageFailed(true)}
+              />
+            ) : viewQuery.isLoading ? (
+              <Spinner size="sm" label="Loading photo" />
+            ) : (
+              <p className="p-4 text-sm text-destructive-strong">
+                Could not load the photo. Try again.
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="gap-2"
+              onClick={() => triggerPhotoDownload(fileId)}
+            >
+              <Download className="size-4" />
+              Download
+            </Button>
+
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  variant="ghost"
+                  className="gap-2 text-destructive-strong hover:text-destructive-strong"
+                  disabled={deleteMutation.isPending}
+                >
+                  <Trash2 className="size-4" />
+                  Delete
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete this photo?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    The response keeps the answer, but the photo can no longer
+                    be viewed or downloaded. This frees the organization's photo
+                    storage.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={(event) => {
+                      event.preventDefault();
+                      deleteMutation.mutate({ fileId });
+                    }}
+                    disabled={deleteMutation.isPending}
+                  >
+                    {deleteMutation.isPending ? (
+                      <Spinner size="sm" label="Deleting" />
+                    ) : (
+                      "Delete photo"
+                    )}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

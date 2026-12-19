@@ -10,13 +10,18 @@ import { cn } from "@/lib/utils";
 import type { Conversation } from "@convoform/db/src/schema";
 
 import { Table, TableBody, TableCell, TableRow } from "@convoform/ui";
-import { CirclePlay } from "lucide-react";
+import { CirclePlay, Image as ImageIcon } from "lucide-react";
 type Props = {
   formFieldResponses: Conversation["formFieldResponses"];
 };
 
 /** A video answer is stored as a FileUpload id; empty means unanswered. */
 export function hasVideoAnswer(value: string | null | undefined) {
+  return Boolean(value?.trim());
+}
+
+/** A photo answer is stored as a FileUpload id; empty means unanswered. */
+export function hasPhotoAnswer(value: string | null | undefined) {
   return Boolean(value?.trim());
 }
 
@@ -32,6 +37,54 @@ export function FormFieldResponsesTable({
         {tableColumns.map((columnName, index) => {
           const value = tableData[columnName]?.value ?? "";
           const fieldConfig = tableData[columnName]?.config;
+
+          if (fieldConfig?.inputType === "photo") {
+            const photoTriggerId = `photo-view-${index}-${columnName
+              .replace(/\s+/g, "-")
+              .toLowerCase()}`;
+
+            return (
+              <TableRow
+                key={`${index}-${columnName}-${value}`}
+                className="photo-response-row w-full"
+              >
+                <FormFieldResponsesTableCell className="text-subtle-foreground">
+                  {hasPhotoAnswer(value) ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        document.getElementById(photoTriggerId)?.click()
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-sm text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      aria-label={`View photo answer for ${columnName}`}
+                    >
+                      <ImageIcon
+                        aria-hidden="true"
+                        className="size-4 shrink-0"
+                      />
+                      {columnName}
+                    </button>
+                  ) : (
+                    columnName
+                  )}
+                </FormFieldResponsesTableCell>
+                <FormFieldResponsesTableCell className="font-medium">
+                  {hasPhotoAnswer(value) ? (
+                    <FileDisplay
+                      fileId={value}
+                      kind="photo"
+                      display="thumbnail"
+                      triggerId={photoTriggerId}
+                    />
+                  ) : (
+                    <span className="text-muted-foreground italic">
+                      Not answered
+                    </span>
+                  )}
+                </FormFieldResponsesTableCell>
+              </TableRow>
+            );
+          }
 
           if (fieldConfig?.inputType === "video") {
             const videoTriggerId = `video-play-${index}-${columnName

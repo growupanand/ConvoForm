@@ -190,15 +190,18 @@
    camera preview is vertically centred in the available mobile viewport. */
 @media (max-width: 1023.98px) {
   .video-field-wrapper:has([data-video-state="preview"]),
-  .video-field-wrapper:has([data-video-state="recording"]) {
+  .video-field-wrapper:has([data-video-state="recording"]),
+  .photo-field-wrapper:has([data-photo-state="camera"]) {
     margin-block: auto;
     padding-bottom: 0;
   }
 }
 
-/* Video answers in "Collected information" stay on the same label/value line
-   as every other answer. The poster lives inside the compact play tile. */
-.video-response-row {
+/* Video and photo answers in "Collected information" stay on the same
+   label/value line as every other answer. The poster/photo lives inside the
+   compact media tile. */
+.video-response-row,
+.photo-response-row {
   display: grid;
   width: 100%;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -207,6 +210,11 @@
 
 .video-thumb-image {
   width: 2.25rem;
+  aspect-ratio: 1;
+}
+
+.photo-thumb-image {
+  width: 4rem;
   aspect-ratio: 1;
 }
 

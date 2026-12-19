@@ -399,6 +399,35 @@ describe("spreadsheet sync guards", () => {
 });
 
 describe("excel download", () => {
+  it("renders photo answers as a stable authenticated link", () => {
+    const rows = buildExcelRows(
+      [
+        {
+          finishedAt: new Date(),
+          metaData: {},
+          formFieldResponses: [
+            {
+              id: "field-photo",
+              fieldValue: "photo_file_123",
+              fieldConfiguration: { inputType: "photo" },
+            },
+          ],
+        },
+      ] as never,
+      [
+        {
+          columnIndex: 0,
+          columnLetter: "A",
+          headerText: "ID photo",
+          selected: true,
+          formFieldId: "field-photo",
+        },
+      ],
+    );
+
+    expect(rows[0]?.["field-photo"]).toMatch(/\/api\/photo\/photo_file_123$/);
+  });
+
   it("keeps repeatable group answers as the stored JSON string", () => {
     const groupValue = JSON.stringify([
       { Name: "Asha", Phone: "+977 9800000000", Email: "asha@example.com" },

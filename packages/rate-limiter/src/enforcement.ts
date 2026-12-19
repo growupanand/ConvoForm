@@ -214,6 +214,22 @@ export const enforceRateLimit = {
   },
 
   /**
+   * Photo upload operations (5 requests per minute, per conversation)
+   * @param identifier - Optional unique identifier for the conversation
+   * @param customErrorMessage - Optional custom error message
+   */
+  PHOTO_UPLOAD: async (
+    identifier?: string,
+    customErrorMessage?: string,
+  ): Promise<void> => {
+    return enforceRateLimitInternal(
+      identifier,
+      RateLimitCategory.PHOTO_UPLOAD,
+      customErrorMessage,
+    );
+  },
+
+  /**
    * Continue-on-desktop emails (3 requests per day, per user)
    * @param identifier - Optional unique identifier for the user/client (defaults to "anonymous")
    * @param customErrorMessage - Optional custom error message

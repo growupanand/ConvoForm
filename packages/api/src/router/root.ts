@@ -12,6 +12,7 @@ import { googleRouter } from "./google";
 import { integrationRouter } from "./integration";
 import { metricsRouter } from "./metrics";
 import { organizationRouter } from "./organization";
+import { photoRouter } from "./photo";
 import { spreadsheetRouter } from "./spreadsheet";
 import { usageRouter } from "./usage";
 import { videoRouter } from "./video";
@@ -28,6 +29,7 @@ export const appRouter = createTRPCRouter({
   channelConnection: channelConnectionRouter,
   fileUpload: fileUploadRouter,
   video: videoRouter,
+  photo: photoRouter,
   metrics: metricsRouter,
   webhookEndpoint: webhookEndpointRouter,
   organization: organizationRouter,

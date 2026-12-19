@@ -6,6 +6,7 @@ export const INPUT_TYPES = [
   "fileUpload",
   "repeatableGroup",
   "video",
+  "photo",
 ] as const;
 
 type InputTypeMap = Record<
@@ -55,6 +56,11 @@ export const INPUT_TYPES_MAP: InputTypeMap = {
   video: {
     name: "Video",
     description: "Respondent records a short video answer",
+    saveExactValue: true,
+  },
+  photo: {
+    name: "Photo",
+    description: "Respondent takes or uploads a photo",
     saveExactValue: true,
   },
 };

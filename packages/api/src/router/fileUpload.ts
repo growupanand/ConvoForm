@@ -93,6 +93,7 @@ export const fileUploadRouter = createTRPCRouter({
             eq(fileUpload.isDeleted, false),
             gte(fileUpload.createdAt, currentMonth),
             notLike(fileUpload.mimeType, "video/%"),
+            notLike(fileUpload.storedPath, "photos/%"),
           ),
         );
 
@@ -117,6 +118,7 @@ export const fileUploadRouter = createTRPCRouter({
               eq(fileUpload.conversationId, conversationId),
               eq(fileUpload.isDeleted, false),
               notLike(fileUpload.mimeType, "video/%"),
+              notLike(fileUpload.storedPath, "photos/%"),
             ),
           );
 
@@ -256,6 +258,7 @@ export const fileUploadRouter = createTRPCRouter({
             gte(fileUpload.lastDownloadedAt, currentMonth),
             lt(fileUpload.lastDownloadedAt, nextMonth),
             notLike(fileUpload.mimeType, "video/%"),
+            notLike(fileUpload.storedPath, "photos/%"),
           ),
         );
 
@@ -443,6 +446,7 @@ export const fileUploadRouter = createTRPCRouter({
             eq(fileUpload.organizationId, organizationId),
             eq(fileUpload.isDeleted, false),
             notLike(fileUpload.mimeType, "video/%"),
+            notLike(fileUpload.storedPath, "photos/%"),
           ),
         );
 
@@ -460,6 +464,7 @@ export const fileUploadRouter = createTRPCRouter({
             eq(fileUpload.organizationId, organizationId),
             gte(fileUpload.lastDownloadedAt, currentMonth),
             notLike(fileUpload.mimeType, "video/%"),
+            notLike(fileUpload.storedPath, "photos/%"),
           ),
         );
 
