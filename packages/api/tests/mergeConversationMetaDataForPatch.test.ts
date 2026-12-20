@@ -62,4 +62,22 @@ describe("mergeConversationMetaDataForPatch", () => {
 
     expect(merged.trackingParams).toEqual({ advisor_code: "RAVI01" });
   });
+
+  it("keeps the stored owner preview flag when the client patch omits it", () => {
+    const merged = mergeConversationMetaDataForPatch(
+      {},
+      { isOwnerPreview: true },
+    );
+
+    expect(merged.isOwnerPreview).toBe(true);
+  });
+
+  it("uses the incoming owner preview flag when the client patch includes it", () => {
+    const merged = mergeConversationMetaDataForPatch(
+      { isOwnerPreview: false },
+      { isOwnerPreview: true },
+    );
+
+    expect(merged.isOwnerPreview).toBe(false);
+  });
 });

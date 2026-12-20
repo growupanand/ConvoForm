@@ -56,12 +56,7 @@ function FormPageContent({ formId }: { formId: string }) {
   }
 
   return (
-    <FormContextProvider
-      form={data}
-      isOwnerPreview
-      isDraftPreview
-      previewMode={previewMode}
-    >
+    <FormContextProvider form={data} isDraftPreview previewMode={previewMode}>
       <FormEditPageLayout
         leftSidebar={
           <div className="h-full w-full flex flex-col space-y-4">

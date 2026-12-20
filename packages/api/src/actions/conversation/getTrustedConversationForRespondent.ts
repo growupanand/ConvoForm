@@ -5,7 +5,6 @@ import {
 import type { ActionContext } from "../../types/actionContextType";
 import { getFormForConversation } from "../form";
 import { getOneConversation } from "./getOneConversation";
-import { isFormOrganizationMember } from "./isFormOrganizationMember";
 
 export class ConversationAccessError extends Error {
   statusCode: number;
@@ -30,12 +29,12 @@ type TrustedConversationInput = {
  *
  * Everything security-sensitive comes from the database:
  * - `organizationId` and `formId` are never read from the browser payload
- * - `isOwnerPreview` is derived from auth org membership, not the body
+ * - `isOwnerPreview` is preserved from the stored conversation metadata, not
+ *   recomputed from the current caller or trusted from the body
  * - finished conversations cannot be continued
  */
 export async function getTrustedConversationForRespondent(
   input: TrustedConversationInput,
-  userId: string | null | undefined,
   ctx: ActionContext,
 ): Promise<{ conversation: CoreConversation; currentFieldId: string }> {
   const existingConversation = await getOneConversation(
@@ -64,11 +63,7 @@ export async function getTrustedConversationForRespondent(
     throw new ConversationAccessError("Form not found", 404);
   }
 
-  const isOwnerPreview = await isFormOrganizationMember(
-    existingConversation.organizationId,
-    userId,
-    ctx,
-  );
+  const isOwnerPreview = existingConversation.metaData?.isOwnerPreview === true;
 
   const conversation = coreConversationSchema.parse({
     ...existingConversation,
