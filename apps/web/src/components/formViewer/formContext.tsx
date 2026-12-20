@@ -101,7 +101,6 @@ type ContextProps = {
   disableFetchFormDesign?: boolean;
   /** Published design passed from the server so the viewer does not query it. */
   initialFormDesigns?: FormDesignLike[];
-  isOwnerPreview?: boolean;
   /** Editor preview only: server reads the draft instead of the published version. */
   isDraftPreview?: boolean;
   /** Language resolved on the server from `?lang` / `Accept-Language`. */
@@ -271,7 +270,6 @@ function FormContextProviderInner({
 function FormContextProviderContent({
   children,
   form,
-  isOwnerPreview,
   isDraftPreview,
   initialLanguage,
   previewMode,
@@ -432,7 +430,6 @@ function FormContextProviderContent({
 
   const liveConvoFormHook = useConvoForm({
     formId: form.id,
-    isOwnerPreview,
     isDraftPreview,
     language,
     trackingParams,
@@ -513,7 +510,6 @@ export function FormContextProvider({
   form,
   disableFetchFormDesign,
   initialFormDesigns,
-  isOwnerPreview,
   isDraftPreview,
   initialLanguage,
   previewMode,
@@ -526,7 +522,6 @@ export function FormContextProvider({
     >
       <FormContextProviderContent
         form={form}
-        isOwnerPreview={isOwnerPreview}
         isDraftPreview={isDraftPreview}
         initialLanguage={initialLanguage}
         previewMode={previewMode}

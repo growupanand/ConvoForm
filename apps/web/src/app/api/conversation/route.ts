@@ -238,8 +238,6 @@ export async function POST(request: NextRequest) {
     const conversationId = parsedRequestBody.coreConversation.id;
     await assertRequestConversationToken(request, conversationId);
 
-    const session = await auth.api.getSession({ headers: request.headers });
-    const userId = session?.user.id;
     const { conversation: trustedConversation, currentFieldId } =
       await getTrustedConversationForRespondent(
         {
@@ -247,7 +245,6 @@ export async function POST(request: NextRequest) {
           formId: parsedRequestBody.formId,
           currentFieldId: parsedRequestBody.coreConversation.currentFieldId,
         },
-        userId,
         { db },
       );
 

@@ -72,20 +72,23 @@ function createDeps({ isMember = true }: { isMember?: boolean } = {}) {
 async function resolveNewConversationRequest(
   previewDraft: boolean | undefined,
   deps: NewConversationResolutionDeps,
+  options: { userId?: string | null } = {},
 ) {
+  const userId = "userId" in options ? options.userId : "user_1";
+
   return await resolveNewConversation(
     {
       formId: "form_1",
       organizationId: "org_1",
       ...(previewDraft === undefined ? {} : { previewDraft }),
-      userId: "user_1",
+      ...(userId === undefined ? {} : { userId }),
     },
     { db: {} } as never,
     deps,
   );
 }
 
-describe("POST /api/conversation new conversation preview handling", () => {
+describe("resolveNewConversation", () => {
   it("does not mark a public submission from an org member as an owner preview when previewDraft is omitted", async () => {
     const { deps, getOneFormWithFields, getPublishedFormWithFields } =
       createDeps({ isMember: true });
@@ -122,6 +125,18 @@ describe("POST /api/conversation new conversation preview handling", () => {
     expect(getPublishedFormWithFields).not.toHaveBeenCalled();
   });
 
+  it("does not mark a public submission from a non-member as an owner preview", async () => {
+    const { deps, getOneFormWithFields, getPublishedFormWithFields } =
+      createDeps({ isMember: false });
+
+    const result = await resolveNewConversationRequest(false, deps);
+
+    expect(result.metaData.isOwnerPreview).toBe(false);
+    expect(result.isOwnerPreview).toBe(false);
+    expect(getPublishedFormWithFields).toHaveBeenCalledTimes(1);
+    expect(getOneFormWithFields).not.toHaveBeenCalled();
+  });
+
   it("does not mark a draft preview request from a non-member as an owner preview", async () => {
     const { deps, getOneFormWithFields, getPublishedFormWithFields } =
       createDeps({ isMember: false });
@@ -130,6 +145,25 @@ describe("POST /api/conversation new conversation preview handling", () => {
 
     expect(result.metaData.isOwnerPreview).toBe(false);
     expect(result.isOwnerPreview).toBe(false);
+    expect(getPublishedFormWithFields).toHaveBeenCalledTimes(1);
+    expect(getOneFormWithFields).not.toHaveBeenCalled();
+  });
+
+  it("does not mark an anonymous public submission as an owner preview", async () => {
+    const {
+      deps,
+      isFormOrganizationMember,
+      getOneFormWithFields,
+      getPublishedFormWithFields,
+    } = createDeps({ isMember: false });
+
+    const result = await resolveNewConversationRequest(undefined, deps, {
+      userId: undefined,
+    });
+
+    expect(result.metaData.isOwnerPreview).toBe(false);
+    expect(result.isOwnerPreview).toBe(false);
+    expect(isFormOrganizationMember.mock.calls[0]?.[1]).toBeUndefined();
     expect(getPublishedFormWithFields).toHaveBeenCalledTimes(1);
     expect(getOneFormWithFields).not.toHaveBeenCalled();
   });

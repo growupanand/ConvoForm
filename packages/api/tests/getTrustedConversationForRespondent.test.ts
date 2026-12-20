@@ -120,7 +120,6 @@ describe("getTrustedConversationForRespondent", () => {
         organizationId: "org_attacker",
         isOwnerPreview: true,
       } as any,
-      null,
       { db },
     );
 
@@ -142,7 +141,6 @@ describe("getTrustedConversationForRespondent", () => {
 
       const result = await getTrustedConversationForRespondent(
         { conversationId: "conv_1", formId: "form_db" },
-        "user_1",
         { db },
       );
 
@@ -161,7 +159,6 @@ describe("getTrustedConversationForRespondent", () => {
 
     const result = await getTrustedConversationForRespondent(
       { conversationId: "conv_1", formId: "form_db" },
-      "user_1",
       { db },
     );
 
@@ -177,7 +174,6 @@ describe("getTrustedConversationForRespondent", () => {
 
     const result = await getTrustedConversationForRespondent(
       { conversationId: "conv_1", formId: "form_db" },
-      "user_1",
       { db },
     );
 
@@ -191,7 +187,6 @@ describe("getTrustedConversationForRespondent", () => {
     await expect(
       getTrustedConversationForRespondent(
         { conversationId: "conv_1", formId: "form_attacker" },
-        null,
         { db },
       ),
     ).rejects.toMatchObject<Partial<ConversationAccessError>>({
@@ -208,7 +203,6 @@ describe("getTrustedConversationForRespondent", () => {
     await expect(
       getTrustedConversationForRespondent(
         { conversationId: "conv_1", formId: "form_db" },
-        null,
         { db },
       ),
     ).rejects.toMatchObject<Partial<ConversationAccessError>>({

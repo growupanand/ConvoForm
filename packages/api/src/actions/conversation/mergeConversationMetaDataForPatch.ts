@@ -25,5 +25,12 @@ export function mergeConversationMetaDataForPatch(
     merged.trackingParams = existing.trackingParams;
   }
 
+  if (
+    incoming.isOwnerPreview === undefined &&
+    existing?.isOwnerPreview !== undefined
+  ) {
+    merged.isOwnerPreview = existing.isOwnerPreview;
+  }
+
   return merged;
 }

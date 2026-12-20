@@ -35,7 +35,6 @@ type TrustedConversationInput = {
  */
 export async function getTrustedConversationForRespondent(
   input: TrustedConversationInput,
-  _userId: string | null | undefined,
   ctx: ActionContext,
 ): Promise<{ conversation: CoreConversation; currentFieldId: string }> {
   const existingConversation = await getOneConversation(
