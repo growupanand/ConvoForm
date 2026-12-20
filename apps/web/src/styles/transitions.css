@@ -720,7 +720,11 @@
   }
 }
 .t-acc-panel[data-state="open"] {
-  animation: t-accordion-open var(--acc-expand) var(--acc-ease) both;
+  /* Do not retain the measured height after opening. Radix only measures the
+     panel when its open state changes, so `both` would pin the height and clip
+     content added while open (for example, new questions in the form editor).
+     `backwards` preserves the entrance animation and settles at height: auto. */
+  animation: t-accordion-open var(--acc-expand) var(--acc-ease) backwards;
 }
 .t-acc-panel[data-state="closed"] {
   animation: t-accordion-close var(--acc-collapse) var(--acc-ease) both;
