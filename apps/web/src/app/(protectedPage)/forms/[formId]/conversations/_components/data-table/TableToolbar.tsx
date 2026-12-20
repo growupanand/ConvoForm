@@ -35,25 +35,29 @@ export function TableToolbar<TData>({
   exportFileName,
 }: TableToolbarProps<TData>) {
   return (
-    <div className="flex items-center justify-between">
-      <div className="flex items-center justify-end gap-4 text-sm">
-        <Select defaultValue={perPage} onValueChange={setPerPage}>
-          <SelectTrigger className="gap-1 font-semibold">
-            <SelectValue placeholder="Select a page size" />
-            <span className="text-nowrap text-muted-foreground">per page</span>
+    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <Select value={perPage} onValueChange={setPerPage}>
+          <SelectTrigger
+            className="h-9 w-[136px] bg-background"
+            aria-label="Rows per page"
+          >
+            <SelectValue placeholder="Rows per page" />
           </SelectTrigger>
           <SelectContent align="end">
-            <SelectItem value="10">10</SelectItem>
-            <SelectItem value="20">20</SelectItem>
-            <SelectItem value="40">50</SelectItem>
-            <SelectItem value="100">100</SelectItem>
+            <SelectItem value="10">10 per page</SelectItem>
+            <SelectItem value="20">20 per page</SelectItem>
+            <SelectItem value="50">50 per page</SelectItem>
+            <SelectItem value="100">100 per page</SelectItem>
           </SelectContent>
         </Select>
-        <div className="flex items-center gap-2">
+
+        <div className="flex h-9 items-center rounded-md border border-input bg-background">
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
-            className="px-2"
+            className="h-8 w-8 rounded-md px-0 text-muted-foreground hover:text-foreground"
+            aria-label="Previous page"
             onClick={() =>
               setPageIndex(table.getState().pagination.pageIndex - 1)
             }
@@ -61,18 +65,18 @@ export function TableToolbar<TData>({
           >
             <ChevronLeft className="size-4" />
           </Button>
-          <span className="text-nowrap">
+          <span className="min-w-[82px] px-1 text-center text-nowrap text-muted-foreground">
             Page{" "}
-            <span className="font-semibold">
+            <span className="font-semibold text-foreground">
               {table.getState().pagination.pageIndex + 1}
             </span>{" "}
             of {table.getPageCount()}
           </span>
-
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
-            className="px-2"
+            className="h-8 w-8 rounded-md px-0 text-muted-foreground hover:text-foreground"
+            aria-label="Next page"
             onClick={() =>
               setPageIndex(table.getState().pagination.pageIndex + 1)
             }
@@ -82,9 +86,11 @@ export function TableToolbar<TData>({
           </Button>
         </div>
       </div>
+
       <Button
         size="sm"
         variant="ghost"
+        className="h-9 gap-1.5 px-2.5 text-muted-foreground hover:text-foreground"
         onClick={() =>
           downloadCsv({
             filename: exportFileName,
@@ -93,7 +99,8 @@ export function TableToolbar<TData>({
           })
         }
       >
-        <Download size={20} className="mr-2" /> <span>Export CSV</span>
+        <Download className="size-4" />
+        <span>Export CSV</span>
       </Button>
     </div>
   );

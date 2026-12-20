@@ -61,8 +61,9 @@ Upload documents or images.
   - `allowedFileTypes`: `image/jpeg`, `image/jpg`, `application/pdf`.
 
 ## Video (`video`)
-Respondents record a short video answer in the browser, or use their phone's
-camera/file picker when recording is unavailable.
+Respondents record a short video answer in the browser. Recording falls back to
+the phone's native camera when browser recording is unavailable. Existing
+videos can be uploaded when gallery upload is enabled.
 - **Configuration**:
   - `maxDurationSeconds`: 15-180 seconds (Default: 60). The recorder stops
     automatically at this length.
@@ -70,7 +71,7 @@ camera/file picker when recording is unavailable.
   - `allowGalleryUpload`: Let respondents pick an existing video. Off by
     default because large gallery videos often exceed the size limit.
   - `quality`: `standard` (480p) or `hd` (720p).
-  - `helpText`: Optional instructions.
+  - `helpText`: Optional instructions shown in the recording screen.
 - **Limits**:
   - Videos are capped at 50 MB each. Recording stops automatically at 90% of
     the limit.

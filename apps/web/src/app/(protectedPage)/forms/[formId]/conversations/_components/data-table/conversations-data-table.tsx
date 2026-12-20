@@ -2,7 +2,6 @@
 
 import { api } from "@/trpc/react";
 import type { Conversation } from "@convoform/db/src/schema";
-import { getVisibleConversationLabels } from "@convoform/db/src/schema/conversations/conversationLabels";
 import {
   Table,
   TableBody,
@@ -17,10 +16,9 @@ import {
   getPaginationRowModel,
   useReactTable,
 } from "@tanstack/react-table";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { TableToolbar } from "./TableToolbar";
 import { useConversationColumns } from "./columns";
-import { ALL_FILTER_VALUE, ConversationLabelFilters } from "./labelFilters";
 import { useTableActions } from "./useTableActions";
 
 const EMPTY_HIDDEN_FIELDS: string[] = [];
@@ -30,11 +28,6 @@ export function ConversationsDataTable(props: {
   formId: string;
 }) {
   const { formId, data } = props;
-  const [temperatureFilter, setTemperatureFilter] = useState(ALL_FILTER_VALUE);
-  const [categoryFilters, setCategoryFilters] = useState<
-    Record<string, string>
-  >({});
-
   const { data: form } = api.form.getOne.useQuery({ id: formId });
   const categories = useMemo(
     () =>
@@ -43,31 +36,6 @@ export function ConversationsDataTable(props: {
         : [],
     [form?.labelSettings],
   );
-
-  const filteredData = useMemo(() => {
-    return data.filter((conversation) => {
-      const labels = getVisibleConversationLabels(conversation.metaData);
-
-      if (
-        temperatureFilter !== ALL_FILTER_VALUE &&
-        labels.temperature?.value !== temperatureFilter
-      ) {
-        return false;
-      }
-
-      return categories.every((category) => {
-        const selected = categoryFilters[category.id] ?? ALL_FILTER_VALUE;
-        if (selected === ALL_FILTER_VALUE) {
-          return true;
-        }
-
-        return labels.categories.some(
-          (label) =>
-            label.categoryId === category.id && label.value === selected,
-        );
-      });
-    });
-  }, [data, temperatureFilter, categoryFilters, categories]);
 
   const {
     tableData,
@@ -80,14 +48,10 @@ export function ConversationsDataTable(props: {
     pageIndex,
     setPageIndex,
   } = useTableActions(
-    filteredData,
+    data,
     categories,
     form?.hiddenFields ?? EMPTY_HIDDEN_FIELDS,
   );
-
-  useEffect(() => {
-    setPageIndex(0);
-  }, [temperatureFilter, categoryFilters, setPageIndex]);
 
   const columnDefs = useConversationColumns(
     formId,
@@ -112,22 +76,6 @@ export function ConversationsDataTable(props: {
 
   return (
     <>
-      <ConversationLabelFilters
-        categories={categories}
-        temperature={temperatureFilter}
-        onTemperatureChange={setTemperatureFilter}
-        categoryValues={categoryFilters}
-        onCategoryChange={(categoryId, value) =>
-          setCategoryFilters((current) => ({
-            ...current,
-            [categoryId]: value,
-          }))
-        }
-        onClear={() => {
-          setTemperatureFilter(ALL_FILTER_VALUE);
-          setCategoryFilters({});
-        }}
-      />
       <TableToolbar
         table={table}
         perPage={perPage}
@@ -137,7 +85,7 @@ export function ConversationsDataTable(props: {
         csvHeaders={csvHeaders}
         exportFileName={exportFileName}
       />
-      <div className="rounded-lg border grow overflow-y-auto">
+      <div className="mt-3 rounded-lg border grow overflow-y-auto">
         <Table>
           <TableHeader className="sticky top-0 bg-background ">
             {table.getHeaderGroups().map((headerGroup) => (

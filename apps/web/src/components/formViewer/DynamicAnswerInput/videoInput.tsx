@@ -10,7 +10,7 @@ import {
   normalizeVideoMimeType,
 } from "@convoform/db/src/schema";
 import { Button } from "@convoform/ui";
-import { Camera, RefreshCw, Upload, Video } from "lucide-react";
+import { Camera, Check, RefreshCw, Upload, Video } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import {
   type ChangeEvent,
@@ -757,10 +757,6 @@ export function VideoInput({
         className="w-full min-w-0 space-y-4"
         data-video-state="design-preview"
       >
-        {helpText && (
-          <p className="text-sm text-muted-foreground">{helpText}</p>
-        )}
-
         <div className="flex flex-col gap-3">
           <Button
             type="button"
@@ -785,11 +781,6 @@ export function VideoInput({
               {canRecord
                 ? t("video.idle.recordHint", { seconds: maxDurationSeconds })
                 : t("video.idle.recordHintNoSupport")}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {t("video.idle.sizeHint", {
-                limit: formatFileSize(VIDEO_LIMITS.MAX_FILE_SIZE),
-              })}
             </p>
           </div>
 
@@ -842,10 +833,10 @@ export function VideoInput({
         />
 
         <header
-          className="relative z-10 flex flex-col gap-3 bg-linear-to-b from-black/85 via-black/55 to-transparent px-5 pb-20"
+          className="relative z-10 flex flex-col items-center gap-3 bg-linear-to-b from-black/85 via-black/55 to-transparent px-5 pb-20 text-center"
           style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}
         >
-          <div className="flex items-center">
+          <div className="flex w-full items-center">
             <span className="inline-flex items-center gap-2 rounded-full border border-destructive/40 bg-destructive/20 px-2.5 py-1.5 text-[13px] font-semibold">
               <span
                 aria-hidden="true"
@@ -856,14 +847,14 @@ export function VideoInput({
           </div>
 
           {(currentQuestion || resolvedField?.fieldName || helpText) && (
-            <div className="max-w-[65ch] space-y-1">
+            <div className="max-w-[65ch] space-y-2">
               {(currentQuestion || resolvedField?.fieldName) && (
-                <p className="line-clamp-2 text-sm font-medium text-white/90 [text-shadow:0_1px_6px_rgba(0,0,0,0.75)]">
+                <p className="line-clamp-2 text-base font-semibold text-white/95 [text-shadow:0_1px_6px_rgba(0,0,0,0.75)] sm:text-lg">
                   {currentQuestion || resolvedField?.fieldName}
                 </p>
               )}
               {helpText && (
-                <p className="line-clamp-2 text-xs text-white/75 [text-shadow:0_1px_4px_rgba(0,0,0,0.75)]">
+                <p className="line-clamp-3 text-sm font-medium text-white/85 [text-shadow:0_1px_4px_rgba(0,0,0,0.75)] sm:text-base">
                   {helpText}
                 </p>
               )}
@@ -990,38 +981,18 @@ export function VideoInput({
         announcement={announcement}
       >
         <header
-          className="flex items-center justify-between gap-4 px-5 pb-3"
+          className="relative z-10 flex flex-col items-center gap-2.5 bg-linear-to-b from-black/90 via-black/55 to-transparent px-5 pb-5 text-center"
           style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}
         >
-          <div>
-            <p className="text-sm font-medium">
-              {state === "uploading"
-                ? t("video.review.uploadingTitle")
-                : state === "upload-failed"
-                  ? t("video.review.failedTitle")
-                  : t("video.review.title")}
-            </p>
-            <p className="text-xs text-white/60">
-              {formatRemainingTime(Math.round(capturedDuration))} ·{" "}
-              {capturedBlob
-                ? formatFileSize(capturedBlob.size)
-                : formatFileSize(0)}
-            </p>
-          </div>
-        </header>
+          {state === "review" && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/90 backdrop-blur-xs">
+              <Video className="size-3.5" aria-hidden="true" />
+              {t("video.review.previewBadge")}
+            </span>
+          )}
 
-        <div className="relative flex min-h-0 flex-1 items-center justify-center px-3">
-          {/* biome-ignore lint/a11y/useMediaCaption: respondent-recorded clips have no captions */}
-          <video
-            src={capturedUrl}
-            controls
-            playsInline
-            preload="metadata"
-            aria-label={t("video.overlay.recordedAria")}
-            className="max-h-full max-w-full rounded-xl bg-black object-contain"
-          />
           {state === "uploading" && (
-            <span className="pointer-events-none absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-xs">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/90 backdrop-blur-xs">
               <span
                 aria-hidden="true"
                 className="size-3 animate-spin rounded-full border-2 border-white/30 border-t-white motion-reduce:animate-none"
@@ -1029,111 +1000,156 @@ export function VideoInput({
               {t("video.review.uploadingBadge")}
             </span>
           )}
+
+          <p
+            className={cn(
+              "text-lg font-semibold tracking-tight sm:text-xl",
+              state === "upload-failed" ? "text-red-200" : "text-white",
+            )}
+          >
+            {state === "uploading"
+              ? t("video.review.uploadingTitle")
+              : state === "upload-failed"
+                ? t("video.review.failedTitle")
+                : t("video.review.title")}
+          </p>
+
+          {state === "review" && (
+            <p className="max-w-xl text-sm leading-relaxed text-white/70">
+              {t("video.review.subtitle")}
+            </p>
+          )}
+        </header>
+
+        <div className="relative flex min-h-0 basis-0 grow-[1.4] items-start justify-center px-4 pt-1 sm:px-8">
+          {/* biome-ignore lint/a11y/useMediaCaption: respondent-recorded clips have no captions */}
+          <video
+            src={capturedUrl}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={t("video.overlay.recordedAria")}
+            className="max-h-full max-w-full rounded-2xl border border-white/10 bg-black object-contain shadow-[0_20px_60px_rgba(0,0,0,0.55)]"
+          />
         </div>
 
         <footer
-          className="space-y-3 px-5 pt-4"
+          className="relative z-10 flex min-h-0 basis-0 grow items-center bg-linear-to-t from-black/95 via-black/65 to-transparent px-5 pt-4"
           style={{
             paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
           }}
         >
-          {state === "uploading" ? (
-            <>
-              <div className="flex items-center justify-between gap-3 text-sm">
-                <span>
-                  {uploadProgress >= 100
-                    ? t("video.review.finishing")
-                    : t("video.review.uploading")}
-                </span>
-                <span className="tabular-nums text-white/70">
-                  {uploadProgress}%
-                </span>
-              </div>
-              <div
-                className="h-1 w-full overflow-hidden rounded-full bg-white/20"
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={uploadProgress}
-                aria-label={t("video.review.uploadProgressAria", {
-                  percent: uploadProgress,
-                })}
-              >
-                <div
-                  className={cn(
-                    "h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none",
-                    uploadProgress >= 100 ? "bg-emerald-400" : "bg-white",
-                  )}
-                  style={{ width: `${uploadProgress}%` }}
-                />
-              </div>
-              <p className="text-center text-xs text-white/60">
-                {t("video.review.keepOpen")}
-              </p>
-              <Button
-                ref={focusRef}
-                type="button"
-                variant="outline"
-                onClick={cancelUpload}
-                className="min-h-11 w-full border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
-              >
-                {t("video.review.cancelUpload")}
-              </Button>
-            </>
-          ) : state === "upload-failed" ? (
-            <>
-              {errorMessage && (
-                <p role="alert" className="text-sm text-red-300">
-                  {errorMessage}
-                </p>
-              )}
-              <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="mx-auto w-full max-w-xl">
+            {state === "uploading" ? (
+              <div className="space-y-4">
+                <div className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-xs">
+                  <div className="flex items-center justify-between gap-3 text-sm font-medium">
+                    <span>
+                      {uploadProgress >= 100
+                        ? t("video.review.finishing")
+                        : t("video.review.uploading")}
+                    </span>
+                    <span className="tabular-nums text-white/70">
+                      {uploadProgress}%
+                    </span>
+                  </div>
+                  <div
+                    className="h-1.5 w-full overflow-hidden rounded-full bg-white/20"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={uploadProgress}
+                    aria-label={t("video.review.uploadProgressAria", {
+                      percent: uploadProgress,
+                    })}
+                  >
+                    <div
+                      className={cn(
+                        "h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none",
+                        uploadProgress >= 100 ? "bg-emerald-400" : "bg-white",
+                      )}
+                      style={{ width: `${uploadProgress}%` }}
+                    />
+                  </div>
+                  <p className="text-center text-xs text-white/60">
+                    {t("video.review.keepOpen")}
+                  </p>
+                </div>
                 <Button
                   ref={focusRef}
                   type="button"
-                  onClick={() => void uploadVideo()}
-                  className="min-h-12 flex-1 bg-white text-foreground hover:bg-white/90 focus-visible:ring-white focus-visible:ring-offset-black"
-                >
-                  {t("video.review.retryUpload")}
-                </Button>
-                <Button
-                  type="button"
                   variant="outline"
-                  onClick={startOver}
-                  className="min-h-12 flex-1 border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
+                  onClick={cancelUpload}
+                  className="mx-auto block min-h-11 w-full max-w-xs rounded-full border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
                 >
-                  {t("video.review.recordAgain")}
+                  {t("video.review.cancelUpload")}
                 </Button>
               </div>
-            </>
-          ) : (
-            <>
-              {errorMessage && (
-                <p role="alert" className="text-sm text-red-300">
-                  {errorMessage}
-                </p>
-              )}
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Button
-                  ref={focusRef}
-                  type="button"
-                  onClick={() => void uploadVideo()}
-                  disabled={!conversationId || !fieldId}
-                  className="min-h-12 flex-1 bg-white text-foreground hover:bg-white/90 focus-visible:ring-white focus-visible:ring-offset-black"
-                >
-                  {t("video.review.useVideo")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={retake}
-                  className="min-h-12 flex-1 border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
-                >
-                  {t("video.review.retake")}
-                </Button>
+            ) : state === "upload-failed" ? (
+              <div className="space-y-4">
+                {errorMessage && (
+                  <p
+                    role="alert"
+                    className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-center text-sm text-red-200"
+                  >
+                    {errorMessage}
+                  </p>
+                )}
+                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-center">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={startOver}
+                    className="min-h-12 w-full gap-2 rounded-full border-white/25 bg-white/5 px-6 text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black sm:w-44"
+                  >
+                    <Video className="size-4" aria-hidden="true" />
+                    {t("video.review.recordAgain")}
+                  </Button>
+                  <Button
+                    ref={focusRef}
+                    type="button"
+                    onClick={() => void uploadVideo()}
+                    className="min-h-12 w-full gap-2 rounded-full bg-white px-6 font-semibold text-black shadow-lg shadow-black/30 hover:bg-white/90 focus-visible:ring-white focus-visible:ring-offset-black sm:w-56"
+                  >
+                    <RefreshCw className="size-4" aria-hidden="true" />
+                    {t("video.review.retryUpload")}
+                  </Button>
+                </div>
               </div>
-            </>
-          )}
+            ) : (
+              <div className="space-y-4">
+                {errorMessage && (
+                  <p
+                    role="alert"
+                    className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-center text-sm text-red-200"
+                  >
+                    {errorMessage}
+                  </p>
+                )}
+                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-center">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={retake}
+                    className="min-h-12 w-full gap-2 rounded-full border-white/25 bg-white/5 px-6 text-white hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black sm:w-44"
+                  >
+                    <RefreshCw className="size-4" aria-hidden="true" />
+                    {t("video.review.retake")}
+                  </Button>
+                  <Button
+                    ref={focusRef}
+                    type="button"
+                    onClick={() => void uploadVideo()}
+                    disabled={!conversationId || !fieldId}
+                    className="min-h-12 w-full gap-2 rounded-full bg-white px-6 font-semibold text-black shadow-lg shadow-black/30 hover:bg-white/90 focus-visible:ring-white focus-visible:ring-offset-black sm:w-56"
+                  >
+                    <Check className="size-4" aria-hidden="true" />
+                    {t("video.review.useVideo")}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
         </footer>
       </FullScreenMediaDialog>
     ) : null;
@@ -1144,10 +1160,6 @@ export function VideoInput({
         <p role="status" aria-live="polite" className="sr-only">
           {announcement}
         </p>
-      )}
-
-      {!isVideoOverlayState(state) && helpText && (
-        <p className="text-sm text-muted-foreground">{helpText}</p>
       )}
 
       {state === "idle" && (
@@ -1187,11 +1199,6 @@ export function VideoInput({
                 ? t("video.idle.recordHint", { seconds: maxDurationSeconds })
                 : t("video.idle.recordHintNoSupport")}
             </p>
-            <p className="text-xs text-muted-foreground">
-              {t("video.idle.sizeHint", {
-                limit: formatFileSize(VIDEO_LIMITS.MAX_FILE_SIZE),
-              })}
-            </p>
             {errorMessage && <ErrorMessage message={errorMessage} />}
           </div>
 
@@ -1207,19 +1214,6 @@ export function VideoInput({
               >
                 <Upload className="size-4" />
                 {t("video.idle.uploadVideo")}
-              </button>
-            )}
-            {canRecord && (
-              <button
-                type="button"
-                onClick={() => cameraInputRef.current?.click()}
-                className={cn(
-                  "inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                  accentFocusClass,
-                )}
-              >
-                <Camera className="size-4" />
-                {t("video.idle.recordWithCamera")}
               </button>
             )}
           </div>
@@ -1268,16 +1262,21 @@ export function VideoInput({
               </Button>
             )}
 
-            <Button
-              ref={!canRecord ? focusRef : undefined}
-              type="button"
-              variant="outline"
-              onClick={() => cameraInputRef.current?.click()}
-              className={cn("min-h-11 gap-2", ...getButtonChromeClasses(theme))}
-            >
-              <Camera className="size-4" />
-              {t("video.idle.recordWithCamera")}
-            </Button>
+            {!canRecord && (
+              <Button
+                ref={focusRef}
+                type="button"
+                variant="outline"
+                onClick={() => cameraInputRef.current?.click()}
+                className={cn(
+                  "min-h-11 gap-2",
+                  ...getButtonChromeClasses(theme),
+                )}
+              >
+                <Camera className="size-4" />
+                {t("video.idle.recordWithCamera")}
+              </Button>
+            )}
 
             {allowGalleryUpload(inputConfiguration) && (
               <Button

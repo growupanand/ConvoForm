@@ -21,20 +21,13 @@ function ConversationsTable({ data }: { data: Conversation[] }) {
 
 function ConversationsTableSkeleton() {
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center justify-end gap-4">
-          <Skeleton className="h-9 w-32" />{" "}
-          {/* Skeleton for per page selector */}
-          <div className="flex items-center gap-2">
-            <Skeleton className="h-9 w-9" />{" "}
-            {/* Skeleton for pagination button */}
-            <Skeleton className="h-9 w-16" />{" "}
-            {/* Skeleton for pagination info */}
-            <Skeleton className="h-9 w-9" />{" "}
-            {/* Skeleton for pagination button */}
-          </div>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Skeleton className="h-9 w-[136px]" />
+          <Skeleton className="h-9 w-[150px]" />
         </div>
+        <Skeleton className="h-9 w-28" />
       </div>
       <TableComponentLoading rows={3} />
     </div>

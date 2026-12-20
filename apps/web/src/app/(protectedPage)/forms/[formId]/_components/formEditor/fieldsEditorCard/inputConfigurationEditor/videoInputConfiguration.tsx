@@ -160,6 +160,9 @@ export function VideoInputConfiguration({ formHook }: Readonly<Props>) {
                 placeholder="e.g. Tell us about your experience in 60 seconds"
               />
             </FormControl>
+            <FormDescription>
+              Shown to the respondent while they are recording their video.
+            </FormDescription>
             <FormMessage />
           </FormItem>
         )}
