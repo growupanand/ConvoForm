@@ -27,14 +27,7 @@ import {
 } from "@convoform/api/src/actions/form";
 import { getClientIp } from "@convoform/api/src/lib/clientIp";
 import { db, eq } from "@convoform/db";
-import {
-  coreConversationSchema,
-  form,
-  getFormLanguages,
-  normalizeLanguageCode,
-  respondentMetadataSchema,
-  sanitizeTrackingParams,
-} from "@convoform/db/src/schema";
+import { coreConversationSchema, form } from "@convoform/db/src/schema";
 import { enforceRateLimit } from "@convoform/rate-limiter";
 import { createEdgeTracer } from "@convoform/tracing";
 import { geolocation } from "@vercel/functions";
@@ -42,6 +35,10 @@ import { headers } from "next/headers";
 import { type NextRequest, after, userAgent } from "next/server";
 import { z } from "zod/v4";
 import { getOnUpdateConversationHandler } from "./onUpdateConversation";
+import {
+  resolveEnabledLanguage,
+  resolveNewConversation,
+} from "./resolveNewConversation";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -104,24 +101,6 @@ const requestSchema = z.discriminatedUnion("type", [
   switchLanguageRequestSchema,
 ]);
 
-/**
- * Validate a language against the form's enabled list. Returns `null` when the
- * language is not enabled for this form.
- */
-function resolveEnabledLanguage(
-  rawLanguage: string | undefined,
-  formData: {
-    defaultLanguage?: string | null;
-    enabledLanguages?: readonly string[] | null;
-  },
-) {
-  const normalized = normalizeLanguageCode(rawLanguage);
-  if (!normalized) return null;
-
-  const languages = getFormLanguages(formData);
-  return languages.includes(normalized) ? normalized : null;
-}
-
 export async function POST(request: NextRequest) {
   // Initialize tracer for this request
   const tracer = createEdgeTracer("convoform-server");
@@ -157,52 +136,30 @@ export async function POST(request: NextRequest) {
         headers: request.headers,
       });
       const userId = session?.user.id;
-      const isOwnerPreviewFromMembership = await isFormOrganizationMember(
-        requestedForm.organizationId,
-        userId,
-        { db },
-      );
 
-      // The editor preview asks for the draft; only organization members are
-      // allowed to receive it. Everyone else gets the latest published version.
-      const useDraftPreview =
-        parsedRequestBody.previewDraft === true && isOwnerPreviewFromMembership;
-
-      const formWithFormFields = useDraftPreview
-        ? await getOneFormWithFields(parsedRequestBody.formId, { db })
-        : await getPublishedFormWithFields(parsedRequestBody.formId, { db });
-
-      if (!formWithFormFields) {
-        throw new Error("Form not found");
-      }
-
-      // The form's declared names are authoritative. Undeclared URL params are
-      // dropped even if the browser sent them.
-      const trackingParams = sanitizeTrackingParams(
-        formWithFormFields.hiddenFields,
-        parsedRequestBody.trackingParams,
-      );
-
-      // Parse metadata using the schema
-      const metaData = await respondentMetadataSchema.parseAsync({
-        userAgent: userAgentInformation,
-        geoDetails: geoInformation,
-        // Owner preview is derived only from org membership. Never trust a
-        // browser-sent flag.
-        isOwnerPreview: isOwnerPreviewFromMembership,
-        language:
-          resolveEnabledLanguage(
-            parsedRequestBody.language,
-            formWithFormFields,
-          ) ??
-          formWithFormFields.defaultLanguage ??
-          "en",
-        ...(Object.keys(trackingParams).length > 0 ? { trackingParams } : {}),
-      });
+      const { formWithFormFields, metaData, isOwnerPreview } =
+        await resolveNewConversation(
+          {
+            formId: parsedRequestBody.formId,
+            organizationId: requestedForm.organizationId,
+            previewDraft: parsedRequestBody.previewDraft,
+            trackingParams: parsedRequestBody.trackingParams,
+            language: parsedRequestBody.language,
+            userId,
+            userAgent: userAgentInformation,
+            geoDetails: geoInformation,
+          },
+          { db },
+          {
+            isFormOrganizationMember,
+            getOneFormWithFields,
+            getPublishedFormWithFields,
+          },
+        );
 
       // Owner previews do not count as responses, so an organization at its
       // limit can still test its forms from the editor.
-      if (!isOwnerPreviewFromMembership) {
+      if (!isOwnerPreview) {
         await checkNThrowErrorFormSubmissionLimit(formWithFormFields);
       }
 

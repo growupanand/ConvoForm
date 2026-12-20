@@ -131,12 +131,32 @@ describe("getTrustedConversationForRespondent", () => {
     expect(result.currentFieldId).toBe("field_1");
   });
 
-  it("derives owner preview from org membership, not stored or client metadata", async () => {
+  it("preserves a stored owner preview flag regardless of caller membership", async () => {
+    for (const isMember of [false, true]) {
+      const db = createDb({
+        conversation: buildConversation({
+          metaData: { isOwnerPreview: true },
+        }),
+        isMember,
+      });
+
+      const result = await getTrustedConversationForRespondent(
+        { conversationId: "conv_1", formId: "form_db" },
+        "user_1",
+        { db },
+      );
+
+      expect(result.conversation.metaData.isOwnerPreview).toBe(true);
+      expect(db.query.organizationMember.findFirst).not.toHaveBeenCalled();
+    }
+  });
+
+  it("keeps a stored non-preview conversation for an organization member", async () => {
     const db = createDb({
       conversation: buildConversation({
-        metaData: { isOwnerPreview: true },
+        metaData: { isOwnerPreview: false },
       }),
-      isMember: false,
+      isMember: true,
     });
 
     const result = await getTrustedConversationForRespondent(
@@ -146,10 +166,14 @@ describe("getTrustedConversationForRespondent", () => {
     );
 
     expect(result.conversation.metaData.isOwnerPreview).toBe(false);
+    expect(db.query.organizationMember.findFirst).not.toHaveBeenCalled();
   });
 
-  it("marks a real organization member as owner preview", async () => {
-    const db = createDb({ isMember: true });
+  it("does not mark an organization member's conversation as a preview when metadata has no flag", async () => {
+    const db = createDb({
+      conversation: buildConversation({ metaData: {} }),
+      isMember: true,
+    });
 
     const result = await getTrustedConversationForRespondent(
       { conversationId: "conv_1", formId: "form_db" },
@@ -157,7 +181,8 @@ describe("getTrustedConversationForRespondent", () => {
       { db },
     );
 
-    expect(result.conversation.metaData.isOwnerPreview).toBe(true);
+    expect(result.conversation.metaData.isOwnerPreview).toBe(false);
+    expect(db.query.organizationMember.findFirst).not.toHaveBeenCalled();
   });
 
   it("rejects a body formId that does not match the stored conversation", async () => {
