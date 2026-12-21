@@ -15,6 +15,8 @@
  * re-encrypting the secrets or touching the plaintext.
  */
 
+import { encodeUtf8 } from "./encodeUtf8";
+
 const FORMAT_VERSION = 1;
 const DATA_KEY_BYTES = 32;
 const MASTER_KEY_BYTES = 32;
@@ -379,12 +381,6 @@ function assertKeyVersion(keyVersion: number) {
   if (!Number.isInteger(keyVersion) || keyVersion < 1) {
     throw new AiCredentialCryptoError("Invalid AI credential key version");
   }
-}
-
-function encodeUtf8(value: string): Uint8Array<ArrayBuffer> {
-  // Worker libs type TextEncoder#encode as Uint8Array<ArrayBufferLike>, while
-  // DOM libs require an ArrayBuffer-backed view for BufferSource.
-  return new TextEncoder().encode(value) as Uint8Array<ArrayBuffer>;
 }
 
 function toBase64(bytes: Uint8Array): string {

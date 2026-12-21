@@ -3,7 +3,8 @@
   "compilerOptions": {
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "target": "ESNext"
+    "target": "ESNext",
+    "types": ["node"]
   },
     "exclude": ["node_modules"],
     "include": ["src/**/*.ts", "index.ts"]

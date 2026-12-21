@@ -4,6 +4,7 @@
   "exclude": ["node_modules"],
   "include": ["src/**/*.ts", "index.ts"],
   "compilerOptions": {
-    "moduleResolution": "bundler"
+    "moduleResolution": "bundler",
+    "types": ["node"]
   }
 }

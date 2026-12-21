@@ -1,3 +1,5 @@
+import { encodeUtf8 } from "../encodeUtf8";
+
 const SECRET_PREFIX = "whsec_";
 const SIGNATURE_VERSION = "v1";
 
@@ -154,12 +156,6 @@ function secretToKeyBytes(secret: string): Uint8Array<ArrayBuffer> {
   }
 
   return encodeUtf8(secret);
-}
-
-function encodeUtf8(value: string): Uint8Array<ArrayBuffer> {
-  // Worker libs type TextEncoder#encode as Uint8Array<ArrayBufferLike>, while
-  // DOM libs require an ArrayBuffer-backed view for BufferSource.
-  return new TextEncoder().encode(value) as Uint8Array<ArrayBuffer>;
 }
 
 function getHeader(

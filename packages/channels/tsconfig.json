@@ -4,6 +4,7 @@
   "include": ["src/**/*.ts"],
   "compilerOptions": {
     "moduleResolution": "bundler",
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    "types": ["bun", "node"]
   }
 }
