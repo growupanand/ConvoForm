@@ -85,7 +85,7 @@ export async function encryptAiCredentialSecret({
   const iv = crypto.getRandomValues(new Uint8Array(GCM_IV_BYTES));
 
   const encryptedSecret = await encryptBytes({
-    plaintext: new TextEncoder().encode(secret),
+    plaintext: encodeUtf8(secret),
     key: dataKey,
     iv,
     additionalData: buildSecretAad(organizationId, provider),
@@ -191,12 +191,12 @@ export function getAiCredentialLast4(secret: string): string {
 }
 
 type WrappedDataKey = {
-  iv: Uint8Array;
-  ciphertext: Uint8Array;
+  iv: Uint8Array<ArrayBuffer>;
+  ciphertext: Uint8Array<ArrayBuffer>;
 };
 
 async function wrapDataKey(params: {
-  dataKey: Uint8Array;
+  dataKey: Uint8Array<ArrayBuffer>;
   masterKey: string;
   organizationId: string;
   provider: string;
@@ -225,7 +225,7 @@ async function unwrapDataKey(params: {
   organizationId: string;
   provider: string;
   keyVersion: number;
-}): Promise<Uint8Array> {
+}): Promise<Uint8Array<ArrayBuffer>> {
   const { iv, ciphertext } = parseWrappedDataKey(params.wrappedDataKey);
 
   const dataKey = await decryptBytes({
@@ -247,11 +247,11 @@ async function unwrapDataKey(params: {
 }
 
 async function encryptBytes(params: {
-  plaintext: Uint8Array;
-  key: Uint8Array;
-  iv: Uint8Array;
-  additionalData: Uint8Array;
-}): Promise<Uint8Array> {
+  plaintext: Uint8Array<ArrayBuffer>;
+  key: Uint8Array<ArrayBuffer>;
+  iv: Uint8Array<ArrayBuffer>;
+  additionalData: Uint8Array<ArrayBuffer>;
+}): Promise<Uint8Array<ArrayBuffer>> {
   try {
     const cryptoKey = await importAesKey(params.key);
     const encrypted = await crypto.subtle.encrypt(
@@ -271,11 +271,11 @@ async function encryptBytes(params: {
 }
 
 async function decryptBytes(params: {
-  ciphertext: Uint8Array;
-  key: Uint8Array;
-  iv: Uint8Array;
-  additionalData: Uint8Array;
-}): Promise<Uint8Array> {
+  ciphertext: Uint8Array<ArrayBuffer>;
+  key: Uint8Array<ArrayBuffer>;
+  iv: Uint8Array<ArrayBuffer>;
+  additionalData: Uint8Array<ArrayBuffer>;
+}): Promise<Uint8Array<ArrayBuffer>> {
   try {
     const cryptoKey = await importAesKey(params.key);
     const decrypted = await crypto.subtle.decrypt(
@@ -296,17 +296,17 @@ async function decryptBytes(params: {
   }
 }
 
-async function importAesKey(key: Uint8Array): Promise<CryptoKey> {
+async function importAesKey(key: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
   return crypto.subtle.importKey("raw", key, { name: "AES-GCM" }, false, [
     "encrypt",
     "decrypt",
   ]);
 }
 
-function decodeMasterKey(masterKey: string): Uint8Array {
+function decodeMasterKey(masterKey: string): Uint8Array<ArrayBuffer> {
   const trimmed = masterKey.trim();
 
-  let bytes: Uint8Array;
+  let bytes: Uint8Array<ArrayBuffer>;
   try {
     bytes = /^[0-9a-f]{64}$/i.test(trimmed)
       ? fromHex(trimmed)
@@ -326,18 +326,19 @@ function decodeMasterKey(masterKey: string): Uint8Array {
   return bytes;
 }
 
-function buildSecretAad(organizationId: string, provider: string): Uint8Array {
-  return new TextEncoder().encode(
-    `${AAD_PREFIX}:secret:${organizationId}:${provider}`,
-  );
+function buildSecretAad(
+  organizationId: string,
+  provider: string,
+): Uint8Array<ArrayBuffer> {
+  return encodeUtf8(`${AAD_PREFIX}:secret:${organizationId}:${provider}`);
 }
 
 function buildWrappedKeyAad(
   organizationId: string,
   provider: string,
   keyVersion: number,
-): Uint8Array {
-  return new TextEncoder().encode(
+): Uint8Array<ArrayBuffer> {
+  return encodeUtf8(
     `${AAD_PREFIX}:data-key:${organizationId}:${provider}:${keyVersion}`,
   );
 }
@@ -380,6 +381,12 @@ function assertKeyVersion(keyVersion: number) {
   }
 }
 
+function encodeUtf8(value: string): Uint8Array<ArrayBuffer> {
+  // Worker libs type TextEncoder#encode as Uint8Array<ArrayBufferLike>, while
+  // DOM libs require an ArrayBuffer-backed view for BufferSource.
+  return new TextEncoder().encode(value) as Uint8Array<ArrayBuffer>;
+}
+
 function toBase64(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) {
@@ -388,7 +395,7 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function fromBase64(value: string): Uint8Array {
+function fromBase64(value: string): Uint8Array<ArrayBuffer> {
   try {
     const binary = atob(value);
     const bytes = new Uint8Array(binary.length);
@@ -401,7 +408,7 @@ function fromBase64(value: string): Uint8Array {
   }
 }
 
-function fromHex(value: string): Uint8Array {
+function fromHex(value: string): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(value.length / 2);
   for (let index = 0; index < bytes.length; index++) {
     bytes[index] = Number.parseInt(value.slice(index * 2, index * 2 + 2), 16);

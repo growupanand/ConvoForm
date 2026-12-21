@@ -15,7 +15,7 @@
 
 import {
   ChannelConversationHandler,
-  SessionManager,
+  InMemorySessionManager,
   TelegramAdapter,
 } from "@convoform/channels";
 import type { ConversationOperations } from "@convoform/channels";
@@ -160,7 +160,7 @@ function buildMockOperations(): ConversationOperations {
 // ── Adapter + Handler ──────────────────────────────────
 
 const adapter = new TelegramAdapter({ botToken: BOT_TOKEN });
-const sessionManager = new SessionManager();
+const sessionManager = new InMemorySessionManager();
 const _handler = new ChannelConversationHandler(sessionManager);
 const ops = buildMockOperations();
 

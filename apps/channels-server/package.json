@@ -21,6 +21,7 @@
     },
     "devDependencies": {
         "@convoform/tsconfig": "workspace:*",
+        "@types/bun": "catalog:",
         "@types/node": "catalog:",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",

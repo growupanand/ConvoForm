@@ -88,6 +88,10 @@ async function main() {
   }
 
   const selectedForm = forms[selected];
+  if (!selectedForm) {
+    console.error("\x1b[31m  ✗ Invalid selection\x1b[0m");
+    process.exit(1);
+  }
   console.log(
     `\n  \x1b[32m✓ Selected:\x1b[0m ${selectedForm.name} (${selectedForm.id})\n`,
   );
@@ -120,6 +124,7 @@ async function main() {
       .insert(channelConnection)
       .values({
         formId: selectedForm.id,
+        channelIdentifier: BOT_TOKEN.split(":")[0] ?? BOT_TOKEN,
         channelType: "telegram",
         channelConfig: {
           botToken: BOT_TOKEN,

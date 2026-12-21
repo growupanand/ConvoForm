@@ -139,16 +139,12 @@ async function signContent({
     ["sign"],
   );
 
-  const signature = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(content),
-  );
+  const signature = await crypto.subtle.sign("HMAC", key, encodeUtf8(content));
 
   return bytesToBase64(new Uint8Array(signature));
 }
 
-function secretToKeyBytes(secret: string): Uint8Array {
+function secretToKeyBytes(secret: string): Uint8Array<ArrayBuffer> {
   if (secret.startsWith(SECRET_PREFIX)) {
     const decoded = base64ToBytes(secret.slice(SECRET_PREFIX.length));
     if (!decoded) {
@@ -157,7 +153,13 @@ function secretToKeyBytes(secret: string): Uint8Array {
     return decoded;
   }
 
-  return new TextEncoder().encode(secret);
+  return encodeUtf8(secret);
+}
+
+function encodeUtf8(value: string): Uint8Array<ArrayBuffer> {
+  // Worker libs type TextEncoder#encode as Uint8Array<ArrayBufferLike>, while
+  // DOM libs require an ArrayBuffer-backed view for BufferSource.
+  return new TextEncoder().encode(value) as Uint8Array<ArrayBuffer>;
 }
 
 function getHeader(
@@ -186,7 +188,7 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function base64ToBytes(value: string): Uint8Array | null {
+function base64ToBytes(value: string): Uint8Array<ArrayBuffer> | null {
   try {
     const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
     const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");

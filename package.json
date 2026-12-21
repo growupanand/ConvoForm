@@ -70,7 +70,8 @@
     "inquirer": "^8.2.6",
     "release-it": "^17.0.1",
     "sharp": "^0.35.6",
-    "turbo": "^2.1.1"
+    "turbo": "^2.1.1",
+    "typescript": "6.0.3"
   },
   "volta": {
     "node": "22.14.0"
@@ -84,7 +85,8 @@
       "minimatch@3": "3.1.5",
       "brace-expansion@1": "1.1.22",
       "exceljs>unzipper": "0.12.5",
-      "exceljs>uuid": "11.1.1"
+      "exceljs>uuid": "11.1.1",
+      "twoslash": "0.3.10"
     }
   }
 }
