@@ -88,7 +88,7 @@ export function DatePicker({
   const [open, setOpen] = useState(false);
   const [inputText, setInputText] = useState("");
 
-  const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Use useCallback to ensure function reference stays stable
   const parseInputDate = useCallback(

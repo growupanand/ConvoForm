@@ -6,7 +6,7 @@
         "strict": true,
         "noEmit": true,
         "esModuleInterop": true,
-        "moduleResolution": "node",
+        "moduleResolution": "bundler",
         "target": "esnext",
         "module": "esnext",
         "resolveJsonModule": true,

@@ -41,18 +41,21 @@
     }
   },
   "scripts": {
-    "dev": "tsup --watch",
-    "dev:turbo": "tsup --watch",
-    "build": "tsup",
+    "dev": "tsdown --watch --config-loader native",
+    "dev:turbo": "tsdown --watch --config-loader native",
+    "build": "tsdown --config-loader native",
     "type-check": "tsc --noEmit"
   },
   "devDependencies": {
+    "@convoform/ai": "workspace:*",
+    "@convoform/db": "workspace:*",
     "@convoform/logger": "../logger",
     "@convoform/tracing": "workspace:*",
     "@convoform/tsconfig": "../tsconfig",
     "@convoform/websocket-client": "../websocket-client",
+    "@types/node": "catalog:",
     "@types/react": "catalog:",
-    "tsup": "^8.0.2",
+    "tsdown": "^0.23.11",
     "typescript": "catalog:"
   },
   "peerDependencies": {

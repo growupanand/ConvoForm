@@ -2,7 +2,8 @@
   "extends": "@convoform/tsconfig/base.json",
   "compilerOptions": {
     "outDir": "dist",
-    "moduleResolution": "bundler"
+    "moduleResolution": "bundler",
+    "types": ["node"]
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist"]

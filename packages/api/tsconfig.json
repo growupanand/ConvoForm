@@ -6,6 +6,7 @@
   "compilerOptions": {
     "composite" : false,
     "declaration": false,
-    "moduleResolution": "bundler"
+    "moduleResolution": "bundler",
+    "types": ["bun", "node"]
   }
 }

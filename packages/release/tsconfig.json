@@ -11,7 +11,8 @@
     "resolveJsonModule": true,      // Allow importing JSON modules 
     "jsx": "react-jsx",             // Enable JSX support for React 17+ 
     "allowSyntheticDefaultImports": true, // Allow synthetic default imports
-    "skipLibCheck": true            // Skip type checking of declaration files
+    "skipLibCheck": true,           // Skip type checking of declaration files
+    "types": ["node"]
   },
   "include": ["src/**/*"],          // Include all files in src directory including types
   "exclude": ["node_modules"] // Standard exclusions

@@ -3,12 +3,11 @@
   "include": ["src"],
   "exclude": ["node_modules"],
   "compilerOptions": {
-    "baseUrl": ".",
     "lib": [
       "dom",
       "dom.iterable",
       "esnext"
     ],
-    "jsx": "preserve",
+    "jsx": "preserve"
   },
 }
