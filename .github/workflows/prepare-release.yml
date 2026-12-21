@@ -32,23 +32,15 @@ jobs:
         with:
           node-version: 22
 
-      - name: Cache pnpm modules
-        uses: actions/cache@v3
-        with:
-          path: ~/.pnpm-store # Cache the pnpm store path
-          key: pnpm-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }} # Cache key based on OS and lock file
-          restore-keys: |
-            pnpm-${{ runner.os }}-
-
-      - name: Install pnpm
-        run: npm install -g pnpm
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       - name: Prepare release
         run: |
-          pnpm run prepare:release
+          bun run prepare:release
       
       - name: Get updated package version
         id: get_version

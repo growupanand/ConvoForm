@@ -1,6 +1,6 @@
 # @convoform/e2e
 
-Playwright end-to-end tests for the web app. Playwright starts the web app itself (`pnpm --filter web run dev:turbo`) with `E2E_MOCK_LLM=1`, so conversations use the mock model in `packages/ai/src/e2eMockLanguageModel.ts` instead of a real one. Locally it reuses a server already running on port 3000, and reads env from the root `.env`.
+Playwright end-to-end tests for the web app. Playwright starts the web app itself (`bun run --filter web dev:turbo`) with `E2E_MOCK_LLM=1`, so conversations use the mock model in `packages/ai/src/e2eMockLanguageModel.ts` instead of a real one. Locally it reuses a server already running on port 3000, and reads env from the root `.env`.
 
 ## Projects
 
@@ -23,7 +23,7 @@ The app uses better-auth with email magic links (and optional Google OAuth).
 ## Sign in as the test user locally
 
 ```bash
-pnpm --filter @convoform/e2e dev:login
+bun run --filter @convoform/e2e dev:login
 ```
 
 The command writes `packages/e2e/playwright/.auth/user.json` for `e2e_test_user_v1@example.com` against the local app and prints the path. Load it as Playwright `storageState` (the `chromium` project already does) to open `/dashboard` signed in without a magic link:
@@ -42,9 +42,9 @@ It refuses to run when `NODE_ENV` or `VERCEL_ENV` is `production`, and when `DAT
 ## Commands
 
 ```bash
-pnpm --filter @convoform/e2e e2e        # everything
-pnpm --filter @convoform/e2e e2e:smoke  # landing smoke test only
-pnpm --filter @convoform/e2e dev:login  # write playwright/.auth/user.json
+bun run --filter @convoform/e2e e2e        # everything
+bun run --filter @convoform/e2e e2e:smoke  # landing smoke test only
+bun run --filter @convoform/e2e dev:login  # write playwright/.auth/user.json
 ```
 
 ## Landing smoke test

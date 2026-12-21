@@ -7,7 +7,7 @@ Realtime server for ConvoForm. It runs as a Cloudflare Worker with one SQLite-ba
 From the repo root:
 
 ```bash
-pnpm dev
+bun run dev
 ```
 
 Wrangler listens on `http://localhost:8787`. Point the web app at it:
@@ -16,7 +16,7 @@ Wrangler listens on `http://localhost:8787`. Point the web app at it:
 NEXT_PUBLIC_WEBSOCKET_URL="ws://localhost:8787"
 ```
 
-`pnpm dev` sends conversation webhooks to `NEXT_PUBLIC_APP_URL` from the root `.env`, or `http://localhost:3000` when that variable is unset. It also passes `INTERNAL_EMAIL_API_SECRET` so the `WebhookDeliveryWorkflow` can sign internal requests. `wrangler deploy` uses `https://www.convoform.com` from `wrangler.toml`.
+`bun run dev` sends conversation webhooks to `NEXT_PUBLIC_APP_URL` from the root `.env`, or `http://localhost:3000` when that variable is unset. It also passes `INTERNAL_EMAIL_API_SECRET` so the `WebhookDeliveryWorkflow` can sign internal requests. `wrangler deploy` uses `https://www.convoform.com` from `wrangler.toml`.
 
 Check the process with:
 
@@ -33,15 +33,15 @@ The Worker only calls the main app's signed internal routes. It never connects t
 ## Deploy
 
 ```bash
-pnpm --filter websocket-server deploy
+bun run --filter websocket-server deploy
 ```
 
-Requires a logged-in Cloudflare account (`pnpm exec wrangler login` from this directory).
+Requires a logged-in Cloudflare account (`bunx wrangler login` from this directory).
 
 Set the internal signing secret once per environment:
 
 ```bash
-pnpm exec wrangler secret put INTERNAL_EMAIL_API_SECRET
+bunx wrangler secret put INTERNAL_EMAIL_API_SECRET
 ```
 
 Then set the following on Vercel/your web host:

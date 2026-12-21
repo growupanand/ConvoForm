@@ -9,7 +9,7 @@ dotenv.config({ path: envPath });
 
 console.log("Starting web server...");
 // Spawn the actual command
-const child = spawn("pnpm", ["--filter", "web", "run", "dev:turbo"], {
+const child = spawn("bun", ["run", "--filter", "web", "dev:turbo"], {
     stdio: "inherit",
     shell: true,
     env: { ...process.env, NEXT_PUBLIC_PACKAGE_ENV: "development" },

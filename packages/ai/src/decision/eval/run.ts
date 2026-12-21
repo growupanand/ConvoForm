@@ -18,7 +18,9 @@ type RunOutcome = {
 async function main() {
   const provider = parseProviderArg(process.argv.slice(2));
   if (!provider) {
-    console.error("Usage: pnpm decision:eval --provider cloudflare-clef|llm");
+    console.error(
+      "Usage: bun run decision:eval --provider cloudflare-clef|llm",
+    );
     process.exitCode = 1;
     return;
   }

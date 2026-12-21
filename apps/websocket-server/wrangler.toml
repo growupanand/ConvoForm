@@ -18,7 +18,7 @@ name = "convoform-webhook-delivery"
 binding = "WEBHOOK_DELIVERY"
 class_name = "WebhookDeliveryWorkflow"
 
-# Used by `wrangler deploy`. `pnpm dev` overrides this with the local app URL.
+# Used by `wrangler deploy`. `bun run dev` overrides this with the local app URL.
 [vars]
 NEXT_PUBLIC_APP_URL = "https://www.convoform.com"
 

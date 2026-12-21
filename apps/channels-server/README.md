@@ -37,8 +37,8 @@ Telegram → POST /webhook/telegram/:botId
 # Development (with hot reload)
 bun run dev
 
-# Or via turbo from the monorepo root
-pnpm run dev:turbo --filter channels-server
+# Or from the monorepo root
+bun run --filter channels-server dev:turbo
 ```
 
 Default port: `4001` (configurable via `CHANNELS_SERVER_PORT` env var).

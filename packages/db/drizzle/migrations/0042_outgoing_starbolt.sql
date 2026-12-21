@@ -17,5 +17,5 @@ CREATE UNIQUE INDEX "form_version_number_unique" ON "FormVersion" USING btree ("
 CREATE INDEX "idx_form_version_form_id" ON "FormVersion" USING btree ("formId");--> statement-breakpoint
 ALTER TABLE "Conversation" ADD CONSTRAINT "Conversation_formVersionId_FormVersion_id_fk" FOREIGN KEY ("formVersionId") REFERENCES "public"."FormVersion"("id") ON DELETE set null ON UPDATE cascade;--> statement-breakpoint
 CREATE INDEX "idx_conversation_form_version" ON "Conversation" USING btree ("formVersionId");
--- After applying this migration, run `pnpm backfill:form-versions` (idempotent)
+-- After applying this migration, run `bun run backfill:form-versions` (idempotent)
 -- to create v1 snapshots for every open form that predates versioning.

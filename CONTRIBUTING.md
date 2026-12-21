@@ -21,7 +21,7 @@ To set up the project locally, please refer to the **[Quick Start](README.md#%EF
    ```
 2. **Commit** your changes using Conventional Commits.
    ```bash
-   pnpm commit
+   bun run commit
    # or
    git commit -m "feat: add amazing feature"
    ```
@@ -29,8 +29,8 @@ To set up the project locally, please refer to the **[Quick Start](README.md#%EF
 
 ### 4. Code Style
 - We use **Biome** for linting and formatting.
-- Run `pnpm lint` and `pnpm type-check` before submitting (same scripts as the pre-commit hook).
-- CI runs `pnpm lint-ci` and `pnpm type-check-ci` (read-only Biome checks). To also type-check every workspace with TypeScript, run `pnpm type-check:turbo`.
+- Run `bun run lint` and `bun run type-check` before submitting (same scripts as the pre-commit hook).
+- CI runs `bun run lint-ci` and `bun run type-check-ci` (read-only Biome checks). To also type-check every workspace with TypeScript, run `bun run type-check:turbo`.
 
 
 ### 5. Documentation

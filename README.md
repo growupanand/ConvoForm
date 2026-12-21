@@ -35,8 +35,7 @@ Visit our **[Documentation Site](https://docs.convoform.com)** for detailed guid
 ### Prerequisites
 
 - [Node.js](https://nodejs.org/) (v22+)
-- [pnpm](https://pnpm.io/) (v10.8.1)
-- [Bun](https://bun.sh/) (v1.2+ — runs unit tests)
+- [Bun](https://bun.sh/) (v1.4.4+)
 - PostgreSQL (local or hosted — the app validates `DATABASE_URL` at startup)
 - [Docker](https://www.docker.com/) (optional, for self-hosting)
 
@@ -50,7 +49,7 @@ Visit our **[Documentation Site](https://docs.convoform.com)** for detailed guid
 
 2. **Install dependencies**
    ```bash
-   pnpm install
+   bun install
    ```
 
 3. **Configure Environment**
@@ -66,7 +65,7 @@ Visit our **[Documentation Site](https://docs.convoform.com)** for detailed guid
 
 4. **Run Development Server**
    ```bash
-   pnpm run dev
+   bun run dev
    ```
 
 Visit `http://localhost:3000` for the web app, `http://localhost:3001` for the documentation, `http://localhost:8787/healthcheck` for the realtime server, and `http://localhost:4001` for the channels server (Telegram webhooks).

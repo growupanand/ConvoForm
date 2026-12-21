@@ -5,11 +5,7 @@ ENV NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL} \
 
 WORKDIR /app
 
-RUN bun add -g @pnpm/exe@latest-10
-ENV PNPM_HOME="/root/.local/share/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
-
-RUN pnpm add -g turbo
+RUN bun add -g turbo
 
 # Add builder stage
 FROM base AS builder
@@ -21,8 +17,8 @@ RUN turbo prune websocket-server --docker
 FROM base AS installer
 WORKDIR /app
 COPY --from=builder /app/out/json/ .
-COPY --from=builder /app/out/pnpm-lock.yaml ./pnpm-lock.yaml
-RUN pnpm install --frozen-lockfile
+COPY --from=builder /app/out/bun.lock ./bun.lock
+RUN bun install --frozen-lockfile
 
 # Source is the runtime: Wrangler bundles the Worker on start.
 COPY --from=builder /app/out/full/ .

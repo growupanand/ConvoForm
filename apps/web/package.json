@@ -2,7 +2,6 @@
   "name": "web",
   "version": "0.2.1",
   "private": true,
-  "packageManager": "pnpm@8.14.3",
   "scripts": {
     "dev": "next dev",
     "dev:turbo": "next dev --turbopack",

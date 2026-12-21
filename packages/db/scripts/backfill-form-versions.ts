@@ -5,8 +5,8 @@ import { backfillFormVersions } from "../src/formVersions/backfill";
  * Backfill a v1 snapshot for every open form that has no version yet.
  *
  * Idempotent. Run from the repo root:
- *   pnpm backfill:form-versions
- *   pnpm backfill:form-versions -- --dry-run
+ *   bun run backfill:form-versions
+ *   bun run backfill:form-versions -- --dry-run
  */
 async function main() {
   const dryRun = process.argv.includes("--dry-run");

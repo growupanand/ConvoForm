@@ -92,13 +92,13 @@ Co-authored-by: Cursor <cursoragent@cursor.com>  ← never add agent co-author t
 ### Before you commit
 
 - Stage the exact files you changed (`git add <paths>`), then check `git status`.
-- The `pre-commit` hook runs `pnpm format`, `pnpm lint`, `pnpm type-check` **and then `git add .`** — everything left in the working tree gets swept into the commit. Make sure no unrelated or generated files are sitting there.
+- The `pre-commit` hook runs `bun run format`, `bun run lint`, `bun run type-check` **and then `git add .`** — everything left in the working tree gets swept into the commit. Make sure no unrelated or generated files are sitting there.
 - The **`commit-msg` hook** strips `Co-authored-by: Cursor <cursoragent@cursor.com>` if the IDE injects it; everything else about message format is still your responsibility.
-- Run `pnpm lint-ci` and `pnpm type-check-ci` if you are not confident the hook will catch it.
+- Run `bun run lint-ci` and `bun run type-check-ci` if you are not confident the hook will catch it.
 - Never commit `.env`, secrets, keys, or lockfile churn you did not intend.
 - Only commit when explicitly asked; never push, force-push, amend published commits, or open a PR unless asked.
 - Never add `Co-authored-by` trailers for Cursor or other agents; the author line should reflect the human maintainer only.
-- `pnpm commit` opens the interactive `czg` prompt (this is what humans use).
+- `bun run commit` opens the interactive `czg` prompt (this is what humans use).
 
 ## Agent skills
 
