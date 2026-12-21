@@ -13,8 +13,8 @@ Install the package with your preferred package manager:
 npm install @convoform/react
 # or
 yarn add @convoform/react
-# or 
-pnpm install @convoform/react
+# or
+bun add @convoform/react
 ```
 
 ## Usage

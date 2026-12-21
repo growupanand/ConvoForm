@@ -6,7 +6,7 @@ are generated copies. `apps/web/src/app/manifest.ts` is hand-maintained but only
 points at the generated icons.
 
 **Before changing the logo, favicon, app icons, OG mark or social avatar, read
-this file.** Edit the SVG masters, then run `pnpm brand:export`. Do not hand-edit
+this file.** Edit the SVG masters, then run `bun run brand:export`. Do not hand-edit
 anything under `apps/web/src/app/` or `apps/web/public/` that this kit generates.
 
 ## The mark
@@ -144,7 +144,7 @@ geometry inline with no tile background.
 From the repo root:
 
 ```bash
-pnpm brand:export
+bun run brand:export
 ```
 
 This uses `sharp` (a root dev dependency) to render every raster file from the
@@ -193,4 +193,4 @@ hard-refresh after deploying.
 - No rotating or tilting the mark.
 - Do not invent a different mark, round the tile, or add a chat tail.
 - Do not export PNGs by hand or edit generated `apps/web` copies; re-run
-  `pnpm brand:export` instead.
+  `bun run brand:export` instead.

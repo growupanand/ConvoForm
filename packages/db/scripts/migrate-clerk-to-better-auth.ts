@@ -16,9 +16,9 @@
  * - optionally reconciles the user list against a Clerk JSON export.
  *
  * Usage:
- *   pnpm --filter @convoform/db migrate:auth            # dry run (default)
- *   pnpm --filter @convoform/db migrate:auth -- --apply # write changes
- *   pnpm --filter @convoform/db migrate:auth -- --clerk-export ./clerk-export.json
+ *   bun run --filter @convoform/db migrate:auth            # dry run (default)
+ *   bun run --filter @convoform/db migrate:auth -- --apply # write changes
+ *   bun run --filter @convoform/db migrate:auth -- --clerk-export ./clerk-export.json
  *
  * The dry run works against both the legacy schema (before the Drizzle
  * migration) and the migrated schema. `--apply` requires the Drizzle migration
@@ -495,7 +495,7 @@ async function main() {
 
   if (mode === "legacy" && options.apply) {
     throw new AuthMigrationError(
-      "The Drizzle migration has not been applied. Back up the database, run pnpm drizzle:apply-migration, then run this script with --apply.",
+      "The Drizzle migration has not been applied. Back up the database, run bun run drizzle:apply-migration, then run this script with --apply.",
     );
   }
 

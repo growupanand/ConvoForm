@@ -6,8 +6,8 @@ import { backfillFormVersionDesigns } from "../src/formVersions/backfill";
  * `FormDesign` rows into each form's latest `FormVersion` snapshot and
  * recompute its hash. Idempotent. Run from the repo root:
  *
- *   pnpm backfill:form-designs
- *   pnpm backfill:form-designs -- --dry-run
+ *   bun run backfill:form-designs
+ *   bun run backfill:form-designs -- --dry-run
  */
 async function main() {
   const dryRun = process.argv.includes("--dry-run");

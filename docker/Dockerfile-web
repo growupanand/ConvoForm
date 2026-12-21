@@ -1,3 +1,5 @@
+FROM oven/bun:1.4.4-alpine AS bun
+
 FROM node:22-alpine AS base
 
 ARG NEXT_PUBLIC_PACKAGE_ENV
@@ -15,30 +17,45 @@ ENV NEXT_PUBLIC_PACKAGE_ENV=${NEXT_PUBLIC_PACKAGE_ENV} \
     NEXT_PUBLIC_WEBSOCKET_URL=${NEXT_PUBLIC_WEBSOCKET_URL}
 
 FROM base AS builder
-RUN apk add --no-cache libc6-compat
-RUN apk update
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+RUN apk add --no-cache libc6-compat libgcc libstdc++
 # Set working directory
 WORKDIR /app
-RUN npm install -g turbo
+ENV BUN_INSTALL_BIN=/usr/local/bin
+RUN bun add -g turbo@2.11.17
 COPY . .
 RUN turbo prune web --docker
  
 # Add lockfile and package.json's of isolated subworkspace
 FROM base AS installer
-RUN apk add --no-cache libc6-compat
-RUN apk update
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+RUN apk add --no-cache libc6-compat libgcc libstdc++
 WORKDIR /app
  
 # First install the dependencies (as they change less often)
 COPY --from=builder /app/out/json/ .
-COPY --from=builder /app/out/pnpm-lock.yaml ./pnpm-lock.yaml
-RUN corepack enable
-RUN pnpm i --frozen-lockfile
+COPY --from=builder /app/out/bun.lock ./bun.lock
+RUN bun install --frozen-lockfile
  
 # Build the project
 COPY --from=builder /app/out/full/ .
 
-RUN pnpm run build --filter=web...
+# Build-time placeholders so `next build` can validate env without baking
+# runtime secrets into the image. The runner stage gets the real values.
+ARG CONVERSATION_MODEL=openai:gpt-4o-mini
+ENV DATABASE_URL=postgresql://postgres:postgres@localhost:5432/convoform \
+    INTERNAL_EMAIL_API_SECRET=build-placeholder \
+    BETTER_AUTH_SECRET=build-placeholder \
+    ENCRYPTION_KEY=build-placeholder \
+    AI_API_KEY=build-placeholder \
+    CONVERSATION_MODEL=${CONVERSATION_MODEL} \
+    VERCEL_URL=build-placeholder \
+    R2_ACCOUNT_ID=build-placeholder \
+    R2_ACCESS_KEY_ID=build-placeholder \
+    R2_SECRET_ACCESS_KEY=build-placeholder \
+    R2_BUCKET_NAME=build-placeholder
+
+RUN bun run build --filter=web...
 
 FROM base AS runner
 WORKDIR /app

@@ -1,7 +1,7 @@
 ---
 name: app-browser
 description: Drive the ConvoForm web app in a real browser to capture screenshots or walk product flows. Use when you need authenticated in-app pages (form editor, responses), public form submission, or marketing screenshots without manual clicking.
-allowed-tools: Bash(pnpm:*)
+allowed-tools: Bash(bun:*)
 ---
 
 # ConvoForm app browser (Playwright)
@@ -13,7 +13,7 @@ Use this instead of manual screenshots or `agent-browser` (not installed in this
 1. Start the app with a **real** LLM (not the e2e mock):
 
    ```bash
-   pnpm dev
+   bun run dev
    ```
 
 2. Do **not** set `E2E_MOCK_LLM=1` in the shell that runs scenarios.
@@ -25,7 +25,7 @@ Use this instead of manual screenshots or `agent-browser` (not installed in this
 From the repo root:
 
 ```bash
-pnpm --filter @convoform/e2e agent src/agent/scenarios/<scenario>.ts
+bun run --filter @convoform/e2e agent src/agent/scenarios/<scenario>.ts
 ```
 
 The runner:
@@ -75,6 +75,6 @@ Shared UI helpers: `packages/e2e/src/agent/helpers/formUi.ts`.
 - Output only to paths declared in the scenario (usually `apps/web/public/...`).
 - Do not commit `packages/e2e/playwright/.auth/` (gitignored).
 
-## vs `pnpm e2e`
+## vs `bun run e2e`
 
-`pnpm e2e` starts its own dev server with `E2E_MOCK_LLM=1`. Agent scenarios attach to your running `pnpm dev` instance and call the real model.
+`bun run e2e` starts its own dev server with `E2E_MOCK_LLM=1`. Agent scenarios attach to your running `bun run dev` instance and call the real model.

@@ -8,7 +8,7 @@
     "type-check": "tsc --noEmit",
     "generate:changelogs": "tsx ./src/scripts/generateChangelogs.ts",
     "update:releaseList": "tsx ./src/scripts/updateReleaseList.ts",
-    "prepare:release": "pnpm run generate:changelogs && pnpm run update:releaseList"
+    "prepare:release": "bun run generate:changelogs && bun run update:releaseList"
   },
   "dependencies": {
     "react": "catalog:"

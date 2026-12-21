@@ -6,7 +6,7 @@ ConvoForm is designed to be easily self-hosted using Docker.
 
 - [Docker](https://www.docker.com/) installed on your machine.
 - [Git](https://git-scm.com/) installed.
-- Node.js 22 and pnpm (for database migrations).
+- Node.js 22 and Bun (for database migrations).
 - OpenAI API Key.
 - A `BETTER_AUTH_SECRET` for the built-in authentication (no external auth account needed).
 
@@ -73,10 +73,10 @@ Existing databases created before the better-auth migration should run the
 dry run first, then apply the Drizzle migration and the auth backfill:
 
 ```bash
-pnpm auth:migrate            # pre-migration dry run; prints counts only
-pnpm drizzle:apply-migration # apply the schema migration (back up first)
-pnpm auth:migrate            # post-migration dry run
-pnpm auth:migrate -- --apply # normalizes roles and creates missing personal workspaces
+bun run auth:migrate            # pre-migration dry run; prints counts only
+bun run drizzle:apply-migration # apply the schema migration (back up first)
+bun run auth:migrate            # post-migration dry run
+bun run auth:migrate -- --apply # normalizes roles and creates missing personal workspaces
 ```
 
 The backfill is idempotent and never prints emails, names or ids. Orphan

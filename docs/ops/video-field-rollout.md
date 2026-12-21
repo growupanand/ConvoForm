@@ -15,7 +15,7 @@ Migrations `0043_harsh_the_anarchist.sql` and
 They are additive, so they are safe to apply before deploying the code.
 
 ```bash
-pnpm --filter @convoform/db drizzle:apply-migration
+bun run --filter @convoform/db drizzle:apply-migration
 ```
 
 ## 2. R2 bucket CORS

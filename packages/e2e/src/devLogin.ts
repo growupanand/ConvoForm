@@ -122,7 +122,7 @@ function parseArgs() {
   const fresh = args.includes("--fresh");
 
   if (args.includes("--help") || args.includes("-h")) {
-    console.log(`Usage: pnpm --filter @convoform/e2e dev:login [--fresh]
+    console.log(`Usage: bun run --filter @convoform/e2e dev:login [--fresh]
 
 Signs in the shared e2e test user and writes
 packages/e2e/playwright/.auth/user.json.

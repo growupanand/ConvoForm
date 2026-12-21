@@ -1,4 +1,4 @@
 #!/usr/bin/env sh
 . "$(dirname -- "$0")/_/husky.sh"
 
-pnpm run format && pnpm run lint && pnpm run type-check && git add .
+bun run format && bun run lint && bun run type-check && git add .

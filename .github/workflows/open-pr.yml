@@ -16,31 +16,29 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: "pnpm"
       - name: Install dependencies
-        run: pnpm install
+        run: bun install --frozen-lockfile
       - name: Check Linting
-        run: pnpm lint-ci
+        run: bun run lint-ci
   type-check:
     needs: lint
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: "pnpm"
       - name: Install dependencies
-        run: pnpm install
+        run: bun install --frozen-lockfile
       - name: Check Linting
-        run: pnpm type-check-ci
+        run: bun run type-check-ci

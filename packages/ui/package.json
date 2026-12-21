@@ -5,7 +5,7 @@
   "main": "./src/index.tsx",
   "types": "./src/index.tsx",
   "scripts": {
-    "ui:add": "pnpm dlx shadcn-ui@latest add",
+    "ui:add": "bunx shadcn-ui@latest add",
     "type-check": "tsc --noEmit"
   },
   "dependencies": {

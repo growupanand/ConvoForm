@@ -15,7 +15,7 @@ function loadEnv() {
   dotenv.config({ path: path.join(REPO_ROOT, ".env") });
   if (!process.env.DATABASE_URL || !process.env.BETTER_AUTH_SECRET) {
     throw new Error(
-      "DATABASE_URL and BETTER_AUTH_SECRET are required. Run via `pnpm agent` (loads ../../.env) or export them from the repo root .env.",
+      "DATABASE_URL and BETTER_AUTH_SECRET are required. Run via `bun run agent` (loads ../../.env) or export them from the repo root .env.",
     );
   }
 }
@@ -30,7 +30,7 @@ function getBaseUrl() {
 async function assertPreconditions(baseURL: string) {
   if (process.env.E2E_MOCK_LLM === "1") {
     throw new Error(
-      "Refusing to run agent scenarios with E2E_MOCK_LLM=1. Use `pnpm dev` (real model), not the e2e webServer.",
+      "Refusing to run agent scenarios with E2E_MOCK_LLM=1. Use `bun run dev` (real model), not the e2e webServer.",
     );
   }
 
@@ -41,7 +41,7 @@ async function assertPreconditions(baseURL: string) {
     }
   } catch {
     throw new Error(
-      `Dev server not reachable at ${baseURL}. Start the app with \`pnpm dev\` first.`,
+      `Dev server not reachable at ${baseURL}. Start the app with \`bun run dev\` first.`,
     );
   }
 }
@@ -208,7 +208,7 @@ async function loadScenario(scenarioArg: string): Promise<AgentScenario> {
 async function main() {
   const scenarioArg = process.argv[2];
   if (!scenarioArg) {
-    console.error("Usage: pnpm agent <scenario-file.ts>");
+    console.error("Usage: bun run agent <scenario-file.ts>");
     process.exit(1);
   }
 

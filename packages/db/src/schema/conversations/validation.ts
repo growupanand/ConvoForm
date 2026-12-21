@@ -15,7 +15,7 @@ import { MAX_TRACKING_PARAM_VALUE_LENGTH } from "./trackingParams";
 // =============================================================
 // ============== Conversation METADATA ========================
 
-// Reference: node_modules/.pnpm/next@15.4.0-canary.7_@opentelemetry+api@1.9.0_react-dom@19.1.0_react@19.1.0__react@19.1.0/node_modules/next/dist/server/web/spec-extension/user-agent.d.ts
+// Reference: next/dist/server/web/spec-extension/user-agent.d.ts
 export const userAgentSchema = z
   .object({
     isBot: z.boolean().optional(),
@@ -54,7 +54,7 @@ export const userAgentSchema = z
   })
   .partial();
 
-// // Reference: node_modules/.pnpm/@vercel+functions@2.0.3/node_modules/@vercel/functions/headers.d.ts
+// // Reference: @vercel/functions/headers.d.ts
 export const geoDetailsSchema = z
   .object({
     city: z.string().optional(),

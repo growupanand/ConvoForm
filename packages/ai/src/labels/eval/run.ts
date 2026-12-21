@@ -49,7 +49,7 @@ type Outcome = {
 async function main() {
   const runs = parseRuns(process.argv.slice(2));
   if (!runs) {
-    console.error("Usage: pnpm labels:eval [--runs 3]");
+    console.error("Usage: bun run labels:eval [--runs 3]");
     process.exitCode = 1;
     return;
   }

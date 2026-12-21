@@ -2,7 +2,7 @@
 /**
  * Regenerate every brand PNG / ICO from the SVG masters in brand/.
  *
- * Usage (from the repo root): pnpm brand:export
+ * Usage (from the repo root): bun run brand:export
  *
  * The SVG files are the source of truth. This script only produces raster
  * exports, including the generated copies that Next.js requires under
