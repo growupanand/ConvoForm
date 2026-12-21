@@ -1,15 +1,15 @@
+import type { ConversationServiceUIMessage } from "@convoform/ai";
+import type { CoreConversation } from "@convoform/db/src/schema";
+import type { ILogger } from "@convoform/logger";
 import type { EdgeTracer } from "@convoform/tracing";
 import type { ChatStatus } from "ai";
-import type { ConversationServiceUIMessage } from "../../ai";
-import type { CoreConversation } from "../../db/src/schema";
-import type { ILogger } from "../../logger/src/types";
 
 /**
  *
  * Note: For some reason without this export i am getting type error in useConvoForm,
  * where it is not able to resolve Conversation type
  */
-export type { Schema } from "../../db";
+export type { Schema } from "@convoform/db";
 
 export type ConversationState =
   | "idle" // Initial state, no conversation started

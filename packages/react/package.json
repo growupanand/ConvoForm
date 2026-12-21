@@ -43,10 +43,12 @@
   "scripts": {
     "dev": "tsup --watch",
     "dev:turbo": "tsup --watch",
-    "build": "tsup",
+    "build": "tsup && tsc -p tsconfig.build.json",
     "type-check": "tsc --noEmit"
   },
   "devDependencies": {
+    "@convoform/ai": "workspace:*",
+    "@convoform/db": "workspace:*",
     "@convoform/logger": "../logger",
     "@convoform/tracing": "workspace:*",
     "@convoform/tsconfig": "../tsconfig",

@@ -1,6 +1,8 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
+import type { CoreServiceUIMessage } from "@convoform/ai";
+import type { CoreConversation } from "@convoform/db/src/schema";
 import {
   type EdgeSpanHandle,
   type EdgeTracer,
@@ -9,8 +11,6 @@ import {
 import { sendMessage as sendWebsocketMessage } from "@convoform/websocket-client";
 import { DefaultChatTransport } from "ai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { CoreServiceUIMessage } from "../../ai";
-import type { CoreConversation } from "../../db/src/schema";
 import { API_DOMAIN } from "./constants";
 import type { UseConvoFormProps, UseConvoFormReturnType } from "./types";
 
