@@ -1,4 +1,4 @@
-FROM oven/bun:alpine AS bun
+FROM oven/bun:1.4.4-alpine AS bun
 
 FROM node:22-alpine AS base
 
@@ -22,7 +22,7 @@ RUN apk add --no-cache libc6-compat libgcc libstdc++
 # Set working directory
 WORKDIR /app
 ENV BUN_INSTALL_BIN=/usr/local/bin
-RUN bun add -g turbo
+RUN bun add -g turbo@2.11.17
 COPY . .
 RUN turbo prune web --docker
  

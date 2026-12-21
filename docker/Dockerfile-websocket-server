@@ -1,11 +1,11 @@
-FROM oven/bun:latest AS base
+FROM oven/bun:1.4.4 AS base
 
 ENV NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL} \
     NODE_ENV=${NODE_ENV}
 
 WORKDIR /app
 
-RUN bun add -g turbo
+RUN bun add -g turbo@2.11.17
 
 # Add builder stage
 FROM base AS builder
