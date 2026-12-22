@@ -65,6 +65,7 @@ const blueTheme: FormDesignTheme = {
   buttonTextColor: "#FFFFFF",
   accentColor: "#2563EB",
   cornerRadius: "pill",
+  fontSize: "medium",
   presetId: null,
   brandColor: null,
 };
@@ -74,6 +75,7 @@ const redTheme: FormDesignTheme = {
   buttonTextColor: "#FFFFFF",
   accentColor: "#DC2626",
   cornerRadius: "rounded",
+  fontSize: "medium",
   presetId: null,
   brandColor: null,
 };
@@ -165,6 +167,7 @@ describe("form design snapshots", () => {
             buttonTextColor: null,
             accentColor: null,
             cornerRadius: "default",
+            fontSize: "medium",
             presetId: null,
             brandColor: null,
           },
@@ -222,6 +225,11 @@ describe("form design snapshots", () => {
     expect(
       hashFormVersionSnapshot(
         makeSnapshot({ ...blueTheme, cornerRadius: "square" }),
+      ),
+    ).not.toBe(hashFormVersionSnapshot(makeSnapshot(blueTheme)));
+    expect(
+      hashFormVersionSnapshot(
+        makeSnapshot({ ...blueTheme, fontSize: "large" }),
       ),
     ).not.toBe(hashFormVersionSnapshot(makeSnapshot(blueTheme)));
   });

@@ -73,6 +73,7 @@ const blueTheme: FormDesignTheme = {
   buttonTextColor: "#FFFFFF",
   accentColor: "#2563EB",
   cornerRadius: "default",
+  fontSize: "medium",
   presetId: null,
   brandColor: null,
 };

@@ -17,6 +17,7 @@ const formDesigns = [
       buttonTextColor: "#FFFFFF",
       accentColor: null,
       cornerRadius: "rounded",
+      fontSize: "medium",
       presetId: null,
       brandColor: null,
     } as FormDesignTheme,

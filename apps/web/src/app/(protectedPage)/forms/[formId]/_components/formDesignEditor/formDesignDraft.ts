@@ -59,6 +59,7 @@ export function areFormDesignThemesEqual(
     normalizeColor(first.accentColor) === normalizeColor(second.accentColor) &&
     normalizeColor(first.brandColor) === normalizeColor(second.brandColor) &&
     first.cornerRadius === second.cornerRadius &&
+    first.fontSize === second.fontSize &&
     first.presetId === second.presetId
   );
 }

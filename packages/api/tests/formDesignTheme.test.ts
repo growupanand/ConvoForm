@@ -5,6 +5,7 @@ mock.module("@convoform/rate-limiter", () => ({
     CORE_CREATE: mock(async () => undefined),
     CORE_EDIT: mock(async () => undefined),
   },
+  isRateLimitError: () => false,
 }));
 
 mock.module("@convoform/analytics", () => ({
@@ -27,6 +28,7 @@ const existingDesign = {
     buttonTextColor: null,
     accentColor: null,
     cornerRadius: "rounded",
+    fontSize: "medium",
     presetId: null,
     brandColor: null,
   },
@@ -165,6 +167,29 @@ describe("formDesignRouter.patch", () => {
         buttonTextColor: null,
         accentColor: "#2563EB",
         cornerRadius: "pill",
+        fontSize: "medium",
+        presetId: null,
+        brandColor: null,
+      },
+    });
+  });
+
+  it("merges a font size patch into the stored theme", async () => {
+    const { db, updateSet } = createDb();
+    const caller = formDesignRouter.createCaller(createCtx(db));
+
+    await caller.patch({
+      id: "design_1",
+      theme: { fontSize: "large" },
+    });
+
+    expect(updateSet.mock.calls[0]?.[0]).toEqual({
+      theme: {
+        buttonColor: "#111111",
+        buttonTextColor: null,
+        accentColor: null,
+        cornerRadius: "rounded",
+        fontSize: "large",
         presetId: null,
         brandColor: null,
       },

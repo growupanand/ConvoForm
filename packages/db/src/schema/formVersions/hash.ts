@@ -94,6 +94,7 @@ function normalizeFormDesignThemeForHash(theme: FormDesignSnapshot["theme"]) {
     buttonTextColor: resolved.buttonTextColor,
     accentColor: resolved.accentColor,
     cornerRadius: resolved.cornerRadius,
+    ...(resolved.fontSize !== "medium" ? { fontSize: resolved.fontSize } : {}),
   };
 
   if (isDefaultFormDesignTheme(rendered)) {

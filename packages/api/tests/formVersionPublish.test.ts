@@ -269,6 +269,7 @@ describe("publishFormVersion", () => {
       buttonTextColor: "#FFFFFF",
       accentColor: "#2563EB",
       cornerRadius: "pill" as const,
+      fontSize: "medium" as const,
       presetId: null,
       brandColor: null,
     };
