@@ -1,8 +1,8 @@
+import type { UseConvoFormReturnType } from "@/hooks/useConvoForm";
 import type {
   ExtraStreamData,
   FieldConfiguration,
 } from "@convoform/db/src/schema";
-import type { UseConvoFormReturnType } from "@convoform/react";
 import dynamic from "next/dynamic";
 
 import { FileUploadInput } from "./fileUploadInput";

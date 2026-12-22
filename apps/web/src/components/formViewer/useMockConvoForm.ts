@@ -1,11 +1,11 @@
 "use client";
 
+import type { UseConvoFormReturnType } from "@/hooks/useConvoForm";
 import type {
   CoreConversation,
   Form,
   FormField,
 } from "@convoform/db/src/schema";
-import type { UseConvoFormReturnType } from "@convoform/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   INITIAL_MOCK_CONVO_FORM_STATE,

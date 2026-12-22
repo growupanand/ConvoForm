@@ -3,7 +3,7 @@
 
 Frontend:
   - "packages/ui/**"
-  - "packages/react/**"
+  - "apps/web/src/hooks/useConvoForm/**"
   - "apps/web/src/components/**"
   - "apps/web/src/app/**"
 

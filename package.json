@@ -73,10 +73,7 @@
     "start": "dotenv -e .env -- turbo run start",
     "clean": "find . -name node_modules -o -name .next -o -name .turbo -o -name dist -type d -prune | xargs rm -rf",
     "prepare:release": "bun run release-it && turbo run prepare:release",
-    "changeset": "changeset",
     "brand:export": "node brand/export/export.mjs",
-    "version-packages": "changeset version",
-    "release:react": "bun run --filter @convoform/react build && cd packages/react && npm publish",
     "backfill:form-designs": "dotenv -e .env -- bun run --filter @convoform/db backfill:form-designs"
   },
   "config": {
@@ -86,7 +83,6 @@
   },
   "devDependencies": {
     "@biomejs/biome": "1.8.3",
-    "@changesets/cli": "2.29.2",
     "@convoform/release": "workspace:*",
     "@convoform/tsconfig": "workspace:*",
     "@release-it/conventional-changelog": "^8.0.1",

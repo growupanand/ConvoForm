@@ -1,6 +1,6 @@
 "use client";
 
-import { useConvoForm } from "@convoform/react";
+import { useConvoForm } from "@/hooks/useConvoForm";
 import { Button, Card, Input } from "@convoform/ui";
 import { useState } from "react";
 

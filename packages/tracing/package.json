@@ -3,7 +3,8 @@
     "version": "0.0.0",
     "private": true,
     "exports": {
-        ".": "./index.ts"
+        ".": "./index.ts",
+        "./edge": "./src/edge-tracer.ts"
     },
     "scripts": {
         "type-check": "tsc --noEmit"

@@ -1,11 +1,11 @@
 "use client";
 
+import type { UseConvoFormReturnType } from "@/hooks/useConvoForm";
 import { useChat } from "@ai-sdk/react";
 import type { CoreServiceUIMessage } from "@convoform/ai";
 import type { CoreConversation } from "@convoform/db/src/schema";
 import type { ILogger } from "@convoform/logger";
-import type { UseConvoFormReturnType } from "@convoform/react";
-import { type EdgeTracer, createBrowserTracer } from "@convoform/tracing";
+import { type EdgeTracer, createBrowserTracer } from "@convoform/tracing/edge";
 import { DefaultChatTransport } from "ai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DesignPreviewDraft, ViewerForm } from "./designDraftOverlay";

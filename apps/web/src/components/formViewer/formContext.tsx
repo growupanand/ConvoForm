@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  type UseConvoFormReturnType,
+  useConvoForm,
+} from "@/hooks/useConvoForm";
 import { createNextjsLogger, createNextjsTracer } from "@/lib/logger";
 import { readTrackingParamsFromLocation } from "@/lib/trackingParams";
 import { type ViewerTranslator, createTranslator } from "@convoform/common";
@@ -24,7 +28,6 @@ import {
   resolveFieldText,
   resolveFormText,
 } from "@convoform/db/src/schema/forms/translations";
-import { type UseConvoFormReturnType, useConvoForm } from "@convoform/react";
 import {
   createContext,
   useCallback,
