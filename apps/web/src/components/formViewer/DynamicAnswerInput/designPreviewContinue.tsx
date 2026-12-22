@@ -1,7 +1,7 @@
 "use client";
 
+import type { UseConvoFormReturnType } from "@/hooks/useConvoForm";
 import { cn } from "@/lib/utils";
-import type { UseConvoFormReturnType } from "@convoform/react";
 import { Button } from "@convoform/ui";
 import { useFormContext } from "../formContext";
 import { getPrimaryButtonClasses } from "../formDesignStyles";

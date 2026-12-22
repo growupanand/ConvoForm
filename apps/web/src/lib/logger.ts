@@ -10,7 +10,7 @@ import {
   EdgeTracer,
   type EdgeTracer as IEdgeTracer,
   createBrowserTracer,
-} from "@convoform/tracing";
+} from "@convoform/tracing/edge";
 
 /**
  * Create a client-side tracer instance for use in React components

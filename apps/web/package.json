@@ -23,7 +23,6 @@
     "@convoform/file-storage": "workspace:*",
     "@convoform/logger": "workspace:*",
     "@convoform/rate-limiter": "workspace:*",
-    "@convoform/react": "workspace:*",
     "@convoform/release": "workspace:*",
     "@convoform/tailwind-config": "workspace:*",
     "@convoform/tracing": "workspace:*",

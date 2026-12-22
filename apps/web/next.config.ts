@@ -33,7 +33,6 @@ const nextConfig = {
     agentUpgrade: false,
     optimizePackageImports: [
       "@convoform/ai",
-      "@convoform/react",
       "@convoform/ui",
       "@convoform/db",
       "@convoform/api",
@@ -53,7 +52,6 @@ const nextConfig = {
   pageExtensions: ["js", "jsx", "mdx", "ts", "tsx"],
   transpilePackages: [
     "@convoform/ai",
-    "@convoform/react",
     "@convoform/ui",
     "@convoform/db",
     "@convoform/api",

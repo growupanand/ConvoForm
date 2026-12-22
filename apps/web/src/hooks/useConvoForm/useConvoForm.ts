@@ -3,7 +3,7 @@
 import { useChat } from "@ai-sdk/react";
 import type { CoreServiceUIMessage } from "@convoform/ai";
 import type { CoreConversation } from "@convoform/db/src/schema";
-import { createBrowserTracer } from "@convoform/tracing";
+import { createBrowserTracer } from "@convoform/tracing/edge";
 import { sendMessage as sendWebsocketMessage } from "@convoform/websocket-client";
 import { DefaultChatTransport } from "ai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
