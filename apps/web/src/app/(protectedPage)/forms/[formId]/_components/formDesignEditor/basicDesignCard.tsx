@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import {
   DEFAULT_FORM_DESIGN,
   DEFAULT_THEME_COLORS,
+  FORM_FONT_SIZE_OPTIONS,
   type FormDesignPreset,
   type FormDesignTheme,
   generateBrandPalette,
@@ -31,11 +32,12 @@ type Props = {
   isSavingFormDesign: boolean;
 };
 
-type TabId = "theme" | "colors" | "shape";
+type TabId = "theme" | "colors" | "text" | "shape";
 
 const TABS: Array<{ id: TabId; label: string }> = [
   { id: "theme", label: "Theme" },
   { id: "colors", label: "Colors" },
+  { id: "text", label: "Text" },
   { id: "shape", label: "Shape" },
 ];
 
@@ -274,7 +276,7 @@ export function BasicDesignCard({
       <div
         role="tablist"
         aria-label="Form design sections"
-        className="mb-4 grid grid-cols-3 gap-1 rounded-lg border bg-emphasis/60 p-1"
+        className="mb-4 grid grid-cols-4 gap-1 rounded-lg border bg-emphasis/60 p-1"
       >
         {TABS.map((tab) => (
           <button
@@ -363,6 +365,62 @@ export function BasicDesignCard({
               ? ` (${getReadableTextColor(draft.theme.accentColor)}).`
               : "."}
           </p>
+        </div>
+      )}
+
+      {activeTab === "text" && (
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <p className="text-[13px] font-medium text-foreground">Font size</p>
+            <p className="text-[11px] leading-4 text-muted-foreground">
+              Scales form text, answers and buttons on this screen.
+            </p>
+          </div>
+          <div
+            role="group"
+            aria-label="Font size"
+            className="grid grid-cols-2 gap-2"
+          >
+            {FORM_FONT_SIZE_OPTIONS.map((option) => {
+              const active = draft.theme.fontSize === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  data-testid={`design-font-size-${option.value}`}
+                  aria-pressed={active}
+                  disabled={disabled}
+                  onClick={() =>
+                    onChangeDraft((current) => ({
+                      ...current,
+                      theme: {
+                        ...current.theme,
+                        fontSize: option.value,
+                      },
+                    }))
+                  }
+                  className={cn(
+                    "flex min-h-[72px] flex-col items-center justify-center gap-2 rounded-lg border text-xs font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60",
+                    active
+                      ? "border-foreground/40 bg-muted/30 ring-1 ring-foreground/25"
+                      : "border-border hover:border-foreground/25",
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="font-semibold leading-none"
+                    style={{ fontSize: `${Math.round(16 * option.scale)}px` }}
+                  >
+                    Aa
+                  </span>
+                  <span className="flex items-center gap-1">
+                    {option.label}
+                    {active && <Check className="size-3" />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 

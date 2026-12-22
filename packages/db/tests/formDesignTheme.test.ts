@@ -1,9 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import {
+  DEFAULT_FONT_SIZE,
   DEFAULT_FORM_DESIGN,
   DEFAULT_FORM_DESIGN_THEME,
   DEFAULT_THEME_COLORS,
   FORM_DESIGN_PRESETS,
+  FORM_FONT_SIZE_OPTIONS,
   FORM_SECTIONS_ENUMS,
   type FormDesignTheme,
   type FormSections,
@@ -11,6 +13,7 @@ import {
   formDesignThemePatchSchema,
   formDesignThemeSchema,
   generateBrandPalette,
+  getFontSizeScale,
   getReadableTextColor,
   isDefaultFormDesignTheme,
   resolveFormDesignTheme,
@@ -24,6 +27,7 @@ describe("formDesignThemeSchema", () => {
       buttonTextColor: null,
       accentColor: null,
       cornerRadius: "default",
+      fontSize: "medium",
       presetId: null,
       brandColor: null,
     });
@@ -54,8 +58,36 @@ describe("formDesignThemeSchema", () => {
       formDesignThemePatchSchema.parse({
         accentColor: "#2563EB",
         cornerRadius: "pill",
+        fontSize: "large",
       }),
-    ).toEqual({ accentColor: "#2563EB", cornerRadius: "pill" });
+    ).toEqual({
+      accentColor: "#2563EB",
+      cornerRadius: "pill",
+      fontSize: "large",
+    });
+  });
+
+  it("rejects unknown font sizes", () => {
+    expect(() => formDesignThemeSchema.parse({ fontSize: "huge" })).toThrow();
+    expect(() =>
+      formDesignThemePatchSchema.parse({ fontSize: "sm" }),
+    ).toThrow();
+  });
+
+  it("maps font sizes to preset scales", () => {
+    expect(FORM_FONT_SIZE_OPTIONS.map((option) => option.value)).toEqual([
+      "small",
+      "medium",
+      "large",
+      "xlarge",
+    ]);
+    expect(getFontSizeScale("small")).toBeLessThan(1);
+    expect(getFontSizeScale("medium")).toBe(1);
+    expect(getFontSizeScale("large")).toBeGreaterThan(1);
+    expect(getFontSizeScale("xlarge")).toBeGreaterThan(
+      getFontSizeScale("large"),
+    );
+    expect(getFontSizeScale(undefined)).toBe(1);
   });
 
   it("resolves missing and invalid stored themes to defaults", () => {
@@ -78,6 +110,15 @@ describe("formDesignThemeSchema", () => {
         cornerRadius: "pill",
       }),
     ).toBe(false);
+    expect(
+      isDefaultFormDesignTheme({
+        ...DEFAULT_FORM_DESIGN_THEME,
+        fontSize: "large",
+      }),
+    ).toBe(false);
+    expect(isDefaultFormDesignTheme({ fontSize: DEFAULT_FONT_SIZE })).toBe(
+      true,
+    );
   });
 });
 
@@ -271,5 +312,6 @@ describe("defaults match today's look", () => {
     expect(theme.buttonColor).toBeNull();
     expect(theme.accentColor).toBeNull();
     expect(theme.cornerRadius).toBe("default");
+    expect(theme.fontSize).toBe("medium");
   });
 });

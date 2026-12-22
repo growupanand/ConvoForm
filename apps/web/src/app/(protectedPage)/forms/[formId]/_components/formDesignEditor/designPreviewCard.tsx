@@ -1,5 +1,6 @@
 "use client";
 
+import { getFormDesignCssVariables } from "@/components/formViewer/formDesignStyles";
 import {
   DEFAULT_THEME_COLORS,
   type FormDesignTheme,
@@ -47,7 +48,11 @@ export function DesignPreviewCard({
   return (
     <div
       className="mb-4 rounded-xl border p-4 shadow-xs transition-colors"
-      style={{ backgroundColor, color: fontColor }}
+      style={{
+        ...getFormDesignCssVariables(theme),
+        backgroundColor,
+        color: fontColor,
+      }}
     >
       <p className="text-[10px] font-medium uppercase tracking-[0.08em] opacity-60">
         Sample form

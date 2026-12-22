@@ -192,6 +192,19 @@ test.describe("Form design settings", () => {
     await expect(buttonColor).toHaveValue("#0F172A");
     await saveDesignChanges(page);
 
+    // Font size scales the live preview and persists with the design.
+    await page.getByRole("tab", { name: "Text" }).click();
+    const largeFontSize = page.getByTestId("design-font-size-large");
+    await largeFontSize.click();
+    await expect(largeFontSize).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#welcome-screen h2").first()).toHaveCSS(
+      "font-size",
+      "54px",
+      { timeout: 5_000 },
+    );
+    await expect(saveStatus).toContainText("Unsaved design changes");
+    await saveDesignChanges(page);
+
     // Per-screen design: customize Questions screen and change accent + radius
     // without changing the other screens.
     await page.getByText("Questions screen", { exact: true }).first().click();

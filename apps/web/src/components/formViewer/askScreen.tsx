@@ -104,7 +104,7 @@ export const AskScreen = ({
         )}
       </div>
       {!isRepeatableGroup && (
-        <div className="mb-10 w-full whitespace-pre-line text-left leading-6 text-2xl lg:text-justify lg:leading-7 transition-colors duration-500">
+        <div className="mb-10 w-full whitespace-pre-line text-left leading-[var(--cf-leading-question,1.5rem)] text-2xl lg:text-justify lg:leading-[var(--cf-leading-question-lg,1.75rem)] transition-colors duration-500">
           <AnimatePresence mode="wait">
             {isEmptyQuestion && !isDesignPreview && (
               <motion.div

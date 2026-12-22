@@ -1,9 +1,32 @@
 import {
+  DEFAULT_FONT_SIZE,
   type FormDesignTheme,
   getCornerRadiusCssValue,
+  getFontSizeScale,
   getReadableTextColor,
 } from "@convoform/db/src/schema";
 import type { CSSProperties } from "react";
+
+/**
+ * Tailwind v4 text utilities resolve their size from these custom properties.
+ * Overriding them on the viewer wrapper scales every text style in the form
+ * without touching spacing, icons or layout.
+ */
+const FONT_SIZE_CSS_REM: Record<string, number> = {
+  "--text-xs": 0.75,
+  "--text-sm": 0.875,
+  "--text-base": 1,
+  "--text-lg": 1.125,
+  "--text-xl": 1.25,
+  "--text-2xl": 1.5,
+  "--text-3xl": 1.875,
+  "--text-4xl": 2.25,
+  "--text-5xl": 3,
+  "--text-6xl": 3.75,
+  "--text-7xl": 4.5,
+  "--text-8xl": 6,
+  "--text-9xl": 8,
+};
 
 /**
  * CSS custom properties applied on the viewer wrapper for the current screen.
@@ -33,6 +56,18 @@ export function getFormDesignCssVariables(
   const radius = getCornerRadiusCssValue(theme.cornerRadius);
   if (radius) {
     variables["--cf-radius"] = radius;
+  }
+
+  const fontSize = theme.fontSize ?? DEFAULT_FONT_SIZE;
+  const fontScale = getFontSizeScale(fontSize);
+  if (fontScale !== 1) {
+    for (const [variable, rem] of Object.entries(FONT_SIZE_CSS_REM)) {
+      variables[variable] = `${rem * fontScale}rem`;
+    }
+    // The question prompt uses an explicit leading class, so scale its
+    // line-height alongside the text size.
+    variables["--cf-leading-question"] = `${1.5 * fontScale}rem`;
+    variables["--cf-leading-question-lg"] = `${1.75 * fontScale}rem`;
   }
 
   return variables as CSSProperties;
