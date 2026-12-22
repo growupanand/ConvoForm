@@ -23,6 +23,7 @@ import {
   Check,
   ChevronsUpDown,
   Mail,
+  Pencil,
   Plus,
   Users,
 } from "lucide-react";
@@ -32,6 +33,7 @@ import { useCallback, useState } from "react";
 
 import { CreateOrganizationDialog } from "@/components/createOrganizationDialog";
 import { ReceivedInvitations } from "@/components/receivedInvitations";
+import { RenameOrganizationDialog } from "@/components/renameOrganizationDialog";
 import { authClient } from "@/lib/auth-client";
 
 function isPersonalWorkspace(organization: { slug: string }) {
@@ -45,7 +47,10 @@ export function OrganizationSwitcher({
   const { data: organizations, isPending } = authClient.useListOrganizations();
   const { data: activeOrganization, isPending: isActiveOrganizationPending } =
     authClient.useActiveOrganization();
+  const { data: session, isPending: isSessionPending } =
+    authClient.useSession();
   const [isCreating, setIsCreating] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
   const [invitationsOpen, setInvitationsOpen] = useState(false);
   const [invitationCount, setInvitationCount] = useState(0);
 
@@ -84,10 +89,14 @@ export function OrganizationSwitcher({
     }
   };
 
-  if (isPending || isActiveOrganizationPending) {
+  if (isPending || isActiveOrganizationPending || isSessionPending) {
     return <Skeleton className={compact ? "size-8" : "h-8 w-40"} />;
   }
 
+  const currentMember = activeOrganization?.members.find(
+    (member) => member.userId === session?.user.id,
+  );
+  const canRename = currentMember?.role === "owner";
   const activeOrganizationName =
     activeOrganization?.name ?? "Select organization";
   const compactTriggerLabel = activeOrganization?.name
@@ -170,6 +179,12 @@ export function OrganizationSwitcher({
             )}
           </div>
           <DropdownMenuSeparator />
+          {canRename ? (
+            <DropdownMenuItem onSelect={() => setRenameOpen(true)}>
+              <Pencil className="me-2 size-4" />
+              Rename organization
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem asChild>
             <Link href="/settings/members">
               <Users className="me-2 size-4" />
@@ -246,6 +261,14 @@ export function OrganizationSwitcher({
         open={isCreating}
         onOpenChange={setIsCreating}
       />
+      {activeOrganization ? (
+        <RenameOrganizationDialog
+          open={renameOpen}
+          onOpenChange={setRenameOpen}
+          organizationId={activeOrganization.id}
+          currentName={activeOrganization.name}
+        />
+      ) : null}
     </>
   );
 }

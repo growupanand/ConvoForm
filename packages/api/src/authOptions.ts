@@ -14,7 +14,7 @@ import {
   sendMagicLinkEmail,
   sendOrganizationInvitationEmail,
 } from "@convoform/email";
-import type { BetterAuthOptions } from "better-auth";
+import { APIError, type BetterAuthOptions } from "better-auth";
 import {
   magicLink,
   oAuthProxy,
@@ -181,6 +181,34 @@ export const authOptions = {
     organizationPlugin({
       allowUserToCreateOrganization: true,
       organizationHooks: {
+        async beforeUpdateOrganization({
+          organization: updatedOrganization,
+          member,
+        }) {
+          if (member.role !== "owner") {
+            throw APIError.from("FORBIDDEN", {
+              code: "YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION",
+              message: "Only organization owners can rename the organization",
+            });
+          }
+
+          if (typeof updatedOrganization.name === "string") {
+            const name = updatedOrganization.name.trim();
+            if (!name) {
+              throw APIError.from("BAD_REQUEST", {
+                code: "INVALID_ORGANIZATION_NAME",
+                message: "Organization name cannot be empty",
+              });
+            }
+
+            return {
+              data: {
+                ...updatedOrganization,
+                name,
+              },
+            };
+          }
+        },
         async afterRemoveMember({ member }) {
           // A removed member keeps a valid session, but it must not keep
           // pointing at the organization they no longer belong to. Clear the
