@@ -1,0 +1,157 @@
+import { afterEach, describe, expect, it } from "bun:test";
+import { db, eq } from "@convoform/db";
+import { organization } from "@convoform/db/src/schema";
+
+import { testAuth } from "../src/auth.test-utils";
+
+const cleanups: Array<() => Promise<void>> = [];
+
+type OrganizationRole = "owner" | "admin";
+
+async function createOrganizationFixture(role: OrganizationRole) {
+  const test = (await testAuth.$context).test;
+  if (
+    !test.createOrganization ||
+    !test.saveOrganization ||
+    !test.addMember ||
+    !test.deleteOrganization
+  ) {
+    throw new Error("The Better Auth organization plugin is not loaded.");
+  }
+
+  const unique = crypto.randomUUID();
+  const slug = `org-update-${role}-${unique}`;
+  const user = await test.saveUser(
+    test.createUser({
+      email: `org-update-${role}-${unique}@example.com`,
+      name: `Organization ${role}`,
+    }),
+  );
+  const organizationId = await (async () => {
+    try {
+      const savedOrganization = await test.saveOrganization(
+        test.createOrganization({
+          name: "Original Organization",
+          slug,
+        }),
+      );
+      const savedOrganizationId = String(savedOrganization.id);
+
+      await test.addMember({
+        userId: user.id,
+        organizationId: savedOrganizationId,
+        role,
+      });
+
+      return savedOrganizationId;
+    } catch (error) {
+      await test.deleteUser(user.id);
+      throw error;
+    }
+  })();
+
+  const headers = await test.getAuthHeaders({
+    userId: user.id,
+    session: { activeOrganizationId: organizationId },
+  });
+
+  cleanups.push(async () => {
+    await test.deleteOrganization?.(organizationId);
+    await test.deleteUser(user.id);
+  });
+
+  return { organizationId, slug, headers };
+}
+
+async function readOrganization(organizationId: string) {
+  const storedOrganization = await db.query.organization.findFirst({
+    where: eq(organization.id, organizationId),
+  });
+  if (!storedOrganization) {
+    throw new Error(`Organization ${organizationId} was not found`);
+  }
+  return storedOrganization;
+}
+
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0)) {
+    await cleanup();
+  }
+});
+
+describe("organization update authorization", () => {
+  it("forbids an organization admin from renaming the organization", async () => {
+    const { organizationId, slug, headers } =
+      await createOrganizationFixture("admin");
+
+    await expect(
+      testAuth.api.updateOrganization({
+        body: {
+          organizationId,
+          data: { name: "Renamed By Admin" },
+        },
+        headers,
+      }),
+    ).rejects.toMatchObject({
+      status: "FORBIDDEN",
+      statusCode: 403,
+      body: {
+        code: "YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION",
+        message: "Only organization owners can rename the organization",
+      },
+    });
+
+    const storedOrganization = await readOrganization(organizationId);
+    expect(storedOrganization.name).toBe("Original Organization");
+    expect(storedOrganization.slug).toBe(slug);
+  });
+
+  it("persists a trimmed name for an owner and leaves the slug unchanged", async () => {
+    const { organizationId, slug, headers } =
+      await createOrganizationFixture("owner");
+
+    const updatedOrganization = await testAuth.api.updateOrganization({
+      body: {
+        organizationId,
+        data: { name: "  Renamed Organization  " },
+      },
+      headers,
+    });
+
+    expect(updatedOrganization).toMatchObject({
+      id: organizationId,
+      name: "Renamed Organization",
+      slug,
+    });
+
+    const storedOrganization = await readOrganization(organizationId);
+    expect(storedOrganization.name).toBe("Renamed Organization");
+    expect(storedOrganization.slug).toBe(slug);
+  });
+
+  it("rejects a whitespace-only name for an owner without writing", async () => {
+    const { organizationId, slug, headers } =
+      await createOrganizationFixture("owner");
+
+    await expect(
+      testAuth.api.updateOrganization({
+        body: {
+          organizationId,
+          data: { name: "   " },
+        },
+        headers,
+      }),
+    ).rejects.toMatchObject({
+      status: "BAD_REQUEST",
+      statusCode: 400,
+      body: {
+        code: "INVALID_ORGANIZATION_NAME",
+        message: "Organization name cannot be empty",
+      },
+    });
+
+    const storedOrganization = await readOrganization(organizationId);
+    expect(storedOrganization.name).toBe("Original Organization");
+    expect(storedOrganization.slug).toBe(slug);
+  });
+});
