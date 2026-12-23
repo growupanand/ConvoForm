@@ -3,7 +3,7 @@ import {
   type Form as FormSchema,
   getSafeFormFieldsOrders,
 } from "@convoform/db/src/schema";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type State = {
   fieldsOrders: string[];
@@ -15,20 +15,29 @@ export type HandleUpdateFieldsOrder = (newFieldsOrder: string[]) => void;
 export function useFormFieldsState(
   form: FormSchema & { formFields: FormFieldSchema[] },
 ) {
-  const [state, setState] = useState<State>({
+  const [state, setState] = useState<State>(() => ({
     fieldsOrders: getSafeFormFieldsOrders(form, form.formFields),
     formFields: form.formFields,
-  });
+  }));
 
   const { fieldsOrders, formFields } = state;
+  const lastServerOrdersRef = useRef(fieldsOrders.join("|"));
 
   useEffect(() => {
+    const nextServerOrders = getSafeFormFieldsOrders(form, form.formFields);
+    const nextServerOrdersKey = nextServerOrders.join("|");
+    const serverOrdersChanged =
+      nextServerOrdersKey !== lastServerOrdersRef.current;
+    if (serverOrdersChanged) {
+      lastServerOrdersRef.current = nextServerOrdersKey;
+    }
+
     setState((cs) => ({
       ...cs,
       formFields: form.formFields,
-      fieldsOrders: getSafeFormFieldsOrders(form, form.formFields),
+      fieldsOrders: serverOrdersChanged ? nextServerOrders : cs.fieldsOrders,
     }));
-  }, [form.formFields]);
+  }, [form.formFields, form.formFieldsOrders]);
 
   const handleUpdateFieldsOrder: HandleUpdateFieldsOrder = (newFieldsOrder) => {
     // Update instantly in the browser UI; the form editor's quiet autosave

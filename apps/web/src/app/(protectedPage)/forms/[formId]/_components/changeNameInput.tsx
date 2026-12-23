@@ -62,12 +62,25 @@ export default function ChangeNameInput({ form, className }: Props) {
     schedule();
   };
 
+  const isNameEmpty = name.trim().length === 0;
+  const errorId = "form-name-required-error";
+
   return (
-    <HeadingInput
-      value={name}
-      className={cn(className)}
-      type="text"
-      onChange={handleFormNameInputChange}
-    />
+    <>
+      <HeadingInput
+        value={name}
+        className={cn(className, isNameEmpty && "ring-1 ring-red-400")}
+        type="text"
+        aria-invalid={isNameEmpty}
+        aria-describedby={isNameEmpty ? errorId : undefined}
+        title={isNameEmpty ? "Form name is required" : undefined}
+        onChange={handleFormNameInputChange}
+      />
+      {isNameEmpty ? (
+        <span id={errorId} role="alert" className="sr-only">
+          Form name is required
+        </span>
+      ) : null}
+    </>
   );
 }

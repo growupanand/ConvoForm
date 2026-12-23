@@ -17,6 +17,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { History, Languages, Upload } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useFormAutosaveFlush } from "./formEditor/quietAutosave";
 
 type Props = {
   formId: string;
@@ -28,7 +29,9 @@ export function FormPublishControls({
   appearance = "default",
 }: Readonly<Props>) {
   const queryClient = useQueryClient();
+  const flushAutosave = useFormAutosaveFlush();
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isPreparingPublish, setIsPreparingPublish] = useState(false);
 
   const { data: publishState, isLoading: isLoadingPublishState } =
     api.form.getPublishState.useQuery({ formId });
@@ -75,10 +78,18 @@ export function FormPublishControls({
   });
 
   const hasUnpublishedChanges = publishState?.hasUnpublishedChanges === true;
-  const isPublishing = publishForm.isPending;
+  const isPublishing = publishForm.isPending || isPreparingPublish;
 
   const handlePublish = () => {
-    const publishPromise = publishForm.mutateAsync({ formId });
+    const publishPromise = (async () => {
+      setIsPreparingPublish(true);
+      try {
+        await flushAutosave();
+        return await publishForm.mutateAsync({ formId });
+      } finally {
+        setIsPreparingPublish(false);
+      }
+    })();
 
     toast.promise(publishPromise, {
       loading: "Publishing changes...",

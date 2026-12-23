@@ -120,8 +120,9 @@ export function FormEditorCard({ form }: Readonly<Props>) {
     validate: () => formHook.trigger(),
     save: async (snapshot) => {
       const latestForm = latestFormRef.current;
+      const { name: _name, ...latestFormWithoutName } = latestForm;
       const payload = {
-        ...latestForm,
+        ...latestFormWithoutName,
         welcomeScreenTitle: snapshot.welcomeScreenTitle,
         welcomeScreenMessage: snapshot.welcomeScreenMessage,
         welcomeScreenCTALabel: snapshot.welcomeScreenCTALabel,
@@ -172,6 +173,8 @@ export function FormEditorCard({ form }: Readonly<Props>) {
       if (next.ordersKey === serverOrdersKey) {
         return;
       }
+      schedule(0);
+      return;
     }
     schedule();
   }, [

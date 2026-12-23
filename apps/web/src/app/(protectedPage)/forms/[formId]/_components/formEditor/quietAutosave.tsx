@@ -25,11 +25,14 @@ export type QuietAutosaveStatus =
 const SAVED_STATUS_VISIBLE_MS = 2400;
 const SAVING_STATUS_DELAY_MS = 150;
 
+type SourceAutosaveAction = () => Promise<void> | void;
+
 type AutosaveContextValue = {
   sources: Record<string, QuietAutosaveStatus>;
   setSourceStatus: (id: string, status: QuietAutosaveStatus | null) => void;
-  setSourceRetry: (id: string, retry: (() => void) | null) => void;
+  setSourceRetry: (id: string, retry: SourceAutosaveAction | null) => void;
   retrySource: (id: string) => void;
+  flushAllSources: () => Promise<void>;
   restoreLastFieldFocus: () => void;
 };
 
@@ -37,13 +40,20 @@ const FormAutosaveContext = createContext<AutosaveContextValue | undefined>(
   undefined,
 );
 
+const noopFlushAll = async () => undefined;
+
+export function useFormAutosaveFlush() {
+  const context = useContext(FormAutosaveContext);
+  return context?.flushAllSources ?? noopFlushAll;
+}
+
 export function FormAutosaveProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isFormEditorPage = /^\/forms\/[^/]+$/.test(pathname);
   const [sources, setSources] = useState<Record<string, QuietAutosaveStatus>>(
     {},
   );
-  const retriesRef = useRef(new Map<string, () => void>());
+  const retriesRef = useRef(new Map<string, SourceAutosaveAction>());
   const lastFieldRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -70,7 +80,7 @@ export function FormAutosaveProvider({ children }: { children: ReactNode }) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
         for (const flush of retriesRef.current.values()) {
-          flush();
+          void flush();
         }
       }
     };
@@ -108,7 +118,7 @@ export function FormAutosaveProvider({ children }: { children: ReactNode }) {
   );
 
   const setSourceRetry = useCallback(
-    (id: string, retry: (() => void) | null) => {
+    (id: string, retry: SourceAutosaveAction | null) => {
       if (retry) {
         retriesRef.current.set(id, retry);
       } else {
@@ -119,7 +129,15 @@ export function FormAutosaveProvider({ children }: { children: ReactNode }) {
   );
 
   const retrySource = useCallback((id: string) => {
-    retriesRef.current.get(id)?.();
+    void retriesRef.current.get(id)?.();
+  }, []);
+
+  const flushAllSources = useCallback(async () => {
+    await Promise.all(
+      Array.from(retriesRef.current.values(), (flush) =>
+        Promise.resolve(flush()),
+      ),
+    );
   }, []);
 
   const value = useMemo(
@@ -128,6 +146,7 @@ export function FormAutosaveProvider({ children }: { children: ReactNode }) {
       setSourceStatus,
       setSourceRetry,
       retrySource,
+      flushAllSources,
       restoreLastFieldFocus,
     }),
     [
@@ -135,6 +154,7 @@ export function FormAutosaveProvider({ children }: { children: ReactNode }) {
       setSourceStatus,
       setSourceRetry,
       retrySource,
+      flushAllSources,
       restoreLastFieldFocus,
     ],
   );
@@ -288,6 +308,15 @@ export function useQuietAutosave<T>({
   const queuedRef = useRef(false);
   const mountedRef = useRef(true);
   const triggerRef = useRef<() => void>(() => undefined);
+  const waitersRef = useRef<Array<() => void>>([]);
+
+  const settleWaiters = useCallback(() => {
+    const waiters = waitersRef.current;
+    waitersRef.current = [];
+    for (const resolve of waiters) {
+      resolve();
+    }
+  }, []);
 
   const clearSavedHideTimer = useCallback(() => {
     if (savedHideTimerRef.current) {
@@ -330,6 +359,18 @@ export function useQuietAutosave<T>({
     return !handler.isEqual(handler.getSnapshot(), savedRef.current);
   }, []);
 
+  const flushLatestSnapshot = useCallback(() => {
+    const handler = handlersRef.current;
+    const saved = savedRef.current;
+    if (saved === null) {
+      return;
+    }
+    const snapshot = handler.getSnapshot();
+    if (!handler.isEqual(snapshot, saved)) {
+      void handler.save(snapshot).catch(() => undefined);
+    }
+  }, []);
+
   const trigger = useCallback(() => {
     if (debounceRef.current) {
       clearTimeout(debounceRef.current);
@@ -345,6 +386,7 @@ export function useQuietAutosave<T>({
       if (statusRef.current === "pending") {
         updateStatus("idle");
       }
+      settleWaiters();
       return;
     }
 
@@ -358,7 +400,12 @@ export function useQuietAutosave<T>({
         const valid = handlersRef.current.validate
           ? await handlersRef.current.validate()
           : true;
+
         if (!mountedRef.current) {
+          inFlightRef.current = false;
+          queuedRef.current = false;
+          flushLatestSnapshot();
+          settleWaiters();
           return;
         }
 
@@ -367,6 +414,7 @@ export function useQuietAutosave<T>({
           queuedRef.current = false;
           clearSavingIndicatorTimer();
           updateStatus("pending");
+          settleWaiters();
           return;
         }
 
@@ -390,9 +438,8 @@ export function useQuietAutosave<T>({
         queuedRef.current = false;
         if (shouldResave) {
           if (!mountedRef.current) {
-            void handlersRef.current
-              .save(handlersRef.current.getSnapshot())
-              .catch(() => undefined);
+            flushLatestSnapshot();
+            settleWaiters();
             return;
           }
           triggerRef.current();
@@ -401,25 +448,34 @@ export function useQuietAutosave<T>({
 
         if (!mountedRef.current) {
           if (hasNewer) {
-            void handlersRef.current
-              .save(handlersRef.current.getSnapshot())
-              .catch(() => undefined);
+            flushLatestSnapshot();
           }
+          settleWaiters();
           return;
         }
 
         updateStatus(hasNewer ? "pending" : "saved");
+        settleWaiters();
       } catch {
         clearSavingIndicatorTimer();
-        if (!mountedRef.current) {
-          return;
-        }
         inFlightRef.current = false;
         queuedRef.current = false;
+        if (!mountedRef.current) {
+          flushLatestSnapshot();
+          settleWaiters();
+          return;
+        }
         updateStatus("error");
+        settleWaiters();
       }
     })();
-  }, [clearSavingIndicatorTimer, isDirty, updateStatus]);
+  }, [
+    clearSavingIndicatorTimer,
+    flushLatestSnapshot,
+    isDirty,
+    settleWaiters,
+    updateStatus,
+  ]);
 
   useEffect(() => {
     triggerRef.current = trigger;
@@ -443,6 +499,13 @@ export function useQuietAutosave<T>({
 
   const flush = useCallback(() => {
     triggerRef.current();
+  }, []);
+
+  const flushAndWait = useCallback(() => {
+    return new Promise<void>((resolve) => {
+      waitersRef.current.push(resolve);
+      triggerRef.current();
+    });
   }, []);
 
   const syncSaved = useCallback(
@@ -496,12 +559,17 @@ export function useQuietAutosave<T>({
         if (saved !== null) {
           const snapshot = handler.getSnapshot();
           if (!handler.isEqual(snapshot, saved)) {
-            void handler.save(snapshot).catch(() => undefined);
+            void handler
+              .save(snapshot)
+              .catch(() => undefined)
+              .finally(settleWaiters);
+            return;
           }
         }
+        settleWaiters();
       }
     };
-  }, [clearSavedHideTimer, clearSavingIndicatorTimer]);
+  }, [clearSavedHideTimer, clearSavingIndicatorTimer, settleWaiters]);
 
   useEffect(() => {
     setSourceStatus(sourceId, status);
@@ -514,11 +582,11 @@ export function useQuietAutosave<T>({
   }, [setSourceStatus, sourceId]);
 
   useEffect(() => {
-    setSourceRetry(sourceId, () => triggerRef.current());
+    setSourceRetry(sourceId, flushAndWait);
     return () => {
       setSourceRetry(sourceId, null);
     };
-  }, [setSourceRetry, sourceId]);
+  }, [flushAndWait, setSourceRetry, sourceId]);
 
   return {
     status,
