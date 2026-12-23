@@ -11,14 +11,16 @@ import {
   toast,
 } from "@convoform/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, History, Loader2, Upload } from "lucide-react";
+import { AlertCircle, Check, History, Loader2, Upload } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 
 import { EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import {
+  useFormAutosaveBlockingStatus,
   useFormAutosaveFlush,
+  useFormAutosaveInvalid,
   useFormAutosaveSaving,
 } from "./formEditor/quietAutosave";
 
@@ -27,15 +29,22 @@ type Props = {
   appearance?: "default" | "quiet" | "grouped";
 };
 
-type PublishButtonState = "saving" | "unpublished" | "publishing" | "published";
+type PublishButtonState =
+  | "saving"
+  | "invalid"
+  | "unpublished"
+  | "publishing"
+  | "published";
 
 // Longest label; keeps the button width stable across every state.
-const PUBLISH_BUTTON_SIZER = "Saving changes…";
+const PUBLISH_BUTTON_SIZER = "Draft needs fixing";
 
 function getPublishButtonLabel(state: PublishButtonState) {
   switch (state) {
     case "saving":
       return "Saving changes…";
+    case "invalid":
+      return "Draft needs fixing";
     case "unpublished":
       return "Publish changes";
     case "publishing":
@@ -51,7 +60,9 @@ export function FormPublishControls({
 }: Readonly<Props>) {
   const queryClient = useQueryClient();
   const flushAutosave = useFormAutosaveFlush();
+  const getBlockingAutosaveStatus = useFormAutosaveBlockingStatus();
   const isAutoSaving = useFormAutosaveSaving();
+  const hasInvalidAutosave = useFormAutosaveInvalid();
   const shouldReduceMotion = useReducedMotion();
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isPreparingPublish, setIsPreparingPublish] = useState(false);
@@ -89,11 +100,13 @@ export function FormPublishControls({
 
   const publishButtonState: PublishButtonState = isPublishing
     ? "publishing"
-    : isAutoSaving || isResolvingPublishState
-      ? "saving"
-      : hasUnpublishedChanges
-        ? "unpublished"
-        : "published";
+    : hasInvalidAutosave
+      ? "invalid"
+      : isAutoSaving || isResolvingPublishState
+        ? "saving"
+        : hasUnpublishedChanges
+          ? "unpublished"
+          : "published";
   const publishButtonLabel = getPublishButtonLabel(publishButtonState);
   const isPublishBusy =
     publishButtonState === "saving" || publishButtonState === "publishing";
@@ -106,6 +119,17 @@ export function FormPublishControls({
       setIsPreparingPublish(true);
       try {
         await flushAutosave();
+        const blockingStatus = getBlockingAutosaveStatus();
+        if (blockingStatus === "invalid") {
+          throw new Error(
+            "Can't publish until the highlighted fields are fixed.",
+          );
+        }
+        if (blockingStatus === "error") {
+          throw new Error(
+            "Some changes couldn't be saved. Retry before publishing.",
+          );
+        }
         return await publishForm.mutateAsync({ formId });
       } finally {
         setIsPreparingPublish(false);
@@ -115,7 +139,8 @@ export function FormPublishControls({
     toast.promise(publishPromise, {
       loading: "Publishing changes...",
       success: "Published successfully",
-      error: "Unable to publish changes",
+      error: (error) =>
+        error instanceof Error ? error.message : "Unable to publish changes",
     });
   };
 
@@ -189,9 +214,11 @@ export function FormPublishControls({
       title={
         publishButtonState === "unpublished"
           ? "Publish the current draft"
-          : publishButtonState === "published"
-            ? "No changes to publish"
-            : undefined
+          : publishButtonState === "invalid"
+            ? "Fix the highlighted fields before publishing"
+            : publishButtonState === "published"
+              ? "No changes to publish"
+              : undefined
       }
       className={cn(
         "gap-1.5 px-2.5 transition-[background-color,color,opacity] duration-200",
@@ -225,6 +252,8 @@ export function FormPublishControls({
           >
             {isPublishBusy ? (
               <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
+            ) : publishButtonState === "invalid" ? (
+              <AlertCircle className="size-4" />
             ) : publishButtonState === "unpublished" ? (
               <Upload className="size-4" />
             ) : (

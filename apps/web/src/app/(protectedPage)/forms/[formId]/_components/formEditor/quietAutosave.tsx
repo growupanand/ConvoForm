@@ -20,7 +20,10 @@ export type QuietAutosaveStatus =
   | "saved"
   | "pending"
   | "saving"
-  | "error";
+  | "error"
+  | "invalid";
+
+export type BlockingAutosaveStatus = "error" | "invalid";
 
 const SAVED_STATUS_VISIBLE_MS = 2400;
 const SAVING_STATUS_DELAY_MS = 150;
@@ -33,6 +36,8 @@ type AutosaveContextValue = {
   setSourceRetry: (id: string, retry: SourceAutosaveAction | null) => void;
   retrySource: (id: string) => void;
   flushAllSources: () => Promise<void>;
+  trackPendingFlush: (promise: Promise<void>) => void;
+  getBlockingAutosaveStatus: () => BlockingAutosaveStatus | null;
   restoreLastFieldFocus: () => void;
 };
 
@@ -47,6 +52,14 @@ export function useFormAutosaveFlush() {
   return context?.flushAllSources ?? noopFlushAll;
 }
 
+export function useFormAutosaveBlockingStatus() {
+  const context = useContext(FormAutosaveContext);
+  return (
+    context?.getBlockingAutosaveStatus ??
+    (() => null as BlockingAutosaveStatus | null)
+  );
+}
+
 /** True while any editor field has unsaved work (debouncing or saving). */
 export function useFormAutosaveSaving() {
   const context = useContext(FormAutosaveContext);
@@ -58,13 +71,23 @@ export function useFormAutosaveSaving() {
   );
 }
 
+export function useFormAutosaveInvalid() {
+  const context = useContext(FormAutosaveContext);
+  if (!context) {
+    return false;
+  }
+  return Object.values(context.sources).some((status) => status === "invalid");
+}
+
 export function FormAutosaveProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isFormEditorPage = /^\/forms\/[^/]+$/.test(pathname);
   const [sources, setSources] = useState<Record<string, QuietAutosaveStatus>>(
     {},
   );
+  const sourcesRef = useRef<Record<string, QuietAutosaveStatus>>({});
   const retriesRef = useRef(new Map<string, SourceAutosaveAction>());
+  const pendingFlushesRef = useRef(new Set<Promise<void>>());
   const lastFieldRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -110,20 +133,24 @@ export function FormAutosaveProvider({ children }: { children: ReactNode }) {
 
   const setSourceStatus = useCallback(
     (id: string, status: QuietAutosaveStatus | null) => {
-      setSources((previous) => {
-        if (status === null) {
-          if (!(id in previous)) {
-            return previous;
-          }
-          const next = { ...previous };
-          delete next[id];
-          return next;
+      const previous = sourcesRef.current;
+      let next: Record<string, QuietAutosaveStatus>;
+
+      if (status === null) {
+        if (!(id in previous)) {
+          return;
         }
+        next = { ...previous };
+        delete next[id];
+      } else {
         if (previous[id] === status) {
-          return previous;
+          return;
         }
-        return { ...previous, [id]: status };
-      });
+        next = { ...previous, [id]: status };
+      }
+
+      sourcesRef.current = next;
+      setSources(next);
     },
     [],
   );
@@ -143,13 +170,34 @@ export function FormAutosaveProvider({ children }: { children: ReactNode }) {
     void retriesRef.current.get(id)?.();
   }, []);
 
-  const flushAllSources = useCallback(async () => {
-    await Promise.all(
-      Array.from(retriesRef.current.values(), (flush) =>
-        Promise.resolve(flush()),
-      ),
-    );
+  const trackPendingFlush = useCallback((promise: Promise<void>) => {
+    pendingFlushesRef.current.add(promise);
+    void promise
+      .finally(() => {
+        pendingFlushesRef.current.delete(promise);
+      })
+      .catch(() => undefined);
   }, []);
+
+  const flushAllSources = useCallback(async () => {
+    const sourceFlushes = Array.from(retriesRef.current.values(), (flush) =>
+      Promise.resolve(flush()),
+    );
+    const unmountFlushes = Array.from(pendingFlushesRef.current);
+    await Promise.all([...sourceFlushes, ...unmountFlushes]);
+  }, []);
+
+  const getBlockingAutosaveStatus =
+    useCallback((): BlockingAutosaveStatus | null => {
+      const statuses = Object.values(sourcesRef.current);
+      if (statuses.includes("error")) {
+        return "error";
+      }
+      if (statuses.includes("invalid")) {
+        return "invalid";
+      }
+      return null;
+    }, []);
 
   const value = useMemo(
     () => ({
@@ -158,6 +206,8 @@ export function FormAutosaveProvider({ children }: { children: ReactNode }) {
       setSourceRetry,
       retrySource,
       flushAllSources,
+      trackPendingFlush,
+      getBlockingAutosaveStatus,
       restoreLastFieldFocus,
     }),
     [
@@ -166,6 +216,8 @@ export function FormAutosaveProvider({ children }: { children: ReactNode }) {
       setSourceRetry,
       retrySource,
       flushAllSources,
+      trackPendingFlush,
+      getBlockingAutosaveStatus,
       restoreLastFieldFocus,
     ],
   );
@@ -197,15 +249,25 @@ export function FormAutosaveStatusIndicator({
     return null;
   }
 
-  const errorIds = Object.entries(context.sources)
+  const entries = Object.entries(context.sources);
+  const errorIds = entries
     .filter(([, status]) => status === "error")
     .map(([id]) => id);
-  if (errorIds.length === 0) {
+  const invalidIds = entries
+    .filter(([, status]) => status === "invalid")
+    .map(([id]) => id);
+  const retryIds = [...errorIds, ...invalidIds];
+  if (retryIds.length === 0) {
     return null;
   }
 
   // Normal saving/saved states live in the Publish button now; the header only
-  // surfaces a failed autosave so the user can retry without losing text.
+  // surfaces autosave failures or validation blocks so the user can recover.
+  const message =
+    errorIds.length === 0 && invalidIds.length > 0
+      ? "Can't save until fixed"
+      : "Couldn't save";
+
   return (
     <div
       aria-live="assertive"
@@ -215,11 +277,11 @@ export function FormAutosaveStatusIndicator({
       )}
     >
       <AlertCircle className="size-3.5 shrink-0 text-red-600" />
-      <span className="text-red-700">Couldn&apos;t save</span>
+      <span className="text-red-700">{message}</span>
       <button
         type="button"
         onClick={() => {
-          for (const id of errorIds) {
+          for (const id of retryIds) {
             context.retrySource(id);
           }
           context.restoreLastFieldFocus();
@@ -251,7 +313,8 @@ export function useQuietAutosave<T>({
   save,
   onSaved,
 }: UseQuietAutosaveOptions<T>) {
-  const { setSourceStatus, setSourceRetry } = useAutosaveContext();
+  const { setSourceStatus, setSourceRetry, trackPendingFlush } =
+    useAutosaveContext();
   const [status, setStatus] = useState<QuietAutosaveStatus>("idle");
   const statusRef = useRef<QuietAutosaveStatus>("idle");
   const handlersRef = useRef({ getSnapshot, isEqual, validate, save, onSaved });
@@ -302,6 +365,7 @@ export function useQuietAutosave<T>({
       clearSavedHideTimer();
       statusRef.current = next;
       setStatus(next);
+      setSourceStatus(sourceId, next);
 
       if (next === "saved") {
         savedHideTimerRef.current = setTimeout(() => {
@@ -309,11 +373,12 @@ export function useQuietAutosave<T>({
           if (statusRef.current === "saved") {
             statusRef.current = "idle";
             setStatus("idle");
+            setSourceStatus(sourceId, "idle");
           }
         }, SAVED_STATUS_VISIBLE_MS);
       }
     },
-    [clearSavedHideTimer],
+    [clearSavedHideTimer, setSourceStatus, sourceId],
   );
 
   const isDirty = useCallback(() => {
@@ -332,9 +397,10 @@ export function useQuietAutosave<T>({
     }
     const snapshot = handler.getSnapshot();
     if (!handler.isEqual(snapshot, saved)) {
-      void handler.save(snapshot).catch(() => undefined);
+      const savePromise = handler.save(snapshot).catch(() => undefined);
+      trackPendingFlush(savePromise);
     }
-  }, []);
+  }, [trackPendingFlush]);
 
   const trigger = useCallback(() => {
     if (debounceRef.current) {
@@ -378,7 +444,7 @@ export function useQuietAutosave<T>({
           inFlightRef.current = false;
           queuedRef.current = false;
           clearSavingIndicatorTimer();
-          updateStatus("pending");
+          updateStatus("invalid");
           settleWaiters();
           return;
         }
@@ -524,23 +590,24 @@ export function useQuietAutosave<T>({
         if (saved !== null) {
           const snapshot = handler.getSnapshot();
           if (!handler.isEqual(snapshot, saved)) {
-            void handler
-              .save(snapshot)
-              .catch(() => undefined)
-              .finally(settleWaiters);
+            const savePromise = handler.save(snapshot).catch(() => undefined);
+            trackPendingFlush(savePromise);
+            void savePromise.finally(settleWaiters);
             return;
           }
         }
         settleWaiters();
       }
     };
-  }, [clearSavedHideTimer, clearSavingIndicatorTimer, settleWaiters]);
+  }, [
+    clearSavedHideTimer,
+    clearSavingIndicatorTimer,
+    settleWaiters,
+    trackPendingFlush,
+  ]);
 
   useEffect(() => {
-    setSourceStatus(sourceId, status);
-  }, [setSourceStatus, sourceId, status]);
-
-  useEffect(() => {
+    setSourceStatus(sourceId, statusRef.current);
     return () => {
       setSourceStatus(sourceId, null);
     };

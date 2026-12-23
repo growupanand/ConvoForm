@@ -169,10 +169,6 @@ export function FormEditorCard({ form }: Readonly<Props>) {
       return;
     }
     if (orderChanged && !textChanged) {
-      const serverOrdersKey = latestFormRef.current.formFieldsOrders.join("|");
-      if (next.ordersKey === serverOrdersKey) {
-        return;
-      }
       schedule(0);
       return;
     }

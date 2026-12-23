@@ -3,7 +3,7 @@ import {
   type Form as FormSchema,
   getSafeFormFieldsOrders,
 } from "@convoform/db/src/schema";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 type State = {
   fieldsOrders: string[];
@@ -11,6 +11,17 @@ type State = {
 };
 
 export type HandleUpdateFieldsOrder = (newFieldsOrder: string[]) => void;
+
+function hasSameFieldIds(
+  previousFields: FormFieldSchema[],
+  nextFields: FormFieldSchema[],
+) {
+  if (previousFields.length !== nextFields.length) {
+    return false;
+  }
+  const previousIds = new Set(previousFields.map((field) => field.id));
+  return nextFields.every((field) => previousIds.has(field.id));
+}
 
 export function useFormFieldsState(
   form: FormSchema & { formFields: FormFieldSchema[] },
@@ -21,22 +32,28 @@ export function useFormFieldsState(
   }));
 
   const { fieldsOrders, formFields } = state;
-  const lastServerOrdersRef = useRef(fieldsOrders.join("|"));
 
   useEffect(() => {
-    const nextServerOrders = getSafeFormFieldsOrders(form, form.formFields);
-    const nextServerOrdersKey = nextServerOrders.join("|");
-    const serverOrdersChanged =
-      nextServerOrdersKey !== lastServerOrdersRef.current;
-    if (serverOrdersChanged) {
-      lastServerOrdersRef.current = nextServerOrdersKey;
-    }
+    setState((cs) => {
+      const nextFields = form.formFields;
+      const nextServerOrders = getSafeFormFieldsOrders(form, nextFields);
+      const sameFieldSet = hasSameFieldIds(cs.formFields, nextFields);
+      const localCoversServerOrder =
+        cs.fieldsOrders.length === nextServerOrders.length &&
+        nextServerOrders.every((id) => cs.fieldsOrders.includes(id));
 
-    setState((cs) => ({
-      ...cs,
-      formFields: form.formFields,
-      fieldsOrders: serverOrdersChanged ? nextServerOrders : cs.fieldsOrders,
-    }));
+      return {
+        ...cs,
+        formFields: nextFields,
+        // Keep an optimistic local reorder across refetches. Only adopt server
+        // order when fields were added or removed and the local list no longer
+        // covers the server field set.
+        fieldsOrders:
+          sameFieldSet && localCoversServerOrder
+            ? cs.fieldsOrders
+            : nextServerOrders,
+      };
+    });
   }, [form.formFields, form.formFieldsOrders]);
 
   const handleUpdateFieldsOrder: HandleUpdateFieldsOrder = (newFieldsOrder) => {
