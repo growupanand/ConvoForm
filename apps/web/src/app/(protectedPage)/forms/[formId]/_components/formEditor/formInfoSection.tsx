@@ -33,7 +33,6 @@ type Props = {
   fieldsOrders: string[];
   formId: string;
   handleUpdateFieldsOrder: HandleUpdateFieldsOrder;
-  isSavingForm: boolean;
 };
 
 export function FormInfoSection({
@@ -43,7 +42,6 @@ export function FormInfoSection({
   fieldsOrders,
   formId,
   handleUpdateFieldsOrder,
-  isSavingForm,
 }: Props) {
   return (
     <AccordionItem
@@ -79,7 +77,6 @@ export function FormInfoSection({
                         <Textarea
                           {...field}
                           placeholder="Write a brief description of what this form is for"
-                          disabled={isSavingForm}
                           rows={5}
                         />
                       </FormControl>
@@ -88,10 +85,7 @@ export function FormInfoSection({
                     </FormItem>
                   )}
                 />
-                <ToneOfVoiceField
-                  formHook={formHook}
-                  isSavingForm={isSavingForm}
-                />
+                <ToneOfVoiceField formHook={formHook} />
               </div>
             </form>
           </UIForm>
@@ -106,7 +100,6 @@ export function FormInfoSection({
             formFieldsOrders={fieldsOrders}
             formId={formId}
             handleUpdateFieldsOrder={handleUpdateFieldsOrder}
-            isSavingForm={isSavingForm}
           />
         </div>
       </AccordionContent>

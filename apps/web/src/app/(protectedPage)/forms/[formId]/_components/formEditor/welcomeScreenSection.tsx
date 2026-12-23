@@ -21,14 +21,12 @@ type Props = {
   formHook: UseFormReturn<z.infer<typeof updateFormSchema>>;
   onSubmit: (formData: z.infer<typeof updateFormSchema>) => void;
   isErrorInLandingPageFields: boolean | undefined;
-  isSavingForm: boolean;
 };
 
 export function WelcomeScreenSection({
   formHook,
   onSubmit,
   isErrorInLandingPageFields,
-  isSavingForm,
 }: Props) {
   return (
     <AccordionItem
@@ -61,11 +59,7 @@ export function WelcomeScreenSection({
                 <FormItem>
                   <FormLabel>Title</FormLabel>
                   <FormControl>
-                    <Input
-                      {...field}
-                      placeholder="Page Heading"
-                      disabled={isSavingForm}
-                    />
+                    <Input {...field} placeholder="Page Heading" />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -81,7 +75,6 @@ export function WelcomeScreenSection({
                     <Input
                       {...field}
                       placeholder="Short message to display below heading"
-                      disabled={isSavingForm}
                     />
                   </FormControl>
                   <FormMessage />
@@ -98,7 +91,6 @@ export function WelcomeScreenSection({
                     <Input
                       {...field}
                       placeholder="Button text (E.g. Fill form, Get started)"
-                      disabled={isSavingForm}
                     />
                   </FormControl>
                   <FormMessage />

@@ -4,31 +4,28 @@ import { type Form, patchFormSchema } from "@convoform/db/src/schema";
 import {
   Collapsible,
   CollapsibleContent,
-  MutedText,
-  toast,
-} from "@convoform/ui";
-import { Label } from "@convoform/ui";
-import { Switch } from "@convoform/ui";
-import { Textarea } from "@convoform/ui";
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
-
-import { useFormContext } from "@/components/formViewer/formContext";
-
-import { api } from "@/trpc/react";
-import {
   FormControl,
   FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
+  Input,
+  Label,
+  MutedText,
+  Switch,
+  Textarea,
   Form as UIForm,
 } from "@convoform/ui";
-import { Input } from "@convoform/ui";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import type { z } from "zod/v4";
+import { z } from "zod/v4";
+
+import { useFormContext } from "@/components/formViewer/formContext";
+import { api } from "@/trpc/react";
+import { useQuietAutosave } from "./quietAutosave";
 
 type Props = {
   form: Pick<
@@ -41,17 +38,30 @@ type Props = {
   >;
 };
 
-const formHookSchema = patchFormSchema.omit({ id: true });
-type FormHookData = z.infer<typeof formHookSchema>;
+const formHookSchema = patchFormSchema.omit({ id: true }).extend({
+  endScreenCTAUrl: z
+    .union([
+      z.literal(""),
+      z.string().trim().url("Enter a full URL, e.g. https://yoursite.com"),
+    ])
+    .nullable()
+    .optional(),
+});
+
+type EndScreenSnapshot = {
+  showCustomEndScreenMessage: boolean;
+  customEndScreenMessage: string;
+  endScreenCTAUrl: string;
+  endScreenCTALabel: string;
+};
 
 export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
   const { updateFormDraft, clearFormDraft } = useFormContext();
   const [showCustomEndScreenMessage, setShowCustomEndScreenMessage] = useState(
     form.showCustomEndScreenMessage,
   );
-  const customEndScreenMessageRef = useRef<string>(
-    form.customEndScreenMessage || "",
-  );
+  const showCustomEndScreenMessageRef = useRef(showCustomEndScreenMessage);
+  showCustomEndScreenMessageRef.current = showCustomEndScreenMessage;
 
   const queryClient = useQueryClient();
   const patchForm = api.form.patch.useMutation({
@@ -61,26 +71,6 @@ export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
       });
     },
   });
-  const { isPending: isSavingForm } = patchForm;
-
-  function handlePatchPromise(promise: Promise<unknown>) {
-    // Show a toast while saving changes
-    toast.promise(promise, {
-      loading: "Saving changes...",
-      success: "Changes saved successfully",
-      error: "Unable to save changes",
-    });
-  }
-
-  const handleToggleShowCustomEndScreenMessage = async (checked: boolean) => {
-    setShowCustomEndScreenMessage(checked);
-    const patchPromise = patchForm.mutateAsync({
-      id: form.id,
-      showCustomEndScreenMessage: checked,
-      customEndScreenMessage: customEndScreenMessageRef.current,
-    });
-    handlePatchPromise(patchPromise);
-  };
 
   const formHook = useForm({
     defaultValues: {
@@ -92,44 +82,75 @@ export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
     resolver: zodResolver(formHookSchema) as any,
   });
 
-  const onSubmit = (data: FormHookData) => {
-    const patchPromise = patchForm.mutateAsync({
-      id: form.id,
-      ...data,
-    });
-    toast.promise(patchPromise, {
-      loading: "Saving changes...",
-      success: "Changes saved successfully",
-      error: "Unable to save changes",
-    });
-  };
-
-  const endScreenCTAUrlValue = formHook.watch("endScreenCTAUrl");
-  const endScreenCTALabelValue = formHook.watch("endScreenCTALabel");
-  const customEndScreenMessageValue = formHook.watch("customEndScreenMessage");
+  const endScreenCTAUrlValue = formHook.watch("endScreenCTAUrl") ?? "";
+  const endScreenCTALabelValue = formHook.watch("endScreenCTALabel") ?? "";
+  const customEndScreenMessageValue =
+    formHook.watch("customEndScreenMessage") ?? "";
   const showEndScreenCTAButtonField = !!endScreenCTAUrlValue;
 
-  useEffect(() => {
-    setShowCustomEndScreenMessage(form.showCustomEndScreenMessage);
-  }, [form.showCustomEndScreenMessage]);
+  const { schedule, flush } = useQuietAutosave<EndScreenSnapshot>({
+    sourceId: "ending-screen",
+    getSnapshot: () => {
+      const values = formHook.getValues();
+      return {
+        showCustomEndScreenMessage: showCustomEndScreenMessageRef.current,
+        customEndScreenMessage: values.customEndScreenMessage ?? "",
+        endScreenCTAUrl: values.endScreenCTAUrl ?? "",
+        endScreenCTALabel: values.endScreenCTALabel ?? "",
+      };
+    },
+    isEqual: (a, b) =>
+      a.showCustomEndScreenMessage === b.showCustomEndScreenMessage &&
+      a.customEndScreenMessage === b.customEndScreenMessage &&
+      a.endScreenCTAUrl === b.endScreenCTAUrl &&
+      a.endScreenCTALabel === b.endScreenCTALabel,
+    validate: () => formHook.trigger(),
+    save: async (snapshot) => {
+      const ctaUrl = snapshot.endScreenCTAUrl.trim();
+      const ctaLabel = snapshot.endScreenCTALabel.trim();
+      await patchForm.mutateAsync({
+        id: form.id,
+        showCustomEndScreenMessage: snapshot.showCustomEndScreenMessage,
+        customEndScreenMessage: snapshot.customEndScreenMessage,
+        endScreenCTAUrl: ctaUrl === "" ? null : ctaUrl,
+        endScreenCTALabel: ctaLabel === "" ? null : ctaLabel,
+      });
+    },
+  });
+
+  const handleToggleShowCustomEndScreenMessage = (checked: boolean) => {
+    showCustomEndScreenMessageRef.current = checked;
+    setShowCustomEndScreenMessage(checked);
+    schedule(0);
+  };
+
+  const previousValuesRef = useRef({
+    endScreenCTAUrl: endScreenCTAUrlValue,
+    endScreenCTALabel: endScreenCTALabelValue,
+    customEndScreenMessage: customEndScreenMessageValue,
+  });
 
   useEffect(() => {
-    if (endScreenCTAUrlValue === "") {
-      // If we want to clear the value we need to set it to null,
-      // Otherwise ZOD will throw invalid URL error for empty string
-      formHook.setValue("endScreenCTAUrl", null as unknown as string);
+    const next = {
+      endScreenCTAUrl: endScreenCTAUrlValue,
+      endScreenCTALabel: endScreenCTALabelValue,
+      customEndScreenMessage: customEndScreenMessageValue,
+    };
+    const previous = previousValuesRef.current;
+    if (
+      next.endScreenCTAUrl === previous.endScreenCTAUrl &&
+      next.endScreenCTALabel === previous.endScreenCTALabel &&
+      next.customEndScreenMessage === previous.customEndScreenMessage
+    ) {
+      return;
     }
-    const timeout = setTimeout(() => {
-      if (formHook.formState.isDirty) {
-        formHook.handleSubmit(onSubmit)();
-      }
-    }, 1000);
-
-    return () => clearTimeout(timeout);
+    previousValuesRef.current = next;
+    schedule();
   }, [
     endScreenCTAUrlValue,
     endScreenCTALabelValue,
     customEndScreenMessageValue,
+    schedule,
   ]);
 
   useEffect(() => {
@@ -160,7 +181,10 @@ export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
 
   return (
     <UIForm {...formHook}>
-      <form onSubmit={formHook.handleSubmit(onSubmit)} className="space-y-4">
+      <form
+        onSubmit={formHook.handleSubmit(() => flush())}
+        className="space-y-4"
+      >
         <div className="grid space-y-4">
           <div className="grid space-y-2">
             <div className="flex items-start justify-between gap-3">
@@ -174,7 +198,6 @@ export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
                 <MutedText>Display custom text after form submission</MutedText>
               </div>
               <Switch
-                disabled={isSavingForm}
                 checked={showCustomEndScreenMessage}
                 onCheckedChange={handleToggleShowCustomEndScreenMessage}
                 id="showCustomEndScreenMessageSwitch"
@@ -191,7 +214,6 @@ export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
                         <Textarea
                           {...field}
                           value={field.value ?? ""}
-                          disabled={isSavingForm}
                           placeholder="Thank you for filling the form!"
                         />
                       </FormControl>
@@ -199,12 +221,6 @@ export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
                     </FormItem>
                   )}
                 />
-                {/* <Textarea
-              disabled={isSavingForm}
-              // onChange={handleChangeCustomEndScreenMessage}
-              placeholder="Thank you for filling the form!"
-              defaultValue={customEndScreenMessageRef.current}
-            /> */}
               </CollapsibleContent>
             </Collapsible>
           </div>
@@ -223,7 +239,6 @@ export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
                       {...field}
                       value={field.value ?? ""}
                       placeholder="E.g https://yoursite.com"
-                      disabled={isSavingForm}
                     />
                   </FormControl>
                   <FormMessage />
@@ -244,7 +259,6 @@ export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
                         {...field}
                         value={field.value ?? ""}
                         placeholder="Default: Done"
-                        disabled={isSavingForm}
                       />
                     </FormControl>
                     <FormMessage />

@@ -3,6 +3,7 @@
 import {
   type FormField as FormFieldSchema,
   type Form as FormSchema,
+  type FormTone,
   updateFormSchema,
 } from "@convoform/db/src/schema";
 import {
@@ -13,10 +14,9 @@ import {
   Badge,
 } from "@convoform/ui";
 import { Skeleton } from "@convoform/ui";
-import { toast } from "@convoform/ui";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod/v4";
 
@@ -26,6 +26,7 @@ import { api } from "@/trpc/react";
 import { FORM_SECTIONS_ENUMS } from "@convoform/db/src/schema/formDesigns/constants";
 import { CustomizeEndScreenCard } from "./customizeEndScreenCard";
 import { FormInfoSection } from "./formInfoSection";
+import { useQuietAutosave } from "./quietAutosave";
 import { useFormFieldsState } from "./useFormFieldsState";
 import { WelcomeScreenSection } from "./welcomeScreenSection";
 
@@ -33,6 +34,15 @@ type Props = {
   form: FormSchema & {
     formFields: FormFieldSchema[];
   };
+};
+
+type FormAutosaveSnapshot = {
+  welcomeScreenTitle: string;
+  welcomeScreenMessage: string;
+  welcomeScreenCTALabel: string;
+  overview: string;
+  tone: FormTone;
+  formFieldsOrders: string[];
 };
 
 export function FormEditorCard({ form }: Readonly<Props>) {
@@ -46,7 +56,7 @@ export function FormEditorCard({ form }: Readonly<Props>) {
   });
 
   const { fieldsOrders, formFields, handleUpdateFieldsOrder } =
-    useFormFieldsState(form, updateForm);
+    useFormFieldsState(form);
 
   const {
     setCurrentSection,
@@ -54,8 +64,6 @@ export function FormEditorCard({ form }: Readonly<Props>) {
     updateFormDraft,
     updateFieldOrderDraft,
   } = useFormContext();
-
-  const isSavingForm = updateForm.isPending;
 
   const formHook = useForm<z.infer<typeof updateFormSchema>>({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -68,18 +76,6 @@ export function FormEditorCard({ form }: Readonly<Props>) {
     formHook.formState.errors.welcomeScreenMessage ||
     formHook.formState.errors.welcomeScreenCTALabel;
 
-  const onSubmit = (formData: z.infer<typeof updateFormSchema>) => {
-    const updateFormPromise = updateForm.mutateAsync({
-      ...formData,
-    });
-
-    toast.promise(updateFormPromise, {
-      loading: "Saving changes...",
-      success: "Changes saved successfully",
-      error: "Failed to save changes",
-    });
-  };
-
   const watchedValues = formHook.watch();
   const {
     welcomeScreenTitle,
@@ -91,15 +87,93 @@ export function FormEditorCard({ form }: Readonly<Props>) {
   const tonePreset = tone?.preset ?? "default";
   const toneCustomText = tone?.customText ?? "";
 
-  // Autosave functionality
-  useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      if (formHook.formState.isDirty) {
-        formHook.handleSubmit(onSubmit)();
-      }
-    }, 1000);
+  const latestFormRef = useRef(form);
+  latestFormRef.current = form;
+  const fieldsOrdersRef = useRef(fieldsOrders);
+  fieldsOrdersRef.current = fieldsOrders;
 
-    return () => clearTimeout(timeoutId); // Cleanup timeout on component unmount or value change
+  const { schedule, flush } = useQuietAutosave<FormAutosaveSnapshot>({
+    sourceId: "form-fields",
+    getSnapshot: () => {
+      const values = formHook.getValues();
+      return {
+        welcomeScreenTitle: values.welcomeScreenTitle ?? "",
+        welcomeScreenMessage: values.welcomeScreenMessage ?? "",
+        welcomeScreenCTALabel: values.welcomeScreenCTALabel ?? "",
+        overview: values.overview ?? "",
+        tone: {
+          preset: values.tone?.preset ?? "default",
+          customText: values.tone?.customText ?? "",
+        },
+        formFieldsOrders: [...fieldsOrdersRef.current],
+      };
+    },
+    isEqual: (a, b) =>
+      a.welcomeScreenTitle === b.welcomeScreenTitle &&
+      a.welcomeScreenMessage === b.welcomeScreenMessage &&
+      a.welcomeScreenCTALabel === b.welcomeScreenCTALabel &&
+      a.overview === b.overview &&
+      a.tone.preset === b.tone.preset &&
+      a.tone.customText === b.tone.customText &&
+      a.formFieldsOrders.length === b.formFieldsOrders.length &&
+      a.formFieldsOrders.every((id, index) => id === b.formFieldsOrders[index]),
+    validate: () => formHook.trigger(),
+    save: async (snapshot) => {
+      const latestForm = latestFormRef.current;
+      const payload = {
+        ...latestForm,
+        welcomeScreenTitle: snapshot.welcomeScreenTitle,
+        welcomeScreenMessage: snapshot.welcomeScreenMessage,
+        welcomeScreenCTALabel: snapshot.welcomeScreenCTALabel,
+        overview: snapshot.overview,
+        tone: snapshot.tone,
+        formFieldsOrders: snapshot.formFieldsOrders,
+      } as unknown as z.infer<typeof updateFormSchema>;
+      await updateForm.mutateAsync(payload);
+    },
+  });
+
+  const previousAutosaveValuesRef = useRef({
+    welcomeScreenTitle: welcomeScreenTitle ?? "",
+    welcomeScreenMessage: welcomeScreenMessage ?? "",
+    welcomeScreenCTALabel: welcomeScreenCTALabel ?? "",
+    overview: overview ?? "",
+    tonePreset,
+    toneCustomText,
+    ordersKey: fieldsOrders.join("|"),
+  });
+
+  useEffect(() => {
+    const next = {
+      welcomeScreenTitle: welcomeScreenTitle ?? "",
+      welcomeScreenMessage: welcomeScreenMessage ?? "",
+      welcomeScreenCTALabel: welcomeScreenCTALabel ?? "",
+      overview: overview ?? "",
+      tonePreset,
+      toneCustomText,
+      ordersKey: fieldsOrders.join("|"),
+    };
+    const previous = previousAutosaveValuesRef.current;
+    const textChanged =
+      next.welcomeScreenTitle !== previous.welcomeScreenTitle ||
+      next.welcomeScreenMessage !== previous.welcomeScreenMessage ||
+      next.welcomeScreenCTALabel !== previous.welcomeScreenCTALabel ||
+      next.overview !== previous.overview ||
+      next.tonePreset !== previous.tonePreset ||
+      next.toneCustomText !== previous.toneCustomText;
+    const orderChanged = next.ordersKey !== previous.ordersKey;
+    previousAutosaveValuesRef.current = next;
+
+    if (!textChanged && !orderChanged) {
+      return;
+    }
+    if (orderChanged && !textChanged) {
+      const serverOrdersKey = latestFormRef.current.formFieldsOrders.join("|");
+      if (next.ordersKey === serverOrdersKey) {
+        return;
+      }
+    }
+    schedule();
   }, [
     welcomeScreenTitle,
     welcomeScreenMessage,
@@ -107,20 +181,17 @@ export function FormEditorCard({ form }: Readonly<Props>) {
     overview,
     tonePreset,
     toneCustomText,
-  ]); // Watch all form changes
-
-  // Reset form in react-hook-form when props change
-  useEffect(() => {
-    formHook.reset(form);
-  }, [form]);
+    fieldsOrders,
+    schedule,
+  ]);
 
   // Keep the design preview in sync with unsaved copy edits in the editor.
   useEffect(() => {
     updateFormDraft({
-      welcomeScreenTitle,
-      welcomeScreenMessage,
-      welcomeScreenCTALabel,
-      overview,
+      welcomeScreenTitle: welcomeScreenTitle ?? "",
+      welcomeScreenMessage: welcomeScreenMessage ?? "",
+      welcomeScreenCTALabel: welcomeScreenCTALabel ?? "",
+      overview: overview ?? "",
       tone: {
         preset: tonePreset,
         customText: toneCustomText,
@@ -141,6 +212,10 @@ export function FormEditorCard({ form }: Readonly<Props>) {
     updateFieldOrderDraft(fieldsOrders);
   }, [fieldsOrders, updateFieldOrderDraft]);
 
+  const handleFormSubmit = () => {
+    flush();
+  };
+
   return (
     <div
       // To avoid showing vertical scrollbar when opening a accordion item
@@ -155,19 +230,17 @@ export function FormEditorCard({ form }: Readonly<Props>) {
       >
         <WelcomeScreenSection
           formHook={formHook}
-          onSubmit={onSubmit}
+          onSubmit={handleFormSubmit}
           isErrorInLandingPageFields={!!isErrorInLandingPageFields}
-          isSavingForm={isSavingForm}
         />
 
         <FormInfoSection
           formHook={formHook}
-          onSubmit={onSubmit}
+          onSubmit={handleFormSubmit}
           formFields={formFields}
           fieldsOrders={fieldsOrders}
           formId={form.id}
           handleUpdateFieldsOrder={handleUpdateFieldsOrder}
-          isSavingForm={isSavingForm}
         />
 
         <AccordionItem

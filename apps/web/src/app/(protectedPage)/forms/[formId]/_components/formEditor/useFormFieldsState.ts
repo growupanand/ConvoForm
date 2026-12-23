@@ -3,7 +3,6 @@ import {
   type Form as FormSchema,
   getSafeFormFieldsOrders,
 } from "@convoform/db/src/schema";
-import { toast } from "@convoform/ui";
 import { useEffect, useState } from "react";
 
 type State = {
@@ -15,8 +14,6 @@ export type HandleUpdateFieldsOrder = (newFieldsOrder: string[]) => void;
 
 export function useFormFieldsState(
   form: FormSchema & { formFields: FormFieldSchema[] },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  updateFormMutation: any,
 ) {
   const [state, setState] = useState<State>({
     fieldsOrders: getSafeFormFieldsOrders(form, form.formFields),
@@ -34,19 +31,9 @@ export function useFormFieldsState(
   }, [form.formFields]);
 
   const handleUpdateFieldsOrder: HandleUpdateFieldsOrder = (newFieldsOrder) => {
-    // First update instantly in the browser UI, so that dragged fields can be seen in new order
+    // Update instantly in the browser UI; the form editor's quiet autosave
+    // persists the new order along with any other pending edits.
     setState((cs) => ({ ...cs, fieldsOrders: newFieldsOrder }));
-
-    // Now update in database
-    const updateFormPromise = updateFormMutation.mutateAsync({
-      ...form,
-      formFieldsOrders: newFieldsOrder,
-    });
-    toast.promise(updateFormPromise, {
-      loading: "Saving order...",
-      success: "Saved successfully",
-      error: "Failed to save fields order",
-    });
   };
 
   return {

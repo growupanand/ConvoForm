@@ -4,13 +4,14 @@ import {
   type FormField as FormFieldSchema,
   patchFormFieldSchema,
 } from "@convoform/db/src/schema";
-import { Button, toast } from "@convoform/ui";
+import { Button } from "@convoform/ui";
 import {
   Form,
   FormControl,
   FormField,
   FormItem,
   FormMessage,
+  Textarea,
 } from "@convoform/ui";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -19,19 +20,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Grip, Settings } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
-import type { z } from "zod/v4";
 
-import Spinner from "@/components/common/spinner";
 import { useFormContext } from "@/components/formViewer/formContext";
 import { useAutoHeightHook } from "@/hooks/auto-height-hook";
 import { api } from "@/trpc/react";
-import { Textarea } from "@convoform/ui";
+import { useQuietAutosave } from "../quietAutosave";
 
 type Props = {
   formField: FormFieldSchema;
   onEdit: (formField: FormFieldSchema) => void;
   orderId: string;
-  isSavingForm: boolean;
   handleMoveFocusToNextField: (
     event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
     currentFieldId: string,
@@ -39,16 +37,13 @@ type Props = {
 };
 
 const formHookSchema = patchFormFieldSchema.pick({ fieldDescription: true });
-type FormHookData = z.infer<typeof formHookSchema>;
 
 export function EditFieldItem({
   formField,
   onEdit,
   orderId,
-  isSavingForm,
   handleMoveFocusToNextField,
 }: Readonly<Props>) {
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const { updateFieldDescriptionDraft, clearFieldDescriptionDraft } =
     useFormContext();
 
@@ -61,8 +56,6 @@ export function EditFieldItem({
     },
   });
 
-  const isSavingFormField = patchFormFieldMutation.isPending;
-
   const formHook = useForm({
     defaultValues: {
       fieldDescription: formField.fieldDescription,
@@ -70,7 +63,7 @@ export function EditFieldItem({
     resolver: zodResolver(formHookSchema),
   });
 
-  const fieldDescription = formHook.watch("fieldDescription");
+  const fieldDescription = formHook.watch("fieldDescription") ?? "";
 
   const { inputRef } = useAutoHeightHook({ value: fieldDescription ?? "" });
 
@@ -81,63 +74,56 @@ export function EditFieldItem({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: orderId, disabled: isSavingForm });
+  } = useSortable({ id: orderId });
 
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
   };
 
-  const handleSaveField = (formData: FormHookData) => {
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
+  const { schedule, syncSaved } = useQuietAutosave<{
+    fieldDescription: string;
+  }>({
+    sourceId: `field-description-${formField.id}`,
+    getSnapshot: () => ({
+      fieldDescription: formHook.getValues("fieldDescription") ?? "",
+    }),
+    isEqual: (a, b) => a.fieldDescription === b.fieldDescription,
+    validate: () => formHook.trigger("fieldDescription"),
+    save: async (snapshot) => {
+      await patchFormFieldMutation.mutateAsync({
+        id: formField.id,
+        fieldDescription: snapshot.fieldDescription,
+      });
+    },
+  });
+
+  const previousDescriptionRef = useRef(fieldDescription);
+  useEffect(() => {
+    if (previousDescriptionRef.current === fieldDescription) {
+      return;
     }
-    const patchFormFieldMutationPromise = patchFormFieldMutation.mutateAsync({
-      id: formField.id,
-      ...formData,
-    });
+    previousDescriptionRef.current = fieldDescription;
+    schedule();
+  }, [fieldDescription, schedule]);
 
-    toast.promise(patchFormFieldMutationPromise, {
-      loading: "Saving changes...",
-      success: "Changes saved successfully",
-      error: "Failed to save changes",
-    });
-  };
-
-  const handleOnBlur = () => {
-    timeoutRef.current = setTimeout(() => {
-      if (formHook.formState.isDirty) {
-        formHook.handleSubmit((formData) => {
-          handleSaveField(formData);
-        })();
-      }
-    }, 1000);
-  };
-
-  // Auto save description
+  // Apply external field changes (for example from the edit sheet) only when
+  // the inline input has no local edits of its own.
+  const lastServerDescriptionRef = useRef(formField.fieldDescription ?? "");
   useEffect(() => {
-    timeoutRef.current = setTimeout(() => {
-      if (formHook.formState.isDirty) {
-        formHook.handleSubmit((formData) => {
-          handleSaveField(formData);
-        })();
-      }
-    }, 2000);
-
-    return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-    };
-  }, [fieldDescription]);
-
-  // Reset form in react-hook-form when props change
-  useEffect(() => {
-    formHook.reset({
-      fieldDescription: formField.fieldDescription,
-    });
-  }, [formField]);
+    const incoming = formField.fieldDescription ?? "";
+    const previousIncoming = lastServerDescriptionRef.current;
+    if (incoming === previousIncoming) {
+      return;
+    }
+    lastServerDescriptionRef.current = incoming;
+    const current = formHook.getValues("fieldDescription") ?? "";
+    if (current === previousIncoming) {
+      previousDescriptionRef.current = incoming;
+      formHook.reset({ fieldDescription: incoming });
+      syncSaved({ fieldDescription: incoming });
+    }
+  }, [formField.fieldDescription, formHook, syncSaved]);
 
   // Preview inline description edits immediately, before autosave. Only keep
   // an overlay while it differs from the saved field so a later save or field
@@ -166,7 +152,7 @@ export function EditFieldItem({
   return (
     <div ref={setNodeRef} style={style}>
       <Form {...formHook}>
-        <form onSubmit={formHook.handleSubmit(handleSaveField)}>
+        <form onSubmit={formHook.handleSubmit(() => schedule(0))}>
           <FormField
             control={formHook.control}
             name="fieldDescription"
@@ -178,11 +164,10 @@ export function EditFieldItem({
                       <Textarea
                         placeholder="Field description"
                         {...field}
-                        disabled={isSavingFormField || isDragging}
+                        disabled={isDragging}
                         rows={1}
                         className="overflow-hidden"
                         id={formField.id}
-                        onBlur={handleOnBlur}
                         onKeyDown={(event) => {
                           if (event.key === "Enter") {
                             event.preventDefault();
@@ -200,14 +185,10 @@ export function EditFieldItem({
                       variant="secondary"
                       size="icon"
                       className="size-8 h-auto p-2 rounded-lg"
-                      disabled={isSavingFormField || isDragging}
+                      disabled={isDragging}
                       onClick={() => onEdit(formField)}
                     >
-                      {isSavingFormField ? (
-                        <Spinner />
-                      ) : (
-                        <Settings className="size-4 " />
-                      )}
+                      <Settings className="size-4 " />
                     </Button>
                     <Button
                       variant="secondary"
@@ -215,11 +196,7 @@ export function EditFieldItem({
                       size="icon"
                       className="size-8 h-auto p-2 rounded-lg"
                       style={{
-                        cursor: isSavingForm
-                          ? "not-allowed"
-                          : isDragging
-                            ? "grabbing"
-                            : "grab",
+                        cursor: isDragging ? "grabbing" : "grab",
                       }}
                       {...listeners}
                       {...attributes}

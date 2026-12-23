@@ -30,7 +30,6 @@ type Props = {
   formId: FormField["formId"];
   formFieldsOrders: Form["formFieldsOrders"];
   handleUpdateFieldsOrder: HandleUpdateFieldsOrder;
-  isSavingForm: boolean;
 };
 
 type State = {
@@ -45,7 +44,6 @@ export function FieldsEditorCard({
   formId,
   formFieldsOrders,
   handleUpdateFieldsOrder,
-  isSavingForm,
 }: Readonly<Props>) {
   const editFieldsListRef = useRef<HTMLDivElement>(null);
 
@@ -182,7 +180,6 @@ export function FieldsEditorCard({
                   formFieldsMapByIds[fieldId]!
                 }
                 onEdit={handleShowEditFieldSheet}
-                isSavingForm={isSavingForm}
                 handleMoveFocusToNextField={handleMoveFocusToNextField}
               />
             ))}
