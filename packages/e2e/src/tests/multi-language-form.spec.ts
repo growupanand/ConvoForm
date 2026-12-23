@@ -73,7 +73,7 @@ test.describe("Multi-language forms", () => {
     // Hindi.
     await page.goto(`/forms/${formId}`);
     const publishButton = page.getByRole("button", {
-      name: "Publish",
+      name: "Publish changes",
       exact: true,
     });
     await expect(publishButton).toBeEnabled({ timeout: 30000 });
@@ -81,7 +81,9 @@ test.describe("Multi-language forms", () => {
     await expect(page.getByText("Published successfully")).toBeVisible({
       timeout: 30000,
     });
-    await expect(publishButton).toBeDisabled({ timeout: 30000 });
+    await expect(
+      page.getByRole("button", { name: "Published", exact: true }),
+    ).toBeDisabled({ timeout: 30000 });
 
     await page.goto(`/view/${formId}?lang=hi`);
     await expect(page.locator('div[lang="hi"]').first()).toBeVisible({

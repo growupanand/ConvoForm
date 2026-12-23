@@ -66,7 +66,7 @@ async function openQuestionsScreen(page: Page) {
 }
 
 test.describe("Quiet autosave", () => {
-  test("keeps focus during a slow save, saves the latest text, and hides Saved", async ({
+  test("keeps focus during a slow save, saves the latest text, and enables Publish changes", async ({
     page,
   }) => {
     const { formId } = await seedQuietAutosaveForm({
@@ -92,8 +92,11 @@ test.describe("Quiet autosave", () => {
     await expect(title).toBeEnabled();
 
     await title.type(" more");
-    const status = page.locator('.form-editor-topbar [aria-live="polite"]');
-    await expect(status).toContainText("Saved", { timeout: 8_000 });
+    const publishButton = page.getByRole("button", {
+      name: "Publish changes",
+      exact: true,
+    });
+    await expect(publishButton).toBeEnabled({ timeout: 8_000 });
     await expect(title).toBeFocused();
     await expect(title).toBeEnabled();
     await expect(title).toHaveValue("Quiet autosave form — draft more");
@@ -107,10 +110,6 @@ test.describe("Quiet autosave", () => {
         return row?.title;
       })
       .toBe("Quiet autosave form — draft more");
-
-    await expect(status).toHaveAttribute("aria-hidden", "true", {
-      timeout: 5_000,
-    });
   });
 
   test("keeps a dragged field order through an unrelated save refetch", async ({
@@ -213,13 +212,13 @@ test.describe("Quiet autosave", () => {
     await title.press("End");
     await title.type(" — retry");
 
-    const status = page.locator('.form-editor-topbar [aria-live="polite"]');
+    const status = page.locator('.form-editor-topbar [aria-live="assertive"]');
     await expect(status).toContainText("Couldn't save", { timeout: 5_000 });
     await expect(title).toBeFocused();
     await expect(title).toHaveValue("Retry form — retry");
 
     await status.getByRole("button", { name: "Retry" }).click();
-    await expect(status).toContainText("Saved", { timeout: 8_000 });
+    await expect(status).toHaveCount(0, { timeout: 8_000 });
     await expect(title).toBeFocused();
     await expect
       .poll(async () => {

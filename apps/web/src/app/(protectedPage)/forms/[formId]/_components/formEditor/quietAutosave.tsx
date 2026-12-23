@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, Check, Loader2 } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { usePathname } from "next/navigation";
 import {
   type ReactNode,
@@ -45,6 +45,17 @@ const noopFlushAll = async () => undefined;
 export function useFormAutosaveFlush() {
   const context = useContext(FormAutosaveContext);
   return context?.flushAllSources ?? noopFlushAll;
+}
+
+/** True while any editor field has unsaved work (debouncing or saving). */
+export function useFormAutosaveSaving() {
+  const context = useContext(FormAutosaveContext);
+  if (!context) {
+    return false;
+  }
+  return Object.values(context.sources).some(
+    (status) => status === "pending" || status === "saving",
+  );
 }
 
 export function FormAutosaveProvider({ children }: { children: ReactNode }) {
@@ -182,87 +193,41 @@ export function FormAutosaveStatusIndicator({
   className?: string;
 }) {
   const context = useContext(FormAutosaveContext);
-  const [displayStatus, setDisplayStatus] =
-    useState<QuietAutosaveStatus>("idle");
-
-  const entries = context ? Object.entries(context.sources) : [];
-  const activeEntries = entries.filter(([, value]) => value !== "idle");
-  const status: QuietAutosaveStatus =
-    activeEntries.length === 0
-      ? "idle"
-      : activeEntries.some(([, value]) => value === "error")
-        ? "error"
-        : activeEntries.some(([, value]) => value === "saving")
-          ? "saving"
-          : activeEntries.some(([, value]) => value === "pending")
-            ? "pending"
-            : "saved";
-
-  useEffect(() => {
-    if (status !== "idle") {
-      setDisplayStatus(status);
-    }
-  }, [status]);
-
-  if (!context || entries.length === 0) {
+  if (!context) {
     return null;
   }
 
-  const hidden = status === "idle";
-  const shownStatus = hidden ? displayStatus : status;
-  const errorIds = activeEntries
-    .filter(([, value]) => value === "error")
+  const errorIds = Object.entries(context.sources)
+    .filter(([, status]) => status === "error")
     .map(([id]) => id);
+  if (errorIds.length === 0) {
+    return null;
+  }
 
+  // Normal saving/saved states live in the Publish button now; the header only
+  // surfaces a failed autosave so the user can retry without losing text.
   return (
     <div
-      aria-hidden={hidden}
-      aria-live="polite"
+      aria-live="assertive"
       className={cn(
-        "flex min-h-5 min-w-[132px] items-center justify-end gap-1.5 text-xs font-medium motion-safe:transition-opacity motion-safe:duration-200",
-        hidden ? "pointer-events-none opacity-0" : "opacity-100",
+        "flex min-h-5 items-center justify-end gap-1.5 text-xs font-medium",
         className,
       )}
     >
-      {shownStatus === "saved" ? (
-        <>
-          <Check className="size-3.5 shrink-0 text-emerald-600" />
-          <span className="text-muted-foreground">Saved</span>
-        </>
-      ) : null}
-      {shownStatus === "pending" ? (
-        <>
-          <span
-            aria-hidden="true"
-            className="size-1.5 shrink-0 rounded-full bg-blue-600"
-          />
-          <span className="text-muted-foreground">Unsaved changes</span>
-        </>
-      ) : null}
-      {shownStatus === "saving" ? (
-        <>
-          <Loader2 className="size-3.5 shrink-0 animate-spin text-blue-600" />
-          <span className="text-muted-foreground">Saving…</span>
-        </>
-      ) : null}
-      {shownStatus === "error" ? (
-        <>
-          <AlertCircle className="size-3.5 shrink-0 text-red-600" />
-          <span className="text-red-700">Couldn&apos;t save</span>
-          <button
-            type="button"
-            onClick={() => {
-              for (const id of errorIds) {
-                context.retrySource(id);
-              }
-              context.restoreLastFieldFocus();
-            }}
-            className="ml-0.5 font-medium text-red-800 underline underline-offset-2 hover:text-red-900 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-1"
-          >
-            Retry
-          </button>
-        </>
-      ) : null}
+      <AlertCircle className="size-3.5 shrink-0 text-red-600" />
+      <span className="text-red-700">Couldn&apos;t save</span>
+      <button
+        type="button"
+        onClick={() => {
+          for (const id of errorIds) {
+            context.retrySource(id);
+          }
+          context.restoreLastFieldFocus();
+        }}
+        className="ml-0.5 font-medium text-red-800 underline underline-offset-2 hover:text-red-900 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-1"
+      >
+        Retry
+      </button>
     </div>
   );
 }
