@@ -3,10 +3,6 @@
 import Spinner from "@/components/common/spinner";
 import { api } from "@/trpc/react";
 import {
-  getLanguageName,
-  getTranslationStatus,
-} from "@convoform/db/src/schema";
-import {
   Badge,
   Button,
   Popover,
@@ -15,27 +11,67 @@ import {
   toast,
 } from "@convoform/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { History, Languages, Upload } from "lucide-react";
-import { useMemo, useState } from "react";
+import { AlertCircle, Check, History, Loader2, Upload } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useState } from "react";
+
+import { EASE } from "@/lib/motion";
+import { cn } from "@/lib/utils";
+import {
+  useFormAutosaveBlockingStatus,
+  useFormAutosaveFlush,
+  useFormAutosaveInvalid,
+  useFormAutosaveSaving,
+} from "./formEditor/quietAutosave";
 
 type Props = {
   formId: string;
   appearance?: "default" | "quiet" | "grouped";
 };
 
+type PublishButtonState =
+  | "saving"
+  | "invalid"
+  | "unpublished"
+  | "publishing"
+  | "published";
+
+// Longest label; keeps the button width stable across every state.
+const PUBLISH_BUTTON_SIZER = "Draft needs fixing";
+
+function getPublishButtonLabel(state: PublishButtonState) {
+  switch (state) {
+    case "saving":
+      return "Saving changes…";
+    case "invalid":
+      return "Draft needs fixing";
+    case "unpublished":
+      return "Publish changes";
+    case "publishing":
+      return "Publishing…";
+    case "published":
+      return "Published";
+  }
+}
+
 export function FormPublishControls({
   formId,
   appearance = "default",
 }: Readonly<Props>) {
   const queryClient = useQueryClient();
+  const flushAutosave = useFormAutosaveFlush();
+  const getBlockingAutosaveStatus = useFormAutosaveBlockingStatus();
+  const isAutoSaving = useFormAutosaveSaving();
+  const hasInvalidAutosave = useFormAutosaveInvalid();
+  const shouldReduceMotion = useReducedMotion();
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isPreparingPublish, setIsPreparingPublish] = useState(false);
 
-  const { data: publishState, isLoading: isLoadingPublishState } =
-    api.form.getPublishState.useQuery({ formId });
-
-  const { data: draftForm } = api.form.getDraftWithFields.useQuery({
-    id: formId,
-  });
+  const {
+    data: publishState,
+    isLoading: isLoadingPublishState,
+    isFetching: isFetchingPublishState,
+  } = api.form.getPublishState.useQuery({ formId });
 
   const { data: versions, isLoading: isLoadingVersions } =
     api.form.getVersions.useQuery(
@@ -44,27 +80,6 @@ export function FormPublishControls({
         enabled: isHistoryOpen,
       },
     );
-
-  const translationWarning = useMemo(() => {
-    if (!draftForm) return null;
-
-    const warnings = (draftForm.enabledLanguages ?? []).flatMap((language) => {
-      const status = getTranslationStatus(
-        draftForm,
-        draftForm.formFields,
-        language,
-      );
-      const count = status.counts.missing + status.counts.outdated;
-      if (count === 0) return [];
-      return [
-        `${count} ${getLanguageName(language)} ${
-          count === 1 ? "translation needs" : "translations need"
-        } attention`,
-      ];
-    });
-
-    return warnings.length > 0 ? warnings.join(", ") : null;
-  }, [draftForm]);
 
   const publishForm = api.form.publish.useMutation({
     onSuccess: async () => {
@@ -75,15 +90,57 @@ export function FormPublishControls({
   });
 
   const hasUnpublishedChanges = publishState?.hasUnpublishedChanges === true;
-  const isPublishing = publishForm.isPending;
+  const isPublishing = publishForm.isPending || isPreparingPublish;
+  // After an autosave finishes, keep "Saving changes…" up while the publish
+  // state refetch catches up so the button never flashes "Published".
+  const isResolvingPublishState =
+    isFetchingPublishState &&
+    publishState !== undefined &&
+    !hasUnpublishedChanges;
+
+  const publishButtonState: PublishButtonState = isPublishing
+    ? "publishing"
+    : hasInvalidAutosave
+      ? "invalid"
+      : isAutoSaving || isResolvingPublishState
+        ? "saving"
+        : hasUnpublishedChanges
+          ? "unpublished"
+          : "published";
+  const publishButtonLabel = getPublishButtonLabel(publishButtonState);
+  const isPublishBusy =
+    publishButtonState === "saving" || publishButtonState === "publishing";
+  const isPublishDisabled =
+    isLoadingPublishState || publishButtonState !== "unpublished";
+  const publishIconKey = isPublishBusy ? "busy" : publishButtonState;
 
   const handlePublish = () => {
-    const publishPromise = publishForm.mutateAsync({ formId });
+    const publishPromise = (async () => {
+      setIsPreparingPublish(true);
+      try {
+        await flushAutosave();
+        const blockingStatus = getBlockingAutosaveStatus();
+        if (blockingStatus === "invalid") {
+          throw new Error(
+            "Can't publish until the highlighted fields are fixed.",
+          );
+        }
+        if (blockingStatus === "error") {
+          throw new Error(
+            "Some changes couldn't be saved. Retry before publishing.",
+          );
+        }
+        return await publishForm.mutateAsync({ formId });
+      } finally {
+        setIsPreparingPublish(false);
+      }
+    })();
 
     toast.promise(publishPromise, {
       loading: "Publishing changes...",
       success: "Published successfully",
-      error: "Unable to publish changes",
+      error: (error) =>
+        error instanceof Error ? error.message : "Unable to publish changes",
     });
   };
 
@@ -152,56 +209,98 @@ export function FormPublishControls({
       type="button"
       size="sm"
       onClick={handlePublish}
-      disabled={isLoadingPublishState || isPublishing || !hasUnpublishedChanges}
+      disabled={isPublishDisabled}
+      aria-busy={isPublishBusy}
       title={
-        hasUnpublishedChanges
+        publishButtonState === "unpublished"
           ? "Publish the current draft"
-          : "No changes to publish"
+          : publishButtonState === "invalid"
+            ? "Fix the highlighted fields before publishing"
+            : publishButtonState === "published"
+              ? "No changes to publish"
+              : undefined
       }
-    >
-      {isPublishing ? (
-        <Spinner className="size-4" />
-      ) : (
-        <Upload className="me-2 size-4" />
+      className={cn(
+        "gap-1.5 px-2.5 transition-[background-color,color,opacity] duration-200",
+        publishButtonState !== "published" && "disabled:opacity-100",
       )}
-      Publish
+    >
+      <span
+        aria-hidden="true"
+        className="relative grid size-4 shrink-0 place-items-center"
+      >
+        <AnimatePresence initial={false}>
+          <motion.span
+            key={publishIconKey}
+            initial={
+              shouldReduceMotion
+                ? false
+                : {
+                    opacity: 0,
+                    scale: 0.6,
+                    rotate: publishButtonState === "published" ? -22 : 14,
+                  }
+            }
+            animate={{ opacity: 1, scale: 1, rotate: 0 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0, scale: 0.6 }}
+            transition={
+              shouldReduceMotion
+                ? { duration: 0 }
+                : { duration: 0.22, ease: EASE.smoothOut }
+            }
+            className="col-start-1 row-start-1 flex items-center justify-center"
+          >
+            {isPublishBusy ? (
+              <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
+            ) : publishButtonState === "invalid" ? (
+              <AlertCircle className="size-4" />
+            ) : publishButtonState === "unpublished" ? (
+              <Upload className="size-4" />
+            ) : (
+              <Check className="size-4" strokeWidth={2.4} />
+            )}
+          </motion.span>
+        </AnimatePresence>
+      </span>
+
+      <span className="sr-only">{publishButtonLabel}</span>
+      <span
+        aria-hidden="true"
+        className="relative grid h-5 place-items-center overflow-hidden"
+      >
+        <span className="invisible col-start-1 row-start-1 whitespace-nowrap">
+          {PUBLISH_BUTTON_SIZER}
+        </span>
+        <AnimatePresence initial={false}>
+          <motion.span
+            key={publishButtonState}
+            initial={
+              shouldReduceMotion
+                ? false
+                : { y: 9, opacity: 0, filter: "blur(2px)" }
+            }
+            animate={{ y: 0, opacity: 1, filter: "blur(0px)" }}
+            exit={
+              shouldReduceMotion
+                ? undefined
+                : { y: -9, opacity: 0, filter: "blur(2px)" }
+            }
+            transition={
+              shouldReduceMotion
+                ? { duration: 0 }
+                : { duration: 0.22, ease: EASE.smoothOut }
+            }
+            className="col-start-1 row-start-1 flex items-center justify-center whitespace-nowrap"
+          >
+            {publishButtonLabel}
+          </motion.span>
+        </AnimatePresence>
+      </span>
     </Button>
   );
 
   return (
     <div className="flex items-center gap-2">
-      {hasUnpublishedChanges &&
-        (isDefaultAppearance ? (
-          <Badge
-            variant="customWarning"
-            data-testid="unpublished-changes-badge"
-          >
-            Unpublished changes
-          </Badge>
-        ) : (
-          <span
-            className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-amber-700"
-            data-testid="unpublished-changes-badge"
-          >
-            <span
-              aria-hidden="true"
-              className="size-1.5 rounded-full bg-amber-500"
-            />
-            Unpublished changes
-          </span>
-        ))}
-
-      {translationWarning && (
-        <span
-          className="hidden items-center gap-1 text-xs text-muted-foreground lg:flex"
-          title={translationWarning}
-          data-testid="translation-warning"
-        >
-          <Languages className="size-3.5" />
-          {translationWarning}
-        </span>
-      )}
-
       {isGroupedAppearance ? (
         <div className="inline-flex items-center rounded-lg border border-border bg-background p-0.5">
           {historyPopover}

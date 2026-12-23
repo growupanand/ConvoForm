@@ -3,7 +3,6 @@ import {
   type Form as FormSchema,
   getSafeFormFieldsOrders,
 } from "@convoform/db/src/schema";
-import { toast } from "@convoform/ui";
 import { useEffect, useState } from "react";
 
 type State = {
@@ -13,40 +12,54 @@ type State = {
 
 export type HandleUpdateFieldsOrder = (newFieldsOrder: string[]) => void;
 
+function hasSameFieldIds(
+  previousFields: FormFieldSchema[],
+  nextFields: FormFieldSchema[],
+) {
+  if (previousFields.length !== nextFields.length) {
+    return false;
+  }
+  const previousIds = new Set(previousFields.map((field) => field.id));
+  return nextFields.every((field) => previousIds.has(field.id));
+}
+
 export function useFormFieldsState(
   form: FormSchema & { formFields: FormFieldSchema[] },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  updateFormMutation: any,
 ) {
-  const [state, setState] = useState<State>({
+  const [state, setState] = useState<State>(() => ({
     fieldsOrders: getSafeFormFieldsOrders(form, form.formFields),
     formFields: form.formFields,
-  });
+  }));
 
   const { fieldsOrders, formFields } = state;
 
   useEffect(() => {
-    setState((cs) => ({
-      ...cs,
-      formFields: form.formFields,
-      fieldsOrders: getSafeFormFieldsOrders(form, form.formFields),
-    }));
-  }, [form.formFields]);
+    setState((cs) => {
+      const nextFields = form.formFields;
+      const nextServerOrders = getSafeFormFieldsOrders(form, nextFields);
+      const sameFieldSet = hasSameFieldIds(cs.formFields, nextFields);
+      const localCoversServerOrder =
+        cs.fieldsOrders.length === nextServerOrders.length &&
+        nextServerOrders.every((id) => cs.fieldsOrders.includes(id));
+
+      return {
+        ...cs,
+        formFields: nextFields,
+        // Keep an optimistic local reorder across refetches. Only adopt server
+        // order when fields were added or removed and the local list no longer
+        // covers the server field set.
+        fieldsOrders:
+          sameFieldSet && localCoversServerOrder
+            ? cs.fieldsOrders
+            : nextServerOrders,
+      };
+    });
+  }, [form.formFields, form.formFieldsOrders]);
 
   const handleUpdateFieldsOrder: HandleUpdateFieldsOrder = (newFieldsOrder) => {
-    // First update instantly in the browser UI, so that dragged fields can be seen in new order
+    // Update instantly in the browser UI; the form editor's quiet autosave
+    // persists the new order along with any other pending edits.
     setState((cs) => ({ ...cs, fieldsOrders: newFieldsOrder }));
-
-    // Now update in database
-    const updateFormPromise = updateFormMutation.mutateAsync({
-      ...form,
-      formFieldsOrders: newFieldsOrder,
-    });
-    toast.promise(updateFormPromise, {
-      loading: "Saving order...",
-      success: "Saved successfully",
-      error: "Failed to save fields order",
-    });
   };
 
   return {

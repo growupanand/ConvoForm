@@ -3,11 +3,13 @@
 import { authClient } from "@/lib/auth-client";
 import { Button, Skeleton } from "@convoform/ui";
 import { ArrowLeft } from "lucide-react";
+import { usePathname } from "next/navigation";
 
 import { LinkN } from "@/components/common/linkN";
 import { UserMenu } from "@/components/userMenu";
 import { api } from "@/trpc/react";
 import ChangeNameInput from "./changeNameInput";
+import { FormAutosaveStatusIndicator } from "./formEditor/quietAutosave";
 import { FormPublishControls } from "./formPublishControls";
 import { ShareFormPopover } from "./shareFormPopover";
 
@@ -16,6 +18,8 @@ type Props = {
 };
 
 function FormPageHeader({ formId }: Readonly<Props>) {
+  const pathname = usePathname();
+  const isEditorPage = pathname === `/forms/${formId}`;
   const { data: organization, isPending: isOrganizationPending } =
     authClient.useActiveOrganization();
   const { data, isLoading } = api.form.getOne.useQuery({
@@ -53,6 +57,7 @@ function FormPageHeader({ formId }: Readonly<Props>) {
         ) : (
           <span>Form not found</span>
         )}
+        {isEditorPage ? <FormAutosaveStatusIndicator /> : null}
       </div>
 
       <div className="flex shrink-0 items-center gap-2">

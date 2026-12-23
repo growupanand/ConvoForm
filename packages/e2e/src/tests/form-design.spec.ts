@@ -74,7 +74,9 @@ test.describe("Form design settings", () => {
     await expect(saveButton).toBeVisible();
     await expect(saveButton).toBeEnabled();
     await expect(saveStatus).toContainText("Unsaved design changes");
-    await expect(page.getByTestId("unpublished-changes-badge")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Published", exact: true }),
+    ).toBeDisabled();
 
     // The Save design button stays visible inside the editor viewport.
     const saveBox = await saveButton.boundingBox();
@@ -102,14 +104,16 @@ test.describe("Form design settings", () => {
       "background-color",
       "rgb(225, 29, 72)",
     );
-    await expect(page.getByTestId("unpublished-changes-badge")).toBeVisible({
-      timeout: 20_000,
+    const publishButton = page.getByRole("button", {
+      name: "Publish changes",
+      exact: true,
     });
+    await expect(publishButton).toBeEnabled({ timeout: 20_000 });
 
-    await page.getByRole("button", { name: "Publish" }).click();
-    await expect(page.getByTestId("unpublished-changes-badge")).toHaveCount(0, {
-      timeout: 30_000,
-    });
+    await publishButton.click();
+    await expect(
+      page.getByRole("button", { name: "Published", exact: true }),
+    ).toBeDisabled({ timeout: 30_000 });
 
     const publishedPage = await context.newPage();
     await publishedPage.goto(`/view/${formId}`, { waitUntil: "networkidle" });

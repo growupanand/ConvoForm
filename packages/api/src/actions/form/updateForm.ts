@@ -5,7 +5,7 @@ import {
   updateFormSchema,
 } from "@convoform/db/src/schema";
 import { enforceRateLimit } from "@convoform/rate-limiter";
-import type { z } from "zod/v4";
+import { z } from "zod/v4";
 import { formNotFoundError, formOrgWhere } from "../../lib/formAccess";
 import type { TRPCContext } from "../../trpc";
 
@@ -21,7 +21,8 @@ export const updateFormInputSchema = updateFormSchema
     translations: true,
   })
   .extend({
-    // Old clients may omit tone; only overwrite it when explicitly provided.
+    // Old clients may omit name or tone; only overwrite when explicitly provided.
+    name: z.string().min(1).optional(),
     tone: formToneInputSchema.optional(),
   });
 
@@ -43,7 +44,7 @@ export async function updateForm(ctx: Context, input: UpdateFormInput) {
   const [updatedForm] = await ctx.db
     .update(form)
     .set({
-      name: input.name,
+      ...(input.name !== undefined ? { name: input.name } : {}),
       overview: input.overview,
       welcomeScreenCTALabel: input.welcomeScreenCTALabel,
       welcomeScreenTitle: input.welcomeScreenTitle,

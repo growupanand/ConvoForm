@@ -24,10 +24,9 @@ import type { z } from "zod/v4";
 
 type Props = {
   formHook: UseFormReturn<z.infer<typeof updateFormSchema>>;
-  isSavingForm: boolean;
 };
 
-export function ToneOfVoiceField({ formHook, isSavingForm }: Readonly<Props>) {
+export function ToneOfVoiceField({ formHook }: Readonly<Props>) {
   const preset = formHook.watch("tone.preset") ?? "default";
   const customText = formHook.watch("tone.customText") ?? "";
 
@@ -56,13 +55,12 @@ export function ToneOfVoiceField({ formHook, isSavingForm }: Readonly<Props>) {
                       <button
                         type="button"
                         aria-pressed={selected}
-                        disabled={isSavingForm}
                         onClick={() => field.onChange(option.id)}
                         className={cn(
-                          "h-8 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed",
+                          "h-8 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                           selected
                             ? "border-foreground/30 bg-foreground text-background"
-                            : "border-border bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground disabled:opacity-60",
+                            : "border-border bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground",
                         )}
                       >
                         {option.label}
@@ -108,7 +106,6 @@ export function ToneOfVoiceField({ formHook, isSavingForm }: Readonly<Props>) {
                   id="custom-tone-input"
                   maxLength={MAX_FORM_TONE_CUSTOM_TEXT_LENGTH}
                   placeholder="e.g. Warm and encouraging, like a helpful coach"
-                  disabled={isSavingForm}
                   className="h-9 bg-card"
                 />
               </FormControl>
