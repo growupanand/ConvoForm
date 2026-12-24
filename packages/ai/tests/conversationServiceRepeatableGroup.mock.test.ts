@@ -14,7 +14,7 @@ const GROUP_FIELD_ID = "field_group_1";
 const CONTACTS_CONFIG: RepeatableGroupInputConfig = {
   childFields: [
     { name: "Name", inputType: "text" },
-    { name: "Phone", inputType: "phone" },
+    { name: "Phone", inputType: "phone", requireCountryCode: true },
     { name: "Email", inputType: "email" },
   ],
   minEntries: 1,
@@ -159,7 +159,7 @@ describe("ConversationService repeatable group", () => {
   it("parses channel text into the same JSON entries array", async () => {
     const channelAnswer = [
       "Rahul, +91 98765 43210, rahul@example.com",
-      "Priya, 9876543210, priya@example.com",
+      "Priya, +91 98765 43211, priya@example.com",
     ].join("\n");
     const conversation = createGroupConversation();
     const manager = new ConversationManager({ conversation });
@@ -178,7 +178,7 @@ describe("ConversationService repeatable group", () => {
       },
       {
         Name: "Priya",
-        Phone: "9876543210",
+        Phone: "+91 98765 43211",
         Email: "priya@example.com",
       },
     ]);
@@ -280,7 +280,7 @@ describe("ConversationService repeatable group", () => {
     const stream = await service.process(
       [
         "Rahul, +91 98765 43210, rahul@example.com",
-        "Priya, 9876543210, priya@example.com",
+        "Priya, +91 98765 43211, priya@example.com",
       ].join("\n"),
       GROUP_FIELD_ID,
     );

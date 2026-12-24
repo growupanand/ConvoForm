@@ -1,9 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod/v4";
+import { isValidPhoneNumber } from "../src/schema/formFields/phone";
 import {
   CONTACTS_PRESET_CHILD_FIELDS,
   getRepeatableGroupDefaultConfig,
   getRepeatableGroupResponseEntries,
+  isPhoneCountryCodeRequired,
   parseRepeatableGroupAnswer,
   repeatableGroupInputConfigSchema,
   validateRepeatableGroupEntries,
@@ -90,6 +92,184 @@ describe("repeatable group schema", () => {
     });
 
     expect(result.success).toBe(false);
+  });
+
+  it("defaults phone fields to requiring a country code", () => {
+    expect(isPhoneCountryCodeRequired({ inputType: "phone" })).toBe(true);
+    expect(
+      isPhoneCountryCodeRequired({
+        inputType: "phone",
+        requireCountryCode: false,
+      }),
+    ).toBe(false);
+    expect(
+      isPhoneCountryCodeRequired({
+        inputType: "text",
+        requireCountryCode: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("preserves the country code setting per child field", () => {
+    const parsed = repeatableGroupInputConfigSchema.parse({
+      ...contactsConfig,
+      childFields: [
+        { name: "Name", inputType: "text" },
+        { name: "Phone", inputType: "phone", requireCountryCode: false },
+      ],
+    });
+
+    expect(parsed.childFields[1]?.requireCountryCode).toBe(false);
+  });
+});
+
+describe("phone validation", () => {
+  it("accepts common local and international phone formats", () => {
+    const validNumbers = [
+      "+91 98765 43210",
+      "+1 (555) 123-4567",
+      "(555) 123-4567",
+      "555-123-4567",
+      "555.123.4567",
+      "9876543210",
+      "+919876543210",
+      "+44 (0)20 7946 0958",
+      "+123456789012345",
+    ];
+
+    for (const value of validNumbers) {
+      expect(isValidPhoneNumber(value)).toBe(true);
+    }
+  });
+
+  it("rejects phone numbers longer or shorter than the allowed range", () => {
+    const invalidNumbers = [
+      "92384723847823478234",
+      "+1234567890123456",
+      "123456",
+      "12345",
+    ];
+
+    for (const value of invalidNumbers) {
+      expect(isValidPhoneNumber(value)).toBe(false);
+    }
+  });
+
+  it("rejects malformed formatting and placeholder digits", () => {
+    const invalidNumbers = [
+      "call me",
+      "12345-----",
+      "12345.....",
+      "12345   ",
+      "+(555) 123-4567",
+      "(555 123-4567",
+      "555)123-4567",
+      "0000000000",
+      "1111111111",
+      "12345 67890 ext 4",
+    ];
+
+    for (const value of invalidNumbers) {
+      expect(isValidPhoneNumber(value)).toBe(false);
+    }
+  });
+
+  it("reports the phone error for an overlong entry", () => {
+    const result = validateRepeatableGroupEntries(contactsConfig, [
+      {
+        Name: "Rahul",
+        Phone: "92384723847823478234",
+        Email: "rahul@example.com",
+      },
+    ]);
+
+    expect(result.isValid).toBe(false);
+    expect(
+      result.isValid ? [] : result.errors.map((error) => error.message),
+    ).toContain("Enter a valid phone number");
+  });
+
+  it("requires a valid international number when country code is required", () => {
+    const result = validateRepeatableGroupEntries(contactsConfig, [
+      {
+        Name: "Rahul",
+        Phone: "9876543210",
+        Email: "rahul@example.com",
+      },
+    ]);
+
+    expect(result.isValid).toBe(false);
+    expect(
+      result.isValid ? [] : result.errors.map((error) => error.message),
+    ).toContain("Enter a valid phone number");
+  });
+
+  it("normalizes valid international numbers and rejects invalid ones", () => {
+    const valid = validateRepeatableGroupEntries(contactsConfig, [
+      {
+        Name: "Rahul",
+        Phone: "+919876543210",
+        Email: "rahul@example.com",
+      },
+    ]);
+    expect(valid).toEqual({
+      isValid: true,
+      entries: [
+        {
+          Name: "Rahul",
+          Phone: "+91 98765 43210",
+          Email: "rahul@example.com",
+        },
+      ],
+    });
+
+    const invalid = validateRepeatableGroupEntries(contactsConfig, [
+      {
+        Name: "Rahul",
+        Phone: "+91 00000 00000",
+        Email: "rahul@example.com",
+      },
+    ]);
+    expect(invalid.isValid).toBe(false);
+  });
+
+  it("accepts local phone numbers when country code is optional", () => {
+    const optionalPhoneConfig = {
+      ...contactsConfig,
+      childFields: contactsConfig.childFields.map((childField) =>
+        childField.inputType === "phone"
+          ? { ...childField, requireCountryCode: false }
+          : childField,
+      ),
+    };
+
+    const result = validateRepeatableGroupEntries(optionalPhoneConfig, [
+      {
+        Name: "Rahul",
+        Phone: "9876543210",
+        Email: "rahul@example.com",
+      },
+    ]);
+
+    expect(result).toEqual({
+      isValid: true,
+      entries: [
+        {
+          Name: "Rahul",
+          Phone: "9876543210",
+          Email: "rahul@example.com",
+        },
+      ],
+    });
+
+    const overlong = validateRepeatableGroupEntries(optionalPhoneConfig, [
+      {
+        Name: "Rahul",
+        Phone: "92384723847823478234",
+        Email: "rahul@example.com",
+      },
+    ]);
+    expect(overlong.isValid).toBe(false);
   });
 });
 
@@ -214,7 +394,7 @@ describe("repeatable group answer parsing", () => {
     const result = parseRepeatableGroupAnswer(
       [
         "Rahul, +91 98765 43210, rahul@example.com",
-        "Priya, 9876543210, priya@example.com",
+        "Priya, +91 98765 43211, priya@example.com",
       ].join("\n"),
       contactsConfig,
     );
@@ -227,6 +407,33 @@ describe("repeatable group answer parsing", () => {
           Phone: "+91 98765 43210",
           Email: "rahul@example.com",
         },
+        {
+          Name: "Priya",
+          Phone: "+91 98765 43211",
+          Email: "priya@example.com",
+        },
+      ],
+    });
+  });
+
+  it("parses local channel phone numbers when country code is optional", () => {
+    const optionalPhoneConfig = {
+      ...contactsConfig,
+      childFields: contactsConfig.childFields.map((childField) =>
+        childField.inputType === "phone"
+          ? { ...childField, requireCountryCode: false }
+          : childField,
+      ),
+    };
+
+    const result = parseRepeatableGroupAnswer(
+      "Priya, 9876543210, priya@example.com",
+      optionalPhoneConfig,
+    );
+
+    expect(result).toEqual({
+      isValid: true,
+      entries: [
         {
           Name: "Priya",
           Phone: "9876543210",
