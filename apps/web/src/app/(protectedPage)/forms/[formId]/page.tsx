@@ -61,7 +61,7 @@ function FormPageContent({ formId }: { formId: string }) {
         leftSidebar={
           <div className="h-full w-full flex flex-col space-y-4">
             <MainNavTab formId={formId} />
-            <div className="relative grow overflow-auto">
+            <div className="relative min-h-0 grow overflow-auto">
               <Card className="  border-0 bg-transparent shadow-none">
                 <FormEditorCard form={data} />
               </Card>
@@ -88,7 +88,7 @@ function FormPageLoading({ formId }: { formId: string }) {
       leftSidebar={
         <div className="flex h-full w-full flex-col space-y-4">
           <MainNavTab formId={formId} />
-          <div className="relative grow overflow-auto">
+          <div className="relative min-h-0 grow overflow-auto">
             <Card className="border-0 bg-transparent shadow-none">
               <FormEditorFormSkeleton />
             </Card>

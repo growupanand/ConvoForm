@@ -43,6 +43,9 @@ export function ConversationsDataTable(props: {
     uniqueTrackingParamColumns,
     csvData,
     csvHeaders,
+    expandedCsvData,
+    expandedCsvHeaders,
+    hasRepeatableGroups,
     perPage,
     setPerPage,
     pageIndex,
@@ -83,6 +86,9 @@ export function ConversationsDataTable(props: {
         setPageIndex={setPageIndex}
         csvData={csvData}
         csvHeaders={csvHeaders}
+        expandedCsvData={expandedCsvData}
+        expandedCsvHeaders={expandedCsvHeaders}
+        hasRepeatableGroups={hasRepeatableGroups}
         exportFileName={exportFileName}
       />
       <div className="mt-3 rounded-lg border grow overflow-y-auto">

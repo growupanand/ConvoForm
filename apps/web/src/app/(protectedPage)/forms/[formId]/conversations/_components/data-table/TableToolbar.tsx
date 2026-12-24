@@ -1,6 +1,10 @@
 import { downloadCsv } from "@/lib/csv";
 import { Button } from "@convoform/ui";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   Select,
   SelectContent,
   SelectItem,
@@ -8,7 +12,7 @@ import {
   SelectValue,
 } from "@convoform/ui";
 import type { Table } from "@tanstack/react-table";
-import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Download } from "lucide-react";
 
 type CsvHeader = {
   label: string;
@@ -20,8 +24,11 @@ interface TableToolbarProps<TData> {
   perPage: string;
   setPerPage: (value: string) => void;
   setPageIndex: (index: number) => void;
-  csvData: any[];
+  csvData: Array<Record<string, unknown>>;
   csvHeaders: CsvHeader[];
+  expandedCsvData: Array<Record<string, unknown>>;
+  expandedCsvHeaders: CsvHeader[];
+  hasRepeatableGroups: boolean;
   exportFileName: string;
 }
 
@@ -32,8 +39,15 @@ export function TableToolbar<TData>({
   setPageIndex,
   csvData,
   csvHeaders,
+  expandedCsvData,
+  expandedCsvHeaders,
+  hasRepeatableGroups,
   exportFileName,
 }: TableToolbarProps<TData>) {
+  const expandedExportFileName = exportFileName.replace(
+    /\.csv$/i,
+    " - expanded groups.csv",
+  );
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
       <div className="flex flex-wrap items-center gap-2">
@@ -87,21 +101,58 @@ export function TableToolbar<TData>({
         </div>
       </div>
 
-      <Button
-        size="sm"
-        variant="ghost"
-        className="h-9 gap-1.5 px-2.5 text-muted-foreground hover:text-foreground"
-        onClick={() =>
-          downloadCsv({
-            filename: exportFileName,
-            headers: csvHeaders,
-            rows: csvData,
-          })
-        }
-      >
-        <Download className="size-4" />
-        <span>Export CSV</span>
-      </Button>
+      <div className="flex items-center">
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-9 gap-1.5 px-2.5 text-muted-foreground hover:text-foreground"
+          onClick={() =>
+            downloadCsv({
+              filename: exportFileName,
+              headers: csvHeaders,
+              rows: csvData,
+            })
+          }
+        >
+          <Download className="size-4" />
+          <span>Export CSV</span>
+        </Button>
+        {hasRepeatableGroups && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-9 w-7 px-0 text-muted-foreground hover:text-foreground"
+                aria-label="More CSV export options"
+              >
+                <ChevronDown className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-72">
+              <DropdownMenuItem
+                className="cursor-pointer"
+                onSelect={() =>
+                  downloadCsv({
+                    filename: expandedExportFileName,
+                    headers: expandedCsvHeaders,
+                    rows: expandedCsvData,
+                  })
+                }
+              >
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-medium">
+                    Export CSV with expanded groups
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    One column per group child field and entry
+                  </span>
+                </div>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
     </div>
   );
 }

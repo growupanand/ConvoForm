@@ -222,6 +222,26 @@ test.describe("Repeatable group field", () => {
       expect(csv).toContain("Referral contacts");
       expect(csv).toContain('""Name""');
       expect(csv).toContain("Rahul");
+
+      await page
+        .getByRole("button", { name: "More CSV export options" })
+        .click();
+      const expandedDownloadPromise = page.waitForEvent("download");
+      await page
+        .getByRole("menuitem", { name: /Export CSV with expanded groups/ })
+        .click();
+      const expandedDownload = await expandedDownloadPromise;
+      const expandedStream = await expandedDownload.createReadStream();
+      let expandedCsv = "";
+      for await (const chunk of expandedStream) {
+        expandedCsv += chunk.toString();
+      }
+
+      expect(expandedCsv).toContain('"Referral contacts 1 - Name"');
+      expect(expandedCsv).toContain('"Referral contacts 1 - Phone"');
+      expect(expandedCsv).toContain('"Referral contacts 1 - Email"');
+      expect(expandedCsv).toContain('"Rahul"');
+      expect(expandedCsv).not.toContain('""Name""');
     } finally {
       await db.delete(form).where(eq(form.id, formId));
     }
