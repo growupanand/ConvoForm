@@ -8,6 +8,7 @@ import {
   getPhoneCountry,
   getPhoneCountryCodeFromLocales,
   getPhoneCountryPlaceholder,
+  resolvePhoneInputText,
   splitPhoneValueIntoCountryAndDigits,
 } from "@convoform/db/src/schema";
 import { Popover, PopoverContent, PopoverTrigger } from "@convoform/ui";
@@ -55,6 +56,7 @@ export function PhoneCountryInput({
   const [state, setState] = useState(() =>
     splitPhoneValueIntoCountryAndDigits(value, DEFAULT_PHONE_COUNTRY.code),
   );
+  const [inputText, setInputText] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const lastEmittedValueRef = useRef(value);
@@ -65,7 +67,8 @@ export function PhoneCountryInput({
 
   const { countryCode, nationalDigits } = state;
   const country = getPhoneCountry(countryCode) ?? DEFAULT_PHONE_COUNTRY;
-  const displayValue = formatNationalPhoneDigits(countryCode, nationalDigits);
+  const displayValue =
+    inputText ?? formatNationalPhoneDigits(countryCode, nationalDigits);
   const errorId = `${id}-error`;
 
   useEffect(() => {
@@ -103,6 +106,7 @@ export function PhoneCountryInput({
     );
     countryCodeRef.current = next.countryCode;
     setState(next);
+    setInputText(null);
   }, [value]);
 
   useIsomorphicLayoutEffect(() => {
@@ -110,11 +114,14 @@ export function PhoneCountryInput({
     if (pendingDigits === null) return;
     pendingCaretDigitsRef.current = null;
 
+    // Raw text is rendered verbatim; the browser keeps the caret naturally.
+    if (inputText !== null) return;
+
     const input = inputRef.current;
     if (!input || document.activeElement !== input) return;
     const caret = getCaretPositionAfterDigits(input.value, pendingDigits);
     input.setSelectionRange(caret, caret);
-  }, [displayValue, state]);
+  }, [displayValue, inputText, state]);
 
   const commitValue = (next: {
     countryCode: string;
@@ -122,6 +129,7 @@ export function PhoneCountryInput({
   }) => {
     countryCodeRef.current = next.countryCode;
     setState(next);
+    setInputText(null);
     const nextValue = formatInternationalPhoneFromParts(
       next.countryCode,
       next.nationalDigits,
@@ -145,19 +153,21 @@ export function PhoneCountryInput({
       .slice(0, safeCaret)
       .replace(/\D/g, "").length;
 
-    if (raw.trim().startsWith("+")) {
-      const parsed = splitPhoneValueIntoCountryAndDigits(
-        raw,
-        countryCodeRef.current,
-      );
-      commitValue(parsed);
+    const resolved = resolvePhoneInputText(raw, countryCodeRef.current);
+    if (resolved.kind === "text") {
+      setInputText(resolved.text);
       return;
     }
 
     commitValue({
-      countryCode: countryCodeRef.current,
-      nationalDigits: raw.replace(/\D/g, ""),
+      countryCode: resolved.countryCode,
+      nationalDigits: resolved.nationalDigits,
     });
+  };
+
+  const handleInputBlur = () => {
+    if (inputText === null) return;
+    setInputText(null);
   };
 
   return (
@@ -232,6 +242,7 @@ export function PhoneCountryInput({
           onChange={(event) =>
             handleInputChange(event.target.value, event.target.selectionStart)
           }
+          onBlur={handleInputBlur}
           aria-invalid={Boolean(error)}
           aria-required="true"
           aria-describedby={error ? errorId : undefined}

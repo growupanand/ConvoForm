@@ -71,6 +71,25 @@ export function getPhoneCountryCodeFromLocales(
   locales: readonly string[],
   fallback = DEFAULT_PHONE_COUNTRY.code,
 ) {
+  // Prefer locales that name a region explicitly before maximizing bare
+  // language tags, so ["en", "hi-IN"] still resolves to India.
+  for (const locale of locales) {
+    if (!locale) continue;
+
+    let region: string | undefined;
+    try {
+      region = new Intl.Locale(locale).region;
+    } catch {
+      // Fall through to the manual parse below for non-standard locale tags.
+    }
+    if (!region) {
+      region = /[-_]([A-Za-z]{2})(?:$|[-_])/.exec(locale)?.[1];
+    }
+
+    const country = getPhoneCountry(region);
+    if (country) return country.code;
+  }
+
   for (const locale of locales) {
     if (!locale) continue;
 
@@ -78,10 +97,7 @@ export function getPhoneCountryCodeFromLocales(
     try {
       region = new Intl.Locale(locale).maximize().region;
     } catch {
-      // Fall through to the manual parse below for non-standard locale tags.
-    }
-    if (!region) {
-      region = /[-_]([A-Za-z]{2})(?:$|[-_])/.exec(locale)?.[1];
+      continue;
     }
 
     const country = getPhoneCountry(region);
@@ -150,6 +166,56 @@ export function formatInternationalPhoneFromParts(
   return `+${country.dialCode} ${formattedNational}`;
 }
 
+function getCountryCodeForParsedNumber(
+  parsedCountry: PhoneCountry,
+  fallbackCountry: PhoneCountry,
+) {
+  // Shared dial codes (for example +44 or +1) can resolve to another
+  // territory. Keep the respondent's current country when it uses the same
+  // dial code so editing an entry does not flip the flag.
+  return parsedCountry.dialCode === fallbackCountry.dialCode
+    ? fallbackCountry.code
+    : parsedCountry.code;
+}
+
+export type PhoneInputResolution =
+  | { kind: "parsed"; countryCode: string; nationalDigits: string }
+  | { kind: "text"; text: string };
+
+/**
+ * Resolves what the phone input should do with raw typed text. National input
+ * goes straight to digits; an international prefix stays visible as raw text
+ * until libphonenumber can identify its country, then resolves to parts.
+ */
+export function resolvePhoneInputText(
+  raw: string,
+  currentCountryCode = DEFAULT_PHONE_COUNTRY.code,
+): PhoneInputResolution {
+  const currentCountry =
+    getPhoneCountry(currentCountryCode) ?? DEFAULT_PHONE_COUNTRY;
+  const trimmed = raw.trim();
+
+  if (!trimmed.startsWith("+")) {
+    return {
+      kind: "parsed",
+      countryCode: currentCountry.code,
+      nationalDigits: raw.replace(/\D/g, ""),
+    };
+  }
+
+  const parsed = parsePhoneNumberFromString(trimmed);
+  const parsedCountry = getPhoneCountry(parsed?.country);
+  if (!parsed || !parsedCountry) {
+    return { kind: "text", text: raw };
+  }
+
+  return {
+    kind: "parsed",
+    countryCode: getCountryCodeForParsedNumber(parsedCountry, currentCountry),
+    nationalDigits: parsed.nationalNumber,
+  };
+}
+
 export function splitPhoneValueIntoCountryAndDigits(
   value: string,
   fallbackCountryCode = DEFAULT_PHONE_COUNTRY.code,
@@ -169,15 +235,11 @@ export function splitPhoneValueIntoCountryAndDigits(
     const parsed = parsePhoneNumberFromString(trimmed);
     const parsedCountry = getPhoneCountry(parsed?.country);
     if (parsed && parsedCountry) {
-      // Shared dial codes (for example +44 or +1) can resolve to another
-      // territory. Keep the respondent's current country when it uses the
-      // same dial code so editing an entry does not flip the flag.
-      const countryCode =
-        parsedCountry.dialCode === fallbackCountry.dialCode
-          ? fallbackCountry.code
-          : parsedCountry.code;
       return {
-        countryCode,
+        countryCode: getCountryCodeForParsedNumber(
+          parsedCountry,
+          fallbackCountry,
+        ),
         nationalDigits: parsed.nationalNumber,
       };
     }

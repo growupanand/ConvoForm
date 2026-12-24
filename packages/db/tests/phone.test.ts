@@ -8,6 +8,7 @@ import {
   getPhoneCountryCodeFromLocales,
   getPhoneCountryPlaceholder,
   normalizeInternationalPhoneNumber,
+  resolvePhoneInputText,
   splitPhoneValueIntoCountryAndDigits,
 } from "../src/schema/formFields/phone";
 
@@ -27,6 +28,7 @@ describe("phone country helpers", () => {
     expect(getPhoneCountryCodeFromLocales(["de"])).toBe("DE");
     expect(getPhoneCountryCodeFromLocales(["fr"])).toBe("FR");
     expect(getPhoneCountryCodeFromLocales(["hi-IN"])).toBe("IN");
+    expect(getPhoneCountryCodeFromLocales(["en", "hi-IN"])).toBe("IN");
     expect(getPhoneCountryCodeFromLocales(["xx-YY"], "IN")).toBe("IN");
   });
 
@@ -69,6 +71,31 @@ describe("phone country helpers", () => {
     expect(splitPhoneValueIntoCountryAndDigits("", "IN")).toEqual({
       countryCode: "IN",
       nationalDigits: "",
+    });
+  });
+
+  it("keeps unparsed international text while typing and resolves valid input", () => {
+    expect(resolvePhoneInputText("+", "IN")).toEqual({
+      kind: "text",
+      text: "+",
+    });
+    expect(resolvePhoneInputText("+1", "IN")).toEqual({
+      kind: "text",
+      text: "+1",
+    });
+    expect(resolvePhoneInputText("+1 415", "IN")).toEqual({
+      kind: "text",
+      text: "+1 415",
+    });
+    expect(resolvePhoneInputText("+1 415 555 2671", "IN")).toEqual({
+      kind: "parsed",
+      countryCode: "US",
+      nationalDigits: "4155552671",
+    });
+    expect(resolvePhoneInputText("9876543210", "IN")).toEqual({
+      kind: "parsed",
+      countryCode: "IN",
+      nationalDigits: "9876543210",
     });
   });
 
