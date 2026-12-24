@@ -12,7 +12,7 @@ import {
 } from "@convoform/db/src/schema";
 import { Popover, PopoverContent, PopoverTrigger } from "@convoform/ui";
 import { ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useFormContext } from "../formContext";
 import { getCornerRadiusClass } from "../formDesignStyles";
 import { PhoneCountryPickerPanel } from "./phoneCountryPickerPanel";
@@ -26,6 +26,22 @@ type Props = {
 };
 
 const ERROR_TEXT_CLASS = "text-xs font-medium text-red-600";
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+function getCaretPositionAfterDigits(value: string, digitCount: number) {
+  if (digitCount <= 0) return 0;
+
+  let seen = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code < 48 || code > 57) continue;
+    seen += 1;
+    if (seen === digitCount) return index + 1;
+  }
+
+  return value.length;
+}
 
 export function PhoneCountryInput({
   id,
@@ -45,9 +61,11 @@ export function PhoneCountryInput({
   const countryCodeRef = useRef(state.countryCode);
   const hasEditedRef = useRef(false);
   const returnFocusToInputRef = useRef(false);
+  const pendingCaretDigitsRef = useRef<number | null>(null);
 
   const { countryCode, nationalDigits } = state;
   const country = getPhoneCountry(countryCode) ?? DEFAULT_PHONE_COUNTRY;
+  const displayValue = formatNationalPhoneDigits(countryCode, nationalDigits);
   const errorId = `${id}-error`;
 
   useEffect(() => {
@@ -87,6 +105,17 @@ export function PhoneCountryInput({
     setState(next);
   }, [value]);
 
+  useIsomorphicLayoutEffect(() => {
+    const pendingDigits = pendingCaretDigitsRef.current;
+    if (pendingDigits === null) return;
+    pendingCaretDigitsRef.current = null;
+
+    const input = inputRef.current;
+    if (!input || document.activeElement !== input) return;
+    const caret = getCaretPositionAfterDigits(input.value, pendingDigits);
+    input.setSelectionRange(caret, caret);
+  }, [displayValue, state]);
+
   const commitValue = (next: {
     countryCode: string;
     nationalDigits: string;
@@ -108,8 +137,13 @@ export function PhoneCountryInput({
     setOpen(false);
   };
 
-  const handleInputChange = (raw: string) => {
+  const handleInputChange = (raw: string, caretPosition: number | null) => {
     hasEditedRef.current = true;
+
+    const safeCaret = Math.min(caretPosition ?? raw.length, raw.length);
+    pendingCaretDigitsRef.current = raw
+      .slice(0, safeCaret)
+      .replace(/\D/g, "").length;
 
     if (raw.trim().startsWith("+")) {
       const parsed = splitPhoneValueIntoCountryAndDigits(
@@ -194,8 +228,10 @@ export function PhoneCountryInput({
           inputMode="tel"
           autoComplete="tel"
           placeholder={getPhoneCountryPlaceholder(country.code)}
-          value={formatNationalPhoneDigits(countryCode, nationalDigits)}
-          onChange={(event) => handleInputChange(event.target.value)}
+          value={displayValue}
+          onChange={(event) =>
+            handleInputChange(event.target.value, event.target.selectionStart)
+          }
           aria-invalid={Boolean(error)}
           aria-required="true"
           aria-describedby={error ? errorId : undefined}

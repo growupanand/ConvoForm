@@ -24,7 +24,9 @@ describe("phone country helpers", () => {
   it("detects the initial country from browser locales and falls back safely", () => {
     expect(getPhoneCountryCodeFromLocales(["en-US"])).toBe("US");
     expect(getPhoneCountryCodeFromLocales(["en-GB"])).toBe("GB");
-    expect(getPhoneCountryCodeFromLocales(["en", "hi-IN"])).toBe("IN");
+    expect(getPhoneCountryCodeFromLocales(["de"])).toBe("DE");
+    expect(getPhoneCountryCodeFromLocales(["fr"])).toBe("FR");
+    expect(getPhoneCountryCodeFromLocales(["hi-IN"])).toBe("IN");
     expect(getPhoneCountryCodeFromLocales(["xx-YY"], "IN")).toBe("IN");
   });
 
@@ -53,6 +55,12 @@ describe("phone country helpers", () => {
     ).toEqual({
       countryCode: "IN",
       nationalDigits: "9876543210",
+    });
+    expect(
+      splitPhoneValueIntoCountryAndDigits("+44 7911 123456", "GB"),
+    ).toEqual({
+      countryCode: "GB",
+      nationalDigits: "7911123456",
     });
     expect(splitPhoneValueIntoCountryAndDigits("9876543210", "IN")).toEqual({
       countryCode: "IN",

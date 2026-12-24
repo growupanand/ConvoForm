@@ -76,7 +76,7 @@ export function getPhoneCountryCodeFromLocales(
 
     let region: string | undefined;
     try {
-      region = new Intl.Locale(locale).region;
+      region = new Intl.Locale(locale).maximize().region;
     } catch {
       // Fall through to the manual parse below for non-standard locale tags.
     }
@@ -169,8 +169,15 @@ export function splitPhoneValueIntoCountryAndDigits(
     const parsed = parsePhoneNumberFromString(trimmed);
     const parsedCountry = getPhoneCountry(parsed?.country);
     if (parsed && parsedCountry) {
+      // Shared dial codes (for example +44 or +1) can resolve to another
+      // territory. Keep the respondent's current country when it uses the
+      // same dial code so editing an entry does not flip the flag.
+      const countryCode =
+        parsedCountry.dialCode === fallbackCountry.dialCode
+          ? fallbackCountry.code
+          : parsedCountry.code;
       return {
-        countryCode: parsedCountry.code,
+        countryCode,
         nationalDigits: parsed.nationalNumber,
       };
     }
