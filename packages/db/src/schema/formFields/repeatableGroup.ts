@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { isValidPhoneNumber, normalizeInternationalPhoneNumber } from "./phone";
 
 /**
  * Repeatable group fields ask a fixed set of child fields (`name`, `phone`,
@@ -37,11 +38,29 @@ export const repeatableGroupChildFieldSchema = z.object({
   inputType: repeatableGroupChildInputTypeEnum.describe(
     "Validation type for this child input",
   ),
+  requireCountryCode: z
+    .boolean()
+    .optional()
+    .describe(
+      "Phone fields only: show the country selector and require an international number. Defaults to true.",
+    ),
 });
 
 export type RepeatableGroupChildField = z.infer<
   typeof repeatableGroupChildFieldSchema
 >;
+
+/** Phone child fields require a country code unless explicitly opted out. */
+export function isPhoneCountryCodeRequired(
+  childField: Pick<
+    RepeatableGroupChildField,
+    "inputType" | "requireCountryCode"
+  >,
+): boolean {
+  return (
+    childField.inputType === "phone" && childField.requireCountryCode !== false
+  );
+}
 
 export const repeatableGroupPresetEnum = z.enum(["contacts"]);
 export type RepeatableGroupPreset = z.infer<typeof repeatableGroupPresetEnum>;
@@ -107,7 +126,7 @@ export type RepeatableGroupInputConfig = z.infer<
 
 export const CONTACTS_PRESET_CHILD_FIELDS: RepeatableGroupChildField[] = [
   { name: "Name", inputType: "text" },
-  { name: "Phone", inputType: "phone" },
+  { name: "Phone", inputType: "phone", requireCountryCode: true },
   { name: "Email", inputType: "email" },
 ];
 
@@ -257,20 +276,23 @@ function getDisplayChildLabel(
 /** One submitted entry: child field name to raw string value. */
 export type RepeatableGroupEntry = Record<string, string>;
 
-const PHONE_PATTERN = /^\+?\d[\d\s\-().]{5,19}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-function isValidChildValue(
-  inputType: RepeatableGroupChildInputType,
+/** Returns the normalized child value, or null when the value is invalid. */
+function normalizeChildValue(
+  childField: RepeatableGroupChildField,
   value: string,
-) {
-  switch (inputType) {
+): string | null {
+  switch (childField.inputType) {
     case "phone":
-      return PHONE_PATTERN.test(value.trim());
+      if (isPhoneCountryCodeRequired(childField)) {
+        return normalizeInternationalPhoneNumber(value);
+      }
+      return isValidPhoneNumber(value) ? value : null;
     case "email":
-      return EMAIL_PATTERN.test(value.trim());
+      return EMAIL_PATTERN.test(value) ? value : null;
     default:
-      return value.trim().length > 0;
+      return value.length > 0 ? value : null;
   }
 }
 
@@ -368,7 +390,8 @@ export function validateRepeatableGroupEntries(
         continue;
       }
 
-      if (!isValidChildValue(childField.inputType, value)) {
+      const normalizedValue = normalizeChildValue(childField, value);
+      if (normalizedValue === null) {
         const message =
           childField.inputType === "phone"
             ? messages.validation.phone
@@ -383,7 +406,7 @@ export function validateRepeatableGroupEntries(
         continue;
       }
 
-      normalizedEntry[childField.name] = value;
+      normalizedEntry[childField.name] = normalizedValue;
     }
 
     normalizedEntries.push(normalizedEntry);

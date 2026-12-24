@@ -8,6 +8,7 @@ import type {
 import {
   type RepeatableGroupMessages,
   formatRepeatableGroupEntryCount,
+  isPhoneCountryCodeRequired,
   validateRepeatableGroupEntries,
 } from "@convoform/db/src/schema";
 import { Button, Input } from "@convoform/ui";
@@ -23,6 +24,7 @@ import {
   getPrimaryButtonClasses,
 } from "../formDesignStyles";
 import type { InputProps } from "./";
+import { PhoneCountryInput } from "./phoneCountryInput";
 
 type Props = InputProps & {
   inputConfiguration: RepeatableGroupInputConfigSchema;
@@ -146,7 +148,21 @@ export function RepeatableGroupInput({
     [inputConfiguration, messages, t],
   );
 
-  const validateDraft = () => {
+  const updateDraftField = (fieldName: string, value: string) => {
+    setDraft((current) => ({
+      ...current,
+      [fieldName]: value,
+    }));
+    if (errors[fieldName]) {
+      setErrors((current) => {
+        const next = { ...current };
+        delete next[fieldName];
+        return next;
+      });
+    }
+  };
+
+  const validateDraft = (): RepeatableGroupEntry | null => {
     // Validate the draft as a single entry; the min/max check belongs to the
     // whole group, not to this row.
     const result = validateRepeatableGroupEntries(
@@ -158,7 +174,7 @@ export function RepeatableGroupInput({
 
     if (result.isValid) {
       setErrors({});
-      return true;
+      return result.entries[0] ?? null;
     }
 
     const nextErrors: Record<string, string> = {};
@@ -172,7 +188,7 @@ export function RepeatableGroupInput({
       tPlural("group.fieldsNeedAttention", Object.keys(nextErrors).length),
     );
     focusFirstInvalidInput();
-    return false;
+    return null;
   };
 
   const enterReview = (entryCount: number) => {
@@ -181,16 +197,10 @@ export function RepeatableGroupInput({
   };
 
   const handleSaveEntry = () => {
-    if (!validateDraft()) {
+    const normalizedEntry = validateDraft();
+    if (!normalizedEntry) {
       return;
     }
-
-    const normalizedEntry = Object.fromEntries(
-      childFields.map((childField) => [
-        childField.name,
-        (draft[childField.name] ?? "").trim(),
-      ]),
-    );
 
     const nextEntries = [...entries];
     if (editingIndex !== null) {
@@ -396,6 +406,23 @@ export function RepeatableGroupInput({
             {childFields.map((childField) => {
               const error = errors[childField.name];
               const inputId = `group-${currentField?.id ?? "field"}-${childField.name}`;
+              const childLabel =
+                displayChildLabels?.[childField.name] ?? childField.name;
+
+              if (isPhoneCountryCodeRequired(childField)) {
+                return (
+                  <PhoneCountryInput
+                    key={childField.name}
+                    id={inputId}
+                    label={childLabel}
+                    value={draft[childField.name] ?? ""}
+                    onChange={(nextValue) =>
+                      updateDraftField(childField.name, nextValue)
+                    }
+                    error={error}
+                  />
+                );
+              }
 
               return (
                 <div key={childField.name} className="space-y-1.5">
@@ -403,7 +430,7 @@ export function RepeatableGroupInput({
                     htmlFor={inputId}
                     className="text-sm font-medium text-foreground"
                   >
-                    {displayChildLabels?.[childField.name] ?? childField.name}
+                    {childLabel}
                   </label>
                   <Input
                     id={inputId}
@@ -434,19 +461,9 @@ export function RepeatableGroupInput({
                       error &&
                         "border-destructive focus-visible:ring-destructive",
                     )}
-                    onChange={(event) => {
-                      setDraft((current) => ({
-                        ...current,
-                        [childField.name]: event.target.value,
-                      }));
-                      if (error) {
-                        setErrors((current) => {
-                          const next = { ...current };
-                          delete next[childField.name];
-                          return next;
-                        });
-                      }
-                    }}
+                    onChange={(event) =>
+                      updateDraftField(childField.name, event.target.value)
+                    }
                   />
                   {error && (
                     <p id={`${inputId}-error`} className={ERROR_TEXT_CLASS}>

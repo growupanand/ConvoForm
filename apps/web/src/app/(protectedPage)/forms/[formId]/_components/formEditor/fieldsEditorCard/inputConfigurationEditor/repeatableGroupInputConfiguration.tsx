@@ -29,6 +29,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Switch,
 } from "@convoform/ui";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -71,6 +72,7 @@ export function RepeatableGroupInputConfiguration({
   const minEntries = formHook.watch(MIN_ENTRIES_PATH) ?? 1;
   const maxEntries = formHook.watch(MAX_ENTRIES_PATH) ?? 4;
   const preset = formHook.watch(PRESET_PATH);
+  const watchedChildFields = formHook.watch(CHILD_FIELDS_PATH);
 
   const applyPreset = (value: string) => {
     if (value === "contacts") {
@@ -166,104 +168,142 @@ export function RepeatableGroupInputConfiguration({
               </div>
 
               <div className="divide-y">
-                {fields.map((field, index) => (
-                  <div
-                    key={field.id}
-                    className={`${CHILD_FIELD_COLUMNS} items-start py-2`}
-                  >
-                    <span className="pt-2 text-center text-xs tabular-nums text-muted-foreground">
-                      {index + 1}
-                    </span>
+                {fields.map((field, index) => {
+                  const childName =
+                    watchedChildFields?.[index]?.name ?? field.name;
+                  const childInputType =
+                    watchedChildFields?.[index]?.inputType ?? field.inputType;
 
-                    <FormField
-                      control={formHook.control}
-                      name={`${CHILD_FIELDS_PATH}.${index}.name`}
-                      render={({ field: nameField }) => (
-                        <FormItem className="min-w-0 space-y-1">
-                          <FormControl>
-                            <Input
-                              {...nameField}
-                              placeholder="e.g. Phone"
-                              maxLength={50}
-                              showValueCount
-                              aria-label={`Child field ${index + 1} label`}
-                              className="bg-card"
-                            />
-                          </FormControl>
-                          <FormMessage className="text-xs" />
-                        </FormItem>
-                      )}
-                    />
+                  return (
+                    <div key={field.id} className="py-2">
+                      <div className={`${CHILD_FIELD_COLUMNS} items-start`}>
+                        <span className="pt-2 text-center text-xs tabular-nums text-muted-foreground">
+                          {index + 1}
+                        </span>
 
-                    <FormField
-                      control={formHook.control}
-                      name={`${CHILD_FIELDS_PATH}.${index}.inputType`}
-                      render={({ field: typeField }) => (
-                        <FormItem className="min-w-0 space-y-1">
-                          <Select
-                            value={typeField.value}
-                            onValueChange={typeField.onChange}
-                          >
-                            <FormControl>
-                              <SelectTrigger
-                                className="w-full"
-                                aria-label={`Child field ${index + 1} type`}
+                        <FormField
+                          control={formHook.control}
+                          name={`${CHILD_FIELDS_PATH}.${index}.name`}
+                          render={({ field: nameField }) => (
+                            <FormItem className="min-w-0 space-y-1">
+                              <FormControl>
+                                <Input
+                                  {...nameField}
+                                  placeholder="e.g. Phone"
+                                  maxLength={50}
+                                  showValueCount
+                                  aria-label={`Child field ${index + 1} label`}
+                                  className="bg-card"
+                                />
+                              </FormControl>
+                              <FormMessage className="text-xs" />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={formHook.control}
+                          name={`${CHILD_FIELDS_PATH}.${index}.inputType`}
+                          render={({ field: typeField }) => (
+                            <FormItem className="min-w-0 space-y-1">
+                              <Select
+                                value={typeField.value}
+                                onValueChange={typeField.onChange}
                               >
-                                <SelectValue />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              {REPEATABLE_GROUP_CHILD_INPUT_TYPES.map(
-                                (inputType) => (
-                                  <SelectItem key={inputType} value={inputType}>
-                                    {CHILD_TYPE_LABELS[inputType]}
-                                  </SelectItem>
-                                ),
-                              )}
-                            </SelectContent>
-                          </Select>
-                          <FormMessage className="text-xs" />
-                        </FormItem>
-                      )}
-                    />
+                                <FormControl>
+                                  <SelectTrigger
+                                    className="w-full"
+                                    aria-label={`Child field ${index + 1} type`}
+                                  >
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {REPEATABLE_GROUP_CHILD_INPUT_TYPES.map(
+                                    (inputType) => (
+                                      <SelectItem
+                                        key={inputType}
+                                        value={inputType}
+                                      >
+                                        {CHILD_TYPE_LABELS[inputType]}
+                                      </SelectItem>
+                                    ),
+                                  )}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage className="text-xs" />
+                            </FormItem>
+                          )}
+                        />
 
-                    <div className="flex items-start justify-end gap-0.5 pt-0.5">
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        className="size-8 text-muted-foreground hover:text-foreground"
-                        disabled={index === 0}
-                        onClick={() => move(index, index - 1)}
-                        aria-label={`Move ${field.name || "field"} up`}
-                      >
-                        <ArrowUp className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        className="size-8 text-muted-foreground hover:text-foreground"
-                        disabled={index === fields.length - 1}
-                        onClick={() => move(index, index + 1)}
-                        aria-label={`Move ${field.name || "field"} down`}
-                      >
-                        <ArrowDown className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        className="size-8 text-muted-foreground hover:text-destructive"
-                        disabled={fields.length <= 1}
-                        onClick={() => handleRequestRemove(index)}
-                        aria-label={`Remove ${field.name || "field"}`}
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
+                        <div className="flex items-start justify-end gap-0.5 pt-0.5">
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="size-8 text-muted-foreground hover:text-foreground"
+                            disabled={index === 0}
+                            onClick={() => move(index, index - 1)}
+                            aria-label={`Move ${field.name || "field"} up`}
+                          >
+                            <ArrowUp className="size-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="size-8 text-muted-foreground hover:text-foreground"
+                            disabled={index === fields.length - 1}
+                            onClick={() => move(index, index + 1)}
+                            aria-label={`Move ${field.name || "field"} down`}
+                          >
+                            <ArrowDown className="size-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="size-8 text-muted-foreground hover:text-destructive"
+                            disabled={fields.length <= 1}
+                            onClick={() => handleRequestRemove(index)}
+                            aria-label={`Remove ${field.name || "field"}`}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </div>
+                      </div>
+
+                      {childInputType === "phone" && (
+                        <div className="mt-2 flex items-start justify-between gap-3 pl-7 pr-1">
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-foreground">
+                              Require country code
+                            </p>
+                            <p className="text-xs leading-4 text-muted-foreground">
+                              Respondents pick a country and the number is saved
+                              with its code. Turn off for local numbers only.
+                            </p>
+                          </div>
+                          <FormField
+                            control={formHook.control}
+                            name={`${CHILD_FIELDS_PATH}.${index}.requireCountryCode`}
+                            render={({ field: countryCodeField }) => (
+                              <FormItem className="flex shrink-0 items-center space-y-0 pt-0.5">
+                                <FormControl>
+                                  <Switch
+                                    checked={countryCodeField.value !== false}
+                                    onCheckedChange={countryCodeField.onChange}
+                                    aria-label={`Require country code for ${childName || `field ${index + 1}`}`}
+                                  />
+                                </FormControl>
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               <Button

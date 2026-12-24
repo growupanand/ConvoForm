@@ -30,6 +30,7 @@
     "@t3-oss/env-core": "catalog:",
     "drizzle-orm": "catalog:",
     "drizzle-zod": "0.8.3",
+    "libphonenumber-js": "1.13.19",
     "zod": "catalog:"
   },
   "devDependencies": {
