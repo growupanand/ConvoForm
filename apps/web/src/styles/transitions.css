@@ -720,7 +720,12 @@
   }
 }
 .t-acc-panel[data-state="open"] {
-  animation: t-accordion-open var(--acc-expand) var(--acc-ease) both;
+  /* Do not keep the animated end height after opening. Radix only measures
+     the panel when it opens, so a forwards fill would lock the panel to that
+     old height and clip content added later (for example a new question in
+     the form editor). With the default fill mode the panel returns to
+     auto height once the open animation finishes. */
+  animation: t-accordion-open var(--acc-expand) var(--acc-ease);
 }
 .t-acc-panel[data-state="closed"] {
   animation: t-accordion-close var(--acc-collapse) var(--acc-ease) both;

@@ -2,16 +2,19 @@ import {
   getConversationTableData,
   getFlatConversationTableData,
 } from "@/components/queryComponents/table/utils";
+import {
+  type CsvHeader,
+  buildExpandedCsvLayout,
+  buildExpandedCsvRowValues,
+  getFormFieldColumnKey,
+} from "@/lib/conversationCsvExport";
 import { isConversationInProgress } from "@/lib/conversationStatus";
 import type { Conversation, FormLabelCategory } from "@convoform/db/src/schema";
 import { getLanguageInfo } from "@convoform/db/src/schema";
 import { getVisibleConversationLabels } from "@convoform/db/src/schema/conversations/conversationLabels";
 import { useEffect, useMemo, useState } from "react";
 
-export type CsvHeader = {
-  label: string;
-  key: string;
-};
+export type { CsvHeader };
 
 const BASE_CSV_HEADERS: CsvHeader[] = [
   { label: "id", key: "id" },
@@ -24,17 +27,6 @@ const BASE_CSV_HEADERS: CsvHeader[] = [
   { label: "Sentiment", key: "Sentiment" },
   { label: "Lead Temperature", key: "Lead Temperature" },
 ];
-
-/**
- * Form field names are user-controlled and often collide with the table's
- * built-in columns ("name", "status", ...). Namespacing keeps them separate
- * while the header still shows the original field name.
- */
-const FORM_FIELD_COLUMN_PREFIX = "field:";
-
-function getFormFieldColumnKey(fieldName: string) {
-  return `${FORM_FIELD_COLUMN_PREFIX}${fieldName}`;
-}
 
 /** Prefix tag columns so ids cannot collide with a form field name. */
 function getTagColumnKey(categoryId: string) {
@@ -66,11 +58,18 @@ export function useTableActions(
     uniqueTrackingParamColumns,
     csvData,
     csvHeaders,
+    expandedCsvData,
+    expandedCsvHeaders,
+    hasRepeatableGroups,
   } = useMemo(() => {
     let formFieldResponsesColumns = [] as string[];
     const trackingParamColumns = new Set(trackingParamNames);
     const tableData = [];
     const csvData = [];
+    const expandedCsvData = [];
+    const expandedLayout = buildExpandedCsvLayout(
+      data.map((conversation) => conversation.formFieldResponses),
+    );
 
     for (const conversation of data) {
       const {
@@ -86,6 +85,11 @@ export function useTableActions(
         getConversationTableData(formFieldResponses);
       const flattenedFormFieldResponses =
         getFlatConversationTableData(formFieldResponses);
+      const expandedFormFieldResponses = buildExpandedCsvRowValues(
+        formFieldResponses,
+        expandedLayout,
+        flattenedFormFieldResponses,
+      );
       const formFieldEntries = Object.entries(sanitizedFormFieldResponses);
       formFieldResponsesColumns = formFieldResponsesColumns.concat(
         formFieldEntries.map(([fieldName]) => fieldName),
@@ -141,7 +145,7 @@ export function useTableActions(
 
       // Data for CSV export (with flattened values). Tag columns are keyed by
       // category id so renaming a tag only changes the display header.
-      csvData.push({
+      const baseCsvRow = {
         id,
         name,
         createdAt: createdAt.toLocaleString(),
@@ -158,7 +162,19 @@ export function useTableActions(
               ?.value ?? "",
           ]),
         ),
+      };
+
+      csvData.push({
+        ...baseCsvRow,
         ...namespacedCsvFields,
+        ...namespacedTableTrackingFields,
+      });
+
+      // Expanded CSV export splits every repeatable group field into one
+      // column per child field and entry instead of exporting raw JSON.
+      expandedCsvData.push({
+        ...baseCsvRow,
+        ...expandedFormFieldResponses,
         ...namespacedTableTrackingFields,
       });
     }
@@ -177,12 +193,7 @@ export function useTableActions(
       }),
     );
 
-    const csvHeaders: CsvHeader[] = [
-      ...BASE_CSV_HEADERS,
-      ...uniqueFormFieldResponsesColumns.map((column) => ({
-        label: column.label,
-        key: column.key,
-      })),
+    const trailingCsvHeaders: CsvHeader[] = [
       ...uniqueTrackingParamColumns.map((column) => ({
         label: column.label,
         key: column.key,
@@ -193,12 +204,30 @@ export function useTableActions(
       })),
     ];
 
+    const csvHeaders: CsvHeader[] = [
+      ...BASE_CSV_HEADERS,
+      ...uniqueFormFieldResponsesColumns.map((column) => ({
+        label: column.label,
+        key: column.key,
+      })),
+      ...trailingCsvHeaders,
+    ];
+
+    const expandedCsvHeaders: CsvHeader[] = [
+      ...BASE_CSV_HEADERS,
+      ...expandedLayout.columns,
+      ...trailingCsvHeaders,
+    ];
+
     return {
       tableData,
       uniqueFormFieldResponsesColumns,
       uniqueTrackingParamColumns,
       csvData,
       csvHeaders,
+      expandedCsvData,
+      expandedCsvHeaders,
+      hasRepeatableGroups: expandedLayout.hasRepeatableGroups,
     };
   }, [data, categories, trackingParamNames]);
 
@@ -208,6 +237,9 @@ export function useTableActions(
     uniqueTrackingParamColumns,
     csvData,
     csvHeaders,
+    expandedCsvData,
+    expandedCsvHeaders,
+    hasRepeatableGroups,
     perPage,
     setPerPage,
     pageIndex,
