@@ -231,6 +231,8 @@ export function FormEditorCard({ form }: Readonly<Props>) {
           formHook={formHook}
           onSubmit={handleFormSubmit}
           isErrorInLandingPageFields={!!isErrorInLandingPageFields}
+          formId={form.id}
+          hiddenFields={form.hiddenFields ?? []}
         />
 
         <FormInfoSection

@@ -14,7 +14,6 @@ import {
   Label,
   MutedText,
   Switch,
-  Textarea,
   Form as UIForm,
 } from "@convoform/ui";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -25,6 +24,7 @@ import { z } from "zod/v4";
 
 import { useFormContext } from "@/components/formViewer/formContext";
 import { api } from "@/trpc/react";
+import { HiddenFieldTextInput } from "./hiddenFieldTextInput";
 import { useQuietAutosave } from "./quietAutosave";
 
 type Props = {
@@ -35,6 +35,7 @@ type Props = {
     | "customEndScreenMessage"
     | "endScreenCTAUrl"
     | "endScreenCTALabel"
+    | "hiddenFields"
   >;
 };
 
@@ -211,8 +212,11 @@ export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
                   render={({ field }) => (
                     <FormItem>
                       <FormControl>
-                        <Textarea
+                        <HiddenFieldTextInput
                           {...field}
+                          multiline
+                          formId={form.id}
+                          hiddenFields={form.hiddenFields ?? []}
                           value={field.value ?? ""}
                           placeholder="Thank you for filling the form!"
                         />
@@ -255,8 +259,10 @@ export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
                       CTA Button Text (Optional)
                     </FormDescription>
                     <FormControl>
-                      <Input
+                      <HiddenFieldTextInput
                         {...field}
+                        formId={form.id}
+                        hiddenFields={form.hiddenFields ?? []}
                         value={field.value ?? ""}
                         placeholder="Default: Done"
                       />

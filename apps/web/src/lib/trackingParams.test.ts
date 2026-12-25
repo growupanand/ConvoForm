@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it } from "bun:test";
 
 import { MAX_TRACKING_PARAM_VALUE_LENGTH } from "@convoform/db/src/schema";
-import { readTrackingParamsFromLocation } from "./trackingParams";
+import {
+  readTrackingParamsFromLocation,
+  readTrackingParamsFromSearchParams,
+} from "./trackingParams";
 
 const originalWindow = globalThis.window;
 
@@ -43,5 +46,22 @@ describe("readTrackingParamsFromLocation", () => {
 
     expect(readTrackingParamsFromLocation([])).toEqual({});
     expect(readTrackingParamsFromLocation(undefined)).toEqual({});
+  });
+});
+
+describe("readTrackingParamsFromSearchParams", () => {
+  it("matches what the browser reads from the same link", () => {
+    setLocationSearch("?city=Pune&city=Delhi&source=%20ad%20&bogus=1&empty=");
+    const declared = ["city", "source", "empty"];
+
+    const fromServer = readTrackingParamsFromSearchParams(declared, {
+      city: ["Pune", "Delhi"],
+      source: " ad ",
+      bogus: "1",
+      empty: "",
+    });
+
+    expect(fromServer).toEqual({ city: "Pune", source: "ad" });
+    expect(fromServer).toEqual(readTrackingParamsFromLocation(declared));
   });
 });

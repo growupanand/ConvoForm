@@ -48,6 +48,10 @@ _Avoid_: Locale, localization file, runtime translation
 An optional id on a multiple-choice option that survives label edits and language switches. Answers are always stored as the default-language option value, keyed by this id when present.
 _Avoid_: Option key, translated value
 
+**Hidden field placeholder**:
+A `{{name}}` or `{{name|fallback}}` token in the welcome or end screen text that is replaced by the link's value for that hidden field. Without a value it shows the fallback, or nothing.
+_Avoid_: Variable, merge tag, pill
+
 **Bulk share link**:
 A form link generated from one row of an uploaded CSV, TSV or Excel file, with that row's columns mapped to the form's hidden fields. A bulk download keeps every uploaded column and adds a `form_link` column.
 _Avoid_: Batch link, campaign link, tagged link
