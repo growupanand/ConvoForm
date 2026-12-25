@@ -116,7 +116,9 @@ test.describe("Landing page smoke", () => {
     await expect(page.locator(".form-card")).toHaveCount(0);
     await expect(page.getByText("Live Form Responses")).toHaveCount(0);
 
-    const cta = page.getByRole("link", { name: "Try a live form" });
+    const cta = page
+      .locator("#demo")
+      .getByRole("link", { name: "Try a live form" });
     await expect(cta).toBeVisible();
     await expect(cta).toHaveAttribute("href", "/view/demo");
   });

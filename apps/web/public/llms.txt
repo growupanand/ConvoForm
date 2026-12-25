@@ -5,7 +5,17 @@ ConvoForm turns a static form into a short conversation. AI drafts the form from
 ## Pages
 
 - [Home](https://www.convoform.com/)
+- [Features](https://www.convoform.com/features)
+- [AI conversations: follow-ups, answer types, tone, English and Hindi](https://www.convoform.com/features/ai-conversations)
+- [Form builder: AI drafts, Google Forms and spreadsheet import, themes, versions](https://www.convoform.com/features/form-builder)
+- [Responses: summaries, labels, analytics, CSV export](https://www.convoform.com/features/responses)
+- [Integrations: Google Sheets, Excel, signed webhooks](https://www.convoform.com/features/integrations)
+- [Sharing: hidden fields, bulk links, Telegram](https://www.convoform.com/features/sharing)
+- [Pricing and beta limits](https://www.convoform.com/pricing)
+- [Open source and self-hosting](https://www.convoform.com/open-source)
 - [Use cases](https://www.convoform.com/use-cases)
+- [Lead capture forms that ask follow-up questions](https://www.convoform.com/use-cases/lead-capture)
+- [Customer feedback forms that ask why](https://www.convoform.com/use-cases/customer-feedback)
 - [Student intake forms for study abroad consultants](https://www.convoform.com/use-cases/study-abroad)
 - [Job application forms with AI follow-ups](https://www.convoform.com/use-cases/job-application)
 - [ConvoForm vs Typeform: an honest comparison](https://www.convoform.com/compare/typeform)

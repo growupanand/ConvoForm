@@ -11,7 +11,6 @@ export const contentType = OG_IMAGE_CONTENT_TYPE;
 
 export default function Image() {
   return renderOgImage({
-    eyebrow: "Conversational forms",
     title: "Forms that talk back.",
     description:
       "ConvoForm chats with people, asks follow-ups when an answer is vague, and hands you clean, structured data.",

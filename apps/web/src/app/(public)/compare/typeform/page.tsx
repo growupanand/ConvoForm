@@ -1,29 +1,40 @@
-import {
-  CheckIcon,
-  Eyebrow,
-  InfoIcon,
-  NotIncludedIcon,
-  headingClass,
-  leadClass,
-  primaryCtaClass,
-  sectionClass,
-} from "@/app/(public)/use-cases/_components/pagePrimitives";
 import { JsonLd } from "@/components/common/jsonLd";
-import { typeformComparePath } from "@/lib/marketingPaths";
+import { ClosingCta } from "@/components/marketing/closingCta";
+import { FaqSection } from "@/components/marketing/faqSection";
+import { PageHero } from "@/components/marketing/pageHero";
+import {
+  ArrowLink,
+  ButtonLink,
+  Exchange,
+  ExternalLink,
+  Lead,
+  RegisterButton,
+  Section,
+  SectionTitle,
+} from "@/components/marketing/ui";
+import { createPageMetadata } from "@/lib/marketingMetadata";
+import {
+  articlesPath,
+  demoPath,
+  jobApplicationArticlePath,
+  jobApplicationUseCasePath,
+  repositoryUrl,
+  studyAbroadArticlePath,
+  studyAbroadUseCasePath,
+  typeformComparePath,
+} from "@/lib/marketingPaths";
 import { createFaqPageJsonLd } from "@/lib/structuredData";
 import { cn } from "@/lib/utils";
-import type { Metadata } from "next";
-import Link from "next/link";
-import { Fragment, type ReactNode } from "react";
+import { Check, CircleDashed, Minus } from "lucide-react";
+import { Fragment } from "react";
 
 import {
   type CompareCell,
   FIRST_VERIFIED_ON_LABEL,
-  type FeatureRow,
+  type TypeformSourceId,
   VERIFIED_ON,
   VERIFIED_ON_LABEL,
   businessProNote,
-  closing,
   convoformPlan,
   convoformSourceList,
   convoformSources,
@@ -32,7 +43,6 @@ import {
   hero,
   mechanismExample,
   mechanismIntro,
-  mechanismLinks,
   mechanismRows,
   pickConvoform,
   pickTypeform,
@@ -43,1180 +53,486 @@ import {
   typeformSources,
 } from "./content";
 
-const description =
-  "Typeform has AI follow-ups, 3,000+ templates and 300+ integrations. Here is when Typeform is the better choice, and when ConvoForm is.";
-
-export const metadata: Metadata = {
-  title: "ConvoForm vs Typeform: An Honest Comparison",
-  description,
+export const metadata = {
+  ...createPageMetadata({
+    title: "ConvoForm vs Typeform: An Honest Comparison",
+    description:
+      "Typeform has AI follow-ups, 3,000+ templates and 300+ integrations. Here is when Typeform is the better choice, and when ConvoForm is.",
+    path: typeformComparePath,
+  }),
   keywords: [
     "typeform alternative",
     "convoform vs typeform",
     "typeform comparison",
     "open source typeform alternative",
     "AI follow-up forms",
-    "conversational form comparison",
   ],
-  alternates: {
-    canonical: typeformComparePath,
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "ConvoForm vs Typeform: An Honest Comparison",
-    description,
-  },
-  openGraph: {
-    title: "ConvoForm vs Typeform: An Honest Comparison",
-    description,
-  },
 };
 
-const secondaryCtaClass =
-  "inline-flex items-center justify-center gap-2 rounded-full border-[1.25px] border-marketing-hair bg-marketing-surface px-6 py-[14px] font-body text-[15px] font-semibold leading-none text-marketing-ink transition duration-150 hover:-translate-y-px hover:border-marketing-blue-300 hover:text-marketing-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marketing-blue-600";
-
-const inlineLinkClass =
-  "font-semibold text-marketing-blue-600 underline decoration-marketing-blue-200 underline-offset-4 transition-colors duration-150 hover:text-marketing-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marketing-blue-600";
-
-function SourceLink({
-  id,
-  label,
-}: {
-  id: keyof typeof typeformSources;
-  label: string;
-}) {
+function SourceLink({ id, about }: { id: TypeformSourceId; about: string }) {
   return (
     <a
       href={typeformSources[id].url}
       target="_blank"
       rel="noopener noreferrer nofollow"
-      className="ml-1 inline-flex size-5 shrink-0 translate-y-px items-center justify-center rounded-full font-mono text-[12px] leading-none text-marketing-text transition-colors duration-150 hover:bg-marketing-blue-50 hover:text-marketing-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marketing-blue-600"
+      className="ml-1.5 inline-block rounded-sm font-body text-sm text-marketing-blue-700 underline decoration-marketing-blue-200 underline-offset-4 hover:decoration-marketing-blue-600"
     >
-      <span className="sr-only">Source: {label}</span>
-      <span aria-hidden="true">↗</span>
+      source<span className="sr-only"> for {about}</span>
     </a>
   );
 }
 
-function Verified() {
+const statusIcon = {
+  yes: { Icon: Check, label: "Included", className: "text-marketing-blue-600" },
+  no: { Icon: Minus, label: "Not included", className: "text-marketing-text" },
+  partial: {
+    Icon: CircleDashed,
+    label: "Partly",
+    className: "text-marketing-ink",
+  },
+} as const;
+
+function Cell({ cell }: { cell: CompareCell }) {
+  const status = cell.status === "text" ? null : statusIcon[cell.status];
+
   return (
-    <span className="whitespace-nowrap font-mono text-[10.5px] leading-[1.4] text-marketing-text">
-      Verified <time dateTime={VERIFIED_ON}>{VERIFIED_ON_LABEL}</time>
+    <span className="inline-flex gap-2">
+      {status ? (
+        <status.Icon
+          aria-hidden="true"
+          strokeWidth={2.5}
+          className={cn("mt-1 size-4 shrink-0", status.className)}
+        />
+      ) : null}
+      <span>
+        {status ? <span className="sr-only">{status.label}: </span> : null}
+        {cell.label}
+      </span>
     </span>
   );
 }
 
-function CompareCellView({
-  cell,
-  source,
-  sourceLabel,
-  compact = false,
-}: {
-  cell: CompareCell;
-  source?: FeatureRow["source"];
-  sourceLabel?: string;
-  compact?: boolean;
-}) {
-  const icon =
-    cell.status === "yes" ? (
-      <CheckIcon />
-    ) : cell.status === "no" ? (
-      <NotIncludedIcon />
-    ) : cell.status === "partial" ? (
-      <InfoIcon className="mt-0.5 text-marketing-blue-600" />
-    ) : null;
-
-  return (
-    <div
-      className={cn(
-        "flex min-w-0 items-start gap-2 font-body leading-[1.5]",
-        compact ? "text-[13.5px]" : "text-[14px]",
-        cell.status === "no" ? "text-marketing-text" : "text-marketing-muted",
-      )}
-    >
-      {icon}
-      <span className="min-w-0">
-        {cell.label}
-        {source ? (
-          <SourceLink
-            id={source}
-            label={sourceLabel ?? typeformSources[source].label}
-          />
-        ) : null}
-      </span>
-    </div>
-  );
+function Verified() {
+  return <time dateTime={VERIFIED_ON}>{VERIFIED_ON_LABEL}</time>;
 }
 
-function SectionIntro({
-  id,
-  eyebrow,
-  title,
-  lead,
-  centered = false,
-}: {
-  id: string;
-  eyebrow: string;
-  title: ReactNode;
-  lead?: ReactNode;
-  centered?: boolean;
-}) {
-  return (
-    <div className={cn(centered && "text-center")}>
-      <Eyebrow centered={centered}>{eyebrow}</Eyebrow>
-      <h2
-        id={id}
-        className={cn(headingClass, centered && "mx-auto text-center")}
-      >
-        {title}
-      </h2>
-      {lead ? (
-        <p className={cn(leadClass, centered && "mx-auto text-center")}>
-          {lead}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function Hero() {
-  return (
-    <section className="relative isolate min-w-0 overflow-x-clip px-4 pb-10 pt-10 min-[900px]:pb-14 min-[900px]:pt-16">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 bg-marketing-dot-grid bg-[length:22px_22px] [mask-image:linear-gradient(to_bottom,#000_20%,transparent_90%)]"
-      />
-
-      <div className="mx-auto grid w-full max-w-[1160px] grid-cols-1 items-center gap-9 min-[900px]:grid-cols-[1.05fr_0.95fr] min-[900px]:gap-14">
-        <div className="min-w-0">
-          <nav
-            aria-label="Breadcrumb"
-            className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-marketing-label"
-          >
-            <Link
-              href="/"
-              className="rounded-sm transition-colors duration-150 hover:text-marketing-ink"
-            >
-              Home
-            </Link>
-            <span aria-hidden="true">/</span>
-            <span>Compare</span>
-            <span aria-hidden="true">/</span>
-            <span className="text-marketing-blue-600">Typeform</span>
-          </nav>
-
-          <h1 className="mt-6 max-w-[700px] font-display text-[clamp(38px,5.4vw,64px)] font-bold leading-[1.04] tracking-[-0.035em] text-marketing-ink">
-            {hero.titleLead}{" "}
-            <span className="text-marketing-blue-600">{hero.titleAccent}</span>
-          </h1>
-
-          <p className="mt-[18px] max-w-[590px] font-body text-[16px] leading-[1.65] text-marketing-muted min-[900px]:text-[17.5px]">
-            {hero.intro}
-          </p>
-
-          <div className="mt-7 flex max-w-[360px] flex-col items-stretch gap-3 min-[900px]:max-w-none min-[900px]:flex-row">
-            <Link href={closing.links.demo} className={primaryCtaClass}>
-              Try the demo <span aria-hidden="true">→</span>
-            </Link>
-            <Link
-              href={closing.links.register}
-              prefetch={false}
-              className={secondaryCtaClass}
-            >
-              Create a free form
-            </Link>
-          </div>
-
-          <p className="mt-5 flex max-w-[560px] items-start gap-2.5 font-body text-sm leading-[1.6] text-marketing-text">
-            <InfoIcon className="mt-0.5 text-marketing-label" />
-            <span>
-              {hero.disclosure}{" "}
-              <a
-                href="https://github.com/growupanand/ConvoForm/issues/new?title=Typeform%20comparison%20correction"
-                target="_blank"
-                rel="noopener noreferrer nofollow"
-                className={inlineLinkClass}
-              >
-                Open an issue
-              </a>
-              .
-            </span>
-          </p>
-        </div>
-
-        <div className="relative isolate min-w-0 rounded-[22px] border-[1.25px] border-marketing-hair bg-marketing-surface p-5 min-[900px]:rounded-[26px] min-[900px]:p-7">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-marketing-dot-grid bg-[length:22px_22px] [mask-image:radial-gradient(ellipse_at_center,#000_25%,transparent_78%)]"
-          />
-          <h2 className="font-display text-[20px] font-semibold leading-[1.2] tracking-[-0.01em] text-marketing-ink">
-            The short answer
-          </h2>
-
-          <div className="mt-5 border-t border-marketing-hair-soft pt-5">
-            <h3 className="flex items-center gap-2 font-mono text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-marketing-label">
-              <span className="size-1.5 rounded-full bg-marketing-slate" />
-              {shortAnswer.typeform.title}
-            </h3>
-            <ul className="mt-3 grid list-none gap-2 p-0">
-              {shortAnswer.typeform.items.map((item) => (
-                <li
-                  key={item}
-                  className="font-body text-[14px] leading-[1.5] text-marketing-muted"
-                >
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="mt-5 border-t border-marketing-hair-soft pt-5">
-            <h3 className="flex items-center gap-2 font-mono text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-marketing-blue-600">
-              <span className="size-1.5 rounded-full bg-marketing-blue-600" />
-              {shortAnswer.convoform.title}
-            </h3>
-            <ul className="mt-3 grid list-none gap-2 p-0">
-              {shortAnswer.convoform.items.map((item) => (
-                <li
-                  key={item}
-                  className="font-body text-[14px] font-medium leading-[1.5] text-marketing-ink"
-                >
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <p className="mt-5 border-t border-dashed border-marketing-hair pt-3 font-mono text-[11px] leading-[1.5] text-marketing-text">
-            No scorecard. Sources checked {VERIFIED_ON_LABEL}.
-          </p>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Mechanism() {
-  return (
-    <section
-      id="difference"
-      aria-labelledby="difference-heading"
-      className={cn(sectionClass, "pt-8 min-[900px]:pt-12")}
-    >
-      <div className="mx-auto w-full max-w-[1160px]">
-        <SectionIntro
-          id="difference-heading"
-          eyebrow={mechanismIntro.eyebrow}
-          title={
-            <>
-              {mechanismIntro.titleLead}{" "}
-              <span className="text-marketing-blue-600">
-                {mechanismIntro.titleAccent}
-              </span>
-            </>
-          }
-          lead={mechanismIntro.body}
-        />
-
-        <div className="mt-9 grid min-[900px]:mt-10 min-[900px]:grid-cols-[1.02fr_0.98fr] min-[900px]:items-start min-[900px]:gap-6">
-          <div className="overflow-hidden rounded-[22px] border-[1.25px] border-marketing-hair bg-marketing-surface">
-            <div className="hidden grid-cols-[0.8fr_1fr_1fr] gap-4 border-b border-marketing-hair-soft bg-marketing-paper px-5 py-3 font-mono text-[11px] uppercase leading-none tracking-[0.08em] text-marketing-label min-[900px]:grid">
-              <span />
-              <span>Typeform</span>
-              <span className="text-marketing-blue-600">ConvoForm</span>
-            </div>
-
-            {mechanismRows.map((row) => (
-              <div
-                key={row.label}
-                className="border-b border-marketing-hair-soft px-5 py-4 last:border-b-0 min-[900px]:grid min-[900px]:grid-cols-[0.8fr_1fr_1fr] min-[900px]:items-start min-[900px]:gap-4"
-              >
-                <div className="font-mono text-[11px] font-medium uppercase leading-[1.5] tracking-[0.06em] text-marketing-label">
-                  {row.label}
-                </div>
-                <div className="mt-3 min-[900px]:mt-0">
-                  <div className="mb-1 font-mono text-[10.5px] uppercase leading-none tracking-[0.08em] text-marketing-label min-[900px]:hidden">
-                    Typeform
-                  </div>
-                  <p className="font-body text-[14px] leading-[1.55] text-marketing-muted">
-                    {row.typeform}
-                    {row.source ? (
-                      <SourceLink
-                        id={row.source}
-                        label={typeformSources[row.source].label}
-                      />
-                    ) : null}
-                  </p>
-                </div>
-                <div className="mt-3 min-[900px]:mt-0">
-                  <div className="mb-1 font-mono text-[10.5px] uppercase leading-none tracking-[0.08em] text-marketing-blue-600 min-[900px]:hidden">
-                    ConvoForm
-                  </div>
-                  <p className="font-body text-[14px] leading-[1.55] text-marketing-ink">
-                    {row.convoform}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <figure className="mt-5 min-[900px]:mt-0">
-            <div className="rounded-[22px] border-[1.25px] border-marketing-hair bg-marketing-surface p-5 min-[900px]:p-6">
-              <div className="flex items-center justify-between gap-3">
-                <span className="font-mono text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-marketing-blue-600">
-                  {mechanismExample.title}
-                </span>
-                <span className="rounded-full border border-dashed border-marketing-hair px-2 py-1 font-mono text-[10px] leading-none text-marketing-label">
-                  Illustrative
-                </span>
-              </div>
-
-              <div className="mt-4 flex flex-col gap-2">
-                {mechanismExample.messages.map((message) => (
-                  <div
-                    key={message.text}
-                    className={cn(
-                      "max-w-[92%] rounded-[14px] px-3.5 py-2.5 font-body text-[13.5px] leading-[1.4]",
-                      message.from === "ai" &&
-                        "self-start rounded-bl-[4px] border-[1.25px] border-marketing-hair-soft bg-marketing-surface text-marketing-ink",
-                      message.from === "user" &&
-                        "self-end rounded-br-[4px] bg-marketing-blue-600 text-white",
-                      message.from === "follow-up" &&
-                        "self-start rounded-bl-[4px] border-[1.25px] border-marketing-blue-300 bg-marketing-blue-50 text-marketing-blue-700",
-                    )}
-                  >
-                    {message.from === "follow-up" ? (
-                      <span className="mb-1 block font-mono text-[10.5px] uppercase leading-none tracking-[0.08em] text-marketing-blue-600">
-                        Follow-up
-                      </span>
-                    ) : null}
-                    {message.text}
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-4 flex items-start gap-2 border-t border-dashed border-marketing-hair pt-3 font-body text-[13px] leading-[1.5] text-marketing-ink">
-                <CheckIcon />
-                <span className="min-w-0">{mechanismExample.saved}</span>
-              </div>
-            </div>
-            <figcaption className="mt-3 font-body text-[12.5px] leading-[1.5] text-marketing-text">
-              {mechanismExample.caption}
-            </figcaption>
-          </figure>
-        </div>
-
-        <div className="mt-6 rounded-[18px] border-[1.25px] border-marketing-hair bg-marketing-surface/60 p-4 min-[900px]:p-5">
-          <p className="font-body text-[14px] leading-[1.6] text-marketing-muted">
-            Typeform also has{" "}
-            <strong className="font-semibold text-marketing-ink">
-              FAQ with AI
-            </strong>
-            , a conversational question type that answers respondent questions.
-            That is useful, but it is a different job: it helps the respondent
-            understand the form, not the form owner collect a complete answer.
-          </p>
-        </div>
-
-        <ul className="mt-4 grid list-none grid-cols-1 gap-2 p-0 min-[900px]:grid-cols-2">
-          {mechanismLinks.map((link) => (
-            <li key={link.label} className="min-w-0">
-              {link.external ? (
-                <a
-                  href={link.href}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className="flex items-center justify-between gap-3 rounded-[14px] border-[1.25px] border-marketing-hair bg-marketing-surface px-4 py-3 font-body text-[13.5px] font-medium leading-[1.4] text-marketing-ink transition-colors duration-150 hover:border-marketing-blue-300 hover:text-marketing-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marketing-blue-600"
-                >
-                  {link.label}
-                  <span aria-hidden="true" className="text-marketing-blue-600">
-                    ↗
-                  </span>
-                </a>
-              ) : (
-                <Link
-                  href={link.href}
-                  className="flex items-center justify-between gap-3 rounded-[14px] border-[1.25px] border-marketing-hair bg-marketing-surface px-4 py-3 font-body text-[13.5px] font-medium leading-[1.4] text-marketing-ink transition-colors duration-150 hover:border-marketing-blue-300 hover:text-marketing-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marketing-blue-600"
-                >
-                  {link.label}
-                  <span aria-hidden="true" className="text-marketing-blue-600">
-                    →
-                  </span>
-                </Link>
-              )}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  );
-}
-
-function FreePlanCard() {
-  return (
-    <div className="rounded-[22px] border-[1.25px] border-marketing-hair bg-marketing-surface p-5 min-[900px]:p-6">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="font-mono text-[11px] uppercase leading-none tracking-[0.08em] text-marketing-label">
-            Typeform
-          </div>
-          <h3 className="mt-2 font-display text-[22px] font-semibold leading-[1.15] tracking-[-0.015em] text-marketing-ink">
-            {typeformFreePlan.name}
-          </h3>
-        </div>
-        <div className="text-right">
-          <div className="font-display text-[28px] font-bold leading-none tracking-[-0.02em] text-marketing-ink">
-            {typeformFreePlan.monthly}
-          </div>
-          <div className="mt-1 font-mono text-[10.5px] leading-none text-marketing-text">
-            forever
-          </div>
-        </div>
-      </div>
-
-      <p className="mt-4 font-body text-[14px] leading-[1.6] text-marketing-muted">
-        <strong className="font-semibold text-marketing-ink">
-          {typeformFreePlan.responses}
-        </strong>{" "}
-        across all forms. {typeformFreePlan.notes}
-      </p>
-
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-marketing-hair-soft pt-3">
-        <Verified />
-        <a
-          href={typeformSources[typeformFreePlan.source].url}
-          target="_blank"
-          rel="noopener noreferrer nofollow"
-          className="font-mono text-[10.5px] text-marketing-blue-600 underline decoration-marketing-blue-200 underline-offset-4 hover:text-marketing-blue-700"
-        >
-          Source <span aria-hidden="true">↗</span>
-        </a>
-      </div>
-    </div>
-  );
-}
-
-function ConvoformPlanCard() {
-  return (
-    <div className="rounded-[22px] border-[1.25px] border-marketing-blue-200 bg-marketing-surface p-5 min-[900px]:p-6">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="font-mono text-[11px] uppercase leading-none tracking-[0.08em] text-marketing-blue-600">
-            ConvoForm
-          </div>
-          <h3 className="mt-2 font-display text-[22px] font-semibold leading-[1.15] tracking-[-0.015em] text-marketing-ink">
-            {convoformPlan.name}
-          </h3>
-        </div>
-        <div className="text-right">
-          <div className="font-display text-[28px] font-bold leading-none tracking-[-0.02em] text-marketing-blue-600">
-            {convoformPlan.price}
-          </div>
-          <div className="mt-1 font-mono text-[10.5px] leading-none text-marketing-text">
-            while in beta
-          </div>
-        </div>
-      </div>
-
-      <ul className="mt-4 grid list-none gap-2 p-0 font-body text-[14px] leading-[1.5] text-marketing-muted">
-        <li className="flex items-start gap-2">
-          <CheckIcon />
-          <span>
-            <strong className="font-semibold text-marketing-ink">
-              {convoformPlan.responses}
-            </strong>{" "}
-            per organization
-          </span>
-        </li>
-        <li className="flex items-start gap-2">
-          <CheckIcon />
-          <span>{convoformPlan.forms}</span>
-        </li>
-        <li className="flex items-start gap-2">
-          <CheckIcon />
-          <span>{convoformPlan.storage} of file storage</span>
-        </li>
-        <li className="flex items-start gap-2">
-          <CheckIcon />
-          <span>{convoformPlan.ai}</span>
-        </li>
-      </ul>
-
-      <p className="mt-4 font-body text-[12.5px] leading-[1.55] text-marketing-text">
-        {convoformPlan.files}. {convoformPlan.note}
-      </p>
-
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-marketing-hair-soft pt-3">
-        <Verified />
-        <a
-          href={convoformSources.pricing.url}
-          target="_blank"
-          rel="noopener noreferrer nofollow"
-          className="font-mono text-[10.5px] text-marketing-blue-600 underline decoration-marketing-blue-200 underline-offset-4 hover:text-marketing-blue-700"
-        >
-          Source <span aria-hidden="true">↗</span>
-        </a>
-      </div>
-    </div>
-  );
-}
-
-function Pricing() {
-  return (
-    <section
-      id="pricing"
-      aria-labelledby="pricing-heading"
-      className={cn(sectionClass, "pt-8 min-[900px]:pt-12")}
-    >
-      <div className="mx-auto w-full max-w-[1160px]">
-        <SectionIntro
-          id="pricing-heading"
-          eyebrow="Pricing and limits"
-          title={
-            <>
-              What you pay,{" "}
-              <span className="text-marketing-blue-600">and what you get</span>
-            </>
-          }
-          lead="Typeform's prices are public list prices in USD. Yearly shows the effective monthly price when billed annually. ConvoForm has one free beta plan and no paid tier."
-        />
-
-        <div className="mt-9 grid grid-cols-1 gap-3.5 min-[900px]:grid-cols-2 min-[900px]:gap-5">
-          <FreePlanCard />
-          <ConvoformPlanCard />
-        </div>
-
-        <div className="mt-5 overflow-hidden rounded-[22px] border-[1.25px] border-marketing-hair bg-marketing-surface">
-          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-marketing-hair-soft bg-marketing-paper px-5 py-4">
-            <div>
-              <div className="font-mono text-[11px] uppercase leading-none tracking-[0.08em] text-marketing-label">
-                Typeform paid plans
-              </div>
-              <p className="mt-2 font-body text-[13.5px] leading-[1.5] text-marketing-muted">
-                Monthly list price. Yearly is the effective monthly rate when
-                billed annually.
-              </p>
-            </div>
-            <Verified />
-          </div>
-
-          <div className="hidden min-[1100px]:block">
-            <table className="w-full border-collapse text-left">
-              <caption className="sr-only">
-                Typeform paid plans, prices, response limits and notes, verified
-                8 December 2026
-              </caption>
-              <thead>
-                <tr className="border-b border-marketing-hair-soft">
-                  <th
-                    scope="col"
-                    className="px-5 py-3 font-mono text-[10.5px] font-medium uppercase leading-none tracking-[0.08em] text-marketing-label"
-                  >
-                    Plan
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-4 py-3 font-mono text-[10.5px] font-medium uppercase leading-none tracking-[0.08em] text-marketing-label"
-                  >
-                    Price
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-4 py-3 font-mono text-[10.5px] font-medium uppercase leading-none tracking-[0.08em] text-marketing-label"
-                  >
-                    Responses
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-4 py-3 font-mono text-[10.5px] font-medium uppercase leading-none tracking-[0.08em] text-marketing-label"
-                  >
-                    Notes
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-5 py-3 text-right font-mono text-[10.5px] font-medium uppercase leading-none tracking-[0.08em] text-marketing-label"
-                  >
-                    Verified
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {typeformPaidPlans.map((plan) => (
-                  <tr
-                    key={plan.name}
-                    className="border-b border-marketing-hair-soft last:border-b-0"
-                  >
-                    <th
-                      scope="row"
-                      className="whitespace-nowrap px-5 py-4 align-top font-display text-[15px] font-semibold leading-[1.3] text-marketing-ink"
-                    >
-                      {plan.name}
-                    </th>
-                    <td className="whitespace-nowrap px-4 py-4 align-top">
-                      <span className="font-body text-[14px] font-medium text-marketing-ink">
-                        {plan.monthly}
-                        {plan.monthly === "Custom" ? null : (
-                          <span className="font-normal text-marketing-text">
-                            /mo
-                          </span>
-                        )}
-                      </span>
-                      <span className="mt-1 block font-mono text-[10.5px] leading-[1.4] text-marketing-text">
-                        {plan.yearly === "Custom"
-                          ? "Custom"
-                          : `${plan.yearly}/mo yearly`}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-4 align-top font-body text-[14px] text-marketing-muted">
-                      {plan.responses}
-                    </td>
-                    <td className="px-4 py-4 align-top font-body text-[13.5px] leading-[1.5] text-marketing-muted">
-                      {plan.notes}
-                    </td>
-                    <td className="px-5 py-4 text-right align-top">
-                      <Verified />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <ul className="grid list-none gap-0 p-0 min-[1100px]:hidden">
-            {typeformPaidPlans.map((plan) => (
-              <li
-                key={plan.name}
-                className="border-b border-marketing-hair-soft px-5 py-4 last:border-b-0"
-              >
-                <div className="flex items-baseline justify-between gap-3">
-                  <h3 className="font-display text-[16px] font-semibold leading-[1.2] text-marketing-ink">
-                    {plan.name}
-                  </h3>
-                  <span className="whitespace-nowrap font-body text-[14px] font-medium text-marketing-ink">
-                    {plan.monthly}
-                    {plan.monthly === "Custom" ? null : (
-                      <span className="font-normal text-marketing-text">
-                        /mo
-                      </span>
-                    )}
-                  </span>
-                </div>
-                <div className="mt-1 font-mono text-[10.5px] leading-[1.4] text-marketing-text">
-                  {plan.yearly === "Custom"
-                    ? "Custom"
-                    : `${plan.yearly}/mo yearly`}{" "}
-                  · {plan.responses}
-                </div>
-                <p className="mt-2 font-body text-[13.5px] leading-[1.55] text-marketing-muted">
-                  {plan.notes}
-                </p>
-                <div className="mt-2">
-                  <Verified />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <p className="mt-3 flex max-w-[860px] items-start gap-2 font-body text-[12.5px] leading-[1.6] text-marketing-text">
-          <InfoIcon className="mt-0.5 shrink-0 text-marketing-label" />
-          <span>
-            {businessProNote}{" "}
-            <a
-              href={typeformSources.businessPro.url}
-              target="_blank"
-              rel="noopener noreferrer nofollow"
-              className={inlineLinkClass}
-            >
-              Business Pro source
-            </a>
-            .
-          </span>
-        </p>
-      </div>
-    </section>
-  );
-}
-
-function PickCard({
-  kind,
-  title,
-  items,
-}: {
-  kind: "typeform" | "convoform";
-  title: string;
-  items: ReadonlyArray<{ title: string; body: string }>;
-}) {
-  const isConvoform = kind === "convoform";
-
-  return (
-    <div
-      className={cn(
-        "rounded-[22px] border-[1.25px] p-5 min-[900px]:p-7",
-        isConvoform
-          ? "border-marketing-blue-200 bg-marketing-surface"
-          : "border-marketing-hair bg-marketing-surface/60",
-      )}
-    >
-      <h3 className="font-display text-[clamp(24px,2.6vw,32px)] font-semibold leading-[1.12] tracking-[-0.02em] text-marketing-ink">
-        {title}
-      </h3>
-
-      <ul className="mt-6 grid list-none gap-5 p-0">
-        {items.map((item) => (
-          <li key={item.title} className="flex items-start gap-3">
-            <span
-              aria-hidden="true"
-              className={cn(
-                "mt-[7px] size-1.5 shrink-0 rounded-full",
-                isConvoform ? "bg-marketing-blue-600" : "bg-marketing-slate",
-              )}
-            />
-            <div className="min-w-0">
-              <h4 className="font-display text-[16px] font-semibold leading-[1.3] text-marketing-ink">
-                {item.title}
-              </h4>
-              <p className="mt-1.5 font-body text-[14px] leading-[1.6] text-marketing-muted">
-                {item.body}
-              </p>
-            </div>
-          </li>
-        ))}
-      </ul>
-
-      {isConvoform ? (
-        <p className="mt-6 border-t border-dashed border-marketing-hair pt-4 font-body text-[13px] leading-[1.6] text-marketing-text">
-          If you need templates, payments, multi-language or SSO today, Typeform
-          is the better choice.
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function PickSections() {
-  return (
-    <section
-      id="fit"
-      aria-labelledby="fit-heading"
-      className={cn(sectionClass, "pt-8 min-[900px]:pt-12")}
-    >
-      <div className="mx-auto w-full max-w-[1160px]">
-        <SectionIntro
-          id="fit-heading"
-          eyebrow="The fit"
-          title={
-            <>
-              There is no universal winner.{" "}
-              <span className="text-marketing-blue-600">
-                Pick the one that fits.
-              </span>
-            </>
-          }
-          lead="A comparison is only useful if it can tell you when the other product is better. This part does."
-        />
-
-        <div className="mt-9 grid grid-cols-1 gap-4 min-[900px]:grid-cols-2 min-[900px]:gap-5">
-          <PickCard
-            kind="typeform"
-            title="Pick Typeform if..."
-            items={pickTypeform}
-          />
-          <PickCard
-            kind="convoform"
-            title="Pick ConvoForm if..."
-            items={pickConvoform}
-          />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function FeatureTable() {
-  return (
-    <section
-      id="comparison"
-      aria-labelledby="comparison-heading"
-      className={cn(sectionClass, "pt-8 min-[900px]:pt-12")}
-    >
-      <div className="mx-auto w-full max-w-[1160px]">
-        <SectionIntro
-          id="comparison-heading"
-          eyebrow="The full comparison"
-          title={
-            <>
-              Every row,{" "}
-              <span className="text-marketing-blue-600">with its source</span>
-            </>
-          }
-          lead="A check means the feature is included. A dash means it is not. An info mark means the feature exists with a qualification; the label says what it is. ConvoForm values are included in the free beta unless the label says otherwise. Every Typeform price and feature claim links to its source and carries its verification date."
-        />
-
-        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[10.5px] leading-none text-marketing-text">
-          <span className="flex items-center gap-1.5">
-            <CheckIcon /> Included
-          </span>
-          <span className="flex items-center gap-1.5">
-            <NotIncludedIcon /> Not included
-          </span>
-          <span className="flex items-center gap-1.5">
-            <InfoIcon className="text-marketing-blue-600" /> Qualified
-          </span>
-        </div>
-
-        <div className="mt-5 hidden overflow-hidden rounded-[22px] border-[1.25px] border-marketing-hair bg-marketing-surface min-[1100px]:block">
-          <table className="w-full border-collapse text-left">
-            <caption className="sr-only">
-              ConvoForm and Typeform feature comparison, verified 8 December
-              2026
-            </caption>
-            <thead>
-              <tr className="border-b border-marketing-hair-soft bg-marketing-paper">
-                <th
-                  scope="col"
-                  className="w-[34%] px-5 py-3 font-mono text-[10.5px] font-medium uppercase leading-none tracking-[0.08em] text-marketing-label"
-                >
-                  Feature
-                </th>
-                <th
-                  scope="col"
-                  className="w-[23%] px-4 py-3 font-mono text-[10.5px] font-medium uppercase leading-none tracking-[0.08em] text-marketing-blue-600"
-                >
-                  ConvoForm
-                </th>
-                <th
-                  scope="col"
-                  className="w-[25%] px-4 py-3 font-mono text-[10.5px] font-medium uppercase leading-none tracking-[0.08em] text-marketing-label"
-                >
-                  Typeform
-                </th>
-                <th
-                  scope="col"
-                  className="px-5 py-3 text-right font-mono text-[10.5px] font-medium uppercase leading-none tracking-[0.08em] text-marketing-label"
-                >
-                  Verified
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {featureGroups.map((group) => (
-                <Fragment key={group.title}>
-                  <tr>
-                    <th
-                      colSpan={4}
-                      scope="colgroup"
-                      className="border-b border-marketing-hair-soft bg-marketing-paper/60 px-5 py-2.5 text-left font-mono text-[10.5px] font-medium uppercase leading-none tracking-[0.08em] text-marketing-label"
-                    >
-                      {group.title}
-                    </th>
-                  </tr>
-                  {group.rows.map((row) => (
-                    <tr
-                      key={row.feature}
-                      className="border-b border-marketing-hair-soft last:border-b-0"
-                    >
-                      <th
-                        scope="row"
-                        className="px-5 py-3.5 align-top font-body text-[13.5px] font-medium leading-[1.5] text-marketing-ink"
-                      >
-                        {row.feature}
-                      </th>
-                      <td className="px-4 py-3.5 align-top">
-                        <CompareCellView cell={row.convoform} compact />
-                      </td>
-                      <td className="px-4 py-3.5 align-top">
-                        <CompareCellView
-                          cell={row.typeform}
-                          source={row.source}
-                          sourceLabel={row.feature}
-                          compact
-                        />
-                      </td>
-                      <td className="px-5 py-3.5 text-right align-top">
-                        <Verified />
-                      </td>
-                    </tr>
-                  ))}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="mt-4 min-[1100px]:hidden">
-          {featureGroups.map((group) => (
-            <div key={group.title} className="mt-5 first:mt-0">
-              <h3 className="mb-2 font-mono text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-marketing-label">
-                {group.title}
-              </h3>
-              <ul className="grid list-none gap-2 p-0">
-                {group.rows.map((row) => (
-                  <li
-                    key={row.feature}
-                    className="rounded-[16px] border-[1.25px] border-marketing-hair bg-marketing-surface p-4"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <h4 className="font-body text-[14px] font-medium leading-[1.45] text-marketing-ink">
-                        {row.feature}
-                      </h4>
-                      <Verified />
-                    </div>
-                    <div className="mt-3 grid grid-cols-1 gap-3 min-[600px]:grid-cols-2">
-                      <div>
-                        <div className="mb-1 font-mono text-[10px] uppercase leading-none tracking-[0.08em] text-marketing-blue-600">
-                          ConvoForm
-                        </div>
-                        <CompareCellView cell={row.convoform} compact />
-                      </div>
-                      <div>
-                        <div className="mb-1 font-mono text-[10px] uppercase leading-none tracking-[0.08em] text-marketing-label">
-                          Typeform
-                        </div>
-                        <CompareCellView
-                          cell={row.typeform}
-                          source={row.source}
-                          sourceLabel={row.feature}
-                          compact
-                        />
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Faq() {
-  return (
-    <section
-      id="faq"
-      aria-labelledby="faq-heading"
-      className={cn(sectionClass, "pt-8 min-[900px]:pt-12")}
-    >
-      <div className="mx-auto w-full max-w-[1160px]">
-        <SectionIntro
-          id="faq-heading"
-          eyebrow="Questions"
-          title={
-            <>
-              The questions people ask{" "}
-              <span className="text-marketing-blue-600">before choosing</span>
-            </>
-          }
-          centered
-        />
-
-        <div className="mx-auto mt-9 max-w-[820px] border-t-[1.25px] border-marketing-hair">
-          {faqs.map((faq, index) => (
-            <details
-              key={faq.question}
-              open={index === 0}
-              className="group border-b-[1.25px] border-marketing-hair"
-            >
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-[18px] font-display text-[16.5px] font-semibold leading-[1.3] text-marketing-ink transition-colors duration-200 hover:text-marketing-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marketing-blue-600 min-[900px]:py-[22px] min-[900px]:text-[18px] group-open:text-marketing-blue-700 [&::-webkit-details-marker]:hidden">
-                <span className="flex items-baseline">
-                  <span
-                    aria-hidden="true"
-                    className="mr-3.5 shrink-0 font-mono text-[11px] font-medium leading-none tracking-[0.06em] text-marketing-label"
-                  >
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  {faq.question}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="relative size-7 shrink-0 rounded-full border-[1.25px] border-marketing-hair transition-[transform,border-color] [transition-duration:250ms] [transition-timing-function:cubic-bezier(0.65,0,0.35,1)] group-open:rotate-45 group-open:border-marketing-blue-300 motion-reduce:transition-none"
-                >
-                  <span className="absolute left-1/2 top-1/2 h-0 w-[11px] -translate-x-1/2 -translate-y-1/2 border-t-[1.25px] border-marketing-ink" />
-                  <span className="absolute left-1/2 top-1/2 h-0 w-[11px] -translate-x-1/2 -translate-y-1/2 rotate-90 border-t-[1.25px] border-marketing-ink" />
-                </span>
-              </summary>
-              <div className="max-w-[620px] pb-5 font-body text-[15px] leading-[1.65] text-marketing-muted min-[900px]:pb-6 min-[900px]:pr-11 min-[900px]:text-[15.5px]">
-                {faq.answer}
-              </div>
-            </details>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function FinalCta() {
-  return (
-    <section
-      id="get-started"
-      aria-labelledby="close-heading"
-      className="min-w-0 px-4 pb-[72px] pt-10"
-    >
-      <div className="mx-auto min-w-0 max-w-[1160px]">
-        <div className="relative isolate overflow-hidden rounded-[26px] border-[1.25px] border-marketing-hair bg-marketing-surface px-[22px] pb-[26px] pt-9 min-[900px]:rounded-[32px] min-[900px]:px-16 min-[900px]:py-14">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 -z-10 bg-marketing-dot-grid bg-[length:22px_22px] [mask-image:radial-gradient(ellipse_90%_60%_at_50%_80%,#000_25%,transparent_80%)] min-[900px]:[mask-image:radial-gradient(ellipse_70%_90%_at_72%_50%,#000_25%,transparent_80%)]"
-          />
-
-          <div className="max-w-[680px]">
-            <Eyebrow>Get started</Eyebrow>
-            <h2
-              id="close-heading"
-              className="max-w-[620px] font-display text-[clamp(34px,4.6vw,56px)] font-bold leading-[1.04] tracking-[-0.03em] text-marketing-ink"
-            >
-              {closing.titleLead}{" "}
-              <span className="text-marketing-blue-600">
-                {closing.titleAccent}
-              </span>
-            </h2>
-            <p className="mt-4 max-w-[560px] font-body text-[15.5px] leading-[1.6] text-marketing-muted min-[900px]:text-[17px]">
-              {closing.body}
-            </p>
-
-            <div className="mt-7 flex max-w-[340px] flex-col items-stretch gap-3 min-[900px]:max-w-none min-[900px]:flex-row">
-              <Link href={closing.links.demo} className={primaryCtaClass}>
-                Open the demo <span aria-hidden="true">→</span>
-              </Link>
-              <Link
-                href={closing.links.register}
-                prefetch={false}
-                className={secondaryCtaClass}
-              >
-                Create a free form
-              </Link>
-            </div>
-
-            <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 font-body text-sm leading-[1.5] text-marketing-text">
-              <Link
-                href={closing.links.studyAbroad}
-                className={inlineLinkClass}
-              >
-                Study-abroad use case
-              </Link>
-              <Link
-                href={closing.links.jobApplication}
-                className={inlineLinkClass}
-              >
-                Job-application use case
-              </Link>
-              <Link href={closing.links.articles} className={inlineLinkClass}>
-                Read the articles
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Sources() {
-  return (
-    <section
-      id="sources"
-      aria-labelledby="sources-heading"
-      className="min-w-0 border-t-[1.25px] border-marketing-hair px-4 pb-14 pt-10"
-    >
-      <div className="mx-auto w-full max-w-[1160px]">
-        <div className="grid grid-cols-1 gap-8 min-[900px]:grid-cols-[0.85fr_1.15fr] min-[900px]:gap-14">
-          <div>
-            <Eyebrow>Verification</Eyebrow>
-            <h2
-              id="sources-heading"
-              className="max-w-[460px] font-display text-[clamp(28px,3.4vw,40px)] font-bold leading-[1.08] tracking-[-0.025em] text-marketing-ink"
-            >
-              Every claim has a date and{" "}
-              <span className="text-marketing-blue-600">a source</span>
-            </h2>
-            <p className="mt-4 max-w-[480px] font-body text-[14.5px] leading-[1.65] text-marketing-muted">
-              Typeform claims were first checked on {FIRST_VERIFIED_ON_LABEL}{" "}
-              and re-checked on{" "}
-              <time dateTime={VERIFIED_ON}>{VERIFIED_ON_LABEL}</time>. ConvoForm
-              claims were checked against the public repository on the same day.
-              Prices and plans change; follow the links before relying on them.
-            </p>
-            <p className="mt-4 max-w-[480px] font-body text-[13px] leading-[1.6] text-marketing-text">
-              Spotted a stale claim?{" "}
-              <a
-                href="https://github.com/growupanand/ConvoForm/issues/new?title=Stale%20Typeform%20comparison%20claim"
-                target="_blank"
-                rel="noopener noreferrer nofollow"
-                className={inlineLinkClass}
-              >
-                Open an issue
-              </a>{" "}
-              and we will fix it.
-            </p>
-            <p className="mt-6 max-w-[480px] border-t border-dashed border-marketing-hair pt-4 font-mono text-[10.5px] leading-[1.6] text-marketing-text">
-              Typeform is a trademark of its respective owner. ConvoForm is not
-              affiliated with or endorsed by Typeform. Prices are shown in USD.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-6 min-[600px]:grid-cols-2">
-            {typeformSourceGroups.map((group) => (
-              <div key={group.title}>
-                <h3 className="font-mono text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-marketing-label">
-                  {group.title}
-                </h3>
-                <ul className="mt-3 grid list-none gap-2 p-0">
-                  {group.ids.map((id) => (
-                    <li key={id}>
-                      <a
-                        href={typeformSources[id].url}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow"
-                        className="font-body text-[13.5px] leading-[1.5] text-marketing-blue-600 underline decoration-marketing-blue-200 underline-offset-4 transition-colors duration-150 hover:text-marketing-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marketing-blue-600"
-                      >
-                        {typeformSources[id].label}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-
-            <div>
-              <h3 className="font-mono text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-marketing-label">
-                ConvoForm
-              </h3>
-              <ul className="mt-3 grid list-none gap-2 p-0">
-                {convoformSourceList.map((source) => (
-                  <li key={source.label}>
-                    <a
-                      href={source.url}
-                      target="_blank"
-                      rel="noopener noreferrer nofollow"
-                      className="font-body text-[13.5px] leading-[1.5] text-marketing-blue-600 underline decoration-marketing-blue-200 underline-offset-4 transition-colors duration-150 hover:text-marketing-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marketing-blue-600"
-                    >
-                      {source.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
+const stackedCell =
+  "block pt-2 align-top md:table-cell md:px-5 md:py-4 md:first:pl-0";
+const cellName =
+  "mb-0.5 block text-sm font-normal text-marketing-text md:hidden";
 
 export default function TypeformComparePage() {
   return (
     <main className="min-w-0">
       <JsonLd data={createFaqPageJsonLd(faqs)} />
-      <Hero />
-      <Mechanism />
-      <Pricing />
-      <PickSections />
-      <FeatureTable />
-      <Faq />
-      <FinalCta />
-      <Sources />
+
+      <PageHero
+        tone="sky"
+        title={hero.title}
+        lead={hero.intro}
+        actions={
+          <>
+            <ButtonLink href={demoPath}>Try the demo</ButtonLink>
+            <RegisterButton variant="outline" />
+          </>
+        }
+        visual={
+          <div className="grid gap-4">
+            {[shortAnswer.typeform, shortAnswer.convoform].map(
+              (side, index) => (
+                <div
+                  key={side.title}
+                  className={cn(
+                    "w-[92%] rounded-[1.75rem] p-6 sm:p-8",
+                    index === 0
+                      ? "rounded-bl-lg bg-marketing-paper"
+                      : "ml-auto rounded-br-lg bg-marketing-answer",
+                  )}
+                >
+                  <h2 className="font-display text-2xl font-semibold leading-tight">
+                    {side.title}
+                  </h2>
+                  <ul className="mt-3 list-disc space-y-1.5 pl-5 font-body leading-normal">
+                    {side.items.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              ),
+            )}
+          </div>
+        }
+      />
+
+      <Section labelledBy="difference-heading" id="difference">
+        <div className="grid gap-6 lg:grid-cols-2 lg:items-end lg:gap-16">
+          <SectionTitle id="difference-heading">
+            {mechanismIntro.title}
+          </SectionTitle>
+          <Lead>{mechanismIntro.body}</Lead>
+        </div>
+        <div className="mt-12 grid items-start gap-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16">
+          <dl className="border-t border-marketing-hair font-body">
+            {mechanismRows.map((row) => (
+              <div
+                key={row.label}
+                className="border-b border-marketing-hair py-6"
+              >
+                <dt className="font-display text-2xl font-semibold leading-tight">
+                  {row.label}
+                </dt>
+                <dd className="mt-3 grid gap-4 leading-[1.55] text-marketing-muted sm:grid-cols-2 sm:gap-8">
+                  <span>
+                    <span className="block text-sm text-marketing-text">
+                      Typeform
+                    </span>
+                    {row.typeform}
+                    {row.source ? (
+                      <SourceLink id={row.source} about={row.label} />
+                    ) : null}
+                  </span>
+                  <span className="text-marketing-ink">
+                    <span className="block text-sm text-marketing-text">
+                      ConvoForm
+                    </span>
+                    {row.convoform}
+                  </span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div className="rounded-3xl bg-marketing-sky p-4 sm:p-6 lg:sticky lg:top-24">
+            <Exchange
+              messages={mechanismExample.messages}
+              field={mechanismExample.field}
+              saved={mechanismExample.saved}
+            />
+            <p className="px-2 pt-4 font-body text-[0.9375rem] leading-normal text-marketing-muted">
+              The field asks for a budget with a currency and a scope, so the
+              follow-up asks for both.
+            </p>
+          </div>
+        </div>
+        <Lead className="mt-10">
+          Typeform also has FAQ with AI, a question type that answers
+          respondents&apos; questions. That&apos;s useful, and it&apos;s a
+          different job from collecting a complete answer.
+        </Lead>
+        <ul className="mt-6 flex flex-wrap gap-x-8 gap-y-3 font-body">
+          <li>
+            <ExternalLink href={typeformSources.clarify.url}>
+              Typeform&apos;s Clarify with AI source
+            </ExternalLink>
+          </li>
+          <li>
+            <ExternalLink href={typeformSources.faqWithAi.url}>
+              Typeform&apos;s FAQ with AI source
+            </ExternalLink>
+          </li>
+          <li>
+            <ArrowLink href={studyAbroadArticlePath} className="min-h-0">
+              Follow-ups compared with branching
+            </ArrowLink>
+          </li>
+          <li>
+            <ArrowLink href={jobApplicationArticlePath} className="min-h-0">
+              The same question in hiring
+            </ArrowLink>
+          </li>
+        </ul>
+      </Section>
+
+      <Section tone="sky" labelledBy="pricing-heading" id="pricing">
+        <div className="grid gap-6 lg:grid-cols-2 lg:items-end lg:gap-16">
+          <SectionTitle id="pricing-heading">
+            What you pay, and what you get
+          </SectionTitle>
+          <Lead>
+            Typeform prices are public list prices in USD, checked <Verified />.
+            ConvoForm has one free beta plan and no paid tier.
+          </Lead>
+        </div>
+        <div className="mt-10 grid gap-4 lg:grid-cols-2">
+          <div className="rounded-3xl bg-marketing-paper p-6 sm:p-8">
+            <h3 className="font-display text-2xl font-semibold">
+              Typeform {typeformFreePlan.name}
+            </h3>
+            <p className="mt-3 font-display text-4xl font-bold leading-none">
+              {typeformFreePlan.responses}
+            </p>
+            <p className="mt-4 font-body leading-[1.6] text-marketing-muted">
+              Across all forms. {typeformFreePlan.notes}
+              <SourceLink id={typeformFreePlan.source} about="Typeform Free" />
+            </p>
+          </div>
+          <div className="rounded-3xl bg-marketing-answer p-6 sm:p-8">
+            <h3 className="font-display text-2xl font-semibold">
+              {convoformPlan.name}
+            </h3>
+            <p className="mt-3 font-display text-4xl font-bold leading-none">
+              {convoformPlan.responses}
+            </p>
+            <p className="mt-4 font-body leading-[1.6]">
+              Per organization. {convoformPlan.forms}, {convoformPlan.storage}{" "}
+              of file storage and {convoformPlan.ai}. {convoformPlan.files}.{" "}
+              {convoformPlan.note}{" "}
+              <ExternalLink
+                href={convoformSources.pricing.url}
+                className="text-marketing-ink decoration-marketing-ink/50 hover:decoration-marketing-ink"
+              >
+                source
+              </ExternalLink>
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-4 rounded-3xl bg-marketing-paper p-6 sm:p-8">
+          <h3 className="font-display text-2xl font-semibold">
+            Typeform&apos;s paid plans
+          </h3>
+          <table className="mt-4 block w-full border-collapse text-left font-body md:table">
+            <caption className="sr-only">
+              Typeform paid plans with monthly price, yearly price per month,
+              response limit and notes
+            </caption>
+            <thead className="hidden md:table-header-group">
+              <tr className="border-b border-marketing-hair text-sm text-marketing-text">
+                {["Plan", "Monthly", "Billed yearly", "Responses", "Notes"].map(
+                  (column) => (
+                    <th
+                      key={column}
+                      scope="col"
+                      className="px-5 py-3 font-medium first:pl-0"
+                    >
+                      {column}
+                    </th>
+                  ),
+                )}
+              </tr>
+            </thead>
+            <tbody className="block tabular-nums md:table-row-group">
+              {typeformPaidPlans.map((plan) => (
+                <tr
+                  key={plan.name}
+                  className="block border-b border-marketing-hair-soft py-4 last:border-b-0 md:table-row md:py-0"
+                >
+                  <th
+                    scope="row"
+                    className={cn(
+                      stackedCell,
+                      "font-display text-xl font-semibold",
+                    )}
+                  >
+                    {plan.name}
+                  </th>
+                  <td className={cn(stackedCell, "font-semibold")}>
+                    {plan.monthly}
+                    {plan.monthly === "Custom" ? "" : "/month"}
+                  </td>
+                  <td className={stackedCell}>
+                    {plan.yearly === "Custom"
+                      ? "Custom"
+                      : `${plan.yearly}/month`}
+                    <span className="text-marketing-text md:hidden">
+                      {plan.yearly === "Custom" ? "" : " billed yearly"}
+                    </span>
+                  </td>
+                  <td className={stackedCell}>
+                    {plan.responses}
+                    <span className="text-marketing-text md:hidden">
+                      {" "}
+                      responses
+                    </span>
+                  </td>
+                  <td className={cn(stackedCell, "text-marketing-muted")}>
+                    {plan.notes}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-5 max-w-[80ch] font-body text-[0.9375rem] leading-[1.6] text-marketing-muted">
+            <ExternalLink href={typeformSources.pricing.url}>
+              Typeform pricing
+            </ExternalLink>
+            , checked <Verified />. {businessProNote}
+          </p>
+        </div>
+      </Section>
+
+      <Section labelledBy="fit-heading" id="fit">
+        <SectionTitle id="fit-heading" className="max-w-[18ch]">
+          Neither one wins for everybody
+        </SectionTitle>
+        <div className="mt-10 grid gap-14 lg:grid-cols-2 lg:gap-16">
+          {[
+            { title: "Pick Typeform if", items: pickTypeform },
+            { title: "Pick ConvoForm if", items: pickConvoform },
+          ].map((side) => (
+            <div key={side.title}>
+              <h3 className="font-display text-3xl font-bold">{side.title}</h3>
+              <dl className="mt-5 border-t border-marketing-hair">
+                {side.items.map((item) => (
+                  <div
+                    key={item.title}
+                    className="border-b border-marketing-hair py-5 font-body"
+                  >
+                    <dt className="text-lg font-semibold leading-snug">
+                      {item.title}
+                    </dt>
+                    <dd className="mt-1.5 leading-[1.6] text-marketing-muted">
+                      {item.body}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section
+        labelledBy="comparison-heading"
+        id="comparison"
+        className="pt-0 sm:pt-0 lg:pt-0"
+      >
+        <SectionTitle id="comparison-heading">Feature by feature</SectionTitle>
+        <Lead className="mt-5">
+          A check means it&apos;s included, a dash means it isn&apos;t, and a
+          dotted circle means partly. ConvoForm&apos;s features are free in the
+          beta.
+        </Lead>
+        <table className="mt-10 block w-full border-collapse text-left font-body md:table">
+          <caption className="sr-only">
+            ConvoForm and Typeform features, checked {VERIFIED_ON_LABEL}
+          </caption>
+          <thead className="sticky top-16 z-10 hidden bg-marketing-paper md:table-header-group">
+            <tr className="border-b-2 border-marketing-ink">
+              {["Feature", "ConvoForm", "Typeform"].map((column) => (
+                <th
+                  key={column}
+                  scope="col"
+                  className="px-5 py-3 font-display text-xl font-semibold first:pl-0"
+                >
+                  {column}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="block md:table-row-group">
+            {featureGroups.map((group) => (
+              <Fragment key={group.title}>
+                <tr className="block md:table-row">
+                  <th
+                    colSpan={3}
+                    scope="colgroup"
+                    className="block pb-2 pt-10 font-display text-2xl font-semibold md:table-cell"
+                  >
+                    {group.title}
+                  </th>
+                </tr>
+                {group.rows.map((row) => (
+                  <tr
+                    key={row.feature}
+                    className="block border-b border-marketing-hair py-4 md:table-row md:py-0"
+                  >
+                    <th
+                      scope="row"
+                      className={cn(stackedCell, "font-medium md:w-2/5")}
+                    >
+                      {row.feature}
+                    </th>
+                    <td className={stackedCell}>
+                      <span className={cellName}>ConvoForm</span>
+                      <Cell cell={row.convoform} />
+                    </td>
+                    <td className={cn(stackedCell, "text-marketing-muted")}>
+                      <span className={cellName}>Typeform</span>
+                      <Cell cell={row.typeform} />
+                      {row.source ? (
+                        <SourceLink id={row.source} about={row.feature} />
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </Section>
+
+      <Section tone="sky" labelledBy="sources-heading" id="sources">
+        <div className="grid gap-6 lg:grid-cols-2 lg:gap-16">
+          <SectionTitle id="sources-heading">
+            Every claim has a date and a source
+          </SectionTitle>
+          <div>
+            <Lead>{hero.disclosure}</Lead>
+            <p className="mt-4 font-body text-marketing-muted">
+              First checked {FIRST_VERIFIED_ON_LABEL}, last checked <Verified />
+              .{" "}
+              <ExternalLink
+                href={`${repositoryUrl}/issues/new?title=Typeform%20comparison%20correction`}
+              >
+                Report a mistake
+              </ExternalLink>
+            </p>
+          </div>
+        </div>
+        <div className="mt-10 grid gap-10 font-body sm:grid-cols-2 lg:grid-cols-4">
+          {typeformSourceGroups.map((group) => (
+            <div key={group.title}>
+              <h3 className="font-display text-xl font-semibold">
+                {group.title}
+              </h3>
+              <ul className="mt-3 grid gap-2 text-[0.9375rem]">
+                {group.ids.map((id) => (
+                  <li key={id}>
+                    <ExternalLink href={typeformSources[id].url}>
+                      {typeformSources[id].label}
+                    </ExternalLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          <div>
+            <h3 className="font-display text-xl font-semibold">ConvoForm</h3>
+            <ul className="mt-3 grid gap-2 text-[0.9375rem]">
+              {convoformSourceList.map((source) => (
+                <li key={source.url}>
+                  <ExternalLink href={source.url}>{source.label}</ExternalLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </Section>
+
+      <FaqSection items={faqs} title="Before you choose" />
+
+      <Section className="pt-0 sm:pt-0 lg:pt-0" labelledBy="next-heading">
+        <h2 id="next-heading" className="font-display text-3xl font-bold">
+          See it on a form like yours
+        </h2>
+        <ul className="mt-4 flex flex-wrap gap-x-8">
+          <li>
+            <ArrowLink href={studyAbroadUseCasePath}>
+              Open the study-abroad use case
+            </ArrowLink>
+          </li>
+          <li>
+            <ArrowLink href={jobApplicationUseCasePath}>
+              Open the job-application use case
+            </ArrowLink>
+          </li>
+          <li>
+            <ArrowLink href={articlesPath}>Read the articles</ArrowLink>
+          </li>
+        </ul>
+      </Section>
+
+      <ClosingCta question="Want to see the difference on a real form?" />
     </main>
   );
 }

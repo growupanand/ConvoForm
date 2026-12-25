@@ -11,7 +11,6 @@ export const contentType = OG_IMAGE_CONTENT_TYPE;
 
 export default function Image() {
   return renderOgImage({
-    eyebrow: "Use cases",
     title: "Start with the work you already do",
     description:
       "Each use case collects the details your team actually needs, asks a follow-up when an answer is unclear, and leaves you a clean record to review.",

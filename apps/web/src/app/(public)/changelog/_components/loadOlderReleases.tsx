@@ -46,7 +46,7 @@ export function OlderReleases({
         className={styles.olderToggle}
       >
         {open ? "Hide older releases" : "Load older releases"}
-        <span>{firstVersion} → first commit</span>
+        <span>v{firstVersion} back to the first commit</span>
       </button>
 
       <ol id="older-releases" className={styles.olderList} hidden={!open}>

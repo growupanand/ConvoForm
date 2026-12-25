@@ -13,6 +13,9 @@ const isProtectedRoute = (pathname: string) => isAppRoute(pathname);
 const isMarketingRoute = (pathname: string) =>
   [
     "/",
+    "/features",
+    "/pricing",
+    "/open-source",
     "/use-cases",
     "/articles",
     "/compare",

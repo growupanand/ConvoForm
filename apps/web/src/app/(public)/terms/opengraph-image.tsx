@@ -11,7 +11,6 @@ export const contentType = OG_IMAGE_CONTENT_TYPE;
 
 export default function Image() {
   return renderOgImage({
-    eyebrow: "Legal",
     title: "Terms and Conditions",
     description:
       "The terms that govern your use of ConvoForm, the conversational form builder and website.",

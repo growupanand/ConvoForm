@@ -11,7 +11,6 @@ export const contentType = OG_IMAGE_CONTENT_TYPE;
 
 export default function Image() {
   return renderOgImage({
-    eyebrow: "Job applications",
     title: "Candidate answers, before the first call",
     description:
       "Experience, CTC and notice period, collected in one conversation.",

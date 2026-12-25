@@ -7,12 +7,12 @@ export function FounderPhoto() {
     <Image
       src={FOUNDER_PHOTO_URL}
       alt={FOUNDER_NAME}
-      width={48}
-      height={48}
-      sizes="48px"
+      width={72}
+      height={72}
+      sizes="72px"
       loading="lazy"
       unoptimized
-      className="size-12 shrink-0 rounded-full border-[1.25px] border-marketing-hair bg-marketing-hair-soft object-cover"
+      className="size-[72px] shrink-0 rounded-full bg-marketing-sky object-cover"
     />
   );
 }

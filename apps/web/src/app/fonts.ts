@@ -17,11 +17,26 @@ export const bricolageGrotesque = localFont({
   fallback: ["Bricolage Grotesque Fallback"],
 });
 
+/**
+ * Display face for the public site. Variable in weight and width, and drawn by
+ * an Indian foundry with a matching Devanagari, so it suits a product that
+ * asks questions in English and Hindi.
+ */
+export const anekLatin = localFont({
+  src: "./fonts/anek-latin.woff2",
+  display: "swap",
+  variable: "--font-anek",
+  weight: "400 800",
+  declarations: [{ prop: "font-stretch", value: "80% 100%" }],
+  adjustFontFallback: "Arial",
+});
+
 export const inter = localFont({
   src: "./fonts/inter-latin.woff2",
   display: "swap",
   variable: "--font-inter",
   weight: "400 700",
+  preload: false,
   adjustFontFallback: false,
   fallback: ["Inter Fallback"],
 });
@@ -31,6 +46,7 @@ export const jetBrainsMono = localFont({
   display: "swap",
   variable: "--font-jetbrains-mono",
   weight: "400 500",
+  preload: false,
   adjustFontFallback: false,
   fallback: ["JetBrains Mono Fallback"],
 });

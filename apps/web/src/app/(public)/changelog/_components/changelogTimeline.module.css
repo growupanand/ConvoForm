@@ -1,228 +1,156 @@
-.timeline {
-  position: relative;
-  margin: 0 auto;
-  max-width: 980px;
-  padding: 8px 0 48px;
-}
-
-.line,
-.lineTail {
-  position: absolute;
-  left: 5px;
-  width: 0;
-  border-left: 1.25px solid var(--marketing-hair);
-  pointer-events: none;
-}
-
-.line {
-  top: 0;
-  bottom: 48px;
-}
-
-.lineTail {
-  bottom: -28px;
-  height: 40px;
-  border-left-style: dashed;
-}
-
-.releases {
+.releases,
+.commitList,
+.olderList,
+.notesBody ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .release {
-  position: relative;
-  scroll-margin-top: 96px;
-  padding-left: 28px;
+  display: grid;
+  gap: 16px;
+  scroll-margin-top: 80px;
+  border-bottom: 1px solid var(--marketing-hair);
+  padding: 40px 0;
 }
 
-.release + .release {
-  border-top: 1.25px solid var(--marketing-hair-soft);
-}
-
-.date {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-top: 24px;
-}
-
-.time {
-  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-size: 12.5px;
-  font-weight: 500;
-  line-height: 1.4;
+.time,
+.olderDate {
+  font-size: 15px;
   color: var(--marketing-text);
 }
 
 .latestBadge {
+  display: inline-block;
+  margin-left: 10px;
   border-radius: 999px;
-  background: var(--marketing-blue-600);
-  padding: 5px 8px;
-  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-size: 11px;
+  background: var(--color-marketing-answer);
+  padding: 5px 12px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--marketing-surface);
-}
-
-.dot {
-  position: absolute;
-  left: 5px;
-  top: 28px;
-  width: 11px;
-  height: 11px;
-  margin-left: -5.5px;
-  border-radius: 50%;
-  border: 1.25px solid var(--marketing-slate);
-  background: var(--marketing-paper);
-}
-
-.latestRelease .dot,
-.release:target .dot {
-  border-color: var(--marketing-blue-600);
-  background: var(--marketing-blue-600);
-  box-shadow: 0 0 0 5px var(--marketing-blue-50);
+  line-height: 1.2;
 }
 
 .body {
   min-width: 0;
-  padding-bottom: 32px;
 }
 
 .head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  margin-top: 22px;
+  gap: 8px;
+}
+
+.version,
+.olderTitle {
+  font-family: var(--font-anek), system-ui, sans-serif;
+  font-stretch: 88%;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .version {
-  margin: 0;
-  font-family: var(--font-bricolage), Inter, sans-serif;
-  font-weight: 600;
-  line-height: 1;
+  font-size: clamp(34px, 5vw, 52px);
+  letter-spacing: -0.02em;
 }
 
-.version a {
-  display: inline-block;
-  border-radius: 6px;
-  border: 1.25px solid var(--marketing-blue-200);
-  background: var(--marketing-surface);
-  padding: 5px 7px;
-  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1;
-  color: var(--marketing-blue-600);
+.olderTitle {
+  font-size: 26px;
+}
+
+.version a,
+.olderVersion {
+  color: inherit;
   text-decoration: none;
-  transition: border-color 0.15s;
 }
 
-.version a:hover {
-  border-color: var(--marketing-blue-300);
+.version a:hover,
+.olderVersion:hover {
+  color: var(--marketing-blue-700);
+}
+
+.release:target .version a,
+.olderRelease:target .olderVersion {
+  border-radius: 8px;
+  background: var(--color-marketing-answer);
+  box-shadow: 0 0 0 6px var(--color-marketing-answer);
+  color: var(--marketing-ink);
 }
 
 .permalink {
-  margin-left: auto;
   display: inline-grid;
+  width: 36px;
+  height: 36px;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  color: var(--marketing-label);
-  opacity: 0.7;
-  transition: color 0.15s, opacity 0.15s;
+  border-radius: 50%;
+  color: var(--marketing-text);
 }
 
-.release:hover .permalink,
-.permalink:focus-visible {
-  color: var(--marketing-blue-600);
-  opacity: 1;
+.permalink:hover {
+  background: var(--color-marketing-sky);
+  color: var(--marketing-blue-700);
 }
 
 .permalink svg {
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
 }
 
 .tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 14px;
+  gap: 8px;
+  margin-top: 16px;
 }
 
 .tag {
   display: inline-flex;
-  align-items: center;
   gap: 6px;
   border-radius: 999px;
-  border: 1.25px solid var(--marketing-hair);
-  background: var(--marketing-surface);
-  padding: 5px 10px;
-  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--marketing-muted);
-}
-
-.tagFeature {
-  border-color: var(--marketing-blue-200);
-  background: var(--marketing-blue-50);
-  color: var(--marketing-blue-600);
-}
-
-.tagFix {
-  border-style: dashed;
-  background: var(--marketing-surface);
+  background: var(--color-marketing-sky);
+  padding: 6px 13px;
+  font-size: 14px;
+  line-height: 1.2;
 }
 
 .tagCount {
   font-style: normal;
-  color: var(--marketing-muted);
+  font-weight: 600;
 }
 
 .notesBody {
-  margin-top: 18px;
-  max-width: 62ch;
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-size: 15px;
-  line-height: 1.65;
+  margin-top: 22px;
+  max-width: 68ch;
+  font-size: 17px;
+  line-height: 1.7;
   color: var(--marketing-muted);
 }
 
-.notesBody > :first-child:not(h2):not(h3) {
+.notesBody > :first-child {
   margin-top: 0;
 }
 
-.notesBody h2 {
-  margin: 30px 0 0;
-  font-family: var(--font-bricolage), Inter, sans-serif;
-  font-size: 20px;
+.notesBody h2,
+.notesBody h3 {
+  margin: 34px 0 0;
+  font-family: var(--font-anek), system-ui, sans-serif;
+  font-stretch: 88%;
   font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
+  line-height: 1.15;
   color: var(--marketing-ink);
+}
+
+.notesBody h2 {
+  font-size: 28px;
 }
 
 .notesBody h3 {
-  margin: 26px 0 0;
-  font-family: var(--font-bricolage), Inter, sans-serif;
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--marketing-ink);
+  font-size: 23px;
 }
 
-.notesBody p {
+.notesBody p,
+.notesBody ul {
   margin-top: 12px;
 }
 
@@ -232,394 +160,186 @@
 }
 
 .notesBody a {
-  color: var(--marketing-blue-600);
+  color: var(--marketing-blue-700);
   text-decoration: underline;
-  text-decoration-color: var(--marketing-blue-200);
   text-underline-offset: 3px;
 }
 
-.notesBody a:hover {
-  color: var(--marketing-blue-700);
-}
-
 .notesBody ul {
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
   display: grid;
   gap: 8px;
+  padding-left: 1.2em;
+  list-style: disc;
 }
 
-.notesBody li {
-  position: relative;
-  padding-left: 20px;
-}
-
-.notesBody li::before {
-  content: "";
-  position: absolute;
-  left: 2px;
-  top: 0.78em;
-  width: 9px;
-  border-top: 1.25px solid var(--marketing-blue-300);
+.notesBody li::marker {
+  color: var(--marketing-blue-600);
 }
 
 .notesBody img {
   display: block;
   width: 100%;
   height: auto;
-  margin: 16px 0;
-  border-radius: 14px;
-  border: 1.25px solid var(--marketing-hair);
+  margin: 20px 0;
+  border: 1px solid var(--marketing-hair);
+  border-radius: 16px;
 }
 
 .commitGroups {
   display: grid;
-  gap: 18px;
-  margin-top: 20px;
+  gap: 24px;
+  margin-top: 28px;
 }
 
 .commitHeading {
   display: flex;
-  align-items: center;
   gap: 8px;
-  margin: 0;
-  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--marketing-label);
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .commitCount {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  border-radius: 999px;
-  border: 1px solid var(--marketing-hair-soft);
-  background: var(--marketing-surface);
-  padding: 0 5px;
-  font-size: 11px;
-  color: var(--marketing-muted);
+  font-weight: 400;
+  color: var(--marketing-text);
 }
 
 .commitList {
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
   display: grid;
-  gap: 7px;
+  gap: 6px;
+  margin-top: 8px;
 }
 
 .commitList li {
-  position: relative;
-  padding-left: 18px;
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-size: 14.5px;
+  font-size: 16px;
   line-height: 1.5;
-}
-
-.commitList li::before {
-  content: "";
-  position: absolute;
-  left: 1px;
-  top: 0.72em;
-  width: 7px;
-  border-top: 1.25px solid var(--marketing-hair);
 }
 
 .commitLink {
   color: var(--marketing-muted);
   text-decoration: none;
-  transition: color 0.15s;
 }
 
 .commitLink:hover {
-  color: var(--marketing-blue-600);
+  color: var(--marketing-blue-700);
   text-decoration: underline;
-  text-decoration-color: var(--marketing-blue-200);
   text-underline-offset: 3px;
-}
-
-.commitLink:focus-visible {
-  border-radius: 3px;
-  outline: 2px solid var(--marketing-blue-600);
-  outline-offset: 2px;
 }
 
 .meta {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-top: 16px;
-  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--marketing-label);
+  gap: 6px 18px;
+  margin-top: 22px;
+  font-size: 15px;
+  color: var(--marketing-text);
 }
 
-.sep {
-  color: var(--marketing-hair);
-}
-
-.github {
+.github,
+.olderReleaseLink {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding-bottom: 1px;
-  border-bottom: 1px dotted var(--marketing-hair);
-  color: var(--marketing-muted);
-  text-decoration: none;
-  transition: color 0.15s;
+  gap: 5px;
+  font-size: 15px;
+  color: var(--marketing-blue-700);
+  text-decoration: underline;
+  text-decoration-color: var(--marketing-blue-200);
+  text-underline-offset: 4px;
 }
 
-.github:hover {
-  color: var(--marketing-blue-600);
+.github:hover,
+.olderReleaseLink:hover {
+  text-decoration-color: currentColor;
 }
 
 .github svg {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
 }
 
 .older {
-  margin: 56px auto 0;
-  max-width: 980px;
+  margin-top: 40px;
 }
 
 .olderToggle {
   display: inline-flex;
-  width: 100%;
+  min-height: 48px;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
+  gap: 4px 10px;
+  border: 1px solid var(--marketing-hair);
   border-radius: 999px;
-  border: 1.25px solid var(--marketing-hair);
-  background: color-mix(in srgb, var(--marketing-surface) 70%, transparent);
-  padding: 15px 24px;
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-size: 15px;
+  background: var(--marketing-paper);
+  padding: 10px 24px;
   font-weight: 600;
-  line-height: 1;
-  color: var(--marketing-ink);
   cursor: pointer;
-  transition: transform 0.15s, border-color 0.15s;
 }
 
 .olderToggle:hover {
-  transform: translateY(-1px);
-  border-color: var(--marketing-slate);
+  border-color: var(--marketing-blue-600);
 }
 
 .olderToggle span {
-  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 400;
-  color: var(--marketing-label);
+  color: var(--marketing-text);
 }
 
 .olderList {
-  margin: 20px 0 0;
-  padding: 0;
-  list-style: none;
-  overflow: hidden;
-  border-radius: 18px;
-  border: 1.25px solid var(--marketing-hair);
-  background: color-mix(in srgb, var(--marketing-surface) 70%, transparent);
+  margin-top: 24px;
 }
 
 .olderList[hidden] {
   display: none;
 }
 
-.olderList li {
-  scroll-margin-top: 96px;
+.olderRelease,
+.firstCommit {
+  scroll-margin-top: 80px;
+  border-top: 1px solid var(--marketing-hair);
+  padding: 28px 0;
 }
 
-.olderRelease {
-  padding: 16px 14px;
-}
-
-.olderRelease + li {
-  border-top: 1px solid var(--marketing-hair-soft);
-}
-
-.olderHead {
+.olderHead,
+.olderRow {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-
-.olderTitle {
-  margin: 0;
-  font-weight: 500;
-  line-height: 1;
-}
-
-.olderReleaseLink {
-  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-size: 12px;
-  line-height: 1;
-  color: var(--marketing-muted);
-  text-decoration: none;
-  transition: color 0.15s;
-}
-
-.olderReleaseLink:hover {
-  color: var(--marketing-blue-600);
-}
-
-.olderRelease .commitGroups {
-  margin-top: 16px;
-}
-
-.olderRelease .commitHeading {
-  font-size: 11px;
-}
-
-.olderRelease .commitList {
-  gap: 6px;
-}
-
-.olderList li + li {
-  border-top: 1px solid var(--marketing-hair-soft);
+  align-items: baseline;
+  gap: 6px 18px;
 }
 
 .olderRow {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  column-gap: 12px;
-  row-gap: 4px;
-  padding: 12px 14px;
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-size: 14px;
-  color: var(--marketing-muted);
+  color: inherit;
   text-decoration: none;
-  transition: background-color 0.15s;
-}
-
-.olderRow:hover {
-  background: var(--marketing-blue-50);
-}
-
-.olderVersion {
-  justify-self: start;
-  display: inline-block;
-  border-radius: 6px;
-  border: 1.25px solid var(--marketing-blue-200);
-  background: var(--marketing-surface);
-  padding: 5px 7px;
-  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1;
-  color: var(--marketing-blue-600);
-}
-
-.olderDate {
-  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-size: 12.5px;
-  line-height: 1;
-  color: var(--marketing-text);
-}
-
-.olderMeta {
-  grid-column: 2;
-  justify-self: start;
-  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-size: 12px;
-  line-height: 1;
-  color: var(--marketing-label);
 }
 
 .firstCommit .olderVersion {
-  border-color: var(--marketing-hair);
-  color: var(--marketing-ink);
+  font-family: var(--font-anek), system-ui, sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.olderMeta {
+  font-size: 15px;
+  color: var(--marketing-text);
 }
 
 @media (min-width: 900px) {
-  .line,
-  .lineTail {
-    left: 200px;
-  }
-
   .release {
-    display: grid;
-    grid-template-columns: 200px minmax(0, 1fr);
-    padding-left: 0;
-  }
-
-  .release + .release {
-    border-top: 0;
-  }
-
-  .release + .release .body {
-    border-top: 1.25px solid var(--marketing-hair-soft);
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 40px;
+    padding: 56px 0;
   }
 
   .date {
-    display: block;
-    padding: 36px 32px 0 0;
-    text-align: right;
+    padding-top: 14px;
   }
 
   .latestBadge {
-    display: inline-block;
-    margin-top: 8px;
-  }
-
-  .dot {
-    left: 200px;
-    top: 38px;
-  }
-
-  .body {
-    padding: 32px 0 36px 40px;
-  }
-
-  .notesBody {
-    font-size: 15.5px;
+    display: table;
+    margin: 12px 0 0;
   }
 
   .older {
-    padding-left: 240px;
-  }
-
-  .olderToggle {
-    width: auto;
-  }
-
-  .olderRow {
-    grid-template-columns: 110px minmax(0, 1fr) auto;
-    column-gap: 12px;
-    padding: 12px 18px;
-  }
-
-  .olderMeta {
-    grid-column: auto;
-    justify-self: end;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .release,
-  .permalink,
-  .tag,
-  .version a,
-  .github,
-  .olderRow,
-  .olderToggle {
-    transition: none;
-  }
-
-  .olderToggle:hover {
-    transform: none;
+    padding-left: 260px;
   }
 }

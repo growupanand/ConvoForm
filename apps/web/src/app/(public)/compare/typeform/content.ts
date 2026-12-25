@@ -1,15 +1,7 @@
 import { PLAN_LIMITS, formatFileSize } from "@convoform/common";
 import { BETA_LIMITS } from "@convoform/file-storage/constants";
 
-import {
-  articlesPath,
-  demoPath,
-  jobApplicationArticlePath,
-  jobApplicationUseCasePath,
-  studyAbroadArticlePath,
-  studyAbroadUseCasePath,
-  useCasesPath,
-} from "@/lib/marketingPaths";
+import { betaLimits } from "@/lib/marketingLimits";
 
 /**
  * Comparison copy and verified claims.
@@ -138,12 +130,11 @@ export const typeformSourceGroups: ReadonlyArray<{
 ];
 
 export const hero = {
-  titleLead: "Typeform vs ConvoForm,",
-  titleAccent: "honestly",
+  title: "Typeform vs ConvoForm, honestly",
   intro:
-    "Typeform has AI follow-ups, 3,000+ templates and 300+ integrations. It is the category default for a reason. This page is about when that reason applies to you, and when ConvoForm is the better fit.",
+    "Typeform has AI follow-ups, 3,000+ templates and 300+ integrations. It is the default for good reasons. This page is about when those reasons apply to you, and when ConvoForm fits better.",
   disclosure:
-    "We sell ConvoForm. That is exactly why every Typeform price and feature claim below is dated and linked to its source. If we got something wrong, tell us.",
+    "We make ConvoForm, so don't take our word for it. Every Typeform price and feature on this page is dated and linked to its source. If we got something wrong, tell us.",
 } as const;
 
 export const shortAnswer = {
@@ -152,7 +143,7 @@ export const shortAnswer = {
     items: [
       "You need a template today",
       "You depend on 300+ integrations",
-      "You need payments or multi-language",
+      "You need payments, or languages beyond English and Hindi",
       "You need SSO, HIPAA or enterprise controls",
     ],
   },
@@ -168,10 +159,8 @@ export const shortAnswer = {
 } as const;
 
 export const mechanismIntro = {
-  eyebrow: "The real difference",
-  titleLead: "Branching picks a path.",
-  titleAccent: "A\u00A0follow-up writes the question.",
-  body: "Typeform does have AI clarification. The difference is not existence. It is where the follow-up lives and who has to set it up.",
+  title: "Both can ask a follow-up. Setting it up is different.",
+  body: "Typeform has AI clarification too. What differs is where it works, which plans include it, and who has to switch it on.",
 } as const;
 
 export const mechanismRows: ReadonlyArray<{
@@ -200,7 +189,7 @@ export const mechanismRows: ReadonlyArray<{
     typeform:
       "Up to 2 personalised clarification questions per open-ended question.",
     convoform:
-      "A follow-up for each answer that needs one, across the whole form.",
+      "Up to 2 in a row when an answer falls short, on any field in the form.",
     source: "clarify",
   },
   {
@@ -213,43 +202,20 @@ export const mechanismRows: ReadonlyArray<{
 ] as const;
 
 export const mechanismExample = {
-  title: "What that looks like in practice",
   caption:
     "Illustrative example from a study-abroad intake. The field asks for a budget with a currency and a scope, so the follow-up asks for both.",
   messages: [
-    { from: "ai", text: "What budget do you have in mind for your studies?" },
-    { from: "user", text: "20" },
+    { from: "form", text: "What budget do you have in mind for your studies?" },
+    { from: "person", text: "20" },
     {
       from: "follow-up",
       text: "Thanks! Is that in INR, and does 20 cover tuition only or living costs too?",
     },
-    { from: "user", text: "20 lakh INR a year, including living" },
+    { from: "person", text: "20 lakh INR a year, including living" },
   ],
-  saved: "Budget: ₹20 lakh / year, tuition + living",
+  field: "Budget",
+  saved: "₹20 lakh per year, tuition + living",
 } as const;
-
-export const mechanismLinks = [
-  {
-    label: "Read Typeform's Clarify with AI source",
-    href: typeformSources.clarify.url,
-    external: true,
-  },
-  {
-    label: "Read Typeform's FAQ with AI source",
-    href: typeformSources.faqWithAi.url,
-    external: true,
-  },
-  {
-    label: "Why a follow-up is not a conditional branch",
-    href: studyAbroadArticlePath,
-    external: false,
-  },
-  {
-    label: "What a follow-up asks that a branch cannot",
-    href: jobApplicationArticlePath,
-    external: false,
-  },
-] as const;
 
 export type CompareStatus = "yes" | "no" | "partial" | "text";
 
@@ -315,7 +281,7 @@ export const featureGroups: ReadonlyArray<{
     rows: [
       {
         feature: "Template gallery",
-        convoform: { status: "no", label: "No gallery" },
+        convoform: { status: "partial", label: "7 starter prompts" },
         typeform: { status: "yes", label: "3,000+ templates" },
         source: "templates",
       },
@@ -327,7 +293,7 @@ export const featureGroups: ReadonlyArray<{
       },
       {
         feature: "Multi-language forms",
-        convoform: { status: "no", label: "Not included" },
+        convoform: { status: "partial", label: "English and Hindi" },
         typeform: {
           status: "yes",
           label: "Growth Flow, $266/mo yearly",
@@ -365,7 +331,7 @@ export const featureGroups: ReadonlyArray<{
       },
       {
         feature: "Google Sheets",
-        convoform: { status: "yes", label: "Two-way sync" },
+        convoform: { status: "yes", label: "New row per response" },
         typeform: { status: "yes", label: "Native integration" },
         source: "googleSheets",
       },
@@ -377,7 +343,10 @@ export const featureGroups: ReadonlyArray<{
       },
       {
         feature: "Drop-off analytics",
-        convoform: { status: "no", label: "Not included" },
+        convoform: {
+          status: "partial",
+          label: "Abandoned and bounce rates; no per-question funnel",
+        },
         typeform: { status: "yes", label: "Business, $91/mo yearly" },
         source: "pricing",
       },
@@ -385,7 +354,7 @@ export const featureGroups: ReadonlyArray<{
         feature: "Integrations and imports",
         convoform: {
           status: "partial",
-          label: "Sheets, CSV, Forms import",
+          label: "Sheets, Excel, webhooks, Forms import",
         },
         typeform: { status: "yes", label: "300+" },
         source: "platformOverview",
@@ -519,30 +488,30 @@ export const businessProNote =
 export const pickTypeform = [
   {
     title: "You need 3,000+ templates",
-    body: "Typeform's template gallery is a real head start. ConvoForm has no template gallery; you describe the form and let AI draft it, or build the fields yourself.",
+    body: "Typeform's template gallery is a real head start. ConvoForm has seven starter prompts; beyond those, you describe the form and AI drafts it, or you build the fields yourself.",
   },
   {
     title: "You depend on 300+ integrations",
-    body: "Typeform advertises 300+ integrations. ConvoForm connects Google Sheets and handles CSV export, Google Forms import and file upload. If your stack needs native connectors, Typeform wins.",
+    body: "Typeform advertises 300+ integrations. ConvoForm connects to Google Sheets and sends webhooks, which reach Zapier, Make and n8n. If your stack needs native connectors, Typeform wins.",
   },
   {
     title: "You need enterprise controls",
     body: "SSO, HIPAA, GDPR, US/EU data centers and white-label are part of Typeform Enterprise. ConvoForm has no SSO, HIPAA or compliance certifications today.",
   },
   {
-    title: "You need payments or multi-language",
-    body: "Typeform supports payment questions and multi-language forms on paid plans. ConvoForm has neither today.",
+    title: "You need payments or many languages",
+    body: "Typeform supports payment questions and multi-language forms on paid plans. ConvoForm has no payment question, and its languages are English and Hindi.",
   },
   {
-    title: "You need drop-off analytics",
-    body: "Typeform Business adds drop-off rates and conversion tracking. ConvoForm shows responses and transcripts, not funnel analytics.",
+    title: "You need funnel analytics",
+    body: "Typeform Business adds drop-off rates and conversion tracking. ConvoForm shows abandoned and bounce rates, and where each person stopped, but no question-by-question funnel.",
   },
 ] as const;
 
 export const pickConvoform = [
   {
     title: "The answer quality is the point",
-    body: "Every field can describe what a complete answer looks like. When a reply is vague, ConvoForm can ask before saving it. Typeform's Clarify with AI is a higher-tier add-on, capped at two questions per question.",
+    body: "Every field can describe what a complete answer looks like. When a reply is vague, ConvoForm can ask before saving it. Typeform's Clarify with AI is an add-on question type on higher-tier plans.",
   },
   {
     title: "You want open source or self-hosting",
@@ -557,8 +526,8 @@ export const pickConvoform = [
     body: `ConvoForm gives you ${PLAN_LIMITS.FREE_RESPONSES} responses in total, ${PLAN_LIMITS.FREE_FORMS} forms, ${formatFileSize(PLAN_LIMITS.FREE_STORAGE_BYTES)} of storage and ${PLAN_LIMITS.FREE_AI_GENERATIONS_PER_MONTH} AI generations a month. No credit card. Typeform Free gives 10 responses a month.`,
   },
   {
-    title: "You need Sheets, CSV or Google Forms",
-    body: "ConvoForm has two-way Google Sheets sync, create-a-form-from-a-spreadsheet, CSV export and Google Forms import. It is enough for a small team; it is not a 300-integration platform.",
+    title: "Your work happens in a spreadsheet",
+    body: "Build a form from the columns you already track, and each finished response adds a row. Signed webhooks and CSV export cover the rest. It's enough for a small team, and it isn't a 300-integration platform.",
   },
 ] as const;
 
@@ -566,12 +535,11 @@ export const faqs = [
   {
     question: "Does Typeform have AI follow-ups?",
     answer:
-      "Yes. Typeform has Clarify with AI, a manually added question type that generates up to two personalised clarification questions on an open-ended answer. It is not available on Free, Basic, Plus or Business; Typeform's help centre lists it on higher-tier plans. Typeform also has FAQ with AI, a conversational question type that answers respondent questions. ConvoForm's difference is that every field's description can drive a follow-up across the form, and it is free while in beta.",
+      "Yes. Typeform has Clarify with AI, a manually added question type that generates up to two personalised clarification questions on an open-ended answer. It is not available on Free, Basic, Plus or Business; Typeform's help centre lists it on higher-tier plans. Typeform also has FAQ with AI, a conversational question type that answers respondent questions. ConvoForm also asks up to two follow-ups in a row. Its difference is that any field's description can drive one, with nothing to add, and it is free while in beta.",
   },
   {
     question: "Is ConvoForm really free?",
-    answer:
-      "Yes, while ConvoForm is in beta. The free plan includes 500 responses in total per organization, 10 forms, 100 MB of file storage and 5 AI form generations per month with up to 8 fields each. There are no paid tiers yet. Beta limits may change when the beta ends.",
+    answer: `Yes, while ConvoForm is in beta. The free plan includes ${betaLimits.responses} responses in total per organization, ${betaLimits.forms} forms, ${betaLimits.fileStorage} of file storage and ${betaLimits.aiForms} AI form generations per month with up to ${betaLimits.aiFields} fields each. There are no paid tiers yet. Beta limits may change when the beta ends.`,
   },
   {
     question: "Can I self-host ConvoForm?",
@@ -581,20 +549,6 @@ export const faqs = [
   {
     question: "Does ConvoForm have templates, payments or 300+ integrations?",
     answer:
-      "No. ConvoForm has no template gallery, no payment field, no multi-language forms, no custom domains and a small integration set: Google Sheets, CSV, Google Forms import and file upload. If you need those features today, Typeform is the better choice.",
+      "No. ConvoForm has seven starter prompts instead of a gallery, no payment field and no custom domains. Its integrations are Google Sheets, Excel, CSV, Google Forms import and webhooks, which reach Zapier, Make and n8n. If you need more than that today, Typeform is the better choice.",
   },
 ] as const;
-
-export const closing = {
-  titleLead: "Try the difference",
-  titleAccent: "on a real form.",
-  body: "Open the demo, answer a few questions, and see what gets saved. Then decide whether the conversation is worth it for your intake.",
-  links: {
-    demo: demoPath,
-    register: "/auth/register",
-    useCases: useCasesPath,
-    studyAbroad: studyAbroadUseCasePath,
-    jobApplication: jobApplicationUseCasePath,
-    articles: articlesPath,
-  },
-} as const;
