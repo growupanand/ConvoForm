@@ -68,6 +68,8 @@ Visit our **[Documentation Site](https://docs.convoform.com)** for detailed guid
    bun run dev
    ```
 
+   No database yet? With Docker running, `bun run db:local` starts a local Postgres with a test user and a demo form, and `bun run dev:local` runs the app against it. See [`packages/e2e/README.md`](packages/e2e/README.md#local-database).
+
 Visit `http://localhost:3000` for the web app, `http://localhost:3001` for the documentation, `http://localhost:8787/healthcheck` for the realtime server, and `http://localhost:4001` for the channels server (Telegram webhooks).
 
 ## 🤝 Contributing

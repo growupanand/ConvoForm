@@ -20,6 +20,24 @@ The app uses better-auth with email magic links (and optional Google OAuth).
 - The setup project reuses `e2e_test_user_v1@example.com`; onboarding tests create a unique user and delete it afterwards.
 - Set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `DATABASE_URL` in the root `.env`. No external auth keys are needed.
 
+## Local database
+
+Test without touching a hosted database. With Docker running, from the repo root:
+
+```bash
+bun run db:local                     # start Postgres, migrate, sign in the test user, seed the `demo` form
+bun run dev:local                    # run the app against it
+bun run with:local-db bun run e2e    # or run the e2e suite against it
+```
+
+`with:local-db` sets `DATABASE_URL` for one command and leaves `.env` alone, so prefix any other command that should use the local database. Every other setting still comes from `.env`, including email, storage and analytics keys.
+
+Stop a server already running on port 3000 before switching databases: a session only works against the database it was created in.
+
+`bun run db:local` is safe to run again, for example to apply new migrations. `bun run db:local:stop` stops Postgres and keeps the data; `bun run db:local:reset` deletes the data and starts over.
+
+Postgres runs from `docker-compose.local-db.yml` on `localhost:54329`. Local databases use the `node-postgres` driver instead of the Neon one (`packages/db/src/db.ts`), so check changes to connection handling against a Neon branch too.
+
 ## Sign in as the test user locally
 
 ```bash
@@ -37,7 +55,7 @@ const context = await browser.newContext({
 
 Pass `--fresh` to use a new throwaway user instead.
 
-It refuses to run when `NODE_ENV` or `VERCEL_ENV` is `production`, and when `DATABASE_URL` or `NEXT_PUBLIC_APP_URL` does not look local or like a dev branch. Point it at a development database, never production.
+It refuses to run when `NODE_ENV` or `VERCEL_ENV` is `production`, and when `DATABASE_URL` or `NEXT_PUBLIC_APP_URL` does not look local or like a dev branch. Point it at a development database, never production. `bun run db:local` runs it against the local database for you.
 
 ## Commands
 

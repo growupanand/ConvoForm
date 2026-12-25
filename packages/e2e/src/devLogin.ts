@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { isLocalHost } from "@convoform/db/src/localDatabase";
 import dotenv from "dotenv";
 
 const REPO_ROOT = path.resolve(__dirname, "../../..");
@@ -22,18 +23,6 @@ function getAppUrl() {
   return (process.env.NEXT_PUBLIC_APP_URL ?? DEFAULT_BASE_URL).replace(
     /\/+$/,
     "",
-  );
-}
-
-function isLocalHost(hostname: string) {
-  return (
-    hostname === "localhost" ||
-    hostname.endsWith(".localhost") ||
-    hostname === "127.0.0.1" ||
-    hostname === "0.0.0.0" ||
-    hostname === "::1" ||
-    hostname === "[::1]" ||
-    hostname === "host.docker.internal"
   );
 }
 

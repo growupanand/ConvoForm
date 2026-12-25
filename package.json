@@ -47,6 +47,11 @@
   "scripts": {
     "dev": "dotenv -v NEXT_PUBLIC_PACKAGE_ENV=development -e .env -- turbo run dev",
     "dev:turbo": "dotenv -v NEXT_PUBLIC_PACKAGE_ENV=development -e .env -- turbo run dev:turbo",
+    "with:local-db": "dotenv -v DATABASE_URL=postgresql://postgres:postgres@localhost:54329/convoform -e .env --",
+    "dev:local": "bun run with:local-db bun run dev",
+    "db:local": "docker compose -f docker-compose.local-db.yml up -d --wait && bun run with:local-db bun run --filter @convoform/db drizzle:apply-migration && bun run with:local-db bun run --filter @convoform/e2e dev:login && bun run with:local-db bun run --filter @convoform/e2e seed:local",
+    "db:local:stop": "docker compose -f docker-compose.local-db.yml stop",
+    "db:local:reset": "docker compose -f docker-compose.local-db.yml down -v && bun run db:local",
     "build": "dotenv -e .env -- turbo build",
     "prepare": "husky install",
     "format": "biome format --write .",

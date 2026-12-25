@@ -1,0 +1,25 @@
+# Throwaway Postgres for local development and tests. Start it with
+# `bun run db:local`. The app services live in docker-compose.yml.
+name: convoform-local-db
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=convoform
+    ports:
+      # Loopback only, and not 5432 so it never clashes with another Postgres.
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: the socket already answers while the image is initializing.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d convoform"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+volumes:
+  postgres_data:

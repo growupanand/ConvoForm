@@ -16,6 +16,8 @@ Use this instead of manual screenshots or `agent-browser` (not installed in this
    bun run dev
    ```
 
+   To keep test data out of the hosted database, run `bun run db:local` once, start the app with `bun run dev:local`, and prefix the scenario command below with `bun run with:local-db`.
+
 2. Do **not** set `E2E_MOCK_LLM=1` in the shell that runs scenarios.
 
 3. Root `.env` must include `DATABASE_URL`, `BETTER_AUTH_SECRET` and AI provider config (same as local development).

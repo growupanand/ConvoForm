@@ -270,6 +270,7 @@
         "drizzle-orm": "catalog:",
         "drizzle-zod": "0.8.3",
         "libphonenumber-js": "1.13.19",
+        "pg": "8.18.0",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -277,7 +278,6 @@
         "@types/node": "catalog:",
         "@types/pg": "^8.11.6",
         "drizzle-kit": "^0.31.11",
-        "pg": "8.18.0",
         "ts-node": "^10.9.2",
         "tsx": "^4.7.0",
         "typescript": "catalog:",

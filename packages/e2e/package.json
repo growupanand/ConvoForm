@@ -10,6 +10,7 @@
         "codegen": "playwright codegen",
         "agent": "dotenv -e ../../.env -- tsx src/agent/runScenario.ts",
         "dev:login": "dotenv -e ../../.env -- tsx src/devLogin.ts",
+        "seed:local": "dotenv -e ../../.env -- tsx src/seedLocal.ts",
         "lint": "biome lint .",
         "format": "biome format --write ."
     },
