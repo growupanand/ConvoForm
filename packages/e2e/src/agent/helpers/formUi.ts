@@ -58,7 +58,7 @@ export async function createBlankForm(page: Page) {
   return formId;
 }
 
-async function openQuestionsEditor(page: Page) {
+export async function openQuestionsEditor(page: Page) {
   const addQuestion = page.getByRole("button", { name: "Add question" });
   if (await addQuestion.isVisible()) {
     return;
@@ -116,6 +116,23 @@ export async function publishForm(page: Page) {
     await expect(publishSwitch).toBeChecked({ timeout: 15_000 });
   }
   await page.goto(`/forms/${formId}`);
+}
+
+/**
+ * Publishes draft edits as a new version. Respondents only see the latest
+ * published version, so call this after editing a form and before opening
+ * `/view/[formId]`.
+ */
+export async function publishDraftChanges(page: Page) {
+  const publishButton = page.getByRole("button", {
+    name: "Publish changes",
+    exact: true,
+  });
+  await expect(publishButton).toBeEnabled({ timeout: 30_000 });
+  await publishButton.click();
+  await expect(
+    page.getByRole("button", { name: "Published", exact: true }),
+  ).toBeDisabled({ timeout: 30_000 });
 }
 
 export async function submitConversationAnswer(page: Page, answer: string) {

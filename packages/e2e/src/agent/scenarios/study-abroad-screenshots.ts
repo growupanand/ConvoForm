@@ -8,6 +8,7 @@ import {
 import {
   addTextField,
   createBlankForm,
+  publishDraftChanges,
   publishForm,
   removeDefaultBlankField,
   submitConversationAnswer,
@@ -56,6 +57,7 @@ const studyAbroadScreenshots: AgentScenario = async ({ page, shot }) => {
   }
 
   await publishForm(page);
+  await publishDraftChanges(page);
 
   await page.goto(`/view/${formId}`);
   await page.getByRole("button", { name: "Start" }).click();

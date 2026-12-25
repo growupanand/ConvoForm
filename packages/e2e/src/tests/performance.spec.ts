@@ -29,15 +29,21 @@ test.describe("Performance & Optimistic UI", () => {
     // 3. Change title. The form header loads its data client-side, so wait
     // for the title input before interacting with it.
     const newTitle = "Optimistic Title Check";
-    const input = page.locator('input[value="New form"]');
-    await expect(input).toBeVisible({ timeout: 30000 });
+    // The title is the first text box on the page. Don't select it by its
+    // value: that stops matching as soon as the title changes.
+    const input = page.getByRole("textbox").first();
+    await expect(input).toHaveValue("New form", { timeout: 30000 });
 
+    const saved = page.waitForResponse((response) =>
+      response.url().includes("form.patch"),
+    );
     await input.fill(newTitle);
 
     // 4. Verify title changed immediately in UI (before 2s delay)
     await expect(input).toHaveValue(newTitle);
 
-    // Wait for the request to complete
-    await page.waitForTimeout(3000);
+    // The title stays after the delayed save completes
+    expect((await saved).ok()).toBeTruthy();
+    await expect(input).toHaveValue(newTitle);
   });
 });

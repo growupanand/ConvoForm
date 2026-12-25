@@ -14,6 +14,7 @@ import {
   formField,
 } from "@convoform/db/src/schema";
 import { type Page, expect, test } from "@playwright/test";
+import { openQuestionsEditor } from "../agent/helpers/formUi";
 import { getTestUserSession } from "../utils/auth";
 
 type SeedField = {
@@ -834,13 +835,14 @@ test.describe("Design preview", () => {
       );
 
       // Photo is inert too; its placeholder is stored and the form completes.
+      // Its buttons use the Hindi labels chosen on the welcome screen.
       const photoPreview = page.locator('[data-photo-state="design-preview"]');
       await expect(photoPreview).toBeVisible({ timeout: 15_000 });
       await expect(
-        photoPreview.getByRole("button", { name: "Take photo" }),
+        photoPreview.getByRole("button", { name: "फ़ोटो लें" }),
       ).toBeDisabled();
       await expect(
-        photoPreview.getByRole("button", { name: "Upload photo" }),
+        photoPreview.getByRole("button", { name: "फ़ोटो अपलोड करें" }),
       ).toBeDisabled();
       const photoRequestPromise = page.waitForRequest(
         (request) =>
@@ -947,6 +949,7 @@ test.describe("Design preview", () => {
 
     try {
       await page.goto(`/forms/${formId}`);
+      await openQuestionsEditor(page);
       const inlineDescriptions = page.locator(
         'textarea[placeholder="Field description"]',
       );
@@ -1166,6 +1169,7 @@ test.describe("Design preview", () => {
       });
 
       await page.goto(`/forms/${formId}`);
+      await openQuestionsEditor(page);
       const inlineDescription = page
         .locator('textarea[placeholder="Field description"]')
         .first();

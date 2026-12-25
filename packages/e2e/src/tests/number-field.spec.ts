@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import {
   addTextField,
   createBlankForm,
+  publishDraftChanges,
   publishForm,
   removeDefaultBlankField,
 } from "../agent/helpers/formUi";
@@ -66,6 +67,7 @@ test.describe("Number field", () => {
       });
 
       await publishForm(page);
+      await publishDraftChanges(page);
 
       // Answer publicly on a mobile viewport without owner session cookies.
       respondentContext = await browser.newContext({
@@ -103,7 +105,7 @@ test.describe("Number field", () => {
         timeout: 30_000,
       });
       await expect(page.getByText("Age", { exact: true })).toBeVisible();
-      await expect(page.getByText("1 total")).toBeVisible();
+      await expect(page.getByText("1 total", { exact: true })).toBeVisible();
       await expect(page.getByText("₹25 yrs")).toHaveCount(3);
 
       await page.goto(`/forms/${formId}/conversations/table`);
