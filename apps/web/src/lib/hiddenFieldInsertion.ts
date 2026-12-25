@@ -32,7 +32,8 @@ export function filterHiddenFields(
 }
 
 /**
- * Inserts `{{name}}` over the selection and returns the new cursor position.
+ * Inserts `{{name}}` over the selection. Returns the new text and cursor, plus
+ * the replaced range so the editor can apply it as one undoable edit.
  * An unfinished `{{` at the cursor is completed, a placeholder whose name is
  * being edited keeps its fallback, and placeholders are never nested.
  */
@@ -40,7 +41,13 @@ export function insertHiddenField(
   text: string,
   selection: { start: number; end: number },
   name: string,
-): { text: string; caret: number } {
+): {
+  text: string;
+  caret: number;
+  start: number;
+  end: number;
+  inserted: string;
+} {
   let { start, end } = selection;
   let fallback = "";
 
@@ -66,5 +73,8 @@ export function insertHiddenField(
   return {
     text: text.slice(0, start) + inserted + text.slice(end),
     caret: start + inserted.length,
+    start,
+    end,
+    inserted,
   };
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import {
   fillHiddenFieldPlaceholders,
+  findUnfinishedPlaceholder,
   getSampleHiddenFieldValues,
   personalizeFormText,
   resolveFormText,
@@ -58,8 +59,23 @@ describe("fillHiddenFieldPlaceholders", () => {
     ).toBe("ok");
   });
 
-  it("leaves text without complete placeholders unchanged", () => {
-    expect(fill("Use {city} or {{city")).toBe("Use {city} or {{city");
+  it("drops stray double braces but keeps single ones", () => {
+    expect(fill("Hi {{city")).toBe("Hi city");
+    expect(fill("Hi city}}, {{name|you}}")).toBe("Hi city, you");
+    expect(fill("Use {city}")).toBe("Use {city}");
+  });
+});
+
+describe("findUnfinishedPlaceholder", () => {
+  it("finds a placeholder that is never closed", () => {
+    expect(findUnfinishedPlaceholder("Hi {{city, welcome")).toBe("{{city,");
+    expect(findUnfinishedPlaceholder("{{name}} from {{ city")).toBe("{{city");
+    expect(findUnfinishedPlaceholder("Hi {{city|there")).toBe("{{city");
+  });
+
+  it("is null when every placeholder is closed", () => {
+    expect(findUnfinishedPlaceholder("Hi {{city|there}} {x}")).toBeNull();
+    expect(findUnfinishedPlaceholder("Hi")).toBeNull();
   });
 });
 

@@ -9,6 +9,9 @@ import type { ResolvedFormText } from "./translations";
 /** Any brace-free text is matched as a name, so typos never reach respondents. */
 const PLACEHOLDER_PATTERN = /\{\{([^{}|]*)(?:\|([^{}]*))?\}\}/g;
 
+/** Braces of a placeholder that was never opened or closed properly. */
+const STRAY_BRACES_PATTERN = /\{\{|\}\}/g;
+
 export type HiddenFieldPlaceholder = {
   /** Normalized like declared hidden field names: trimmed and lowercase. */
   name: string;
@@ -30,9 +33,20 @@ export function findHiddenFieldPlaceholders(
 }
 
 /**
+ * The first placeholder that is opened but never closed, e.g. `{{city` in
+ * "Hi {{city, welcome", so the editor can point it out.
+ */
+export function findUnfinishedPlaceholder(text: string): string | null {
+  const match = /\{\{\s*[^\s{}|]*/.exec(text.replace(PLACEHOLDER_PATTERN, " "));
+  return match?.[0].replace(/\s+/g, "") ?? null;
+}
+
+/**
  * Replaces placeholders with plain-text values. Undeclared names never read a
  * value; like a missing value they show their fallback, or nothing. Values are
  * inserted in one pass, so a value containing `{{…}}` is not expanded again.
+ * Stray double braces in the written text are dropped: respondents never see
+ * them, even when a placeholder is left unfinished.
  */
 export function fillHiddenFieldPlaceholders(
   text: string,
@@ -41,6 +55,8 @@ export function fillHiddenFieldPlaceholders(
 ): string {
   let result = "";
   let position = 0;
+  const readText = (start: number, end?: number) =>
+    text.slice(start, end).replace(STRAY_BRACES_PATTERN, "");
 
   for (const placeholder of findHiddenFieldPlaceholders(text)) {
     const { name } = placeholder;
@@ -48,12 +64,12 @@ export function fillHiddenFieldPlaceholders(
       declaredHiddenFields?.includes(name) && Object.hasOwn(values ?? {}, name)
         ? values?.[name]
         : undefined;
-    result += text.slice(position, placeholder.start);
+    result += readText(position, placeholder.start);
     result += value || placeholder.fallback || "";
     position = placeholder.end;
   }
 
-  return result + text.slice(position);
+  return result + readText(position);
 }
 
 /**

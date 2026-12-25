@@ -211,9 +211,13 @@ export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
                   name="customEndScreenMessage"
                   render={({ field }) => (
                     <FormItem>
+                      <FormLabel className="sr-only">
+                        Custom message text
+                      </FormLabel>
                       <FormControl>
                         <HiddenFieldTextInput
                           {...field}
+                          label="Custom message"
                           multiline
                           formId={form.id}
                           hiddenFields={form.hiddenFields ?? []}
@@ -228,7 +232,7 @@ export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
               </CollapsibleContent>
             </Collapsible>
           </div>
-          <div>
+          <div className="space-y-4">
             <FormField
               control={formHook.control}
               name="endScreenCTAUrl"
@@ -255,12 +259,11 @@ export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
                 name="endScreenCTALabel"
                 render={({ field }) => (
                   <FormItem>
-                    <FormDescription>
-                      CTA Button Text (Optional)
-                    </FormDescription>
+                    <FormLabel>CTA Button Text (Optional)</FormLabel>
                     <FormControl>
                       <HiddenFieldTextInput
                         {...field}
+                        label="CTA Button Text"
                         formId={form.id}
                         hiddenFields={form.hiddenFields ?? []}
                         value={field.value ?? ""}

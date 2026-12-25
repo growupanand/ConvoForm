@@ -65,6 +65,7 @@ export function WelcomeScreenSection({
                   <FormControl>
                     <HiddenFieldTextInput
                       {...field}
+                      label="Title"
                       formId={formId}
                       hiddenFields={hiddenFields}
                       placeholder="Page Heading"
@@ -83,6 +84,7 @@ export function WelcomeScreenSection({
                   <FormControl>
                     <HiddenFieldTextInput
                       {...field}
+                      label="Message"
                       formId={formId}
                       hiddenFields={hiddenFields}
                       placeholder="Short message to display below heading"
@@ -101,6 +103,7 @@ export function WelcomeScreenSection({
                   <FormControl>
                     <HiddenFieldTextInput
                       {...field}
+                      label="Button text"
                       formId={formId}
                       hiddenFields={hiddenFields}
                       placeholder="Button text (E.g. Fill form, Get started)"

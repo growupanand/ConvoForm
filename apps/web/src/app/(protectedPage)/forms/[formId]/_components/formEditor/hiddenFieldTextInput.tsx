@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import {
   fillHiddenFieldPlaceholders,
   findHiddenFieldPlaceholders,
+  findUnfinishedPlaceholder,
   getSampleHiddenFieldValues,
 } from "@convoform/db/src/schema/forms/hiddenFieldPlaceholders";
 import {
@@ -19,14 +20,19 @@ import {
   PopoverAnchor,
   PopoverContent,
   Textarea,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from "@convoform/ui";
-import { Plus } from "lucide-react";
+import { CornerDownLeft, Plus } from "lucide-react";
 import Link from "next/link";
 import { type Ref, useId, useLayoutEffect, useRef, useState } from "react";
 
 type TextElement = HTMLInputElement | HTMLTextAreaElement;
 
 type Props = {
+  /** Names the box in the insert button, e.g. "Insert hidden field in Title". */
+  label: string;
   value: string;
   onChange: (value: string) => void;
   onBlur?: () => void;
@@ -50,6 +56,7 @@ type Menu = { source: "button" } | ({ source: "typing" } & HiddenFieldQuery);
  * stays in the box while the field list is open, so the cursor is never lost.
  */
 export function HiddenFieldTextInput({
+  label,
   value,
   onChange,
   onBlur,
@@ -146,9 +153,16 @@ export function HiddenFieldTextInput({
     );
     setIsMenuOpen(false);
     selectionRef.current = { start: next.caret, end: next.caret };
+
+    // `insertText` is the only way to edit a text box that keeps Cmd/Ctrl+Z
+    // working. It fires a normal input event, so `handleChange` saves the text.
+    const element = getTextElement();
+    element?.focus();
+    element?.setSelectionRange(next.start, next.end);
+    if (document.execCommand("insertText", false, next.inserted)) return;
+
     if (next.text === value) {
-      getTextElement()?.focus();
-      getTextElement()?.setSelectionRange(next.caret, next.caret);
+      element?.setSelectionRange(next.caret, next.caret);
       return;
     }
     pendingCaretRef.current = next.caret;
@@ -209,17 +223,34 @@ export function HiddenFieldTextInput({
       placeholders.findIndex((other) => other.name === item.name) === index,
   );
 
+  // Wait for the list to close: until then the name is still being typed.
+  const unfinishedPlaceholder = isOpen
+    ? null
+    : findUnfinishedPlaceholder(value);
+  const hasPreview = placeholders.length > 0 || unfinishedPlaceholder !== null;
+  const preview = fillHiddenFieldPlaceholders(
+    value,
+    hiddenFields,
+    getSampleHiddenFieldValues(hiddenFields),
+  );
+
   const textProps = {
     id,
     name,
     ref,
     value,
     placeholder,
+    // Room for the insert button inside the box.
+    className: cn(
+      "pe-10",
+      // Grows with its text, and a thin scrollbar stays clear of the button.
+      multiline &&
+        "field-sizing-content max-h-60 min-h-[58px] [scrollbar-width:thin]",
+    ),
     "aria-invalid": invalid,
     "aria-describedby":
-      [describedBy, placeholders.length > 0 && previewId]
-        .filter(Boolean)
-        .join(" ") || undefined,
+      [describedBy, hasPreview && previewId].filter(Boolean).join(" ") ||
+      undefined,
     "aria-autocomplete": "list" as const,
     "aria-controls": isOpen ? listId : undefined,
     "aria-activedescendant":
@@ -254,32 +285,37 @@ export function HiddenFieldTextInput({
   return (
     <Popover open={isOpen} onOpenChange={(open) => !open && closeMenu()}>
       <PopoverAnchor asChild>
-        <div ref={containerRef} className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            {multiline ? <Textarea {...textProps} /> : <Input {...textProps} />}
-          </div>
-          <Button
-            ref={buttonRef}
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-10 shrink-0 px-2 text-xs"
-            aria-label="Field: insert a hidden field"
-            aria-haspopup={hasNoHiddenFields ? "dialog" : "listbox"}
-            aria-expanded={isOpen}
-            // Keep the cursor in the text box when the button is clicked.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={handleButtonClick}
-          >
-            <Plus className="me-1 size-3.5" />
-            Field
-          </Button>
+        <div ref={containerRef} className="relative">
+          {multiline ? <Textarea {...textProps} /> : <Input {...textProps} />}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                ref={buttonRef}
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="absolute end-1.5 top-1.5 size-7 rounded-sm text-muted-foreground focus-visible:ring-offset-0 aria-expanded:bg-emphasis aria-expanded:text-emphasis-foreground"
+                aria-label={`Insert hidden field in ${label}`}
+                aria-haspopup={hasNoHiddenFields ? "dialog" : "listbox"}
+                aria-expanded={isOpen}
+                // Keep the cursor in the text box when the button is clicked.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={handleButtonClick}
+              >
+                <Plus className="size-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" align="end">
+              Insert hidden field, or type {"{{"}
+            </TooltipContent>
+          </Tooltip>
         </div>
       </PopoverAnchor>
 
       <PopoverContent
         ref={contentRef}
-        align="start"
+        // Open under whatever asked for the list: the icon or the typed text.
+        align={menu.source === "button" ? "end" : "start"}
         role={hasNoHiddenFields ? "dialog" : "presentation"}
         aria-label={hasNoHiddenFields ? "Hidden fields" : undefined}
         className={cn("w-64", hasNoHiddenFields ? "p-3" : "p-1")}
@@ -327,38 +363,56 @@ export function HiddenFieldTextInput({
                 tabIndex={-1}
                 aria-selected={index === activeIndex}
                 className={cn(
-                  "block w-full truncate rounded-sm text-start px-2 py-1.5 font-mono text-xs",
-                  index === activeIndex && "bg-accent text-accent-foreground",
+                  "flex w-full items-start gap-2 rounded-sm px-2 py-1.5 text-start font-mono text-xs",
+                  index === activeIndex &&
+                    "bg-emphasis text-emphasis-foreground",
                 )}
                 onMouseEnter={() => setActiveIndex(index)}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => handleInsert(option)}
               >
-                {option}
+                <span className="min-w-0 flex-1 break-all">{option}</span>
+                {/* Marks the active row without relying on its faint fill. */}
+                <CornerDownLeft
+                  aria-hidden="true"
+                  className={cn(
+                    "mt-px size-3.5 shrink-0",
+                    index !== activeIndex && "invisible",
+                  )}
+                />
               </button>
             ))}
           </div>
         )}
       </PopoverContent>
 
-      {placeholders.length > 0 && (
-        <div id={previewId} className="mt-1.5 space-y-1 text-xs">
-          <p className="whitespace-pre-line break-words text-muted-foreground">
+      <div id={previewId} className="text-xs">
+        {hasPreview && (
+          <p className="mt-1.5 whitespace-pre-line break-words text-muted-foreground">
             <span className="font-medium">Preview:</span>{" "}
-            {fillHiddenFieldPlaceholders(
-              value,
-              hiddenFields,
-              getSampleHiddenFieldValues(hiddenFields),
-            )}
+            {preview.trim() ? preview : "(blank)"}
           </p>
+        )}
+        {/* Always mounted, so screen readers announce warnings as they appear. */}
+        <div aria-live="polite" className="text-amber-700">
           {unknownPlaceholders.map((item) => (
-            <p key={item.name} className="break-words text-amber-700">
+            <p key={item.name} className="mt-1 break-words">
               <code>{`{{${item.name}}}`}</code> isn&apos;t a hidden field, so
               its value will never show.
             </p>
           ))}
+          {unfinishedPlaceholder !== null && (
+            <p className="mt-1 break-words">
+              <code>{unfinishedPlaceholder}</code> isn&apos;t closed. Add{" "}
+              <code>{"}}"}</code> after the field name to show its value.
+            </p>
+          )}
         </div>
-      )}
+      </div>
+      <div aria-live="polite" className="sr-only">
+        {activeOption !== undefined &&
+          `${options.length} hidden ${options.length === 1 ? "field" : "fields"}. Use the arrow keys to choose and Enter to insert.`}
+      </div>
     </Popover>
   );
 }
