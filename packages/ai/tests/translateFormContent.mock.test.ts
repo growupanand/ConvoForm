@@ -82,4 +82,38 @@ describe("translateFormContent", () => {
       ]),
     ).toContain("Empty translation");
   });
+
+  it("tells the model to keep hidden field placeholders", () => {
+    expect(
+      getTranslateFormContentSystemPrompt({
+        sourceLanguage: "en",
+        targetLanguage: "hi",
+      }),
+    ).toContain("{{name}}");
+  });
+
+  describe("hidden field placeholders", () => {
+    const check = (source: string, translated: string) =>
+      findTranslationOutputProblem(
+        [{ key: "title", text: source, context: "heading" }],
+        [{ key: "title", text: translated }],
+      );
+
+    it("accepts moved placeholders and a translated fallback", () => {
+      expect(
+        check("Hi {{name|there}}, from {{city}}", "{{city}} से {{name|दोस्त}}"),
+      ).toBeNull();
+    });
+
+    it("rejects renamed, dropped and added placeholders", () => {
+      const problem = "changed its {{name}} placeholders";
+
+      expect(check("Welcome to {{city}}", "{{शहर}} में स्वागत है")).toContain(
+        problem,
+      );
+      expect(check("Welcome to {{city}}", "स्वागत है")).toContain(problem);
+      expect(check("Welcome", "{{city}} में स्वागत है")).toContain(problem);
+      expect(check("Hi {{name|there}}", "नमस्ते {{name}}")).toContain(problem);
+    });
+  });
 });

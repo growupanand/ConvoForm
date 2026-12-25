@@ -21,6 +21,10 @@ import {
   type FormSections,
 } from "@convoform/db/src/schema/formDesigns/constants";
 import {
+  getSampleHiddenFieldValues,
+  personalizeFormText,
+} from "@convoform/db/src/schema/forms/hiddenFieldPlaceholders";
+import {
   getFormLanguages,
   getLanguageInfo,
 } from "@convoform/db/src/schema/forms/languages";
@@ -108,6 +112,8 @@ type ContextProps = {
   isDraftPreview?: boolean;
   /** Language resolved on the server from `?lang` / `Accept-Language`. */
   initialLanguage?: LanguageCode;
+  /** Hidden field values read on the server, so the first paint has them. */
+  initialTrackingParams?: Record<string, string>;
   /** Editor preview only: design preview (default) or real AI preview. */
   previewMode?: PreviewMode;
 };
@@ -119,6 +125,7 @@ function FormContextProviderInner({
   setCurrentSection,
   language,
   setLanguageState,
+  trackingParams,
   convoFormHook,
   previewMode,
   selectPreviewField,
@@ -138,6 +145,7 @@ function FormContextProviderInner({
   setCurrentSection: (section: FormSections) => void;
   language: LanguageCode;
   setLanguageState: (language: LanguageCode) => void;
+  trackingParams: Record<string, string>;
   convoFormHook: UseConvoFormReturnType;
   previewMode?: PreviewMode;
   selectPreviewField?: (fieldId: string) => void;
@@ -167,8 +175,16 @@ function FormContextProviderInner({
 
   const translator = useMemo(() => createTranslator(language), [language]);
   const formText = useMemo(
-    () => resolveFormText(form, language),
-    [form, language],
+    () =>
+      personalizeFormText(
+        resolveFormText(form, language),
+        form.hiddenFields,
+        // The editor has no share link, so its preview shows sample values.
+        previewMode
+          ? getSampleHiddenFieldValues(form.hiddenFields)
+          : trackingParams,
+      ),
+    [form, language, previewMode, trackingParams],
   );
   const resolveField = useCallback(
     (field: TranslationField) => resolveFieldText(form, language, field),
@@ -275,6 +291,7 @@ function FormContextProviderContent({
   form,
   isDraftPreview,
   initialLanguage,
+  initialTrackingParams,
   previewMode,
 }: Readonly<
   Omit<ContextProps, "disableFetchFormDesign" | "initialFormDesigns">
@@ -427,8 +444,10 @@ function FormContextProviderContent({
   );
 
   const trackingParams = useMemo(
-    () => readTrackingParamsFromLocation(form.hiddenFields),
-    [form.hiddenFields],
+    () =>
+      initialTrackingParams ??
+      readTrackingParamsFromLocation(form.hiddenFields),
+    [form.hiddenFields, initialTrackingParams],
   );
 
   const liveConvoFormHook = useConvoForm({
@@ -488,6 +507,7 @@ function FormContextProviderContent({
       setCurrentSection={setCurrentSection}
       language={language}
       setLanguageState={setLanguageState}
+      trackingParams={trackingParams}
       convoFormHook={convoFormHook}
       previewMode={previewMode}
       selectPreviewField={
@@ -515,6 +535,7 @@ export function FormContextProvider({
   initialFormDesigns,
   isDraftPreview,
   initialLanguage,
+  initialTrackingParams,
   previewMode,
 }: Readonly<ContextProps>) {
   return (
@@ -527,6 +548,7 @@ export function FormContextProvider({
         form={form}
         isDraftPreview={isDraftPreview}
         initialLanguage={initialLanguage}
+        initialTrackingParams={initialTrackingParams}
         previewMode={previewMode}
       >
         {children}

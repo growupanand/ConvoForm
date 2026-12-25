@@ -20,9 +20,9 @@ import {
 } from "./translations";
 
 export const insertFormSchema = createInsertSchema(form, {
-  welcomeScreenTitle: z.string().min(1),
-  welcomeScreenCTALabel: z.string().min(1),
-  welcomeScreenMessage: z.string().min(1),
+  welcomeScreenTitle: z.string().min(1, "Enter a title"),
+  welcomeScreenCTALabel: z.string().min(1, "Enter the button text"),
+  welcomeScreenMessage: z.string().min(1, "Enter a message"),
   name: z.string().min(1),
   overview: z.string().min(1),
   formFieldsOrders: z.string().array(),

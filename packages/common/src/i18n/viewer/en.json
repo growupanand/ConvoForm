@@ -22,6 +22,8 @@
   "progress.confirmDescription": "This will start the form from the beginning, and any progress you have made will be lost.",
   "progress.confirmReset": "Reset form",
 
+  "welcome.defaultCTALabel": "Start",
+
   "ask.quickEntry": "Quick entry",
   "ask.sendingAnswer": "Sending your answer...",
   "ask.fallbackQuestion": "Please tell us: {fieldName}. {fieldDescription}",

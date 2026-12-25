@@ -60,6 +60,7 @@ export function FormViewer() {
     error,
     clearError,
     formText,
+    t,
   } = useFormContext();
   const shouldReduceMotion = useReducedMotion();
 
@@ -161,7 +162,10 @@ export function FormViewer() {
                     postCTAClick={handlePostCTAClick}
                     title={formText.welcomeScreenTitle}
                     message={formText.welcomeScreenMessage}
-                    CTALabel={formText.welcomeScreenCTALabel}
+                    CTALabel={
+                      formText.welcomeScreenCTALabel.trim() ||
+                      t("welcome.defaultCTALabel")
+                    }
                     fontColor={currentFormDesign.fontColor}
                   />
                 )}

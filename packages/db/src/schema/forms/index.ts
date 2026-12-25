@@ -1,4 +1,5 @@
 export * from "./form";
+export * from "./hiddenFieldPlaceholders";
 export * from "./hiddenFields";
 export * from "./labelSettings";
 export * from "./languages";

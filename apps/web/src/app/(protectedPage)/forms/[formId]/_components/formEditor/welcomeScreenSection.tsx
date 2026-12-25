@@ -11,22 +11,26 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-  Input,
   Form as UIForm,
 } from "@convoform/ui";
 import type { UseFormReturn } from "react-hook-form";
 import type { z } from "zod/v4";
+import { HiddenFieldTextInput } from "./hiddenFieldTextInput";
 
 type Props = {
   formHook: UseFormReturn<z.infer<typeof updateFormSchema>>;
   onSubmit: (formData: z.infer<typeof updateFormSchema>) => void;
   isErrorInLandingPageFields: boolean | undefined;
+  formId: string;
+  hiddenFields: string[];
 };
 
 export function WelcomeScreenSection({
   formHook,
   onSubmit,
   isErrorInLandingPageFields,
+  formId,
+  hiddenFields,
 }: Props) {
   return (
     <AccordionItem
@@ -59,7 +63,13 @@ export function WelcomeScreenSection({
                 <FormItem>
                   <FormLabel>Title</FormLabel>
                   <FormControl>
-                    <Input {...field} placeholder="Page Heading" />
+                    <HiddenFieldTextInput
+                      {...field}
+                      label="Title"
+                      formId={formId}
+                      hiddenFields={hiddenFields}
+                      placeholder="Page Heading"
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -72,8 +82,11 @@ export function WelcomeScreenSection({
                 <FormItem>
                   <FormLabel>Message</FormLabel>
                   <FormControl>
-                    <Input
+                    <HiddenFieldTextInput
                       {...field}
+                      label="Message"
+                      formId={formId}
+                      hiddenFields={hiddenFields}
                       placeholder="Short message to display below heading"
                     />
                   </FormControl>
@@ -88,8 +101,11 @@ export function WelcomeScreenSection({
                 <FormItem>
                   <FormLabel>Button text</FormLabel>
                   <FormControl>
-                    <Input
+                    <HiddenFieldTextInput
                       {...field}
+                      label="Button text"
+                      formId={formId}
+                      hiddenFields={hiddenFields}
                       placeholder="Button text (E.g. Fill form, Get started)"
                     />
                   </FormControl>

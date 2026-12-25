@@ -22,6 +22,8 @@
   "progress.confirmDescription": "इससे फ़ॉर्म शुरुआत से शुरू हो जाएगा और आपकी अब तक की प्रगति मिट जाएगी।",
   "progress.confirmReset": "फ़ॉर्म रीसेट करें",
 
+  "welcome.defaultCTALabel": "शुरू करें",
+
   "ask.quickEntry": "तुरंत भरें",
   "ask.sendingAnswer": "आपका जवाब भेजा जा रहा है...",
   "ask.fallbackQuestion": "कृपया बताएँ: {fieldName}। {fieldDescription}",

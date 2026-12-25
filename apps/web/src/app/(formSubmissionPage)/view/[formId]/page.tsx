@@ -14,6 +14,7 @@ import { cache } from "react";
 
 import { FormViewer } from "@/components/formViewer";
 import { FormContextProvider } from "@/components/formViewer/formContext";
+import { readTrackingParamsFromSearchParams } from "@/lib/trackingParams";
 import { api } from "@/trpc/server";
 import { FormDesignLayout } from "./_components/formDesignLayout";
 import { FormNotPublishedScreen } from "./_components/formNotPublishedScreen";
@@ -153,6 +154,10 @@ export default async function FormViewPage(
       form={formData}
       initialFormDesigns={formData.formDesigns}
       initialLanguage={initialLanguage}
+      initialTrackingParams={readTrackingParamsFromSearchParams(
+        formData.hiddenFields,
+        searchParams,
+      )}
     >
       <FormDesignLayout>
         {showHeader && <FormSubmissionPageHeader form={formData} />}

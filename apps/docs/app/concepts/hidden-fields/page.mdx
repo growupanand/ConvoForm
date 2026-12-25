@@ -15,6 +15,31 @@ one form has one link per source, advisor, campaign or event.
 Names must be lowercase and can use letters, numbers and underscores. A form
 can declare up to 20 hidden fields.
 
+## Personalizing the welcome and end screens
+
+Use a hidden field's value in your text, so one form reads differently on each
+link. Write the field name in double braces:
+
+| You write | Link has `?city=Pune` | Link has no `city` |
+| --- | --- | --- |
+| `Welcome to {{city}}` | Welcome to Pune | Welcome to |
+| `Welcome to {{city\|our office}}` | Welcome to Pune | Welcome to our office |
+
+Placeholders work in the welcome screen title, message and button text, and in
+the custom end screen message and its button text. They do not work in the end
+screen button URL or in questions.
+
+In the form editor, click the **+** icon inside a text box, or type `{{`, to pick
+a hidden field. The preview line under the box shows the text with sample
+values and warns about names that are not hidden fields.
+
+- Add a fallback after `|` whenever the sentence needs a word there. Without
+  one, a missing value leaves a gap.
+- Values are shown as plain text. Anyone can edit a link, so do not rely on
+  them for anything that must be true.
+- AI translation keeps the field name and translates the fallback.
+- Publish the form for text changes to go live.
+
 ## Building a link
 
 Use the **Share** button in the form editor header. With no hidden fields it

@@ -1,6 +1,7 @@
 import type { LLMAnalyticsMetadata } from "@convoform/analytics";
 import {
   type LanguageCode,
+  findHiddenFieldPlaceholders,
   getLanguageInfo,
   getLanguageName,
 } from "@convoform/db/src/schema";
@@ -162,6 +163,13 @@ export function findTranslationOutputProblem(
     }
 
     if (
+      getPlaceholderSignature(source.text) !==
+      getPlaceholderSignature(translation.text)
+    ) {
+      return `Translation for ${translation.key} changed its {{name}} placeholders`;
+    }
+
+    if (
       source.maxLength !== undefined &&
       translation.text.length > source.maxLength
     ) {
@@ -176,6 +184,17 @@ export function findTranslationOutputProblem(
   }
 
   return null;
+}
+
+/**
+ * Placeholders may move within a translated sentence, so compare them without
+ * order. Fallback text is translated, but it cannot be added or dropped.
+ */
+function getPlaceholderSignature(text: string): string {
+  return findHiddenFieldPlaceholders(text)
+    .map(({ name, fallback }) => (fallback ? `${name}|` : name))
+    .sort()
+    .join(",");
 }
 
 export function getTranslateFormContentSystemPrompt(
@@ -196,6 +215,7 @@ Translate the source strings from ${source?.name ?? params.sourceLanguage} to ${
 ### RULES
 - Translate meaning, not words. Keep the tone natural and conversational.
 - Keep placeholders such as {name}, numbers, dates, URLs, emails, brand names and product names unchanged.
+- Keep every {{name}} placeholder: copy the braces and the name exactly, never translate the name, and move it only where the sentence needs it. In {{name|fallback}}, translate only the fallback text after the |.
 - Keep line breaks exactly where they are.
 - Keep option labels short, like the source.
 - Do not add, remove or explain anything. Return only the translations.

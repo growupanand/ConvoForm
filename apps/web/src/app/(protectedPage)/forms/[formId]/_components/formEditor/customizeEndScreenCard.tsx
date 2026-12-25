@@ -14,7 +14,6 @@ import {
   Label,
   MutedText,
   Switch,
-  Textarea,
   Form as UIForm,
 } from "@convoform/ui";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -25,6 +24,7 @@ import { z } from "zod/v4";
 
 import { useFormContext } from "@/components/formViewer/formContext";
 import { api } from "@/trpc/react";
+import { HiddenFieldTextInput } from "./hiddenFieldTextInput";
 import { useQuietAutosave } from "./quietAutosave";
 
 type Props = {
@@ -35,6 +35,7 @@ type Props = {
     | "customEndScreenMessage"
     | "endScreenCTAUrl"
     | "endScreenCTALabel"
+    | "hiddenFields"
   >;
 };
 
@@ -210,9 +211,16 @@ export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
                   name="customEndScreenMessage"
                   render={({ field }) => (
                     <FormItem>
+                      <FormLabel className="sr-only">
+                        Custom message text
+                      </FormLabel>
                       <FormControl>
-                        <Textarea
+                        <HiddenFieldTextInput
                           {...field}
+                          label="Custom message"
+                          multiline
+                          formId={form.id}
+                          hiddenFields={form.hiddenFields ?? []}
                           value={field.value ?? ""}
                           placeholder="Thank you for filling the form!"
                         />
@@ -224,7 +232,7 @@ export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
               </CollapsibleContent>
             </Collapsible>
           </div>
-          <div>
+          <div className="space-y-4">
             <FormField
               control={formHook.control}
               name="endScreenCTAUrl"
@@ -251,12 +259,13 @@ export function CustomizeEndScreenCard({ form }: Readonly<Props>) {
                 name="endScreenCTALabel"
                 render={({ field }) => (
                   <FormItem>
-                    <FormDescription>
-                      CTA Button Text (Optional)
-                    </FormDescription>
+                    <FormLabel>CTA Button Text (Optional)</FormLabel>
                     <FormControl>
-                      <Input
+                      <HiddenFieldTextInput
                         {...field}
+                        label="CTA Button Text"
+                        formId={form.id}
+                        hiddenFields={form.hiddenFields ?? []}
                         value={field.value ?? ""}
                         placeholder="Default: Done"
                       />

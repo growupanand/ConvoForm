@@ -23,6 +23,7 @@ import {
 } from "@convoform/db/src/schema/formFields/repeatableGroup";
 import { shouldSkipValidation } from "@convoform/db/src/schema/formFields/utils";
 import { inputTypeEnum } from "@convoform/db/src/schema/formFields/validation";
+import { personalizeFormText } from "@convoform/db/src/schema/forms/hiddenFieldPlaceholders";
 import {
   normalizeMultipleChoiceAnswer,
   resolveFieldText,
@@ -196,11 +197,7 @@ export class ConversationService {
       : "en";
     this.translator = createTranslator(this.getLanguage());
 
-    const formText = resolveFormText(conversation.form, this.getLanguage());
-    this.endMessage =
-      (conversation.form.showCustomEndScreenMessage
-        ? formText.customEndScreenMessage
-        : null) ?? this.translator.t("end.completedMessage");
+    this.endMessage = this.resolveEndMessage();
   }
 
   /**
@@ -697,15 +694,22 @@ export class ConversationService {
 
   private refreshLanguageContext() {
     this.translator = createTranslator(this.getLanguage());
-    const formText = resolveFormText(
-      this.conversationManager.getConversation().form,
-      this.getLanguage(),
+    this.endMessage = this.resolveEndMessage();
+  }
+
+  /** The end message is stored in the transcript, so fill its placeholders. */
+  private resolveEndMessage(): string {
+    const { form, metaData } = this.conversationManager.getConversation();
+    const formText = personalizeFormText(
+      resolveFormText(form, this.getLanguage()),
+      form.hiddenFields,
+      metaData?.trackingParams,
     );
-    this.endMessage =
-      (this.conversationManager.getConversation().form
-        .showCustomEndScreenMessage
+    return (
+      (form.showCustomEndScreenMessage
         ? formText.customEndScreenMessage
-        : null) ?? this.translator.t("end.completedMessage");
+        : null) ?? this.translator.t("end.completedMessage")
+    );
   }
 
   private getFallbackQuestion(field: FormFieldResponses): string {
