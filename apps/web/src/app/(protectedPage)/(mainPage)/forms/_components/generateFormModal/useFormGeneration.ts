@@ -42,7 +42,7 @@ export function useFormGeneration({
 
   // AI form generation mutations
   const generateFieldsMutation =
-    api.aiFormGeneration.generateFields.useMutation();
+    api.aiFormGeneration.generateFieldsProtected.useMutation();
   const generateMetadataMutation =
     api.aiFormGeneration.generateMetadata.useMutation();
   const createFormMutation =
@@ -83,7 +83,6 @@ export function useFormGeneration({
 
       const fieldsResult = await generateFieldsMutation.mutateAsync({
         formContext: formData.formOverview,
-        maxFields: 8,
       });
 
       // Step 2: Show field review

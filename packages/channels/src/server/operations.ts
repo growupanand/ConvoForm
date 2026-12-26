@@ -14,24 +14,18 @@
 
 import {
   createConversation as apiCreateConversation,
+  assertCanStartConversation,
   getOneConversation,
   patchConversation,
   validatePhotoAnswer,
   validateVideoAnswer,
 } from "@convoform/api/src/actions/conversation";
-import { getOrganizationFormsCountByFormId } from "@convoform/api/src/actions/conversation/getOrganizationFormsCountByFormId";
 import { createRespondentEventTracker } from "@convoform/api/src/actions/conversation/respondentEvents";
 import {
   getFormForConversationWithOrganizationAi,
   getPublishedFormWithOrganizationAi,
 } from "@convoform/api/src/actions/form";
 import { createOrganizationAiSession } from "@convoform/api/src/lib/aiCredentials/organizationAi";
-import {
-  FEATURE_NAMES,
-  PLAN_IDS,
-  getPlanLimit,
-  isOverLimit,
-} from "@convoform/common";
 import { and, db, eq } from "@convoform/db";
 import {
   type CoreConversation,
@@ -203,10 +197,14 @@ export function buildChannelServerOperations(): ChannelServerOperations {
         throw new Error(`Form not found: ${formId}`);
       }
       const { form: formWithFields, organizationAi } = loaded;
+      const byok = createOrganizationAiSession(organizationAi, { db });
 
-      // Check form submission limits (same as web app route.ts)
+      // The same limits as the web form.
       try {
-        await checkFormSubmissionLimit(formWithFields.id);
+        await assertCanStartConversation(
+          { form: formWithFields, byok },
+          { db },
+        );
       } catch (error) {
         const tracker = createRespondentEventTracker({
           id: null,
@@ -251,7 +249,7 @@ export function buildChannelServerOperations(): ChannelServerOperations {
           ...conversationData,
           form: formWithFields,
         }),
-        byok: createOrganizationAiSession(organizationAi, { db }),
+        byok,
       };
     },
 
@@ -309,52 +307,4 @@ export function buildChannelServerOperations(): ChannelServerOperations {
         );
     },
   };
-}
-
-/**
- * Check if the form's organization has exceeded its submission limit.
- * Mirrors the web app's `checkNThrowErrorFormSubmissionLimit` logic.
- *
- * @param formId - The form ID to check limits for
- * @throws Error if submissions exceed the plan limit
- *
- * @example
- * ```ts
- * await checkFormSubmissionLimit("form_abc");
- * // Throws if limit exceeded: "Form submissions limit exceeded. Maximum 100 responses allowed."
- * ```
- */
-async function checkFormSubmissionLimit(formId: string): Promise<void> {
-  // No limit for demo form or development
-  if (formId === "demo" || process.env.NODE_ENV === "development") {
-    return;
-  }
-
-  const totalSubmissionsCount = await getOrganizationFormsCountByFormId(
-    formId,
-    { db },
-  );
-
-  if (!totalSubmissionsCount) {
-    console.error("Unable to get total submissions count", { formId });
-    return;
-  }
-
-  if (
-    isOverLimit(
-      totalSubmissionsCount,
-      PLAN_IDS.FREE, // TODO: Replace with actual user's plan ID
-      FEATURE_NAMES.FORM_RESPONSES,
-    )
-  ) {
-    const limit = getPlanLimit(PLAN_IDS.FREE, FEATURE_NAMES.FORM_RESPONSES);
-    throw new Error(
-      `Form submissions limit exceeded. Maximum ${limit} responses allowed.`,
-      {
-        cause: {
-          statusCode: 403,
-        },
-      },
-    );
-  }
 }

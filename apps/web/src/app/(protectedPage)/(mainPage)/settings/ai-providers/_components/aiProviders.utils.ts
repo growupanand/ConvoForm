@@ -116,6 +116,8 @@ export function joinNames(names: string[]): string {
     : names[0] ?? "";
 }
 
+const FREE_LIMITS = `${PLAN_LIMITS.FREE_RESPONSES} responses in total, a daily limit on new responses, and limits on creating forms with AI`;
+
 export function getRemoveWarning(
   credential: SavedCredential,
   settings: AiSettings,
@@ -127,15 +129,15 @@ export function getRemoveWarning(
 
   const names = joinNames(useCases.map((useCase) => USE_CASES[useCase].name));
   const limits = useCases.some((useCase) => useCase !== "decisions")
-    ? ` The free limits apply there: ${PLAN_LIMITS.FREE_RESPONSES} responses in total, and the limits on creating forms with AI.`
+    ? ` The free limits then apply: ${FREE_LIMITS}.`
     : "";
 
   return `${names} will go back to ConvoForm's default model.${limits}`;
 }
 
 /**
- * Where the organization stands with the free limits. Own keys do not lift
- * them yet, so this must never promise that.
+ * Where the organization stands with the free limits. The server decides with
+ * the same rule: `isOrgUsingByok`.
  */
 export function getLimitsNote({
   credentials,
@@ -147,14 +149,13 @@ export function getLimitsNote({
       ({ id, status }) => id === credentialId && status === "active",
     );
   });
-  const limits = `The free limits still apply to your organization: ${PLAN_LIMITS.FREE_RESPONSES} responses in total, and the limits on creating forms with AI.`;
 
   if (onDefault.length === 0) {
-    return `${limits} Chat and Background run on your own key, but that does not lift the limits yet.`;
+    return "Chat and Background run on your own key, so your organization has no response limits and no limits on creating forms with AI. The storage limits still apply.";
   }
 
   const names = joinNames(onDefault.map((useCase) => USE_CASES[useCase].name));
-  return `${limits} ${names} still ${onDefault.length > 1 ? "run" : "runs"} on ConvoForm's default model.`;
+  return `The free limits apply to your organization: ${FREE_LIMITS}. To remove them, run Chat and Background on your own key. ${names} still ${onDefault.length > 1 ? "run" : "runs"} on ConvoForm's default model.`;
 }
 
 const RECENT_FAILURE_MS = 48 * 60 * 60 * 1_000;

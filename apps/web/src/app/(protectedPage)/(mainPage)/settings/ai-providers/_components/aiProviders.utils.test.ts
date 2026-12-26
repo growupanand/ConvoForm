@@ -213,13 +213,14 @@ describe("getLimitsNote", () => {
     ).toContain("Chat and Background still run on");
   });
 
-  it("never says that own keys lift the limits", () => {
+  it("says that only the storage limits are left on an own key", () => {
     const note = getLimitsNote(
       createList([createCredential()], { chat: ownKey, background: ownKey }),
     );
 
-    expect(note).toContain("still apply");
-    expect(note).toContain("does not lift the limits yet");
+    expect(note).toContain("no response limits");
+    expect(note).toContain("storage limits still apply");
+    expect(note).not.toContain("500");
   });
 });
 

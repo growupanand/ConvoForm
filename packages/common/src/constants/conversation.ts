@@ -6,3 +6,10 @@ export const ACTIVE_CONVERSATION_WINDOW_MS = 30 * 60 * 1000;
 
 /** Form id of the public landing-page demo form. */
 export const DEMO_FORM_ID = "demo";
+
+/**
+ * Shown when a form reached its daily limit. The web form recognises this exact
+ * text and shows a translated version.
+ */
+export const DAILY_RESPONSE_LIMIT_MESSAGE =
+  "This form has reached its limit for today. Please try again tomorrow.";

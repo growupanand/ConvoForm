@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import {
+  aiConversationUsage,
   aiFallbackUsage,
   aiProviderCredential,
   organizationAiSettings,
@@ -30,6 +31,7 @@ describe("deleteOrganizationAiCredentials", () => {
       organizationAiSettings,
       aiProviderCredential,
       aiFallbackUsage,
+      aiConversationUsage,
     ]);
   });
 

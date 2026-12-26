@@ -13,6 +13,8 @@
   "error.message": "There was an error processing your request. Please try again.",
   "error.rateLimitTitle": "We're experiencing high demand",
   "error.rateLimitMessage": "Our AI service is temporarily busy. Please wait a moment and try again.",
+  "error.dailyLimitTitle": "This form is full for today",
+  "error.dailyLimitMessage": "It has reached its limit for today. Please try again tomorrow.",
 
   "notPublished.title": "Not available",
   "notPublished.message": "This form has been closed or not published yet.",

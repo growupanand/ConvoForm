@@ -1,4 +1,3 @@
-import { checkNThrowErrorFormSubmissionLimit } from "@/actions";
 import {
   assertRequestConversationToken,
   attachConversationToken,
@@ -15,6 +14,7 @@ import { isUserEmployee } from "@convoform/analytics";
 import { auth } from "@convoform/api";
 import {
   ConversationAccessError,
+  assertCanStartConversation,
   createConversation,
   getTrustedConversationForRespondent,
   patchConversation,
@@ -191,7 +191,10 @@ export async function POST(request: NextRequest) {
       // Owner previews do not count as responses, so an organization at its
       // limit can still test its forms from the editor.
       if (!isOwnerPreview) {
-        await checkNThrowErrorFormSubmissionLimit(formWithFormFields);
+        await assertCanStartConversation(
+          { form: formWithFormFields, byok },
+          { db },
+        );
       }
 
       // Create new conversation with metadata (before tracing)

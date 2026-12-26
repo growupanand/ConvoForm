@@ -16,6 +16,8 @@ export enum RateLimitCategory {
   CORE_EDIT = "core:edit",
   /** AI requests from public sessions */
   AI_PUBLIC_SESSION = "ai:public-session",
+  /** The public (logged-out) AI form generator */
+  AI_PUBLIC_FORM_GENERATION = "ai:public-form-generation",
   /** AI requests from logged in sessions */
   AI_PROTECTED_SESSION = "ai:protected-session",
   /** Saved or unsaved BYOK provider connection tests */

@@ -25,6 +25,7 @@ import {
   getSelectableCredentials,
 } from "./aiProviders.utils";
 import { TestResult } from "./connectionForm";
+import { useRefreshAiProviders } from "./useRefreshAiProviders";
 
 const DEFAULT_CHOICE = "default";
 const DEFAULT_CHOICE_NAME = "ConvoForm default (free)";
@@ -105,14 +106,14 @@ function ModelChoiceSummary({
 }
 
 function ModelChoiceForm({ useCase, choice, credentials }: Readonly<RowProps>) {
-  const utils = api.useUtils();
+  const refresh = useRefreshAiProviders();
   const [credentialId, setCredentialId] = useState(choice.credentialId);
   const [model, setModel] = useState(choice.model ?? "");
   const [test, setTest] = useState<ConnectionTestState>({ status: "untested" });
   const testMutation = api.aiProvider.test.useMutation();
   const saveMutation = api.aiProvider.setUseCaseModel.useMutation({
     onSuccess: () => toast.success(`${USE_CASES[useCase].name} model saved`),
-    onSettled: () => utils.aiProvider.list.invalidate(),
+    onSettled: refresh,
   });
 
   const options = getSelectableCredentials(
@@ -166,7 +167,7 @@ function ModelChoiceForm({ useCase, choice, credentials }: Readonly<RowProps>) {
         message: "The test did not finish. Try again.",
       });
     }
-    await utils.aiProvider.list.invalidate();
+    await refresh();
   };
 
   return (
