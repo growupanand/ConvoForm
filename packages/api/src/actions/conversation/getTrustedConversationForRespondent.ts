@@ -1,9 +1,10 @@
+import type { OrganizationAi } from "@convoform/ai/src/byok/session";
 import {
   type CoreConversation,
   coreConversationSchema,
 } from "@convoform/db/src/schema";
 import type { ActionContext } from "../../types/actionContextType";
-import { getFormForConversation } from "../form";
+import { getFormForConversationWithOrganizationAi } from "../form";
 import { getOneConversation } from "./getOneConversation";
 
 export class ConversationAccessError extends Error {
@@ -36,7 +37,12 @@ type TrustedConversationInput = {
 export async function getTrustedConversationForRespondent(
   input: TrustedConversationInput,
   ctx: ActionContext,
-): Promise<{ conversation: CoreConversation; currentFieldId: string }> {
+): Promise<{
+  conversation: CoreConversation;
+  currentFieldId: string;
+  /** Kept off the conversation, which is streamed to the browser. */
+  organizationAi: OrganizationAi | null;
+}> {
   const existingConversation = await getOneConversation(
     input.conversationId,
     ctx,
@@ -54,12 +60,12 @@ export async function getTrustedConversationForRespondent(
     throw new ConversationAccessError("Conversation already completed", 409);
   }
 
-  const formWithFields = await getFormForConversation(
+  const loadedForm = await getFormForConversationWithOrganizationAi(
     existingConversation,
     ctx,
   );
 
-  if (!formWithFields) {
+  if (!loadedForm) {
     throw new ConversationAccessError("Form not found", 404);
   }
 
@@ -71,7 +77,7 @@ export async function getTrustedConversationForRespondent(
       ...existingConversation.metaData,
       isOwnerPreview,
     },
-    form: formWithFields,
+    form: loadedForm.form,
   });
 
   const currentFieldId =
@@ -86,5 +92,9 @@ export async function getTrustedConversationForRespondent(
     throw new ConversationAccessError("Conversation is not ready", 409);
   }
 
-  return { conversation, currentFieldId };
+  return {
+    conversation,
+    currentFieldId,
+    organizationAi: loadedForm.organizationAi,
+  };
 }

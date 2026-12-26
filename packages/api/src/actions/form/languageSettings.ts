@@ -22,6 +22,10 @@ import {
   remapOptionTranslationKeys,
 } from "@convoform/db/src/schema";
 import { TRPCError } from "@trpc/server";
+import {
+  createOrganizationAiSession,
+  findFormWithOrganizationAi,
+} from "../../lib/aiCredentials/organizationAi";
 import { formNotFoundError, formOrgWhere } from "../../lib/formAccess";
 import type { ActionContext } from "../../types/actionContextType";
 
@@ -276,7 +280,18 @@ export async function translateWithAI(
   },
 ) {
   const language = parseLanguage(input.language, "language");
-  const { formRow, fields } = await getOwnedFormWithFields(ctx, input.formId);
+  const loaded = await findFormWithOrganizationAi((aiRelations) =>
+    ctx.db.query.form.findFirst({
+      where: formOrgWhere(ctx, input.formId),
+      with: { formFields: true, ...aiRelations },
+    }),
+  );
+  if (!loaded) {
+    throw formNotFoundError();
+  }
+
+  const { formFields: fields, ...formRow } = loaded.form;
+  const byok = createOrganizationAiSession(loaded.organizationAi, ctx);
 
   if (!formRow.enabledLanguages.includes(language)) {
     throw new TRPCError({
@@ -320,6 +335,7 @@ export async function translateWithAI(
         organizationId: ctx.orgId,
         actionType: "translateFormContent",
       },
+      byok,
     });
 
     for (const translation of result.object.translations) {

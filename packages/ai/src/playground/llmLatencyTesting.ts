@@ -14,7 +14,6 @@ import type { LanguageModel } from "ai";
 import { ollama } from "ai-sdk-ollama";
 import { extractFieldAnswer } from "../ai-actions/extractFieldAnswer";
 import { generateConversationName } from "../ai-actions/generateConversationName";
-import { generateEndMessage } from "../ai-actions/generateEndMessage";
 import {
   type StreamFieldQuestionParams,
   streamFieldQuestion,
@@ -423,25 +422,8 @@ async function simulateConversation(
       }
     }
 
-    // Step 4: Generate end message
+    // Step 4: Generate conversation name
     const { record: r4 } = await measureLatency(
-      "generateEndMessage",
-      modelName,
-      async () => {
-        return await generateEndMessage({
-          formOverview: MOCK_FORM_OVERVIEW,
-          formFieldResponses,
-          transcript,
-          model,
-        });
-      },
-      (result) =>
-        `Title: "${result.object.title.slice(0, 50)}${result.object.title.length > 50 ? "..." : ""}"`,
-    );
-    records.push(r4);
-
-    // Step 5: Generate conversation name
-    const { record: r5 } = await measureLatency(
       "generateConversationName",
       modelName,
       async () => {
@@ -454,7 +436,7 @@ async function simulateConversation(
       },
       (result) => `Name: "${result.object.name}"`,
     );
-    records.push(r5);
+    records.push(r4);
 
     const totalDurationMs = records.reduce((sum, r) => sum + r.durationMs, 0);
 
@@ -767,9 +749,8 @@ async function runLatencyTests(config: TestConfig) {
   console.log("  1. Generate first question");
   console.log("  2. Extract answer from user response (4 fields)");
   console.log("  3. Generate next question (3 follow-ups)");
-  console.log("  4. Generate end message");
-  console.log("  5. Generate conversation name");
-  console.log("\nTotal LLM calls per model: ~9-10 calls");
+  console.log("  4. Generate conversation name");
+  console.log("\nTotal LLM calls per model: ~9 calls");
 
   const results: ModelTestResult[] = [];
 

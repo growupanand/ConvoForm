@@ -22,9 +22,10 @@ import {
 import { getOrganizationFormsCountByFormId } from "@convoform/api/src/actions/conversation/getOrganizationFormsCountByFormId";
 import { createRespondentEventTracker } from "@convoform/api/src/actions/conversation/respondentEvents";
 import {
-  getFormForConversation,
-  getPublishedFormWithFields,
+  getFormForConversationWithOrganizationAi,
+  getPublishedFormWithOrganizationAi,
 } from "@convoform/api/src/actions/form";
+import { createOrganizationAiSession } from "@convoform/api/src/lib/aiCredentials/organizationAi";
 import {
   FEATURE_NAMES,
   PLAN_IDS,
@@ -37,7 +38,10 @@ import {
   channelConnection,
   coreConversationSchema,
 } from "@convoform/db/src/schema";
-import type { ConversationOperations } from "../channel-conversation-handler";
+import type {
+  ConversationOperations,
+  LoadedConversation,
+} from "../channel-conversation-handler";
 
 /**
  * Configuration stored in a channel connection's `channelConfig` JSONB column
@@ -164,21 +168,26 @@ export function buildChannelServerOperations(): ChannelServerOperations {
     createEventTracker: createRespondentEventTracker,
     getConversation: async (
       conversationId: string,
-    ): Promise<CoreConversation> => {
+    ): Promise<LoadedConversation> => {
       const conv = await getOneConversation(conversationId, { db });
       if (!conv) {
         throw new Error(`Conversation not found: ${conversationId}`);
       }
 
-      const formWithFields = await getFormForConversation(conv, { db });
-      if (!formWithFields) {
+      const loaded = await getFormForConversationWithOrganizationAi(conv, {
+        db,
+      });
+      if (!loaded) {
         throw new Error(`Form not found for conversation: ${conv.formId}`);
       }
 
-      return coreConversationSchema.parse({
-        ...conv,
-        form: formWithFields,
-      });
+      return {
+        conversation: coreConversationSchema.parse({
+          ...conv,
+          form: loaded.form,
+        }),
+        byok: createOrganizationAiSession(loaded.organizationAi, { db }),
+      };
     },
 
     createConversation: async (
@@ -188,11 +197,12 @@ export function buildChannelServerOperations(): ChannelServerOperations {
         channelSenderId: string;
         metadata?: Record<string, unknown>;
       },
-    ): Promise<CoreConversation> => {
-      const formWithFields = await getPublishedFormWithFields(formId, { db });
-      if (!formWithFields) {
+    ): Promise<LoadedConversation> => {
+      const loaded = await getPublishedFormWithOrganizationAi(formId, { db });
+      if (!loaded) {
         throw new Error(`Form not found: ${formId}`);
       }
+      const { form: formWithFields, organizationAi } = loaded;
 
       // Check form submission limits (same as web app route.ts)
       try {
@@ -236,16 +246,20 @@ export function buildChannelServerOperations(): ChannelServerOperations {
         { db },
       );
 
-      return coreConversationSchema.parse({
-        ...conversationData,
-        form: formWithFields,
-      });
+      return {
+        conversation: coreConversationSchema.parse({
+          ...conversationData,
+          form: formWithFields,
+        }),
+        byok: createOrganizationAiSession(organizationAi, { db }),
+      };
     },
 
     updateConversation: async (
       conversation: CoreConversation,
+      { byok } = {},
     ): Promise<void> => {
-      await patchConversation(conversation, { db });
+      await patchConversation(conversation, { db }, { byok });
     },
 
     getChannelConnection: async (

@@ -62,6 +62,10 @@
     "AI_CREDENTIALS_MASTER_KEY_V1",
     // Add AI_CREDENTIALS_MASTER_KEY_V<n> here for each rotated key version
     // that must stay readable (for example, AI_CREDENTIALS_MASTER_KEY_V2).
+    "BYOK_CHAT_TIMEOUT_MS",
+    "BYOK_BACKGROUND_TIMEOUT_MS",
+    "BYOK_FALLBACK_DAILY_LIMIT",
+    "BYOK_FAILURE_LIMIT",
     "CHANNELS_SERVER_URL",
     "CF_ACCOUNT_ID",
     "CF_API_TOKEN",

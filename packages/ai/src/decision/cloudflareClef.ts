@@ -30,6 +30,36 @@ const clefResponseSchema = z.union([
   }),
 ]);
 
+export class InvalidCloudflareModelError extends Error {
+  constructor() {
+    super("Cloudflare model name is invalid");
+    this.name = "InvalidCloudflareModelError";
+  }
+}
+
+/**
+ * Organizations supply their own account id and model, so neither may change
+ * the API path. Model ids look like `@cf/cloudflare/clef-flash`.
+ */
+export function buildCloudflareRunUrl(
+  accountId: string,
+  model: string,
+): string {
+  const isValidModel = model
+    .split("/")
+    .every(
+      (segment) =>
+        segment !== "." &&
+        segment !== ".." &&
+        /^[A-Za-z0-9@._-]+$/.test(segment),
+    );
+  if (!isValidModel) {
+    throw new InvalidCloudflareModelError();
+  }
+
+  return `${CLOUDFLARE_API_BASE}/${encodeURIComponent(accountId)}/ai/run/${model}`;
+}
+
 export type CloudflareClefAdapterOptions = {
   /** Injectable for tests; defaults to global fetch */
   fetch?: typeof fetch;
@@ -55,7 +85,7 @@ export function createCloudflareClefAdapter(
       const { accountId, apiToken } = credentials;
 
       const response = await fetchImpl(
-        `${CLOUDFLARE_API_BASE}/${accountId}/ai/run/${model}`,
+        buildCloudflareRunUrl(accountId, model),
         {
           method: "POST",
           headers: {

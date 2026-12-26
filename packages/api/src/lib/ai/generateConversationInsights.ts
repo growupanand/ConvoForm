@@ -1,4 +1,4 @@
-import { getModelConfig } from "@convoform/ai";
+import { type AiCallOptions, runWithFallback } from "@convoform/ai";
 import type { LLMAnalyticsMetadata } from "@convoform/analytics";
 import {
   type FormFieldResponses,
@@ -16,7 +16,7 @@ export async function generateConversationInsights(
   transcript: Transcript[],
   formFieldResponses: FormFieldResponses[],
   metadata?: LLMAnalyticsMetadata,
-  options?: {
+  options?: AiCallOptions & {
     isPartial?: boolean;
     /** Admin-facing output language; defaults to the form's default language. */
     outputLanguage?: string;
@@ -37,14 +37,21 @@ export async function generateConversationInsights(
       : "";
 
   // Use generateObject with our schema for structured output
-  const result = await generateObject({
-    model: getModelConfig({
-      ...metadata,
-      actionType: "generateConversationInsights",
-    }),
-    system:
-      "You analyze conversations and provide structured insights about form submissions.",
-    prompt: `
+  const result = await runWithFallback(
+    {
+      useCase: "background",
+      byok: options?.byok,
+      onModelAttempt: options?.onModelAttempt,
+      onByokFailure: options?.onByokFailure,
+      metadata: { ...metadata, actionType: "generateConversationInsights" },
+    },
+    ({ model }, limits) =>
+      generateObject({
+        model,
+        ...limits,
+        system:
+          "You analyze conversations and provide structured insights about form submissions.",
+        prompt: `
 Analyze this conversation transcript between a user and an assistant for a form completion:
 
 ${formattedTranscript}
@@ -60,8 +67,9 @@ ${
 
 Generate insights about the conversation including a brief summary (TLDR) and any external queries outside the form questions.${languageInstruction}
 `,
-    schema: conversationInsightsSchema,
-  });
+        schema: conversationInsightsSchema,
+      }),
+  );
 
   return {
     ...result.object,

@@ -1,20 +1,17 @@
-import { createAnthropic } from "@ai-sdk/anthropic";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { createGroq } from "@ai-sdk/groq";
-import { createOpenAI } from "@ai-sdk/openai";
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { createGuardedFetch } from "@convoform/common";
 import type { AiProviderId } from "@convoform/db/src/schema";
-import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import {
   APICallError,
-  type LanguageModel,
   NoObjectGeneratedError,
   generateObject,
   generateText,
 } from "ai";
 import { extractFieldAnswerOutputSchema } from "../ai-actions/extractFieldAnswer";
-import { buildCloudflareClefRequest } from "../decision/cloudflareClef";
+import {
+  InvalidCloudflareModelError,
+  buildCloudflareClefRequest,
+  buildCloudflareRunUrl,
+} from "../decision/cloudflareClef";
+import { createByokLanguageModel, getByokFetch } from "./languageModel";
 import { getByokProvider } from "./providers";
 
 export const DEFAULT_PROVIDER_TEST_TIMEOUT_MS = 15_000;
@@ -24,16 +21,6 @@ export const DEFAULT_PROVIDER_TEST_TIMEOUT_MS = 15_000;
  * they write any visible output.
  */
 const TEST_MAX_OUTPUT_TOKENS = 1_000;
-
-/**
- * Models we test with reasoning off, like the built-in default in
- * `llm-providers.ts`. Only list models that accept the "none" effort: others
- * reject the request.
- */
-const MODELS_WITHOUT_REASONING: Partial<Record<AiProviderId, string[]>> = {
-  openai: ["gpt-6-luna", "gpt-6-sol"],
-  openrouter: ["openai/gpt-6-luna"],
-};
 
 export const AI_PROVIDER_TEST_ERROR_CODES = [
   "invalid_credentials",
@@ -152,7 +139,7 @@ export async function testAiProviderConnection(
   }
 
   try {
-    const fetchImpl = resolveFetch(input);
+    const fetchImpl = input.fetch ?? getByokFetch(input.provider);
 
     await withTimeout(
       (signal) =>
@@ -194,19 +181,6 @@ function failure(
   };
 }
 
-function resolveFetch(input: AiProviderConnectionTestInput): typeof fetch {
-  if (input.fetch) {
-    return input.fetch;
-  }
-
-  if (input.provider === "custom") {
-    // Custom hosts are user-supplied: re-check DNS and refuse redirects.
-    return createGuardedFetch({ subject: "AI provider base URL" });
-  }
-
-  return fetch;
-}
-
 async function runLanguageModelTest({
   provider,
   secret,
@@ -222,7 +196,7 @@ async function runLanguageModelTest({
   fetchImpl: typeof fetch;
   signal: AbortSignal;
 }) {
-  const languageModel = createLanguageModel({
+  const languageModel = createByokLanguageModel({
     provider,
     secret,
     model,
@@ -235,7 +209,6 @@ async function runLanguageModelTest({
     maxOutputTokens: TEST_MAX_OUTPUT_TOKENS,
     maxRetries: 0,
     abortSignal: signal,
-    providerOptions: getReasoningOptions(provider, model),
   };
 
   try {
@@ -271,20 +244,6 @@ async function runLanguageModelTest({
   }
 }
 
-function getReasoningOptions(
-  provider: AiProviderId,
-  model: string,
-): Record<string, Record<string, string>> | undefined {
-  if (!MODELS_WITHOUT_REASONING[provider]?.includes(model)) {
-    return undefined;
-  }
-
-  // The OpenRouter provider copies its options into the request body as is.
-  return provider === "openrouter"
-    ? { openrouter: { reasoning_effort: "none" } }
-    : { openai: { reasoningEffort: "none" } };
-}
-
 /**
  * True when the provider rejected the request because it does not support the
  * parameter that carries our schema. The SDK sends it as a response format or
@@ -310,53 +269,6 @@ function isStructuredOutputRejection(error: unknown): boolean {
   );
 }
 
-function createLanguageModel({
-  provider,
-  secret,
-  model,
-  baseUrl,
-  fetchImpl,
-}: {
-  provider: AiProviderId;
-  secret: string;
-  model: string;
-  baseUrl?: string;
-  fetchImpl: typeof fetch;
-}): LanguageModel {
-  switch (provider) {
-    case "openai":
-      return createOpenAI({ apiKey: secret, fetch: fetchImpl }).chat(model);
-    case "anthropic":
-      return createAnthropic({ apiKey: secret, fetch: fetchImpl })(model);
-    case "google":
-      return createGoogleGenerativeAI({ apiKey: secret, fetch: fetchImpl })(
-        model,
-      );
-    case "groq":
-      return createGroq({ apiKey: secret, fetch: fetchImpl })(model);
-    case "openrouter":
-      return createOpenRouter({
-        apiKey: secret,
-        fetch: fetchImpl,
-        compatibility: "strict",
-      }).chat(model);
-    case "custom":
-      return createOpenAICompatible({
-        name: "custom",
-        apiKey: secret,
-        baseURL: normalizeBaseUrl(baseUrl ?? ""),
-        // Without this the schema is dropped from the request.
-        supportsStructuredOutputs: true,
-        fetch: fetchImpl,
-      })(model);
-    case "cloudflare":
-      // Cloudflare Clef uses its REST adapter, not the AI SDK.
-      throw new Error(
-        "Cloudflare credentials are tested with the Clef adapter",
-      );
-  }
-}
-
 async function runCloudflareClefTest({
   secret,
   accountId,
@@ -370,31 +282,26 @@ async function runCloudflareClefTest({
   fetchImpl: typeof fetch;
   signal: AbortSignal;
 }) {
-  const response = await fetchImpl(
-    `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(
-      accountId,
-    )}/ai/run/${normalizeCloudflareModelPath(model)}`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${secret}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(
-        buildCloudflareClefRequest(
-          {
-            fieldQuestion: "What is your name?",
-            fieldType: "text",
-            answer: "Ada Lovelace",
-            recentTurns: [],
-          },
-          model,
-        ),
-      ),
-      signal,
-      redirect: "manual",
+  const response = await fetchImpl(buildCloudflareRunUrl(accountId, model), {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${secret}`,
+      "Content-Type": "application/json",
     },
-  );
+    body: JSON.stringify(
+      buildCloudflareClefRequest(
+        {
+          fieldQuestion: "What is your name?",
+          fieldType: "text",
+          answer: "Ada Lovelace",
+          recentTurns: [],
+        },
+        model,
+      ),
+    ),
+    signal,
+    redirect: "manual",
+  });
 
   if (!response.ok) {
     throw new ProviderHttpError(response.status);
@@ -408,15 +315,8 @@ class ProviderHttpError extends Error {
   }
 }
 
-class ProviderConfigurationError extends Error {
-  constructor() {
-    super("Provider configuration is invalid");
-    this.name = "ProviderConfigurationError";
-  }
-}
-
 function mapTestError(error: unknown): AiProviderTestErrorCode {
-  if (error instanceof ProviderConfigurationError) {
+  if (error instanceof InvalidCloudflareModelError) {
     return "invalid_configuration";
   }
 
@@ -477,31 +377,6 @@ function getStatusCode(error: unknown): number | undefined {
   return undefined;
 }
 
-function normalizeBaseUrl(baseUrl: string): string {
-  return baseUrl.replace(/\/+$/, "");
-}
-
-/**
- * Cloudflare model ids look like `@cf/cloudflare/clef-flash`. Keep the `@` and
- * slashes readable, but never allow a path traversal segment.
- */
-function normalizeCloudflareModelPath(model: string): string {
-  const segments = model.split("/");
-  if (
-    !model ||
-    segments.some(
-      (segment) =>
-        !segment ||
-        segment === "." ||
-        segment === ".." ||
-        !/^[A-Za-z0-9@._-]+$/.test(segment),
-    )
-  ) {
-    throw new ProviderConfigurationError();
-  }
-
-  return segments.join("/");
-}
 async function withTimeout<T>(
   run: (signal: AbortSignal) => Promise<T>,
   timeoutMs: number,

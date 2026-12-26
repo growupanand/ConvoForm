@@ -5,13 +5,13 @@ import { getLogger } from "@convoform/logger";
 import type { EdgeTracer } from "@convoform/tracing";
 import { type LanguageModel, generateObject } from "ai";
 import { z } from "zod/v4";
-import { getModelConfig, getModelInfo } from "../config";
+import { type AiCallOptions, runWithFallback } from "../byok/withFallback";
 import {
   buildCollectedFieldsContextPrompt,
   buildConversationContextPrompt,
 } from "../prompts/promptHelpers";
 
-export interface GenerateConversationNameParams {
+export interface GenerateConversationNameParams extends AiCallOptions {
   formOverview: string;
   transcript: Transcript[];
   formFieldResponses: FormFieldResponses[];
@@ -51,12 +51,7 @@ export async function generateConversationName(
   params: GenerateConversationNameParams,
 ) {
   const { tracer } = params;
-  const modelInfo = getModelInfo();
-
-  const spanAttributes = {
-    "ai.provider": modelInfo.provider,
-    "ai.model": modelInfo.model,
-  };
+  const spanAttributes: Record<string, string> = {};
 
   const context = {
     ...(params.metadata || {}),
@@ -67,14 +62,30 @@ export async function generateConversationName(
   const startTime = Date.now();
 
   try {
-    const result = await generateObject({
-      model: params.model || getModelConfig(context),
-      temperature: 0.7,
-      system: getGenerateConversationNameSystemPrompt(params),
-      prompt:
-        "Generate a descriptive name for this conversation based on the provided context.",
-      schema: generateConversationNameOutputSchema,
-    });
+    const result = await runWithFallback(
+      {
+        useCase: "chat",
+        byok: params.byok,
+        metadata: context,
+        onByokFailure: params.onByokFailure,
+        onModelAttempt: (modelInfo) => {
+          spanAttributes["ai.provider"] = modelInfo.provider;
+          spanAttributes["ai.model"] = modelInfo.model;
+          spanAttributes["ai.model_source"] = modelInfo.modelSource;
+          params.onModelAttempt?.(modelInfo);
+        },
+      },
+      ({ model }, limits) =>
+        generateObject({
+          model: params.model || model,
+          temperature: 0.7,
+          system: getGenerateConversationNameSystemPrompt(params),
+          prompt:
+            "Generate a descriptive name for this conversation based on the provided context.",
+          schema: generateConversationNameOutputSchema,
+          ...limits,
+        }),
+    );
 
     const duration = Date.now() - startTime;
 

@@ -8,7 +8,7 @@ import {
 import type { EdgeTracer } from "@convoform/tracing";
 import { type LanguageModel, generateObject } from "ai";
 import { z } from "zod/v4";
-import { getModelConfig } from "../config";
+import { type AiCallOptions, runWithFallback } from "../byok/withFallback";
 
 export const TRANSLATE_FORM_CONTENT_MAX_STRINGS = 150;
 export const TRANSLATE_FORM_CONTENT_MAX_CHARACTERS = 15_000;
@@ -32,7 +32,7 @@ export interface TranslateFormContentString {
   maxLength?: number;
 }
 
-export interface TranslateFormContentParams {
+export interface TranslateFormContentParams extends AiCallOptions {
   sourceLanguage: LanguageCode;
   targetLanguage: LanguageCode;
   strings: TranslateFormContentString[];
@@ -66,15 +66,26 @@ export async function translateFormContent(params: TranslateFormContentParams) {
   } as const;
 
   const run = async (attempt: number) => {
-    const result = await generateObject({
-      model: params.model || getModelConfig(context),
-      temperature: 0.2,
-      system: getTranslateFormContentSystemPrompt(params),
-      prompt: buildTranslateFormContentPrompt(params),
-      schema: translateFormContentOutputSchema,
-      maxOutputTokens: 8000,
-      maxRetries: 1,
-    });
+    const result = await runWithFallback(
+      {
+        useCase: "background",
+        byok: params.byok,
+        metadata: context,
+        onByokFailure: params.onByokFailure,
+        onModelAttempt: params.onModelAttempt,
+      },
+      ({ model }, limits) =>
+        generateObject({
+          model: params.model || model,
+          temperature: 0.2,
+          system: getTranslateFormContentSystemPrompt(params),
+          prompt: buildTranslateFormContentPrompt(params),
+          schema: translateFormContentOutputSchema,
+          maxOutputTokens: 8000,
+          maxRetries: 1,
+          ...limits,
+        }),
+    );
 
     const problem = findTranslationOutputProblem(
       params.strings,

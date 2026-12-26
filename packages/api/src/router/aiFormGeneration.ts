@@ -27,11 +27,31 @@ import { hashFormVersionSnapshot } from "@convoform/db/src/schema/formVersions/h
 import { buildFormVersionSnapshot } from "@convoform/db/src/schema/formVersions/snapshot";
 import { enforceRateLimit } from "@convoform/rate-limiter";
 import { z } from "zod/v4";
+import {
+  createOrganizationAiSession,
+  getOrganizationAi,
+} from "../lib/aiCredentials/organizationAi";
 import { getClientIp } from "../lib/clientIp";
 import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { publicProcedure } from "../procedures/publicProcedure";
 import { createTRPCRouter } from "../trpc";
+import type { ActionContext } from "../types/actionContextType";
+
+/**
+ * The signed-in organization's own AI keys. The public generator never calls
+ * this, so it always runs on ConvoForm's default model.
+ */
+async function getByokSession(
+  ctx: ActionContext & { auth: { orgId?: string | null } },
+) {
+  return ctx.auth.orgId
+    ? createOrganizationAiSession(
+        await getOrganizationAi(ctx.auth.orgId, ctx),
+        ctx,
+      )
+    : null;
+}
 
 /**
  * Input schema for generating form fields
@@ -138,6 +158,7 @@ export const aiFormGenerationRouter = createTRPCRouter({
           organizationId: ctx.auth.orgId ?? undefined,
           actionType: "generateFormFields",
         },
+        byok: await getByokSession(ctx),
       };
 
       try {
@@ -173,6 +194,7 @@ export const aiFormGenerationRouter = createTRPCRouter({
           organizationId: ctx.auth.orgId ?? undefined,
           actionType: "generateFormMetadata",
         },
+        byok: await getByokSession(ctx),
       };
 
       try {

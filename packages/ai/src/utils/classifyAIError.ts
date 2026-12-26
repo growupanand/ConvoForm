@@ -6,6 +6,7 @@ import {
   RetryError,
   TypeValidationError,
 } from "ai";
+import { DecisionCheckError, DecisionProviderError } from "../decision/errors";
 
 export type AIErrorType =
   | "timeout"
@@ -18,6 +19,18 @@ export type AIErrorType =
   | "network_error"
   | "unknown";
 
+/** An error that already holds only a safe category, never provider text. */
+export class SafeAIError extends Error {
+  constructor(
+    message: string,
+    readonly errorType: AIErrorType,
+    readonly httpStatus?: number,
+  ) {
+    super(message);
+    this.name = "SafeAIError";
+  }
+}
+
 /**
  * Reduces an AI SDK error to a safe category for analytics. The message is
  * never returned: provider errors can contain the prompt and the answer.
@@ -28,6 +41,27 @@ export function classifyAIError(error: unknown): {
 } {
   if (RetryError.isInstance(error)) {
     return classifyAIError(error.lastError);
+  }
+
+  if (error instanceof SafeAIError) {
+    return {
+      errorType: error.errorType,
+      ...(error.httpStatus !== undefined
+        ? { httpStatus: error.httpStatus }
+        : {}),
+    };
+  }
+
+  if (error instanceof DecisionProviderError && error.httpStatus) {
+    const { httpStatus } = error;
+    return { errorType: getHttpErrorType(httpStatus), httpStatus };
+  }
+
+  if (error instanceof DecisionCheckError) {
+    return {
+      errorType:
+        error.reason === "missing_credentials" ? "auth_error" : error.reason,
+    };
   }
 
   if (APICallError.isInstance(error)) {

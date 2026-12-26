@@ -40,15 +40,18 @@ export type PreviewConversationSession = {
   user: { id: string };
 } | null;
 
+/** The organization's own AI keys, or null for the default models. */
+type PreviewByok = ConstructorParameters<typeof CoreService>[0]["byok"];
+
 export type PreviewConversationDeps = {
   getSession: (headers: Headers) => Promise<PreviewConversationSession>;
   isFormOrganizationMember: (
     organizationId: string,
     userId: string,
   ) => Promise<boolean>;
-  getOneFormWithFields: (
+  getForm: (
     formId: string,
-  ) => Promise<PreviewFormWithFields | undefined>;
+  ) => Promise<{ form: PreviewFormWithFields; byok: PreviewByok } | undefined>;
   enforceRateLimit: (userId: string) => Promise<void>;
 };
 
@@ -85,10 +88,11 @@ export async function handlePreviewConversationRequest(
       return sendErrorMessage("Invalid preview request", 400);
     }
 
-    const savedForm = await deps.getOneFormWithFields(formIdResult.data.formId);
-    if (!savedForm) {
+    const loaded = await deps.getForm(formIdResult.data.formId);
+    if (!loaded) {
       return sendErrorMessage("Form not found", 404);
     }
+    const { form: savedForm, byok } = loaded;
 
     const isMember = await deps.isFormOrganizationMember(
       savedForm.organizationId,
@@ -104,7 +108,7 @@ export async function handlePreviewConversationRequest(
     const effectiveForm = applyPreviewDraftToForm(savedForm, parsed.draft);
 
     if (parsed.type === "question") {
-      return await handleQuestionRequest(effectiveForm, parsed);
+      return await handleQuestionRequest(effectiveForm, parsed, byok);
     }
 
     if (parsed.type === "new") {
@@ -114,8 +118,10 @@ export async function handlePreviewConversationRequest(
         language,
       });
 
-      return await createPreviewStreamResponse(conversation, (coreService) =>
-        coreService.initialize(),
+      return await createPreviewStreamResponse(
+        conversation,
+        byok,
+        (coreService) => coreService.initialize(),
       );
     }
 
@@ -150,8 +156,10 @@ export async function handlePreviewConversationRequest(
 
       const currentFieldId = conversation.currentFieldId;
 
-      return await createPreviewStreamResponse(conversation, (coreService) =>
-        coreService.process(parsed.answerText, currentFieldId),
+      return await createPreviewStreamResponse(
+        conversation,
+        byok,
+        (coreService) => coreService.process(parsed.answerText, currentFieldId),
       );
     }
 
@@ -169,8 +177,10 @@ export async function handlePreviewConversationRequest(
       state: parsed.state,
     });
 
-    return await createPreviewStreamResponse(conversation, (coreService) =>
-      coreService.switchLanguage(targetLanguage),
+    return await createPreviewStreamResponse(
+      conversation,
+      byok,
+      (coreService) => coreService.switchLanguage(targetLanguage),
     );
   } catch (error) {
     if (error instanceof PreviewConversationError) {
@@ -192,12 +202,14 @@ export async function handlePreviewConversationRequest(
 
 async function createPreviewStreamResponse(
   conversation: CoreConversation,
+  byok: PreviewByok,
   run: (coreService: CoreService) => Promise<CoreServiceStream>,
 ): Promise<Response> {
   return await createStreamResponseWithWriter<CoreServiceUIMessage>(
     async (writer) => {
       const coreService = new CoreService({
         conversation,
+        byok,
         includeEndMessageInStream: false,
         onUpdateConversation: async (updatedConversation) => {
           writer.write({
@@ -222,6 +234,7 @@ async function createPreviewStreamResponse(
 async function handleQuestionRequest(
   form: PreviewFormWithFields,
   request: PreviewQuestionRequest,
+  byok: PreviewByok,
 ): Promise<Response> {
   const field = form.formFields.find(
     (formField) => formField.id === request.fieldId,
@@ -286,6 +299,7 @@ async function handleQuestionRequest(
       language,
       defaultLanguage,
       tone: form.tone,
+      byok,
       metadata: {
         formId: form.id,
         organizationId: form.organizationId,

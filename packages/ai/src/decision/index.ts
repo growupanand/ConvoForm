@@ -1,5 +1,13 @@
 import type { AnswerCheckProvider } from "@convoform/db/src/schema";
 import { getLogger } from "@convoform/logger";
+import {
+  type ModelSource,
+  getByokTarget,
+  resolveByokModel,
+} from "../byok/resolveModel";
+import type { ByokSession, ByokTarget } from "../byok/session";
+import type { AiCallOptions } from "../byok/withFallback";
+import { classifyAIError } from "../utils/classifyAIError";
 import { createCloudflareClefAdapter } from "./cloudflareClef";
 import {
   DEFAULT_ANSWER_CHECK_PROVIDER,
@@ -7,7 +15,7 @@ import {
   getDecisionConfig,
 } from "./config";
 import { DecisionCheckError, DecisionProviderError } from "./errors";
-import { createLlmDecisionAdapter } from "./llm";
+import { createByokLlmDecisionAdapter, createLlmDecisionAdapter } from "./llm";
 import { withTimeout } from "./timeout";
 import type {
   AnswerSufficiencyInput,
@@ -40,6 +48,8 @@ export type AnswerSufficiencyResult = {
   confidence: number;
   provider: AnswerCheckProvider;
   model: string;
+  /** Left out when no model was called. */
+  modelSource?: ModelSource;
   latencyMs: number;
   /**
    * Present when the check could not run. Callers must proceed with the
@@ -48,7 +58,10 @@ export type AnswerSufficiencyResult = {
   fallbackReason?: DecisionFallbackReason;
 };
 
-export type AnswerSufficiencyCheckDeps = {
+export type AnswerSufficiencyCheckDeps = Pick<
+  AiCallOptions,
+  "byok" | "onByokFailure"
+> & {
   config?: DecisionConfig;
   adapters?: Partial<Record<DecisionProvider, DecisionAdapter>>;
 };
@@ -89,11 +102,93 @@ export async function checkAnswerSufficiency(
     };
   }
 
-  const adapter = deps.adapters?.[provider] ?? createAdapter(provider, config);
-  const model = getDisplayModel(provider, config);
+  const { byok } = deps;
+  const target = getByokTarget(byok, "decisions");
+
+  if (byok && target && !byok.getFailure("decisions")) {
+    const { result, error } = await runAnswerCheck({
+      params,
+      config,
+      provider: getByokDecisionProvider(target),
+      model: target.modelId,
+      modelSource: "byok",
+      getAdapter: () => createByokAdapter(byok, target),
+    });
+
+    if (!error) {
+      await byok.recordSuccess(target);
+      return result;
+    }
+
+    deps.onByokFailure?.({
+      provider: target.credential.provider,
+      model: target.modelId,
+      modelSource: "byok",
+      ...classifyAIError(error),
+      latencyMs: result.latencyMs,
+    });
+    await byok.recordFailure(target, error);
+  }
+
+  // The "llm" check runs on ConvoForm's shared Groq key. An organization with
+  // its own key must not use that one, so it gets Clef instead.
+  const usesOwnKey = target !== null || getByokTarget(byok, "chat") !== null;
+  const defaultProvider =
+    provider === "llm" && usesOwnKey ? "cloudflare-clef" : provider;
+
+  const { result } = await runAnswerCheck({
+    params,
+    config,
+    provider: defaultProvider,
+    model: getDisplayModel(defaultProvider, config),
+    modelSource: "default",
+    getAdapter: async () =>
+      deps.adapters?.[defaultProvider] ??
+      createAdapter(defaultProvider, config),
+  });
+  return result;
+}
+
+function getByokDecisionProvider({ credential }: ByokTarget): DecisionProvider {
+  return credential.provider === "cloudflare" ? "cloudflare-clef" : "llm";
+}
+
+async function createByokAdapter(
+  byok: ByokSession,
+  target: ByokTarget,
+): Promise<DecisionAdapter> {
+  if (target.credential.provider === "cloudflare") {
+    return createCloudflareClefAdapter(
+      {
+        accountId: target.credential.accountId ?? undefined,
+        apiToken: await byok.decryptSecret(target),
+      },
+      target.modelId,
+    );
+  }
+
+  return createByokLlmDecisionAdapter(await resolveByokModel(byok, target));
+}
+
+async function runAnswerCheck({
+  params,
+  config,
+  provider,
+  model,
+  modelSource,
+  getAdapter,
+}: {
+  params: AnswerSufficiencyCheckParams;
+  config: DecisionConfig;
+  provider: DecisionProvider;
+  model: string;
+  modelSource: ModelSource;
+  getAdapter: () => Promise<DecisionAdapter>;
+}): Promise<{ result: AnswerSufficiencyResult; error?: unknown }> {
   const startedAt = Date.now();
 
   try {
+    const adapter = await getAdapter();
     const decision = await withTimeout(
       (signal) =>
         adapter.check(
@@ -116,12 +211,22 @@ export async function checkAnswerSufficiency(
       params,
       provider,
       model,
+      modelSource,
       confidence,
       latencyMs,
       decision: sufficient ? "sufficient" : "insufficient",
     });
 
-    return { sufficient, confidence, provider, model, latencyMs };
+    return {
+      result: {
+        sufficient,
+        confidence,
+        provider,
+        model,
+        modelSource,
+        latencyMs,
+      },
+    };
   } catch (error) {
     const fallbackReason = toFallbackReason(error);
     const latencyMs = Date.now() - startedAt;
@@ -130,6 +235,7 @@ export async function checkAnswerSufficiency(
       params,
       provider,
       model,
+      modelSource,
       confidence: 0,
       latencyMs,
       decision: "fallback",
@@ -140,12 +246,16 @@ export async function checkAnswerSufficiency(
     });
 
     return {
-      sufficient: true,
-      confidence: 0,
-      provider,
-      model,
-      latencyMs,
-      fallbackReason,
+      result: {
+        sufficient: true,
+        confidence: 0,
+        provider,
+        model,
+        modelSource,
+        latencyMs,
+        fallbackReason,
+      },
+      error: error ?? new Error("Answer check failed"),
     };
   }
 }
@@ -193,6 +303,7 @@ function logSufficiencyDecision(args: {
   params: AnswerSufficiencyCheckParams;
   provider: DecisionProvider;
   model: string;
+  modelSource: ModelSource;
   confidence: number;
   latencyMs: number;
   decision: "sufficient" | "insufficient" | "fallback";
@@ -211,6 +322,7 @@ function logSufficiencyDecision(args: {
     fieldType: params.fieldType,
     provider: args.provider,
     model: args.model,
+    modelSource: args.modelSource,
     confidence: args.confidence,
     latencyMs: args.latencyMs,
     decision: args.decision,

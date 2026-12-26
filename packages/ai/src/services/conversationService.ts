@@ -48,7 +48,9 @@ import {
   type StreamFieldQuestionParams,
   streamFieldQuestion,
 } from "../ai-actions/streamFieldQuestion";
-import { getModelInfo } from "../config";
+import { type ModelInfo, getByokTarget } from "../byok/resolveModel";
+import type { ByokSession } from "../byok/session";
+import type { AiCallOptions } from "../byok/withFallback";
 import {
   type AnswerSufficiencyResult,
   DEFAULT_ANSWER_CHECK_PROVIDER,
@@ -134,6 +136,11 @@ export type ConversationServiceDeps = {
    * playgrounds, which must not count as responses.
    */
   trackEvent?: TrackConversationEvent;
+  /**
+   * The organization's own AI keys for this request. Never put them on the
+   * conversation: it is streamed to the respondent's browser.
+   */
+  byok?: ByokSession | null;
 };
 
 /** Why a reply was not accepted and the question was asked again. */
@@ -181,6 +188,7 @@ export class ConversationService {
   private defaultLanguage: LanguageCode;
   private translator: ViewerTranslator;
   private trackEventCallback?: TrackConversationEvent;
+  private byok: ByokSession | null;
 
   constructor(
     conversationManager: ConversationManager,
@@ -195,6 +203,7 @@ export class ConversationService {
       deps.checkAnswerSufficiency ?? checkAnswerSufficiency;
     this.includeEndMessageInStream = deps.includeEndMessageInStream ?? true;
     this.trackEventCallback = deps.trackEvent;
+    this.byok = deps.byok ?? null;
     this.validateVideoAnswer =
       deps.validateVideoAnswer ??
       (async () => ({
@@ -293,14 +302,47 @@ export class ConversationService {
   }
 
   /**
-   * Extracts the answer and reports a failure before rethrowing it, so the
-   * request still fails the same way for the respondent.
+   * Options for an AI call on the organization's own key. `getModelInfo` tells
+   * which model ran last, so failures are reported for the right one.
+   */
+  private getAiCall(
+    operation: string,
+    fieldProperties: ConversationEventProperties = {},
+  ): { options: AiCallOptions; getModelInfo: () => Partial<ModelInfo> } {
+    let lastModel: Partial<ModelInfo> = {};
+
+    return {
+      options: {
+        byok: this.byok,
+        onModelAttempt: (modelInfo) => {
+          lastModel = modelInfo;
+        },
+        onByokFailure: (failure) =>
+          this.trackEvent("ai:failed", {
+            ...fieldProperties,
+            ...failure,
+            operation,
+            usedFallback: true,
+          }),
+      },
+      getModelInfo: () => lastModel,
+    };
+  }
+
+  /**
+   * Extracts the answer. When it fails for an organization with its own key,
+   * the reply is kept as written, so the respondent can still finish.
+   * Otherwise the failure is reported and rethrown.
    */
   private async extractAnswer(
     currentField: FormFieldResponses,
     displayField: FormFieldResponses,
-  ) {
+    answerText: string,
+  ): Promise<{ object: { isValid: boolean; answer: string | null } }> {
     const startedAt = Date.now();
+    const operation = "extractFieldAnswer";
+    const fieldProperties = this.getFieldEventProperties(currentField);
+    const aiCall = this.getAiCall(operation, fieldProperties);
 
     try {
       return await extractFieldAnswer({
@@ -313,16 +355,22 @@ export class ConversationService {
           fieldType: extractFieldInputType(currentField) as any,
         },
         tracer: this.tracer,
+        ...aiCall.options,
       });
     } catch (error) {
+      const keepsReply = getByokTarget(this.byok, "chat") !== null;
       this.trackEvent("ai:failed", {
-        ...this.getFieldEventProperties(currentField),
-        ...getModelInfo(),
+        ...fieldProperties,
+        ...aiCall.getModelInfo(),
         ...classifyAIError(error),
-        operation: "extractFieldAnswer",
+        operation,
         latencyMs: Date.now() - startedAt,
-        usedFallback: false,
+        usedFallback: keepsReply,
       });
+
+      if (keepsReply) {
+        return { object: { isValid: true, answer: answerText } };
+      }
       throw error;
     }
   }
@@ -336,11 +384,15 @@ export class ConversationService {
     persist: (text: string) => Promise<void>,
   ) {
     const startedAt = Date.now();
+    const operation = "generateFieldQuestion";
+    const fieldProperties = this.getFieldEventProperties(params.currentField);
+    const aiCall = this.getAiCall(operation, fieldProperties);
     let streamError: unknown;
 
     const streamTextResult = streamFieldQuestion(
       {
         ...params,
+        ...aiCall.options,
         onStreamError: (error) => {
           streamError = error ?? new Error("Question stream aborted");
         },
@@ -357,12 +409,12 @@ export class ConversationService {
         if (!failure && !usedFallback) return;
 
         this.trackEvent("ai:failed", {
-          ...this.getFieldEventProperties(params.currentField),
-          ...getModelInfo(),
+          ...fieldProperties,
+          ...aiCall.getModelInfo(),
           ...(failure
             ? classifyAIError(failure)
             : { errorType: "empty_response" }),
-          operation: "generateFieldQuestion",
+          operation,
           latencyMs: Date.now() - startedAt,
           usedFallback,
         });
@@ -536,6 +588,7 @@ export class ConversationService {
         ...this.getFieldEventProperties(currentField),
         provider: sufficiency.provider,
         model: sufficiency.model,
+        modelSource: sufficiency.modelSource,
         errorType: sufficiency.fallbackReason,
         operation: "checkAnswerSufficiency",
         latencyMs: sufficiency.latencyMs,
@@ -688,7 +741,11 @@ export class ConversationService {
         };
       }
     } else {
-      validatedAnswer = await this.extractAnswer(currentField, displayField);
+      validatedAnswer = await this.extractAnswer(
+        currentField,
+        displayField,
+        sanitizedAnswerText,
+      );
     }
 
     // 1. Invalid answer: Generate and stream followup question
@@ -989,16 +1046,24 @@ export class ConversationService {
       return null;
     }
 
-    return await this.checkAnswerSufficiency({
-      fieldQuestion: this.getCurrentFieldQuestion(displayField),
-      fieldType: displayField.fieldConfiguration.inputType,
-      answer: answerText,
-      // The latest entry is the answer we just added; don't send it twice.
-      recentTurns: conversation.transcript.slice(0, -1).slice(-6),
-      provider,
-      fieldId: displayField.id,
-      metadata: this.getAnalyticsMetadata(),
-    });
+    const { byok, onByokFailure } = this.getAiCall(
+      "checkAnswerSufficiency",
+      this.getFieldEventProperties(displayField),
+    ).options;
+
+    return await this.checkAnswerSufficiency(
+      {
+        fieldQuestion: this.getCurrentFieldQuestion(displayField),
+        fieldType: displayField.fieldConfiguration.inputType,
+        answer: answerText,
+        // The latest entry is the answer we just added; don't send it twice.
+        recentTurns: conversation.transcript.slice(0, -1).slice(-6),
+        provider,
+        fieldId: displayField.id,
+        metadata: this.getAnalyticsMetadata(),
+      },
+      { byok, onByokFailure },
+    );
   }
 
   /**
@@ -1314,6 +1379,8 @@ export class ConversationService {
   ) {
     const conversation = this.conversationManager.getConversation();
     const startedAt = Date.now();
+    const operation = "generateConversationName";
+    const aiCall = this.getAiCall(operation);
 
     try {
       const result = await generateConversationName({
@@ -1323,11 +1390,12 @@ export class ConversationService {
         outputLanguage: this.getDefaultLanguage(),
         metadata: this.getAnalyticsMetadata(),
         tracer: this.tracer,
+        ...aiCall.options,
       }).catch((error) => {
         this.trackEvent("ai:failed", {
-          ...getModelInfo(),
+          ...aiCall.getModelInfo(),
           ...classifyAIError(error),
-          operation: "generateConversationName",
+          operation,
           latencyMs: Date.now() - startedAt,
           usedFallback: true,
         });

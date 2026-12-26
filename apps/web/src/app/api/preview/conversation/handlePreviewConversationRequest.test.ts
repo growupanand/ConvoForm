@@ -1,4 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
+import { createByokSession } from "@convoform/ai";
+import { analytics } from "@convoform/analytics";
 import type { FormField } from "@convoform/db/src/schema";
 import {
   DEFAULT_FORM_TONE,
@@ -87,7 +89,7 @@ function createDeps(overrides: Record<string, unknown> = {}) {
   return {
     getSession: mock(async () => ({ user: { id: "user_1" } })),
     isFormOrganizationMember: mock(async () => true),
-    getOneFormWithFields: mock(async () => makeForm()),
+    getForm: mock(async () => ({ form: makeForm(), byok: null })),
     enforceRateLimit: mock(async () => undefined),
     ...overrides,
   };
@@ -125,7 +127,7 @@ describe("preview conversation route auth", () => {
     );
 
     expect(response.status).toBe(401);
-    expect(deps.getOneFormWithFields).not.toHaveBeenCalled();
+    expect(deps.getForm).not.toHaveBeenCalled();
     expect(deps.enforceRateLimit).not.toHaveBeenCalled();
   });
 
@@ -216,7 +218,7 @@ describe("preview conversation route auth", () => {
 
   it("returns 404 when the form does not exist", async () => {
     const deps = createDeps({
-      getOneFormWithFields: mock(async () => undefined),
+      getForm: mock(async () => undefined),
     });
 
     const response = await handlePreviewConversationRequest(
@@ -225,6 +227,100 @@ describe("preview conversation route auth", () => {
     );
 
     expect(response.status).toBe(404);
+  });
+});
+
+describe("preview conversation with the organization's own AI key", () => {
+  it("asks the question on that key", async () => {
+    const originalFetch = globalThis.fetch;
+    const originalMock = process.env.E2E_MOCK_LLM;
+    const originalCreateTracedModel = analytics.createTracedModel;
+    process.env.E2E_MOCK_LLM = "";
+    // Other test files mock `analytics` without this method.
+    analytics.createTracedModel = (model) => model;
+    const authorizations: Array<string | null> = [];
+    globalThis.fetch = mock(async (_input, init) => {
+      authorizations.push(new Headers(init?.headers).get("authorization"));
+      const chunk = {
+        id: "1",
+        created: 1,
+        model: "org-model",
+        choices: [
+          {
+            index: 0,
+            delta: { content: "Own question?" },
+            finish_reason: "stop",
+          },
+        ],
+      };
+      return new Response(
+        `data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`,
+        { headers: { "content-type": "text/event-stream" } },
+      );
+    }) as unknown as typeof fetch;
+
+    const byok = createByokSession(
+      {
+        organizationId: "org_1",
+        credentials: [
+          {
+            id: "credential_1",
+            organizationId: "org_1",
+            provider: "openai",
+            baseUrl: null,
+            accountId: null,
+            encryptedSecret: "ciphertext",
+            iv: "iv",
+            wrappedDataKey: "wrapped",
+            keyVersion: 1,
+            consecutiveFailures: 0,
+          },
+        ],
+        settings: {
+          chatCredentialId: "credential_1",
+          chatModel: "org-model",
+          decisionsCredentialId: null,
+          decisionsModel: null,
+          backgroundCredentialId: null,
+          backgroundModel: null,
+        },
+      },
+      {
+        decryptSecret: async () => "sk-fake-preview-key",
+        reserveFallback: async () => false,
+        recordFailure: async () => undefined,
+        resetFailures: async () => undefined,
+      },
+    );
+
+    try {
+      const deps = createDeps({
+        getForm: mock(async () => ({ form: makeForm(), byok })),
+      });
+      const question = await handlePreviewConversationRequest(
+        buildRequest({
+          type: "question",
+          formId: "form_1",
+          fieldId: "field_1",
+        }),
+        deps,
+      );
+      expect((await question.json()).question).toBe("Own question?");
+
+      const conversation = await handlePreviewConversationRequest(
+        buildRequest({ type: "new", formId: "form_1" }),
+        deps,
+      );
+      expect(await conversation.text()).toContain("Own question?");
+      expect(authorizations).toEqual([
+        "Bearer sk-fake-preview-key",
+        "Bearer sk-fake-preview-key",
+      ]);
+    } finally {
+      globalThis.fetch = originalFetch;
+      analytics.createTracedModel = originalCreateTracedModel;
+      process.env.E2E_MOCK_LLM = originalMock;
+    }
   });
 });
 

@@ -1,10 +1,10 @@
 import type { LLMAnalyticsMetadata } from "@convoform/analytics";
 import { generateObject } from "ai";
 import { z } from "zod/v4";
-import { getModelConfig } from "../config";
+import { type AiCallOptions, runWithFallback } from "../byok/withFallback";
 import type { GeneratedFormField } from "./generateFormFields";
 
-export interface GenerateFormMetadataParams {
+export interface GenerateFormMetadataParams extends AiCallOptions {
   formContext: string;
   selectedFields: GeneratedFormField[];
   organizationName?: string;
@@ -61,17 +61,25 @@ export type GenerateFormMetadataOutput = z.infer<
  */
 export async function generateFormMetadata(params: GenerateFormMetadataParams) {
   try {
-    return await generateObject({
-      model: getModelConfig({
-        ...params.metadata,
-        actionType: "generateFormMetadata",
-      }),
-      temperature: 0.6,
-      system: getGenerateFormMetadataSystemPrompt(params),
-      prompt:
-        "Generate comprehensive metadata that makes this form engaging and professional.",
-      schema: generateFormMetadataOutputSchema,
-    });
+    return await runWithFallback(
+      {
+        useCase: "background",
+        byok: params.byok,
+        metadata: { ...params.metadata, actionType: "generateFormMetadata" },
+        onByokFailure: params.onByokFailure,
+        onModelAttempt: params.onModelAttempt,
+      },
+      ({ model }, limits) =>
+        generateObject({
+          model,
+          temperature: 0.6,
+          system: getGenerateFormMetadataSystemPrompt(params),
+          prompt:
+            "Generate comprehensive metadata that makes this form engaging and professional.",
+          schema: generateFormMetadataOutputSchema,
+          ...limits,
+        }),
+    );
   } catch (error) {
     // Edge-compatible error handling
     console.error("\n[AI Action error]: generateFormMetadata\n", error);

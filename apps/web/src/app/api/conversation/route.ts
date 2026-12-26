@@ -31,6 +31,10 @@ import {
   getOneFormWithFields,
   getPublishedFormWithFields,
 } from "@convoform/api/src/actions/form";
+import {
+  createOrganizationAiSession,
+  findFormWithOrganizationAi,
+} from "@convoform/api/src/lib/aiCredentials/organizationAi";
 import { getClientIp } from "@convoform/api/src/lib/clientIp";
 import { db, eq } from "@convoform/db";
 import { coreConversationSchema, form } from "@convoform/db/src/schema";
@@ -131,17 +135,24 @@ export async function POST(request: NextRequest) {
       const geoInformation = geolocation({ headers: await headers() });
 
       // Resolve the organization from the form row before choosing the read.
-      const requestedForm = await db.query.form.findFirst({
-        where: eq(form.id, parsedRequestBody.formId),
-        columns: {
-          id: true,
-          organizationId: true,
-        },
-      });
+      // Its own AI keys are read in the same query.
+      const requestedForm = await findFormWithOrganizationAi((aiRelations) =>
+        db.query.form.findFirst({
+          where: eq(form.id, parsedRequestBody.formId),
+          columns: {
+            id: true,
+            organizationId: true,
+          },
+          with: aiRelations,
+        }),
+      );
 
       if (!requestedForm) {
         throw new Error("Form not found");
       }
+      const byok = createOrganizationAiSession(requestedForm.organizationAi, {
+        db,
+      });
 
       const session = await auth.api.getSession({
         headers: request.headers,
@@ -152,7 +163,7 @@ export async function POST(request: NextRequest) {
         await resolveNewConversation(
           {
             formId: parsedRequestBody.formId,
-            organizationId: requestedForm.organizationId,
+            organizationId: requestedForm.form.organizationId,
             previewDraft: parsedRequestBody.previewDraft,
             trackingParams: parsedRequestBody.trackingParams,
             language: parsedRequestBody.language,
@@ -228,16 +239,21 @@ export async function POST(request: NextRequest) {
       const response =
         await createStreamResponseWithWriter<CoreServiceUIMessage>(
           async (writer) => {
-            onUpdateConversation = getOnUpdateConversationHandler(writer, {
-              db,
-              tracer,
-            });
+            onUpdateConversation = getOnUpdateConversationHandler(
+              writer,
+              {
+                db,
+                tracer,
+              },
+              { saveOptions: { patchOptions: { byok } } },
+            );
 
             const coreService = new CoreService({
               trackEvent: conversationTracker.track,
               conversation: newConversation,
               onUpdateConversation,
               tracer,
+              byok,
               validateVideoAnswer: (input) =>
                 validateVideoAnswer(input, { db }),
               validatePhotoAnswer: (input) =>
@@ -284,15 +300,19 @@ export async function POST(request: NextRequest) {
       formId: parsedRequestBody.formId,
     });
 
-    const { conversation: trustedConversation, currentFieldId } =
-      await getTrustedConversationForRespondent(
-        {
-          conversationId,
-          formId: parsedRequestBody.formId,
-          currentFieldId: parsedRequestBody.coreConversation.currentFieldId,
-        },
-        { db },
-      );
+    const {
+      conversation: trustedConversation,
+      currentFieldId,
+      organizationAi,
+    } = await getTrustedConversationForRespondent(
+      {
+        conversationId,
+        formId: parsedRequestBody.formId,
+        currentFieldId: parsedRequestBody.coreConversation.currentFieldId,
+      },
+      { db },
+    );
+    const byok = createOrganizationAiSession(organizationAi, { db });
 
     const conversationTracker =
       createRespondentEventTracker(trustedConversation);
@@ -378,6 +398,7 @@ export async function POST(request: NextRequest) {
           {
             saveOptions: {
               patchOptions: {
+                byok,
                 deferCompletionSideEffects: (task) => {
                   resolveCompletionSideEffects(task);
                 },
@@ -391,6 +412,7 @@ export async function POST(request: NextRequest) {
           conversation: trustedConversation,
           onUpdateConversation,
           tracer,
+          byok,
           validateVideoAnswer: (input) => validateVideoAnswer(input, { db }),
           validatePhotoAnswer: (input) => validatePhotoAnswer(input, { db }),
           // The end screen renders from the final conversation snapshot.

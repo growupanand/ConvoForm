@@ -2,8 +2,17 @@ import { beforeEach, describe, expect, it, mock } from "bun:test";
 
 const initializeError: { current: Error | null } = { current: null };
 
+type ServiceOptions = {
+  byok?: unknown;
+  onUpdateConversation: (conversation: unknown) => Promise<void>;
+};
+const services: ServiceOptions[] = [];
+
 mock.module("@convoform/ai", () => ({
   CoreService: class CoreService {
+    constructor(options: ServiceOptions) {
+      services.push(options);
+    }
     async initialize() {
       if (initializeError.current) throw initializeError.current;
       return (async function* () {
@@ -116,8 +125,12 @@ describe("ChannelConversationHandler", () => {
       const trackFailure = mock();
       const settle = mock(async () => undefined);
       const operations: ConversationOperations = {
-        createConversation: mock(async () => createMockConversation()),
-        getConversation: mock(async () => createMockConversation()),
+        createConversation: mock(async () => ({
+          conversation: createMockConversation(),
+        })),
+        getConversation: mock(async () => ({
+          conversation: createMockConversation(),
+        })),
         updateConversation: mock(async () => undefined),
         createEventTracker: () => ({ track: mock(), trackFailure, settle }),
       };
@@ -146,8 +159,12 @@ describe("ChannelConversationHandler", () => {
       });
 
       const operations: ConversationOperations = {
-        createConversation: mock(async () => mockConversation),
-        getConversation: mock(async () => updatedConversation),
+        createConversation: mock(async () => ({
+          conversation: mockConversation,
+        })),
+        getConversation: mock(async () => ({
+          conversation: updatedConversation,
+        })),
         updateConversation: mock(async () => {
           // no-op mock
         }),
@@ -184,6 +201,38 @@ describe("ChannelConversationHandler", () => {
     });
   });
 
+  describe("organization AI keys", () => {
+    it("reuses the keys loaded with the conversation", async () => {
+      const byok = {} as never;
+      const conversation = createMockConversation({
+        currentFieldId: "field_1",
+      });
+      const operations: ConversationOperations = {
+        createConversation: mock(async () => ({ conversation, byok })),
+        getConversation: mock(async () => ({ conversation, byok })),
+        updateConversation: mock(async () => undefined),
+      };
+      services.length = 0;
+
+      for (const text of ["/start", "Priya"]) {
+        await handler.handleMessage(createMockMessage({ text }), {
+          formId: "form_test_abc",
+          operations,
+        });
+      }
+
+      expect(services).toHaveLength(2);
+      for (const service of services) {
+        expect(service.byok).toBe(byok);
+        await service.onUpdateConversation(conversation);
+        expect(operations.updateConversation).toHaveBeenLastCalledWith(
+          conversation,
+          { byok },
+        );
+      }
+    });
+  });
+
   describe("handleMessage — existing completed conversation", () => {
     it("should return completion message and clean up session", async () => {
       const now = new Date();
@@ -200,8 +249,12 @@ describe("ChannelConversationHandler", () => {
       });
 
       const operations: ConversationOperations = {
-        createConversation: mock(async () => completedConversation),
-        getConversation: mock(async () => completedConversation),
+        createConversation: mock(async () => ({
+          conversation: completedConversation,
+        })),
+        getConversation: mock(async () => ({
+          conversation: completedConversation,
+        })),
         updateConversation: mock(async () => {
           // no-op mock
         }),

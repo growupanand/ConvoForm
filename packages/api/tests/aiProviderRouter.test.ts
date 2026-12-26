@@ -74,6 +74,7 @@ function createCredential(overrides: Record<string, unknown> = {}) {
     keyVersion: 1,
     last4: "7890",
     status: "active",
+    consecutiveFailures: 0,
     lastTestedAt: now,
     lastTestResult: "success",
     createdBy: userId,
@@ -969,6 +970,57 @@ describe("aiProviderRouter", () => {
         (entry) => entry.table === aiProviderCredential,
       );
       expect(updated?.values).toMatchObject({ status: "untested" });
+    });
+  });
+
+  describe("a failing credential", () => {
+    it("stays failing when it is switched off and on again", async () => {
+      const dbMock = createDbMock();
+      dbMock.state.credential = createCredential({
+        status: "disabled",
+        lastTestResult: "success",
+        consecutiveFailures: 5,
+      });
+
+      const caller = aiProviderRouter.createCaller(createCtx(dbMock.db));
+      await caller.setEnabled({ id: "credential_1", enabled: true });
+
+      expect(credentialUpdates(dbMock)[0]?.values).toMatchObject({
+        status: "failing",
+      });
+    });
+
+    it("becomes active again after a passing test", async () => {
+      const dbMock = createDbMock();
+      dbMock.state.credential = await createEncryptedCredential({
+        status: "failing",
+        consecutiveFailures: 5,
+      });
+
+      const caller = aiProviderRouter.createCaller(createCtx(dbMock.db));
+      await caller.test({ id: "credential_1" });
+
+      expect(credentialUpdates(dbMock)[0]?.values).toMatchObject({
+        status: "active",
+        consecutiveFailures: 0,
+      });
+    });
+
+    it("starts from zero with a new key", async () => {
+      const dbMock = createDbMock();
+      dbMock.state.credential = await createEncryptedCredential({
+        status: "failing",
+        consecutiveFailures: 5,
+      });
+
+      const caller = aiProviderRouter.createCaller(createCtx(dbMock.db));
+      await caller.replace({ id: "credential_1", secret });
+
+      expect(credentialUpdates(dbMock)[0]?.values).toMatchObject({
+        status: "untested",
+        consecutiveFailures: 0,
+        lastFailureCode: null,
+      });
     });
   });
 

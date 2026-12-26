@@ -1,12 +1,16 @@
 import { leadTemperatureEnum } from "@convoform/db/src/schema";
 import { getLogger } from "@convoform/logger";
+import { getByokTarget, resolveByokModel } from "../byok/resolveModel";
+import type { ByokSession, ByokTarget } from "../byok/session";
 import { DecisionCheckError } from "../decision/errors";
 import { withTimeout } from "../decision/timeout";
+import { classifyAIError } from "../utils/classifyAIError";
 import {
   createCloudflareClefLabelProvider,
   hasCloudflareClefLabelCredentials,
 } from "./cloudflareClef";
 import { getLabelConfig } from "./config";
+import { createByokLlmLabelProvider } from "./llm";
 import { buildLabelQuestions, buildLabelState } from "./questions";
 import type {
   ConversationLabelInput,
@@ -48,40 +52,121 @@ export async function generateConversationLabels(
     return { generatedAt: new Date() };
   }
 
-  const usingDefaultProvider = deps.provider === undefined;
-  if (usingDefaultProvider && !hasCloudflareClefLabelCredentials()) {
+  const timeoutMs = deps.timeoutMs ?? config.timeoutMs;
+  const states = {
+    respondent: buildLabelState(params, "respondent"),
+    conversation: buildLabelState(params, "conversation"),
+  };
+  const runAll = (items: LabelQuestion[], provider: LabelProvider) =>
+    Promise.all(
+      items.map((question) =>
+        runLabel({
+          question,
+          state: states[question.stateScope],
+          provider,
+          timeoutMs,
+          params,
+          silent: deps.silent === true,
+        }),
+      ),
+    );
+
+  const ownRuns = await runOnOwnKey(questions, runAll, deps);
+  const isDone = (question: LabelQuestion) =>
+    ownRuns.some((run) => run.question.id === question.id);
+  const remaining = questions.filter((question) => !isDone(question));
+
+  if (!remaining.length) {
+    return toConversationLabels(ownRuns, categories);
+  }
+
+  if (deps.provider === undefined && !hasCloudflareClefLabelCredentials()) {
     if (!deps.silent) {
       logLabelEvent(params, "labels:skipped", {
         reason: "missing_credentials",
         model: deps.model ?? config.model,
       });
     }
-    return { generatedAt: new Date() };
+    return toConversationLabels(ownRuns, categories);
   }
 
   const provider =
     deps.provider ??
     createCloudflareClefLabelProvider({}, deps.model ?? config.model);
-  const timeoutMs = deps.timeoutMs ?? config.timeoutMs;
-  const states = {
-    respondent: buildLabelState(params, "respondent"),
-    conversation: buildLabelState(params, "conversation"),
-  };
+  const defaultRuns = await runAll(remaining, provider);
 
-  const results = await Promise.all(
-    questions.map((question) =>
-      runLabel({
-        question,
-        state: states[question.stateScope],
-        provider,
-        timeoutMs,
-        params,
-        silent: deps.silent === true,
-      }),
-    ),
+  return toConversationLabels(
+    [...ownRuns, ...defaultRuns.filter(isSuccessfulRun)],
+    categories,
   );
+}
 
-  return toConversationLabels(results, categories);
+/**
+ * Runs the labels on the organization's own key, when it chose one. Labels
+ * that are missing from the result still need ConvoForm's default.
+ */
+async function runOnOwnKey(
+  questions: LabelQuestion[],
+  runAll: (
+    questions: LabelQuestion[],
+    provider: LabelProvider,
+  ) => Promise<Array<LabelRun | FailedLabelRun>>,
+  { byok, onByokFailure }: LabelDeps,
+): Promise<LabelRun[]> {
+  const target = getByokTarget(byok, "decisions");
+  if (!byok || !target || byok.getFailure("decisions")) {
+    return [];
+  }
+
+  const startedAt = Date.now();
+  let runs: Array<LabelRun | FailedLabelRun> = [];
+  let error: unknown;
+
+  try {
+    runs = await runAll(questions, await createByokLabelProvider(byok, target));
+    // All labels are one job, so they count as one failure. A slow label must
+    // not hide an error that says the key is broken.
+    const errors = runs
+      .filter((run): run is FailedLabelRun => !isSuccessfulRun(run))
+      .map((run) => run.error);
+    error =
+      errors.find((item) => classifyAIError(item).errorType !== "timeout") ??
+      errors[0];
+  } catch (providerError) {
+    error = providerError;
+  }
+
+  if (error === undefined) {
+    await byok.recordSuccess(target);
+  } else {
+    onByokFailure?.({
+      provider: target.credential.provider,
+      model: target.modelId,
+      modelSource: "byok",
+      ...classifyAIError(error),
+      latencyMs: Date.now() - startedAt,
+    });
+    await byok.recordFailure(target, error);
+  }
+
+  return runs.filter(isSuccessfulRun);
+}
+
+async function createByokLabelProvider(
+  byok: ByokSession,
+  target: ByokTarget,
+): Promise<LabelProvider> {
+  if (target.credential.provider === "cloudflare") {
+    return createCloudflareClefLabelProvider(
+      {
+        accountId: target.credential.accountId ?? undefined,
+        apiToken: await byok.decryptSecret(target),
+      },
+      target.modelId,
+    );
+  }
+
+  return createByokLlmLabelProvider(await resolveByokModel(byok, target));
 }
 
 type LabelRun = {
@@ -91,6 +176,12 @@ type LabelRun = {
   provider: string;
 };
 
+type FailedLabelRun = { error: unknown };
+
+function isSuccessfulRun(run: LabelRun | FailedLabelRun): run is LabelRun {
+  return !("error" in run);
+}
+
 async function runLabel(args: {
   question: LabelQuestion;
   state: string;
@@ -98,7 +189,7 @@ async function runLabel(args: {
   timeoutMs: number;
   params: GenerateConversationLabelsParams;
   silent: boolean;
-}): Promise<LabelRun | null> {
+}): Promise<LabelRun | FailedLabelRun> {
   const { question, state, provider, timeoutMs, params, silent } = args;
   const startedAt = Date.now();
 
@@ -134,12 +225,12 @@ async function runLabel(args: {
       });
     }
 
-    return null;
+    return { error: error ?? new Error("Label failed") };
   }
 }
 
 function toConversationLabels(
-  runs: Array<LabelRun | null>,
+  runs: LabelRun[],
   categories: LabelCategory[],
 ): GeneratedConversationLabels {
   const generatedAt = new Date();
@@ -149,10 +240,6 @@ function toConversationLabels(
   );
 
   for (const run of runs) {
-    if (!run) {
-      continue;
-    }
-
     const base = {
       value: run.value,
       score: run.score,

@@ -10,9 +10,9 @@ import {
 } from "@convoform/db/src/schema";
 import { type LanguageModel, generateObject } from "ai";
 import { z } from "zod/v4";
-import { getModelConfig } from "../config";
+import { type AiCallOptions, runWithFallback } from "../byok/withFallback";
 
-export interface GenerateFormFieldsParams {
+export interface GenerateFormFieldsParams extends AiCallOptions {
   formContext: string;
   maxFields?: number;
   templateType?: string;
@@ -168,20 +168,26 @@ export async function generateFormFields(params: GenerateFormFieldsParams) {
   try {
     const maxFields = params.maxFields ?? 8; // Default limit for free tier
 
-    const result = await generateObject({
-      model:
-        params.model ||
-        getModelConfig({
-          ...params.metadata,
-          actionType: "generateFormFields",
+    const result = await runWithFallback(
+      {
+        useCase: "background",
+        byok: params.byok,
+        metadata: { ...params.metadata, actionType: "generateFormFields" },
+        onByokFailure: params.onByokFailure,
+        onModelAttempt: params.onModelAttempt,
+      },
+      ({ model }, limits) =>
+        generateObject({
+          model: params.model || model,
+          temperature: 0.7,
+          system: getGenerateFormFieldsSystemPrompt(params, maxFields),
+          prompt:
+            "Generate appropriate form fields that collect the necessary information with optimal user experience.",
+          schema: generateFormFieldsOutputSchema,
+          maxRetries: 3,
+          ...limits,
         }),
-      temperature: 0.7,
-      system: getGenerateFormFieldsSystemPrompt(params, maxFields),
-      prompt:
-        "Generate appropriate form fields that collect the necessary information with optimal user experience.",
-      schema: generateFormFieldsOutputSchema,
-      maxRetries: 3,
-    });
+    );
 
     // Post-process to ensure datePicker fields have proper ISO timestamp format
     if (result.object?.fields) {
