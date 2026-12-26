@@ -9,6 +9,10 @@ const loggerMock = {
   info: loggerInfoMock,
   error: loggerErrorMock,
   flush: loggerFlushMock,
+  // Bun keeps this mock for the test files that run after this one.
+  warn: mock(),
+  debug: mock(),
+  startTimer: mock(() => ({ end: mock() })),
 };
 
 mock.module("@convoform/analytics", () => ({
@@ -18,7 +22,9 @@ mock.module("@convoform/analytics", () => ({
   },
 }));
 
+const actualLogger = await import("@convoform/logger");
 mock.module("@convoform/logger", () => ({
+  ...actualLogger,
   createConversationLogger: mock(() => loggerMock),
 }));
 

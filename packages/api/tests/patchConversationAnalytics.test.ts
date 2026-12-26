@@ -7,11 +7,17 @@ const loggerInfoMock = mock(() => undefined);
 const loggerErrorMock = mock(() => undefined);
 const loggerFlushMock = mock(() => Promise.resolve());
 
+const actualLogger = await import("@convoform/logger");
 mock.module("@convoform/logger", () => ({
+  ...actualLogger,
   createConversationLogger: mock(() => ({
     info: loggerInfoMock,
     error: loggerErrorMock,
     flush: loggerFlushMock,
+    // Bun keeps this mock for the test files that run after this one.
+    warn: mock(),
+    debug: mock(),
+    startTimer: mock(() => ({ end: mock() })),
   })),
 }));
 
