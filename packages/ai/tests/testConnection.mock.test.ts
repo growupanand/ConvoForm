@@ -11,17 +11,27 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-function openAiChatResponse(content = "OK"): Response {
+const structuredAnswer = JSON.stringify({
+  answer: "Ada Lovelace",
+  confidence: 1,
+  reasoning: "The user stated their name.",
+  isValid: true,
+});
+
+function openAiChatResponse(
+  content: string | null = structuredAnswer,
+  { finishReason = "stop", refusal = null as string | null } = {},
+): Response {
   return jsonResponse({
     id: "chatcmpl-test",
     object: "chat.completion",
     created: 1,
-    model: "gpt-4o-mini",
+    model: "gpt-6-luna",
     choices: [
       {
         index: 0,
-        message: { role: "assistant", content },
-        finish_reason: "stop",
+        message: { role: "assistant", content, refusal },
+        finish_reason: finishReason,
       },
     ],
     usage: { prompt_tokens: 5, completion_tokens: 1, total_tokens: 6 },
@@ -54,22 +64,188 @@ describe("testAiProviderConnection", () => {
     expect(result).toEqual({
       ok: true,
       provider: "openai",
-      model: "gpt-4o-mini",
+      model: "gpt-6-luna",
     });
     expect(requestedUrl).toContain("/chat/completions");
     expect(authorization).toBe(`Bearer ${secret}`);
     expect(body).not.toContain(secret);
+
+    // Reasoning models reject `temperature` and `max_tokens`, and need room to
+    // think before the answer.
+    const request = JSON.parse(body);
+    expect(request.response_format.type).toBe("json_schema");
+    expect(request).not.toHaveProperty("temperature");
+    expect(request).not.toHaveProperty("max_tokens");
+    expect(request.max_completion_tokens).toBeGreaterThanOrEqual(1000);
+  });
+
+  it("turns reasoning off only for models that support it", async () => {
+    const cases = [
+      ["openai", undefined, "none"],
+      ["openai", "gpt-6-sol", "none"],
+      ["openai", "gpt-4o-mini", undefined],
+      ["openai", "gpt-6-luna-pro", undefined],
+      ["openrouter", undefined, "none"],
+      ["openrouter", "meta-llama/llama-3.3-70b-instruct", undefined],
+      ["groq", undefined, undefined],
+    ] as const;
+
+    for (const [provider, model, effort] of cases) {
+      let request: Record<string, unknown> = {};
+      const result = await testAiProviderConnection({
+        provider,
+        secret,
+        model,
+        fetch: stubFetch(async (_input, init) => {
+          request = JSON.parse(String(init?.body));
+          return openAiChatResponse();
+        }),
+      });
+
+      expect(result.ok).toBe(true);
+      expect(request.reasoning_effort).toBe(effort);
+    }
+  });
+
+  it("does not blame structured output for a cut-off or refused answer", async () => {
+    const responses = [
+      () => openAiChatResponse('{"answer": "Ada', { finishReason: "length" }),
+      () => openAiChatResponse("", { finishReason: "length" }),
+      () => openAiChatResponse(null, { refusal: "I can't help with that." }),
+      () => openAiChatResponse(null),
+    ];
+
+    for (const respond of responses) {
+      let calls = 0;
+      const result = await testAiProviderConnection({
+        provider: "openai",
+        secret,
+        fetch: stubFetch(async () => {
+          calls += 1;
+          return respond();
+        }),
+      });
+
+      expect(result).toMatchObject({
+        ok: false,
+        errorCode: "incomplete_response",
+      });
+      expect(JSON.stringify(result)).not.toContain("structured");
+      expect(calls).toBe(1);
+    }
+  });
+
+  it("keeps the original error for a 400 unrelated to structured output", async () => {
+    const messages = [
+      "Unsupported parameter: 'max_tokens' is not supported with this model.",
+      "Invalid schema for response_format 'response'.",
+      "Your account has insufficient credit.",
+    ];
+
+    for (const message of messages) {
+      const result = await testAiProviderConnection({
+        provider: "openai",
+        secret,
+        fetch: stubFetch(async (_input, init) =>
+          JSON.parse(String(init?.body)).response_format
+            ? jsonResponse({ error: { message } }, 400)
+            : openAiChatResponse("OK"),
+        ),
+      });
+
+      expect(result).toMatchObject({ ok: false, errorCode: "provider_error" });
+      expect(JSON.stringify(result)).not.toContain(message);
+    }
+  });
+
+  it("recognizes how providers say structured output is unsupported", async () => {
+    const rejections = [
+      [400, "This model does not support response format `json_schema`."],
+      [
+        400,
+        "Invalid parameter: 'response_format' of type 'json_schema' is not supported with this model.",
+      ],
+      [422, "Unknown field: response_format"],
+      [400, "JSON mode is not enabled for this model"],
+    ] as const;
+
+    for (const [status, message] of rejections) {
+      const result = await testAiProviderConnection({
+        provider: "custom",
+        secret,
+        baseUrl: "https://llm.example.com/v1",
+        model: "my-model",
+        fetch: stubFetch(async (_input, init) =>
+          JSON.parse(String(init?.body)).response_format
+            ? jsonResponse({ error: { message } }, status)
+            : openAiChatResponse("OK"),
+        ),
+      });
+
+      expect(result).toMatchObject({
+        ok: false,
+        errorCode: "structured_output_unsupported",
+      });
+    }
+  });
+
+  it("fails a model that ignores the requested structure", async () => {
+    const result = await testAiProviderConnection({
+      provider: "openai",
+      secret,
+      fetch: stubFetch(async () => openAiChatResponse("OK")),
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      errorCode: "structured_output_unsupported",
+    });
+  });
+
+  it("fails a model that rejects structured output but accepts text", async () => {
+    const result = await testAiProviderConnection({
+      provider: "groq",
+      secret,
+      model: "text-only-model",
+      fetch: stubFetch(async (_input, init) =>
+        JSON.parse(String(init?.body)).response_format
+          ? jsonResponse({ error: { message: "json_schema unsupported" } }, 400)
+          : openAiChatResponse("OK"),
+      ),
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      errorCode: "structured_output_unsupported",
+    });
+  });
+
+  it("sends the schema to a custom provider", async () => {
+    let responseFormat: { type?: string } = {};
+    const result = await testAiProviderConnection({
+      provider: "custom",
+      secret,
+      baseUrl: "https://llm.example.com/v1",
+      model: "my-model",
+      fetch: stubFetch(async (_input, init) => {
+        responseFormat = JSON.parse(String(init?.body)).response_format;
+        return openAiChatResponse();
+      }),
+    });
+
+    expect(result).toMatchObject({ ok: true, model: "my-model" });
+    expect(responseFormat.type).toBe("json_schema");
   });
 
   it("honours a model override", async () => {
     const result = await testAiProviderConnection({
       provider: "openai",
       secret,
-      model: "gpt-4.1-nano",
+      model: "gpt-6-sol",
       fetch: stubFetch(async () => openAiChatResponse()),
     });
 
-    expect(result).toMatchObject({ ok: true, model: "gpt-4.1-nano" });
+    expect(result).toMatchObject({ ok: true, model: "gpt-6-sol" });
   });
 
   it("maps 401 to invalid_credentials without echoing the secret", async () => {
@@ -149,12 +325,33 @@ describe("testAiProviderConnection", () => {
     expect(called).toBe(false);
   });
 
+  it("requires a model for a custom provider", async () => {
+    let called = false;
+    const result = await testAiProviderConnection({
+      provider: "custom",
+      secret,
+      baseUrl: "https://llm.example.com/v1",
+      fetch: stubFetch(async () => {
+        called = true;
+        return openAiChatResponse();
+      }),
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      errorCode: "invalid_configuration",
+      message: expect.stringContaining("Enter a model name"),
+    });
+    expect(called).toBe(false);
+  });
+
   it("tests a custom provider against the supplied base URL", async () => {
     let requestedUrl = "";
     const result = await testAiProviderConnection({
       provider: "custom",
       secret,
       baseUrl: "https://llm.example.com/v1/",
+      model: "my-model",
       fetch: stubFetch(async (input) => {
         requestedUrl = input instanceof Request ? input.url : input.toString();
         return openAiChatResponse();

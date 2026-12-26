@@ -1,4 +1,4 @@
-import type { AiProviderId } from "@convoform/db/src/schema";
+import type { AiProviderId, AiUseCase } from "@convoform/db/src/schema";
 
 export type ByokProviderDefinition = {
   id: AiProviderId;
@@ -9,11 +9,28 @@ export type ByokProviderDefinition = {
   requiresAccountId: boolean;
   baseUrlPlaceholder?: string;
   secretPlaceholder: string;
-  /** Model used by the "Test connection" action when none is supplied. */
-  defaultTestModel: string;
+  /**
+   * Model used by the "Test connection" action when none is supplied. Left out
+   * for custom hosts: we cannot know their model names, so one must be given.
+   */
+  defaultTestModel?: string;
   /** How a connection test is performed. */
   testMode: "llm" | "cloudflare-clef";
 };
+
+/**
+ * Cloudflare credentials only work with the Clef decision adapter, so they
+ * cannot run Chat or Background calls.
+ */
+export function supportsAiUseCase(
+  provider: AiProviderId,
+  useCase: AiUseCase,
+): boolean {
+  return (
+    useCase === "decisions" ||
+    BYOK_PROVIDERS[provider].testMode !== "cloudflare-clef"
+  );
+}
 
 export const BYOK_PROVIDERS: Record<AiProviderId, ByokProviderDefinition> = {
   openai: {
@@ -23,7 +40,7 @@ export const BYOK_PROVIDERS: Record<AiProviderId, ByokProviderDefinition> = {
     requiresBaseUrl: false,
     requiresAccountId: false,
     secretPlaceholder: "sk-...",
-    defaultTestModel: "gpt-4o-mini",
+    defaultTestModel: "gpt-6-luna",
     testMode: "llm",
   },
   anthropic: {
@@ -33,7 +50,7 @@ export const BYOK_PROVIDERS: Record<AiProviderId, ByokProviderDefinition> = {
     requiresBaseUrl: false,
     requiresAccountId: false,
     secretPlaceholder: "sk-ant-...",
-    defaultTestModel: "claude-3-5-haiku-latest",
+    defaultTestModel: "claude-haiku-5-5",
     testMode: "llm",
   },
   google: {
@@ -43,7 +60,7 @@ export const BYOK_PROVIDERS: Record<AiProviderId, ByokProviderDefinition> = {
     requiresBaseUrl: false,
     requiresAccountId: false,
     secretPlaceholder: "AIza...",
-    defaultTestModel: "gemini-2.0-flash",
+    defaultTestModel: "gemini-3.5-flash-lite",
     testMode: "llm",
   },
   groq: {
@@ -63,7 +80,7 @@ export const BYOK_PROVIDERS: Record<AiProviderId, ByokProviderDefinition> = {
     requiresBaseUrl: false,
     requiresAccountId: false,
     secretPlaceholder: "sk-or-...",
-    defaultTestModel: "openai/gpt-4o-mini",
+    defaultTestModel: "openai/gpt-6-luna",
     testMode: "llm",
   },
   cloudflare: {
@@ -84,7 +101,6 @@ export const BYOK_PROVIDERS: Record<AiProviderId, ByokProviderDefinition> = {
     requiresAccountId: false,
     baseUrlPlaceholder: "https://api.example.com/v1",
     secretPlaceholder: "API key",
-    defaultTestModel: "gpt-4o-mini",
     testMode: "llm",
   },
 };

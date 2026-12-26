@@ -21,7 +21,7 @@ export const aiEnvSchema = {
     const colonIndex = val.indexOf(":");
     if (colonIndex === -1) {
       throw new Error(
-        `Invalid format: "${val}". Expected "provider:model-name" (e.g., "openai:gpt-4o-mini")`,
+        `Invalid format: "${val}". Expected "provider:model-name" (e.g., "openai:gpt-6-luna")`,
       );
     }
 

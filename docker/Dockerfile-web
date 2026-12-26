@@ -42,7 +42,7 @@ COPY --from=builder /app/out/full/ .
 
 # Build-time placeholders so `next build` can validate env without baking
 # runtime secrets into the image. The runner stage gets the real values.
-ARG CONVERSATION_MODEL=openai:gpt-4o-mini
+ARG CONVERSATION_MODEL=openai:gpt-6-luna
 ENV DATABASE_URL=postgresql://postgres:postgres@localhost:5432/convoform \
     INTERNAL_EMAIL_API_SECRET=build-placeholder \
     BETTER_AUTH_SECRET=build-placeholder \

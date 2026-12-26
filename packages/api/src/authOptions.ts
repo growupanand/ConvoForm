@@ -23,6 +23,7 @@ import {
 
 import { resolveActiveOrganizationForUser } from "@convoform/db/src/authMigration";
 
+import { deleteOrganizationAiCredentials } from "./actions/organization/deleteOrganizationAiCredentials";
 import { env } from "./env";
 
 const previewUrl =
@@ -208,6 +209,11 @@ export const authOptions = {
               },
             };
           }
+        },
+        async beforeDeleteOrganization({ organization: deletedOrganization }) {
+          // Runs before the delete so a failure stops it. Otherwise saved AI
+          // keys could outlive their organization.
+          await deleteOrganizationAiCredentials(deletedOrganization.id, { db });
         },
         async afterRemoveMember({ member }) {
           // A removed member keeps a valid session, but it must not keep
