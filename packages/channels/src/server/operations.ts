@@ -20,6 +20,7 @@ import {
   validateVideoAnswer,
 } from "@convoform/api/src/actions/conversation";
 import { getOrganizationFormsCountByFormId } from "@convoform/api/src/actions/conversation/getOrganizationFormsCountByFormId";
+import { createRespondentEventTracker } from "@convoform/api/src/actions/conversation/respondentEvents";
 import {
   getFormForConversation,
   getPublishedFormWithFields,
@@ -160,6 +161,7 @@ export function buildChannelServerOperations(): ChannelServerOperations {
   return {
     validateVideoAnswer: (input) => validateVideoAnswer(input, { db }),
     validatePhotoAnswer: (input) => validatePhotoAnswer(input, { db }),
+    createEventTracker: createRespondentEventTracker,
     getConversation: async (
       conversationId: string,
     ): Promise<CoreConversation> => {
@@ -193,7 +195,20 @@ export function buildChannelServerOperations(): ChannelServerOperations {
       }
 
       // Check form submission limits (same as web app route.ts)
-      await checkFormSubmissionLimit(formWithFields.id);
+      try {
+        await checkFormSubmissionLimit(formWithFields.id);
+      } catch (error) {
+        const tracker = createRespondentEventTracker({
+          id: null,
+          formId: formWithFields.id,
+          formVersionId: formWithFields.formVersionId,
+          organizationId: formWithFields.organizationId,
+          channelType: channelInfo.channelType,
+        });
+        tracker.trackFailure("start", error);
+        await tracker.settle();
+        throw error;
+      }
 
       const fieldsWithEmptyData = formWithFields.formFields.map((field) => ({
         id: field.id,

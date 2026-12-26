@@ -1,3 +1,8 @@
+import type {
+  ConversationEventName,
+  ConversationEventProperties,
+  TrackConversationEvent,
+} from "@convoform/analytics";
 import {
   type NumberFieldMessagesShape,
   type ViewerTranslator,
@@ -39,7 +44,11 @@ import {
 } from "ai";
 import { extractFieldAnswer } from "../ai-actions/extractFieldAnswer";
 import { generateConversationName } from "../ai-actions/generateConversationName";
-import { streamFieldQuestion } from "../ai-actions/streamFieldQuestion";
+import {
+  type StreamFieldQuestionParams,
+  streamFieldQuestion,
+} from "../ai-actions/streamFieldQuestion";
+import { getModelInfo } from "../config";
 import {
   type AnswerSufficiencyResult,
   DEFAULT_ANSWER_CHECK_PROVIDER,
@@ -47,6 +56,7 @@ import {
 } from "../decision";
 import type { ConversationManager } from "../managers/conversationManager";
 import { extractFieldInputType } from "../utils";
+import { classifyAIError } from "../utils/classifyAIError";
 import type { ConversationAIMetadata } from "../utils/llmAnalyticsUtils";
 import {
   type PhotoFieldMessages,
@@ -119,7 +129,22 @@ export type ConversationServiceDeps = {
    * Defaults to true to preserve the channel/plain-text behaviour.
    */
   includeEndMessageInStream?: boolean;
+  /**
+   * Reports conversation progress and failures. Left out for previews and
+   * playgrounds, which must not count as responses.
+   */
+  trackEvent?: TrackConversationEvent;
 };
+
+/** Why a reply was not accepted and the question was asked again. */
+type RetryReason =
+  | "answer_insufficient"
+  | "answer_not_extracted"
+  | "group_invalid"
+  | "rating_invalid"
+  | "number_invalid"
+  | "video_invalid"
+  | "photo_invalid";
 
 export type VideoAnswerValidationInput = {
   conversationId: string;
@@ -155,6 +180,7 @@ export class ConversationService {
   private validatePhotoAnswer: PhotoAnswerValidator;
   private defaultLanguage: LanguageCode;
   private translator: ViewerTranslator;
+  private trackEventCallback?: TrackConversationEvent;
 
   constructor(
     conversationManager: ConversationManager,
@@ -168,6 +194,7 @@ export class ConversationService {
     this.checkAnswerSufficiency =
       deps.checkAnswerSufficiency ?? checkAnswerSufficiency;
     this.includeEndMessageInStream = deps.includeEndMessageInStream ?? true;
+    this.trackEventCallback = deps.trackEvent;
     this.validateVideoAnswer =
       deps.validateVideoAnswer ??
       (async () => ({
@@ -212,6 +239,135 @@ export class ConversationService {
       // Conversations are anonymous (no userId), only organization-level tracking
       userId: undefined,
     };
+  }
+
+  /** Analytics must never break the conversation. */
+  private trackEvent(
+    eventName: ConversationEventName,
+    properties: ConversationEventProperties,
+  ) {
+    try {
+      this.trackEventCallback?.(eventName, properties);
+    } catch (error) {
+      this.logger.warn("Failed to track conversation event", {
+        eventName,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  private getFieldEventProperties(field: Pick<FormFieldResponses, "id">) {
+    const fields =
+      this.conversationManager.getConversation().formFieldResponses;
+    const fieldIndex = fields.findIndex(({ id }) => id === field.id);
+
+    return {
+      fieldId: field.id,
+      fieldType: fields[fieldIndex]?.fieldConfiguration.inputType,
+      fieldIndex,
+      totalFields: fields.length,
+    };
+  }
+
+  /** Records a reply that was not accepted, before the question is repeated. */
+  private recordRetry(field: FormFieldResponses, reason: RetryReason) {
+    this.trackEvent("formField:retry", {
+      ...this.getFieldEventProperties(field),
+      reason,
+      attempt: this.countFollowUps() + 1,
+    });
+    this.conversationManager.markLastUserMessageNeedsFollowUp();
+  }
+
+  /** Rejected replies for the current field, excluding the latest reply. */
+  private countFollowUps(): number {
+    const previousReplies = this.conversationManager
+      .getConversation()
+      .transcript.filter((message) => message.role === "user")
+      .slice(0, -1);
+    const lastAcceptedIndex = previousReplies.findLastIndex(
+      (message) => !message.needsFollowUp,
+    );
+
+    return previousReplies.length - 1 - lastAcceptedIndex;
+  }
+
+  /**
+   * Extracts the answer and reports a failure before rethrowing it, so the
+   * request still fails the same way for the respondent.
+   */
+  private async extractAnswer(
+    currentField: FormFieldResponses,
+    displayField: FormFieldResponses,
+  ) {
+    const startedAt = Date.now();
+
+    try {
+      return await extractFieldAnswer({
+        ...this.conversationManager.getConversation(),
+        currentField: displayField,
+        language: this.getLanguage(),
+        defaultLanguage: this.getDefaultLanguage(),
+        metadata: {
+          ...this.getAnalyticsMetadata(),
+          fieldType: extractFieldInputType(currentField) as any,
+        },
+        tracer: this.tracer,
+      });
+    } catch (error) {
+      this.trackEvent("ai:failed", {
+        ...this.getFieldEventProperties(currentField),
+        ...getModelInfo(),
+        ...classifyAIError(error),
+        operation: "extractFieldAnswer",
+        latencyMs: Date.now() - startedAt,
+        usedFallback: false,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Streams an AI-written question. Provider errors do not reject the text
+   * stream, so they are collected here and reported once the stream ends.
+   */
+  private streamQuestion(
+    params: StreamFieldQuestionParams,
+    persist: (text: string) => Promise<void>,
+  ) {
+    const startedAt = Date.now();
+    let streamError: unknown;
+
+    const streamTextResult = streamFieldQuestion(
+      {
+        ...params,
+        onStreamError: (error) => {
+          streamError = error ?? new Error("Question stream aborted");
+        },
+      },
+      this.createTextStreamFinishHandler(),
+    );
+
+    return this.createStreamingQuestionStream(
+      streamTextResult,
+      this.getFallbackQuestion(params.currentField),
+      persist,
+      ({ error, usedFallback }) => {
+        const failure = error ?? streamError;
+        if (!failure && !usedFallback) return;
+
+        this.trackEvent("ai:failed", {
+          ...this.getFieldEventProperties(params.currentField),
+          ...getModelInfo(),
+          ...(failure
+            ? classifyAIError(failure)
+            : { errorType: "empty_response" }),
+          operation: "generateFieldQuestion",
+          latencyMs: Date.now() - startedAt,
+          usedFallback,
+        });
+      },
+    );
   }
 
   private getLanguage(): LanguageCode {
@@ -375,7 +531,19 @@ export class ConversationService {
       displayField,
       sanitizedAnswerText,
     );
+    if (sufficiency?.fallbackReason) {
+      this.trackEvent("ai:failed", {
+        ...this.getFieldEventProperties(currentField),
+        provider: sufficiency.provider,
+        model: sufficiency.model,
+        errorType: sufficiency.fallbackReason,
+        operation: "checkAnswerSufficiency",
+        latencyMs: sufficiency.latencyMs,
+        usedFallback: true,
+      });
+    }
     if (sufficiency && !sufficiency.fallbackReason && !sufficiency.sufficient) {
+      this.recordRetry(currentField, "answer_insufficient");
       await this.conversationManager.markLastUserMessageInsufficient();
       this.logger.info("Answer marked insufficient, asking follow-up", {
         fieldId: currentField.id,
@@ -405,6 +573,7 @@ export class ConversationService {
             fieldId: currentField.id,
             reason: error,
           });
+          this.recordRetry(currentField, "group_invalid");
           return await this.generateFollowupQuestionStream(currentField, error);
         }
 
@@ -446,6 +615,7 @@ export class ConversationService {
             fieldId: currentField.id,
             reason: numberValidation.errorCode,
           });
+          this.recordRetry(currentField, "number_invalid");
           return await this.generateFollowupQuestionStream(currentField, error);
         }
 
@@ -469,6 +639,7 @@ export class ConversationService {
             fieldId: currentField.id,
             reason: videoValidation.error,
           });
+          this.recordRetry(currentField, "video_invalid");
           return await this.generateFollowupQuestionStream(
             currentField,
             videoValidation.error,
@@ -495,6 +666,7 @@ export class ConversationService {
             fieldId: currentField.id,
             reason: photoValidation.error,
           });
+          this.recordRetry(currentField, "photo_invalid");
           return await this.generateFollowupQuestionStream(
             currentField,
             photoValidation.error,
@@ -516,21 +688,17 @@ export class ConversationService {
         };
       }
     } else {
-      validatedAnswer = await extractFieldAnswer({
-        ...this.conversationManager.getConversation(),
-        currentField: displayField,
-        language: this.getLanguage(),
-        defaultLanguage: this.getDefaultLanguage(),
-        metadata: {
-          ...this.getAnalyticsMetadata(),
-          fieldType: extractFieldInputType(currentField) as any,
-        },
-        tracer: this.tracer,
-      });
+      validatedAnswer = await this.extractAnswer(currentField, displayField);
     }
 
     // 1. Invalid answer: Generate and stream followup question
     if (!validatedAnswer.object.isValid || !validatedAnswer.object.answer) {
+      this.recordRetry(
+        currentField,
+        currentField.fieldConfiguration.inputType === inputTypeEnum.enum.rating
+          ? "rating_invalid"
+          : "answer_not_extracted",
+      );
       return await this.generateFollowupQuestionStream(currentField);
     }
 
@@ -551,6 +719,13 @@ export class ConversationService {
       currentField.id,
       answerToSave,
     );
+
+    const followUpCount = this.countFollowUps();
+    this.trackEvent("formField:answer", {
+      ...this.getFieldEventProperties(currentField),
+      followUpNeeded: followUpCount > 0,
+      followUpCount,
+    });
 
     const nextField = this.conversationManager.getNextEmptyField();
 
@@ -668,7 +843,7 @@ export class ConversationService {
       return this.createFixedTextStream(question);
     }
 
-    const streamTextResult = streamFieldQuestion(
+    return this.streamQuestion(
       {
         ...conversation,
         currentField: displayField,
@@ -682,12 +857,6 @@ export class ConversationService {
         },
         tracer: this.tracer,
       },
-      this.createTextStreamFinishHandler(),
-    );
-
-    return this.createStreamingQuestionStream(
-      streamTextResult,
-      this.getFallbackQuestion(displayField),
       (text) => this.conversationManager.replaceLastAIMessage(text, language),
     );
   }
@@ -731,12 +900,14 @@ export class ConversationService {
     streamTextResult: ReturnType<typeof streamFieldQuestion>,
     fallbackQuestion: string,
     persist: (text: string) => Promise<void>,
+    onStreamEnd: (result: { error?: unknown; usedFallback: boolean }) => void,
   ): AsyncIterableStream<InferUIMessageChunk<ConversationServiceUIMessage>> {
     const questionStream = createUIMessageStream<ConversationServiceUIMessage>({
       execute: async ({ writer }) => {
         writer.write({ type: "text-start", id: this.streamId });
 
         let text = "";
+        let streamError: unknown;
 
         try {
           for await (const delta of streamTextResult.textStream) {
@@ -749,12 +920,16 @@ export class ConversationService {
             });
           }
         } catch (error) {
+          streamError = error;
           this.logger.error("Question stream failed, using fallback", {
             error: error instanceof Error ? error.message : String(error),
           });
         }
 
-        if (!text.trim()) {
+        const usedFallback = !text.trim();
+        onStreamEnd({ error: streamError, usedFallback });
+
+        if (usedFallback) {
           text = fallbackQuestion;
           writer.write({
             type: "text-delta",
@@ -804,6 +979,12 @@ export class ConversationService {
         fieldId: displayField.id,
         provider,
         count: insufficientCount,
+      });
+      this.trackEvent("formField:loopGuard", {
+        ...this.getFieldEventProperties(displayField),
+        provider,
+        followUpCount: insufficientCount,
+        maxFollowUps: MAX_INSUFFICIENT_FOLLOWUPS,
       });
       return null;
     }
@@ -957,7 +1138,7 @@ export class ConversationService {
       return this.createFixedTextStream(question);
     }
 
-    const streamTextResult = streamFieldQuestion(
+    return this.streamQuestion(
       {
         ...this.conversationManager.getConversation(),
         currentField: displayField,
@@ -971,12 +1152,6 @@ export class ConversationService {
         },
         tracer: this.tracer,
       },
-      this.createTextStreamFinishHandler(),
-    );
-
-    return this.createStreamingQuestionStream(
-      streamTextResult,
-      this.getFallbackQuestion(displayField),
       (text) => this.conversationManager.addAIMessage(text),
     );
   }
@@ -991,6 +1166,7 @@ export class ConversationService {
     AsyncIterableStream<InferUIMessageChunk<ConversationServiceUIMessage>>
   > {
     await this.conversationManager.updateCurrentFieldId(nextField.id);
+    this.trackEvent("formField:reach", this.getFieldEventProperties(nextField));
 
     const displayField = this.getDisplayField(nextField);
 
@@ -1039,7 +1215,7 @@ export class ConversationService {
       return this.createFixedTextStream(question);
     }
 
-    const streamTextResult = streamFieldQuestion(
+    return this.streamQuestion(
       {
         ...this.conversationManager.getConversation(),
         currentField: displayField,
@@ -1053,12 +1229,6 @@ export class ConversationService {
         },
         tracer: this.tracer,
       },
-      this.createTextStreamFinishHandler(),
-    );
-
-    return this.createStreamingQuestionStream(
-      streamTextResult,
-      this.getFallbackQuestion(displayField),
       (text) => this.conversationManager.addAIMessage(text),
     );
   }
@@ -1143,6 +1313,7 @@ export class ConversationService {
     persistName?: (name: string) => Promise<void>,
   ) {
     const conversation = this.conversationManager.getConversation();
+    const startedAt = Date.now();
 
     try {
       const result = await generateConversationName({
@@ -1152,6 +1323,15 @@ export class ConversationService {
         outputLanguage: this.getDefaultLanguage(),
         metadata: this.getAnalyticsMetadata(),
         tracer: this.tracer,
+      }).catch((error) => {
+        this.trackEvent("ai:failed", {
+          ...getModelInfo(),
+          ...classifyAIError(error),
+          operation: "generateConversationName",
+          latencyMs: Date.now() - startedAt,
+          usedFallback: true,
+        });
+        throw error;
       });
 
       if (persistName) {

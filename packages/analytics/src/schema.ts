@@ -24,6 +24,12 @@ export const eventAction = z.enum([
   "update_answer_check",
   "update_label_settings",
   "publish",
+  "reach",
+  "answer",
+  "retry",
+  "loopGuard",
+  "abandon",
+  "start",
 ]);
 export type EventAction = z.infer<typeof eventAction>;
 
@@ -41,6 +47,9 @@ export const eventObject = z.enum([
   "photo",
   "mobileHandoff",
   "email",
+  "ai",
+  "landingScreen",
+  "endScreen",
 ]);
 export type EventObject = z.infer<typeof eventObject>;
 

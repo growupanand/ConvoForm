@@ -154,6 +154,7 @@ export default async function FormViewPage(
       form={formData}
       initialFormDesigns={formData.formDesigns}
       initialLanguage={initialLanguage}
+      viewerAnalytics={{ formVersionId: formData.formVersionId }}
       initialTrackingParams={readTrackingParamsFromSearchParams(
         formData.hiddenFields,
         searchParams,

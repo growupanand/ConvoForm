@@ -8,6 +8,12 @@ export type {
   LLMAnalyticsMetadata,
   LLMActionType,
 } from "./src/schema";
+export type {
+  ConversationEventName,
+  ConversationEventProperties,
+  TrackConversationEvent,
+} from "./src/conversationEvents";
+export { isUserEmployee } from "./src/utils";
 export {
   llmActionType,
   llmAnalyticsMetadata,

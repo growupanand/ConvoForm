@@ -1,5 +1,6 @@
 "use client";
 
+import { getBrowserUploadErrorType } from "@/lib/analytics/browserUploadError";
 import { DURATION, EASE, SCALE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { api } from "@/trpc/react";
@@ -216,8 +217,14 @@ export function VideoInput({
   currentField,
   currentQuestion,
 }: Readonly<Props>) {
-  const { convoFormHook, t, resolveField, currentFormDesign, previewMode } =
-    useFormContext();
+  const {
+    convoFormHook,
+    t,
+    resolveField,
+    currentFormDesign,
+    previewMode,
+    trackViewerEvent,
+  } = useFormContext();
   const shouldReduceMotion = useReducedMotion();
   const stopShellProps = shouldReduceMotion
     ? { initial: false, animate: { opacity: 1, scale: 1 } }
@@ -720,6 +727,18 @@ export function VideoInput({
     } catch (error) {
       console.error("Video upload failed:", error);
       setErrorMessage(mapUploadError(error, t));
+      const errorType = getBrowserUploadErrorType(error);
+      if (errorType) {
+        trackViewerEvent("fileUpload:failed", {
+          uploadType: "video",
+          stage: "browser_upload",
+          errorType,
+          fieldId,
+          fieldType: "video",
+          mimeType: capturedBlob.type,
+          fileSize: capturedBlob.size,
+        });
+      }
       setState("upload-failed");
     } finally {
       abortUploadRef.current = null;
@@ -735,6 +754,7 @@ export function VideoInput({
     submitAnswer,
     supportedMimeType,
     t,
+    trackViewerEvent,
   ]);
 
   const cancelUpload = () => {

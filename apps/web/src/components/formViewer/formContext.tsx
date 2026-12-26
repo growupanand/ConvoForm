@@ -4,6 +4,11 @@ import {
   type UseConvoFormReturnType,
   useConvoForm,
 } from "@/hooks/useConvoForm";
+import {
+  type ViewerEventName,
+  type ViewerEventProperties,
+  captureViewerEvent,
+} from "@/lib/analytics/viewerEvents";
 import { createNextjsLogger, createNextjsTracer } from "@/lib/logger";
 import { readTrackingParamsFromLocation } from "@/lib/trackingParams";
 import { type ViewerTranslator, createTranslator } from "@convoform/common";
@@ -98,7 +103,15 @@ type FormContext = {
   updateFieldOrderDraft: (order: string[]) => void;
   /** Editor only: unsaved design draft sent with stateless preview requests. */
   previewDraft: DesignPreviewDraft;
+  /** Does nothing outside the public form page. */
+  trackViewerEvent: (
+    eventName: ViewerEventName,
+    properties?: ViewerEventProperties,
+  ) => void;
 };
+
+/** Set only by the public form page; previews and the demo are not tracked. */
+export type ViewerAnalytics = { formVersionId: string | null };
 
 const formContext = createContext<FormContext | undefined>(undefined);
 
@@ -116,6 +129,7 @@ type ContextProps = {
   initialTrackingParams?: Record<string, string>;
   /** Editor preview only: design preview (default) or real AI preview. */
   previewMode?: PreviewMode;
+  viewerAnalytics?: ViewerAnalytics;
 };
 
 function FormContextProviderInner({
@@ -138,6 +152,7 @@ function FormContextProviderInner({
   getFieldDraft,
   updateFieldOrderDraft,
   previewDraft,
+  viewerAnalytics,
 }: Readonly<{
   children: React.ReactNode;
   form: ViewerForm;
@@ -158,6 +173,7 @@ function FormContextProviderInner({
   getFieldDraft: (fieldId: string) => FormFieldDraftPatch | undefined;
   updateFieldOrderDraft: (order: string[]) => void;
   previewDraft: DesignPreviewDraft;
+  viewerAnalytics?: ViewerAnalytics;
 }>) {
   const {
     resetConversation,
@@ -209,6 +225,38 @@ function FormContextProviderInner({
       setLanguageState(nextLanguage);
     },
     [convoFormHook.conversation, language, setLanguageState],
+  );
+
+  const { conversation } = convoFormHook;
+  const formVersionId = viewerAnalytics?.formVersionId ?? null;
+  const isTracked = viewerAnalytics !== undefined;
+  const trackViewerEvent = useCallback<FormContext["trackViewerEvent"]>(
+    (eventName, properties) => {
+      if (!isTracked) return;
+
+      captureViewerEvent(
+        eventName,
+        {
+          formId: form.id,
+          formVersionId: conversation?.formVersionId ?? formVersionId,
+          organizationId: form.organizationId,
+          conversationId: conversation?.id ?? null,
+          hiddenFieldNames: Object.keys(trackingParams).sort(),
+          isUserEmployee: conversation?.metaData?.isUserEmployee === true,
+        },
+        properties,
+      );
+    },
+    [
+      isTracked,
+      formVersionId,
+      form.id,
+      form.organizationId,
+      conversation?.id,
+      conversation?.formVersionId,
+      conversation?.metaData?.isUserEmployee,
+      trackingParams,
+    ],
   );
 
   // In form editor when user click on questions section, we should start conversation
@@ -279,6 +327,7 @@ function FormContextProviderInner({
         getFieldDraft,
         updateFieldOrderDraft,
         previewDraft,
+        trackViewerEvent,
       }}
     >
       {children}
@@ -293,6 +342,7 @@ function FormContextProviderContent({
   initialLanguage,
   initialTrackingParams,
   previewMode,
+  viewerAnalytics,
 }: Readonly<
   Omit<ContextProps, "disableFetchFormDesign" | "initialFormDesigns">
 >) {
@@ -522,6 +572,7 @@ function FormContextProviderContent({
       getFieldDraft={getFieldDraft}
       updateFieldOrderDraft={updateFieldOrderDraft}
       previewDraft={previewDraft}
+      viewerAnalytics={viewerAnalytics}
     >
       {children}
     </FormContextProviderInner>
@@ -537,6 +588,7 @@ export function FormContextProvider({
   initialLanguage,
   initialTrackingParams,
   previewMode,
+  viewerAnalytics,
 }: Readonly<ContextProps>) {
   return (
     <FormDesignProvider
@@ -550,6 +602,7 @@ export function FormContextProvider({
         initialLanguage={initialLanguage}
         initialTrackingParams={initialTrackingParams}
         previewMode={previewMode}
+        viewerAnalytics={viewerAnalytics}
       >
         {children}
       </FormContextProviderContent>

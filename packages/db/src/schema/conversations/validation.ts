@@ -115,6 +115,8 @@ export const respondentMetadataSchema = z
       .record(z.string(), z.string().max(MAX_TRACKING_PARAM_VALUE_LENGTH))
       .optional(),
     isOwnerPreview: z.boolean().optional(),
+    /** Set when a ConvoForm employee tests a form; analytics can exclude it. */
+    isUserEmployee: z.boolean().optional(),
     /** The language the respondent is currently filling the form in. */
     language: languageCodeSchema.optional(),
   })
@@ -159,6 +161,8 @@ export const transcriptSchema = z.object({
    * extracting this reply. Used to cap repeated follow-ups per field.
    */
   answerCheck: z.enum(["insufficient"]).optional(),
+  /** Set when this reply was not accepted and the question was asked again. */
+  needsFollowUp: z.boolean().optional(),
 });
 
 export type Transcript = z.infer<typeof transcriptSchema>;

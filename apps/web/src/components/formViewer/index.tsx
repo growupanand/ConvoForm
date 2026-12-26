@@ -7,7 +7,7 @@ import {
   motion,
   useReducedMotion,
 } from "motion/react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AskScreen } from "@/components/formViewer/askScreen";
 import { EndScreen } from "@/components/formViewer/endScreen";
@@ -61,6 +61,7 @@ export function FormViewer() {
     clearError,
     formText,
     t,
+    trackViewerEvent,
   } = useFormContext();
   const shouldReduceMotion = useReducedMotion();
 
@@ -106,13 +107,24 @@ export function FormViewer() {
     setNavigation({ screen: activeScreen, direction });
   }
 
+  // Once per visit to a screen, also when React runs the effect twice.
+  const trackedScreenRef = useRef<ViewerScreen | null>(null);
+  useEffect(() => {
+    if (trackedScreenRef.current === activeScreen) return;
+    trackedScreenRef.current = activeScreen;
+
+    if (activeScreen === "welcome") trackViewerEvent("landingScreen:view");
+    if (activeScreen === "ending") trackViewerEvent("endScreen:view");
+  }, [activeScreen, trackViewerEvent]);
+
   const handleCTAClick = useCallback(async () => {
+    trackViewerEvent("landingScreen:start");
     try {
       await initializeConversation();
     } catch (error) {
       console.log({ error });
     }
-  }, [initializeConversation]);
+  }, [initializeConversation, trackViewerEvent]);
 
   const handlePostCTAClick = useCallback(
     () => setCurrentSection("questions-screen"),

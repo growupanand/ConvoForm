@@ -35,7 +35,14 @@ export interface StreamFieldQuestionParams {
   metadata?: LLMAnalyticsMetadata;
   model?: LanguageModel;
   tracer?: EdgeTracer;
+  /**
+   * `streamText` never throws on provider errors, it only ends the text stream.
+   * Called with the error (or the abort reason) so callers can report it.
+   */
+  onStreamError?: (error: unknown) => void;
 }
+
+const QUESTION_TIMEOUT_MS = 30_000;
 
 /**
  * Uses AI SDK V5 for edge runtime compatibility
@@ -94,6 +101,8 @@ export function streamFieldQuestion(
           }
         : undefined;
 
+    const abortSignal = AbortSignal.timeout(QUESTION_TIMEOUT_MS);
+
     const streamResult = streamText({
       model: params.model || getModelConfig(context),
       temperature: 0.3,
@@ -101,7 +110,7 @@ export function streamFieldQuestion(
       // A larger cap avoids an empty question in Hindi.
       maxOutputTokens: 800,
       maxRetries: 3,
-      abortSignal: AbortSignal.timeout(30_000),
+      abortSignal,
       system: getGenerateFieldQuestionSystemPrompt(
         params.formOverview,
         params.tone,
@@ -115,6 +124,13 @@ export function streamFieldQuestion(
         }
       },
       onFinish: wrappedOnFinish,
+      onError: ({ error }) => {
+        console.error(error);
+        params.onStreamError?.(error);
+      },
+      onAbort: () => {
+        params.onStreamError?.(abortSignal.reason);
+      },
     });
 
     return streamResult;

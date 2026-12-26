@@ -89,6 +89,22 @@ async function resolveNewConversationRequest(
 }
 
 describe("resolveNewConversation", () => {
+  it("stores the employee flag only for employees", async () => {
+    const input = { formId: "form_1", organizationId: "org_1" };
+    const { deps } = createDeps();
+    const resolve = (isUserEmployee: boolean) =>
+      resolveNewConversation(
+        { ...input, isUserEmployee },
+        { db: {} as never },
+        deps,
+      );
+
+    expect((await resolve(true)).metaData.isUserEmployee).toBe(true);
+    expect((await resolve(false)).metaData).not.toHaveProperty(
+      "isUserEmployee",
+    );
+  });
+
   it("does not mark a public submission from an org member as an owner preview when previewDraft is omitted", async () => {
     const { deps, getOneFormWithFields, getPublishedFormWithFields } =
       createDeps({ isMember: true });

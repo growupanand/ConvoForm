@@ -314,6 +314,46 @@ describe("photoRouter createUpload", () => {
     await expectTrpcError(caller.createUpload(validCreateInput), "BAD_REQUEST");
   });
 
+  it("tracks a failed upload without the error message", async () => {
+    const { db } = createDbMock();
+    const caller = router.createCaller(createCtx(db));
+
+    await expectTrpcError(
+      caller.createUpload({ ...validCreateInput, mimeType: "image/gif" }),
+      "BAD_REQUEST",
+    );
+
+    expect(analyticsTrackMock).toHaveBeenCalledTimes(1);
+    expect(analyticsTrackMock).toHaveBeenCalledWith("fileUpload:failed", {
+      distinctId: "conv_1",
+      groups: { organization: "org_1" },
+      properties: expect.objectContaining({
+        uploadType: "photo",
+        stage: "create_upload",
+        errorType: "bad_request",
+        fieldId: "field_1",
+        fieldType: "photo",
+        fieldIndex: 0,
+        formId: "form_1",
+        conversationId: "conv_1",
+      }),
+    });
+  });
+
+  it("does not track a request without a valid conversation token", async () => {
+    tokenMock.mockImplementationOnce(async () => {
+      throw new TRPCError({ code: "UNAUTHORIZED" });
+    });
+    const { db } = createDbMock();
+    const caller = router.createCaller(createCtx(db));
+
+    await expectTrpcError(
+      caller.createUpload(validCreateInput),
+      "UNAUTHORIZED",
+    );
+    expect(analyticsTrackMock).not.toHaveBeenCalled();
+  });
+
   it("rejects a mime type outside the allow-list", async () => {
     const { db } = createDbMock();
     const caller = router.createCaller(createCtx(db));

@@ -2,7 +2,7 @@ import { withTracing } from "@posthog/ai";
 import type { LanguageModel } from "ai";
 import { PostHog } from "posthog-node";
 import { repoPackageVersion } from "../constants";
-import { isUserEmployee } from "../utils";
+import { getServerHost, isUserEmployee } from "../utils";
 import { BaseProvider, type Identify, type Track } from "./baseProvider";
 
 export class PosthogAnalyticsProvider extends BaseProvider {
@@ -73,13 +73,19 @@ export class PosthogAnalyticsProvider extends BaseProvider {
     const email =
       typeof properties?.email === "string" ? properties.email : undefined;
 
+    const host = getServerHost();
+
     this.client?.capture({
       distinctId: resolvedDistinctId,
       event: eventName,
       properties: {
+        ...(host ? { $host: host } : {}),
         ...properties,
         appVersion: repoPackageVersion,
-        isUserEmployee: isUserEmployee(email ?? resolvedDistinctId),
+        // Respondent events use the conversation id, so callers flag employees.
+        isUserEmployee:
+          properties?.isUserEmployee === true ||
+          isUserEmployee(email ?? resolvedDistinctId),
       },
       groups,
     });

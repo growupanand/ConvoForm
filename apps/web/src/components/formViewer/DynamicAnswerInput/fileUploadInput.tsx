@@ -1,6 +1,7 @@
 "use client";
 
 import { useErrorShake } from "@/hooks/use-error-shake";
+import { getBrowserUploadErrorType } from "@/lib/analytics/browserUploadError";
 import { cn } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import { formatFileSize } from "@convoform/common";
@@ -49,7 +50,8 @@ export function FileUploadInput({
   submitAnswer,
   currentField,
 }: Readonly<Props>) {
-  const { t, resolveField, currentFormDesign, previewMode } = useFormContext();
+  const { t, resolveField, currentFormDesign, previewMode, trackViewerEvent } =
+    useFormContext();
   const theme = currentFormDesign.theme;
   const isInertPreview = previewMode === "design" || previewMode === "ai";
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -84,8 +86,20 @@ export function FileUploadInput({
       setSelectedFile(null);
       formHook.reset();
     },
-    onError: (error: { message: string }) => {
+    onError: (error, upload) => {
       toast.error(t("ask.upload.failed", { message: error.message }));
+      const errorType = getBrowserUploadErrorType(error);
+      if (errorType) {
+        trackViewerEvent("fileUpload:failed", {
+          uploadType: "file",
+          stage: "browser_upload",
+          errorType,
+          fieldId: currentField?.id,
+          fieldType: "fileUpload",
+          mimeType: upload.fileType,
+          fileSize: upload.fileSize,
+        });
+      }
     },
   });
 

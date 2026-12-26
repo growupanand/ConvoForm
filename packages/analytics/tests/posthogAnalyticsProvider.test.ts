@@ -49,6 +49,50 @@ describe("PosthogAnalyticsProvider", () => {
     expect(flushMock).toHaveBeenCalled();
   });
 
+  it("adds the server host so the localhost test account filter can match", async () => {
+    const originalAppUrl = process.env.NEXT_PUBLIC_APP_URL;
+    process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3000";
+
+    try {
+      const { PosthogAnalyticsProvider } = await import(
+        "../src/providers/posthogAnalyticsProvider"
+      );
+      await new PosthogAnalyticsProvider().track("formField:reach", {
+        distinctId: "conv_1",
+      });
+
+      const [event] = captureMock.mock.calls[0] as [
+        { properties: { $host: string } },
+      ];
+      // Same expression as the PostHog project filter.
+      expect(event.properties.$host).toMatch(/^(localhost|127\.0\.0\.1)($|:)/);
+    } finally {
+      if (originalAppUrl === undefined) {
+        // biome-ignore lint/performance/noDelete: assigning undefined stores a string
+        delete process.env.NEXT_PUBLIC_APP_URL;
+      } else {
+        process.env.NEXT_PUBLIC_APP_URL = originalAppUrl;
+      }
+    }
+  });
+
+  it("keeps the employee flag of events identified by a conversation id", async () => {
+    const { PosthogAnalyticsProvider } = await import(
+      "../src/providers/posthogAnalyticsProvider"
+    );
+    const provider = new PosthogAnalyticsProvider();
+
+    await provider.track("formField:reach", {
+      distinctId: "conv_1",
+      properties: { isUserEmployee: true },
+    });
+    await provider.track("formField:reach", { distinctId: "conv_2" });
+
+    expect(
+      captureMock.mock.calls.map(([event]) => event.properties.isUserEmployee),
+    ).toEqual([true, false]);
+  });
+
   it("skips capture when distinctId is missing", async () => {
     const warnMock = mock(() => undefined);
     const originalWarn = console.warn;

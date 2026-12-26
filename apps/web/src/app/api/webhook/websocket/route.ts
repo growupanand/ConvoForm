@@ -1,5 +1,7 @@
 import { verifyInternalRequest } from "@/app/api/internal/_utils";
 import { sendErrorResponse } from "@/lib/errorHandlers";
+import { analytics } from "@convoform/analytics";
+import { trackConversationAbandoned } from "@convoform/api/src/actions/conversation/conversationEventTracker";
 import { handleWebsocketConversationStoppedInsights } from "@convoform/api/src/actions/conversation/handleWebsocketConversationStoppedInsights";
 import { db, eq } from "@convoform/db";
 import { conversation } from "@convoform/db/src/schema";
@@ -38,7 +40,11 @@ export async function POST(req: NextRequest) {
 
       case "conversation:stopped": {
         const { conversationId } = eventData;
-        await updateInProgressStatus(conversationId, false);
+        const stoppedConversation = await updateInProgressStatus(
+          conversationId,
+          false,
+        );
+        await trackConversationAbandoned(stoppedConversation, analytics);
         try {
           await handleWebsocketConversationStoppedInsights(conversationId, {
             db,
@@ -76,4 +82,6 @@ async function updateInProgressStatus(
   if (!result) {
     throw new Error("Conversation not found");
   }
+
+  return result;
 }
