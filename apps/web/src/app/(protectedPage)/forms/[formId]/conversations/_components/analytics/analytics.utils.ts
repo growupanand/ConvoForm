@@ -1,4 +1,4 @@
-import type { QuestionAnalytics } from "@convoform/api";
+import type { QuestionAnalytics, QuestionAnswer } from "@convoform/api";
 
 export function pluralize(count: number, one: string, many = `${one}s`) {
   return `${count} ${count === 1 ? one : many}`;
@@ -11,6 +11,32 @@ export function getPercentage(part: number, total: number) {
 /** Id of a question's answer card, so other sections can link to it. */
 export function getQuestionAnchor(questionId: string) {
   return `question-${encodeURIComponent(questionId)}`;
+}
+
+/** Ignores case and accents, so "jose" finds "José". */
+function toSearchable(text: string) {
+  return text
+    .normalize("NFKD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+}
+
+/** Answers whose text or respondent name contains the search. */
+export function filterAnswers<
+  TAnswer extends Pick<QuestionAnswer, "value" | "personName">,
+>(
+  answers: TAnswer[],
+  search: string,
+  getSearchText: (value: string) => string,
+): TAnswer[] {
+  const term = toSearchable(search.trim());
+  if (!term) return answers;
+
+  return answers.filter(
+    ({ value, personName }) =>
+      toSearchable(getSearchText(value)).includes(term) ||
+      toSearchable(personName ?? "").includes(term),
+  );
 }
 
 /** One plain sentence or two about where most people leave. */

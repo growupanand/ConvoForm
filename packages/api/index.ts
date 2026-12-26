@@ -10,7 +10,7 @@ export {
 export type { SessionUser } from "./src/trpc";
 export type {
   FormAnalytics,
-  LatestAnswer,
+  QuestionAnswer,
   PersonProgress,
   QuestionAnalytics,
   QuestionSummary,

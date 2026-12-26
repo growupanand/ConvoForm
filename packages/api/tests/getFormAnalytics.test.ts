@@ -17,6 +17,12 @@ describe("conversation.formAnalytics", () => {
     await expect(
       caller.formAnalytics({ formId: "form_of_another_org" }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(
+      caller.questionAnswers({
+        formId: "form_of_another_org",
+        questionId: "question_1",
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect(select).not.toHaveBeenCalled();
   });
 });

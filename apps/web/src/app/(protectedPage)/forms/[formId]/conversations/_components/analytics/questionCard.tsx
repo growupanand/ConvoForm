@@ -1,33 +1,25 @@
-import type {
-  LatestAnswer,
-  QuestionAnalytics,
-  QuestionSummary,
-} from "@convoform/api";
+import type { QuestionAnalytics, QuestionSummary } from "@convoform/api";
 import { MIN_ANSWERS_FOR_CHART } from "@convoform/common";
 import {
   formatNumberWithAffixes,
   getRepeatableGroupResponseEntries,
 } from "@convoform/db/src/schema";
-import Link from "next/link";
 
 import { FileDisplay } from "@/components/fileDisplay";
-import { cn, formatDate, formatDateTime, timeAgo } from "@/lib/utils";
+import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import { Card } from "@convoform/ui";
 import { getQuestionAnchor, groupDates, pluralize } from "./analytics.utils";
+import { AnswerBrowser, AnswerList } from "./answerBrowser";
 import { BarList, ColumnChart } from "./chartParts";
 import { RemovedBadge } from "./dropOffTable";
 import { QuestionTypeIcon } from "./questionTypeIcon";
 
-const LATEST_ANSWERS_COUNT = 3;
-
 type Props = {
   formId: string;
   question: QuestionAnalytics;
-  /** Lists more answers when a form has too few to summarize. */
-  hasFewRespondents: boolean;
 };
 
-export function QuestionCard({ formId, question, hasFewRespondents }: Props) {
+export function QuestionCard({ formId, question }: Props) {
   const { summary, answeredCount, followUpCount } = question;
   const isWide =
     summary.type === "group" ||
@@ -54,44 +46,33 @@ export function QuestionCard({ formId, question, hasFewRespondents }: Props) {
             `, ${followUpCount} needed a follow-up question`}
         </p>
       </div>
-      <SummaryContent
-        formId={formId}
-        question={question}
-        summary={summary}
-        hasFewRespondents={hasFewRespondents}
-      />
+      <SummaryContent formId={formId} question={question} />
     </Card>
   );
 }
 
-function SummaryContent({
-  formId,
-  question,
-  summary,
-  hasFewRespondents,
-}: Props & { summary: QuestionSummary }) {
+function SummaryContent({ formId, question }: Props) {
+  const { summary } = question;
   const latest = question.latestAnswers;
   const isTooFewForChart = question.answeredCount < MIN_ANSWERS_FOR_CHART;
-  const textLimit = hasFewRespondents ? latest.length : LATEST_ANSWERS_COUNT;
+  const browserProps = {
+    formId,
+    questionId: question.id,
+    label: question.fieldName,
+    latestAnswers: latest,
+    totalCount: question.answeredCount,
+  };
 
   switch (summary.type) {
     case "text":
       return (
-        <>
-          <AnswerList
-            formId={formId}
-            answers={latest.slice(0, textLimit)}
-            renderValue={(value) => (
-              <span className="line-clamp-4 whitespace-pre-line">{value}</span>
-            )}
-          />
-          <SeeAllLink
-            formId={formId}
-            shownCount={textLimit}
-            totalCount={question.answeredCount}
-            noun="answers"
-          />
-        </>
+        <AnswerBrowser
+          {...browserProps}
+          renderValue={(value) => (
+            <span className="whitespace-pre-line">{value}</span>
+          )}
+          getSearchText={(value) => value}
+        />
       );
     case "choice":
       return (
@@ -110,13 +91,18 @@ function SummaryContent({
           {summary.allowMultiple && (
             <Note>People could pick more than one.</Note>
           )}
-          {summary.other && summary.other.latest.length > 0 && (
-            <Note>
-              {summary.other.label}:{" "}
-              {summary.other.latest.map((text) => `“${text}”`).join(", ")}
-              {summary.other.count > summary.other.latest.length &&
-                ` and ${summary.other.count - summary.other.latest.length} more`}
-            </Note>
+          {summary.other && summary.other.count > 0 && (
+            <div className="space-y-2 border-t pt-3">
+              <h5 className="font-medium text-sm">{summary.other.label}</h5>
+              <AnswerBrowser
+                {...browserProps}
+                label={`${question.fieldName}, ${summary.other.label}`}
+                latestAnswers={summary.other.latest}
+                totalCount={summary.other.count}
+                renderValue={(value) => value}
+                getSearchText={(value) => value}
+              />
+            </div>
           )}
         </>
       );
@@ -210,9 +196,8 @@ function SummaryContent({
       return (
         <>
           {!isTooFewForChart && <BarList rows={summary.fileTypes} />}
-          <AnswerList
-            formId={formId}
-            answers={latest.slice(0, LATEST_ANSWERS_COUNT)}
+          <AnswerBrowser
+            {...browserProps}
             renderValue={(value) => (
               <FileDisplay fileId={value} kind="document" />
             )}
@@ -229,20 +214,13 @@ function SummaryContent({
             {summary.unavailableCount > 0 &&
               ` ${pluralize(summary.unavailableCount, "file")} already deleted.`}
           </Note>
-          <SeeAllLink
-            formId={formId}
-            shownCount={LATEST_ANSWERS_COUNT}
-            totalCount={question.answeredCount}
-            noun="files"
-          />
         </>
       );
     case "media":
       return (
         <>
-          <AnswerList
-            formId={formId}
-            answers={latest.slice(0, LATEST_ANSWERS_COUNT)}
+          <AnswerBrowser
+            {...browserProps}
             renderValue={(value) => (
               <FileDisplay
                 fileId={value}
@@ -250,12 +228,6 @@ function SummaryContent({
                 display="thumbnail"
               />
             )}
-          />
-          <SeeAllLink
-            formId={formId}
-            shownCount={LATEST_ANSWERS_COUNT}
-            totalCount={question.answeredCount}
-            noun={`${summary.kind}s`}
           />
         </>
       );
@@ -280,90 +252,36 @@ function SummaryContent({
                 }))}
               />
             )}
-            <AnswerList
-              formId={formId}
-              answers={latest.slice(0, LATEST_ANSWERS_COUNT)}
-              renderValue={(value) => <GroupEntries value={value} />}
+            <AnswerBrowser
+              {...browserProps}
+              renderValue={(value) => (
+                <ul>
+                  {getGroupEntries(value).map((entry, index) => (
+                    // Entries have no id and never change order.
+                    // biome-ignore lint/suspicious/noArrayIndexKey: see above
+                    <li key={index}>{entry}</li>
+                  ))}
+                </ul>
+              )}
+              getSearchText={(value) => getGroupEntries(value).join("\n")}
             />
           </div>
-          <SeeAllLink
-            formId={formId}
-            shownCount={LATEST_ANSWERS_COUNT}
-            totalCount={question.answeredCount}
-            noun="answers"
-          />
         </>
       );
   }
 }
 
-function AnswerList({
-  formId,
-  answers,
-  renderValue,
-}: {
-  formId: string;
-  answers: LatestAnswer[];
-  renderValue: (value: string) => React.ReactNode;
-}) {
-  return (
-    <ul className="divide-y">
-      {answers.map((answer) => (
-        <li
-          key={answer.conversationId}
-          className="flex items-start justify-between gap-4 py-2 first:pt-0 last:pb-0"
-        >
-          <div className="min-w-0 flex-1 wrap-anywhere">
-            {renderValue(answer.value)}
-          </div>
-          <PersonLink formId={formId} answer={answer} className="max-w-2/5" />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function PersonLink({
-  formId,
-  answer,
-  className,
-}: {
-  formId: string;
-  answer: LatestAnswer;
-  className?: string;
-}) {
-  return (
-    <Link
-      href={`/forms/${formId}/conversations/${answer.conversationId}`}
-      title={`${answer.personName}, ${timeAgo(answer.startedAt)}`}
-      className={cn(
-        "block shrink-0 truncate text-muted-foreground text-sm leading-6 underline-offset-4 hover:underline",
-        className,
-      )}
-    >
-      {answer.personName}
-    </Link>
-  );
-}
-
-function GroupEntries({ value }: { value: string }) {
+/** One line per entry of a repeatable group answer. */
+function getGroupEntries(value: string): string[] {
   const entries =
     getRepeatableGroupResponseEntries(value, {
       inputType: "repeatableGroup",
     }) ?? [];
 
-  return (
-    <ul>
-      {entries.map((entry, index) => (
-        // Entries have no id and never change order.
-        // biome-ignore lint/suspicious/noArrayIndexKey: see above
-        <li key={index}>
-          {Object.values(entry)
-            .filter((childValue) => childValue !== null && childValue !== "")
-            .join(", ")}
-        </li>
-      ))}
-    </ul>
+  return entries.map((entry) =>
+    Object.values(entry)
+      .filter((childValue) => childValue !== null && childValue !== "")
+      .join(", "),
   );
 }
 
@@ -392,29 +310,6 @@ function Figure({
 function Note({ children }: { children: React.ReactNode }) {
   return (
     <p className="text-muted-foreground text-sm wrap-anywhere">{children}</p>
-  );
-}
-
-function SeeAllLink({
-  formId,
-  shownCount,
-  totalCount,
-  noun,
-}: {
-  formId: string;
-  shownCount: number;
-  totalCount: number;
-  noun: string;
-}) {
-  if (totalCount <= shownCount) return null;
-
-  return (
-    <Link
-      href={`/forms/${formId}/conversations/table`}
-      className="self-start font-medium text-sm underline decoration-border underline-offset-4 hover:decoration-current"
-    >
-      See all {totalCount} {noun} in the table
-    </Link>
   );
 }
 

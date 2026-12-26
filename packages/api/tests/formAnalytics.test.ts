@@ -1,9 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import type { FieldConfiguration } from "@convoform/db/src/schema";
-import { buildFormAnalytics } from "../src/lib/formAnalytics";
 import {
+  buildFormAnalytics,
+  buildQuestionAnswers,
+} from "../src/lib/formAnalytics";
+import {
+  countChoiceOptions,
+  getOtherAnswer,
   splitChoiceAnswer,
-  summarizeChoiceAnswers,
 } from "../src/lib/formAnalytics/choiceAnswers";
 import {
   getNumberBins,
@@ -472,45 +476,89 @@ describe("choice answers", () => {
   });
 
   it("shows unpicked options, sorts by count and joins renamed ones", () => {
-    const summary = summarizeChoiceAnswers(
+    const answers = [
       {
-        options: [
-          { id: "1m", value: "1 month" },
-          { id: "now", value: "Immediately" },
-          { id: "later", value: "Later" },
-          { value: "Something else", isOther: true },
-        ],
+        value: "Right away",
+        options: [{ id: "now", value: "Right away" }],
+        allowMultiple: false,
       },
+      {
+        value: "45 days",
+        options: [{ id: "now", value: "Immediately" }],
+        allowMultiple: false,
+      },
+      {
+        // Saved before options had ids.
+        value: "Immediately",
+        options: [{ value: "Immediately" }],
+        allowMultiple: false,
+      },
+    ];
+    const counts = countChoiceOptions(
       [
-        {
-          value: "Right away",
-          options: [{ id: "now", value: "Right away" }],
-          allowMultiple: false,
-        },
-        {
-          value: "45 days",
-          options: [{ id: "now", value: "Immediately" }],
-          allowMultiple: false,
-        },
-        {
-          // Saved before options had ids.
-          value: "Immediately",
-          options: [{ value: "Immediately" }],
-          allowMultiple: false,
-        },
+        { id: "1m", value: "1 month" },
+        { id: "now", value: "Immediately" },
+        { id: "later", value: "Later" },
+        { value: "Something else", isOther: true },
       ],
+      answers,
     );
 
-    expect(summary.options).toEqual([
+    expect(counts).toEqual([
       { label: "Immediately", count: 2 },
       { label: "1 month", count: 0 },
       { label: "Later", count: 0 },
     ]);
-    expect(summary.other).toEqual({
-      label: "Something else",
-      count: 1,
-      latest: ["45 days"],
+    expect(answers.map(getOtherAnswer)).toEqual([null, "45 days", null]);
+  });
+});
+
+describe("buildQuestionAnswers", () => {
+  const answersTo = (
+    questionId: string,
+    conversations: AnalyticsConversation[],
+  ) =>
+    buildQuestionAnswers(
+      { fields: FIELDS, conversations, now: NOW },
+      questionId,
+    );
+
+  it("returns every answer, also when the page shows only the latest", () => {
+    const conversations = Array.from({ length: 40 }, (_, index) =>
+      conversation([`Person ${index}`]),
+    );
+
+    expect(
+      analyze(conversations).questions[0]?.latestAnswers.length,
+    ).toBeLessThan(40);
+    expect(answersTo("name", conversations)).toHaveLength(40);
+  });
+
+  it("has no name for respondents who did not give one", () => {
+    const names = answersTo("name", [
+      conversation(["A"]),
+      conversation(["B"], { name: "Asha Rao" }),
+    ]).map(({ personName }) => personName);
+
+    expect(names).toEqual([null, "Asha Rao"]);
+  });
+
+  it("returns only what people typed themselves for a choice question", () => {
+    const conversations = [
+      conversation(["A", "Java"]),
+      conversation(["B", "Java, Cobol"]),
+    ];
+
+    expect(
+      answersTo("skills", conversations).map(({ value }) => value),
+    ).toEqual(["Cobol"]);
+    expect(analyze(conversations).questions[1]?.summary).toMatchObject({
+      other: { label: "Other answers", count: 1 },
     });
+  });
+
+  it("returns nothing for an unknown question", () => {
+    expect(answersTo("missing", [conversation(["A"])])).toEqual([]);
   });
 });
 

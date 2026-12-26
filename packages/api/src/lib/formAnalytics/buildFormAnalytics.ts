@@ -4,7 +4,11 @@ import {
 } from "@convoform/common";
 import type { FieldConfiguration } from "@convoform/db/src/schema";
 import { getRepeatableGroupResponseEntries } from "@convoform/db/src/schema/formFields/repeatableGroup";
-import { type ChoiceAnswer, summarizeChoiceAnswers } from "./choiceAnswers";
+import {
+  type ChoiceAnswer,
+  countChoiceOptions,
+  getOtherAnswer,
+} from "./choiceAnswers";
 import { getNumberStats, getQuantile } from "./numberStats";
 import { type NormalizedResponse, normalizeResponse } from "./storedResponse";
 import type {
@@ -12,19 +16,25 @@ import type {
   AnalyticsField,
   AnalyticsFile,
   FormAnalytics,
-  LatestAnswer,
   PersonProgress,
   QuestionAnalytics,
+  QuestionAnswer,
   QuestionSummary,
 } from "./types";
 
 const MAX_LATEST_ANSWERS = 10;
 const EXPIRING_SOON_MS = 7 * 24 * 60 * 60 * 1000;
 const DEFAULT_MAX_RATING = 5;
+const DEFAULT_OTHER_LABEL = "Other answers";
 /** The name a conversation keeps until the respondent finishes the form. */
 const UNNAMED_CONVERSATION = "New Conversation";
 
-type Answer = LatestAnswer & { configuration: FieldConfiguration };
+type Answer = QuestionAnswer & { configuration: FieldConfiguration };
+
+type ChoiceConfig = Extract<
+  FieldConfiguration,
+  { inputType: "multipleChoice" }
+>["inputConfiguration"];
 
 type Question = {
   id: string;
@@ -46,11 +56,61 @@ type BuildFormAnalyticsInput = {
 };
 
 export function buildFormAnalytics({
-  fields,
-  conversations,
   files = [],
   now = Date.now(),
+  ...input
 }: BuildFormAnalyticsInput): FormAnalytics {
+  const { questions, finishTimes, people, ...totals } = collectResponses({
+    ...input,
+    now,
+  });
+  const filesById = new Map(files.map((file) => [file.id, file]));
+
+  return {
+    ...totals,
+    finishedCount: finishTimes.length,
+    // The median, because one person who comes back days later would move an
+    // average by hours.
+    medianFinishTimeMs:
+      finishTimes.length > 0
+        ? Math.round(
+            getQuantile(
+              finishTimes.sort((a, b) => a - b),
+              0.5,
+            ),
+          )
+        : null,
+    mostAnswersByOnePerson: Math.max(
+      0,
+      ...people.map((person) => person.answeredQuestionIds.length),
+    ),
+    lastStartedAt: people[0]?.startedAt ?? null,
+    questions: questions.map((question) =>
+      toQuestionAnalytics(question, filesById, now),
+    ),
+    people: people.length < FEW_RESPONDENTS_LIMIT ? people : null,
+  };
+}
+
+/**
+ * Every answer to one question, newest first. For a multiple choice question
+ * only the answers people typed themselves, because the options are counted.
+ */
+export function buildQuestionAnswers(
+  input: Omit<BuildFormAnalyticsInput, "files">,
+  questionId: string,
+): QuestionAnswer[] {
+  const question = collectResponses(input).questions.find(
+    ({ id }) => id === questionId,
+  );
+  return question ? getListedAnswers(question) : [];
+}
+
+function collectResponses({
+  fields,
+  conversations,
+  now = Date.now(),
+}: Omit<BuildFormAnalyticsInput, "files">) {
   const questions = createQuestionList(fields);
   const people: PersonProgress[] = [];
   const finishTimes: number[] = [];
@@ -63,7 +123,7 @@ export function buildFormAnalytics({
 
   respondents.forEach((conversation, index) => {
     const isFinished = conversation.finishedAt !== null;
-    const personName = getPersonName(conversation, respondents.length - index);
+    const personName = getPersonName(conversation);
     const steps = conversation.formFieldResponses
       .map(normalizeResponse)
       .map((response) => ({
@@ -118,7 +178,7 @@ export function buildFormAnalytics({
 
     people.push({
       conversationId: conversation.id,
-      name: personName,
+      name: personName ?? `Response ${respondents.length - index}`,
       startedAt: conversation.createdAt,
       isFinished,
       answeredQuestionIds: [...answeredQuestionIds],
@@ -126,34 +186,14 @@ export function buildFormAnalytics({
     });
   });
 
-  const filesById = new Map(files.map((file) => [file.id, file]));
-
   return {
+    questions: questions.list(),
+    people,
+    finishTimes,
     respondentCount: respondents.length,
-    finishedCount: finishTimes.length,
     liveCount: conversations.length - respondents.length,
     leftWithoutAnswerCount,
     leftAfterLastQuestionCount,
-    // The median, because one person who comes back days later would move an
-    // average by hours.
-    medianFinishTimeMs:
-      finishTimes.length > 0
-        ? Math.round(
-            getQuantile(
-              finishTimes.sort((a, b) => a - b),
-              0.5,
-            ),
-          )
-        : null,
-    mostAnswersByOnePerson: Math.max(
-      0,
-      ...people.map((person) => person.answeredQuestionIds.length),
-    ),
-    lastStartedAt: respondents[0]?.createdAt ?? null,
-    questions: questions
-      .list()
-      .map((question) => toQuestionAnalytics(question, filesById, now)),
-    people: respondents.length < FEW_RESPONDENTS_LIMIT ? people : null,
   };
 }
 
@@ -211,9 +251,9 @@ function createQuestionList(fields: AnalyticsField[]) {
   };
 }
 
-function getPersonName(conversation: AnalyticsConversation, number: number) {
+function getPersonName(conversation: AnalyticsConversation): string | null {
   const name = conversation.name.trim();
-  return name && name !== UNNAMED_CONVERSATION ? name : `Response ${number}`;
+  return name && name !== UNNAMED_CONVERSATION ? name : null;
 }
 
 /**
@@ -252,7 +292,7 @@ function toQuestionAnalytics(
     followUpCount: question.followUpCount,
     latestAnswers: question.answers
       .slice(0, MAX_LATEST_ANSWERS)
-      .map(({ configuration: _configuration, ...answer }) => answer),
+      .map(toQuestionAnswer),
     summary: summarizeAnswers(question, filesById, now),
   };
 }
@@ -264,18 +304,7 @@ function summarizeAnswers(
 ): QuestionSummary {
   switch (configuration.inputType) {
     case "multipleChoice":
-      return summarizeChoiceAnswers(
-        configuration.inputConfiguration,
-        answers.map(({ value, configuration: answered }): ChoiceAnswer => {
-          // Without options of their own (the question was of another type, or
-          // the row predates field types), compare with today's options.
-          const { options, allowMultiple = false } =
-            answered.inputType === "multipleChoice"
-              ? answered.inputConfiguration
-              : configuration.inputConfiguration;
-          return { value, options, allowMultiple };
-        }),
-      );
+      return summarizeChoices(configuration.inputConfiguration, answers);
     case "number":
       return {
         type: "number",
@@ -306,6 +335,70 @@ function summarizeAnswers(
         isParagraph: configuration.inputConfiguration.isParagraph ?? false,
       };
   }
+}
+
+function toQuestionAnswer({
+  configuration: _configuration,
+  ...answer
+}: Answer): QuestionAnswer {
+  return answer;
+}
+
+function getListedAnswers({
+  configuration,
+  answers,
+}: Question): QuestionAnswer[] {
+  return configuration.inputType === "multipleChoice"
+    ? getOtherAnswers(configuration.inputConfiguration, answers)
+    : answers.map(toQuestionAnswer);
+}
+
+function summarizeChoices(
+  config: ChoiceConfig,
+  answers: Answer[],
+): QuestionSummary {
+  const otherAnswers = getOtherAnswers(config, answers);
+  const otherLabel = config.options.find((option) => option.isOther)?.value;
+
+  return {
+    type: "choice",
+    allowMultiple: config.allowMultiple ?? false,
+    options: countChoiceOptions(
+      config.options,
+      answers.map((answer) => toChoiceAnswer(config, answer)),
+    ),
+    other:
+      otherLabel || otherAnswers.length > 0
+        ? {
+            label: otherLabel ?? DEFAULT_OTHER_LABEL,
+            count: otherAnswers.length,
+            latest: otherAnswers.slice(0, MAX_LATEST_ANSWERS),
+          }
+        : null,
+  };
+}
+
+function getOtherAnswers(
+  config: ChoiceConfig,
+  answers: Answer[],
+): QuestionAnswer[] {
+  return answers.flatMap((answer) => {
+    const value = getOtherAnswer(toChoiceAnswer(config, answer));
+    return value === null ? [] : [{ ...toQuestionAnswer(answer), value }];
+  });
+}
+
+function toChoiceAnswer(
+  config: ChoiceConfig,
+  { value, configuration }: Answer,
+): ChoiceAnswer {
+  // Without options of their own (the question was of another type, or the row
+  // predates field types), compare with today's options.
+  const { options, allowMultiple = false } =
+    configuration.inputType === "multipleChoice"
+      ? configuration.inputConfiguration
+      : config;
+  return { value, options, allowMultiple };
 }
 
 function getNumericValues(answers: Answer[]): number[] {

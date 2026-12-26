@@ -67,6 +67,7 @@ export function ConversationsSidebar({ formId }: Props) {
     const refreshResponses = () => {
       refetchConversationsList();
       apiUtils.conversation.formAnalytics.invalidate({ formId });
+      apiUtils.conversation.questionAnswers.invalidate({ formId });
     };
 
     // Use sendMessage instead of socket.emit

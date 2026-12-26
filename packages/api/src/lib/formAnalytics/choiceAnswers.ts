@@ -1,6 +1,5 @@
 import type { MultipleChoiceInputConfigSchema } from "@convoform/db/src/schema";
 import { getOptionKey } from "@convoform/db/src/schema/forms/translations";
-import type { QuestionSummary } from "./types";
 
 type ChoiceOption = MultipleChoiceInputConfigSchema["options"][number];
 
@@ -12,8 +11,6 @@ export type ChoiceAnswer = {
 };
 
 const SEPARATOR = ", ";
-const MAX_LATEST_OTHER_ANSWERS = 3;
-const DEFAULT_OTHER_LABEL = "Other answers";
 
 function isSameText(first: string, second: string) {
   return first.trim().toLowerCase() === second.trim().toLowerCase();
@@ -68,60 +65,45 @@ export function splitChoiceAnswer({
   return { picked: [...picked], unknown };
 }
 
+/** The part of an answer that is not one of the options, or null. */
+export function getOtherAnswer(answer: ChoiceAnswer): string | null {
+  const { unknown } = splitChoiceAnswer(answer);
+  return unknown.length > 0 ? unknown.join(SEPARATOR) : null;
+}
+
 /**
- * Counts people per option. Options are joined by their stable id, so a renamed
- * option keeps its older answers. `answers` must be newest first.
+ * Counts people per option, most picked first. Options are joined by their
+ * stable id, so a renamed option keeps its older answers.
  */
-export function summarizeChoiceAnswers(
-  config: Pick<MultipleChoiceInputConfigSchema, "options" | "allowMultiple">,
+export function countChoiceOptions(
+  options: ChoiceOption[],
   answers: ChoiceAnswer[],
-): Extract<QuestionSummary, { type: "choice" }> {
+): { label: string; count: number }[] {
   const counts = new Map(
-    config.options
+    options
       .filter((option) => !option.isOther)
       .map((option) => [
         getOptionKey(option),
         { label: option.value, count: 0 },
       ]),
   );
-  const otherTexts: string[] = [];
 
-  for (const answer of answers) {
-    const { picked, unknown } = splitChoiceAnswer(answer);
-
-    for (const option of picked) {
-      const key = getOptionKey(option);
-      // Options saved before they had ids are only comparable by label.
-      const entry =
-        counts.get(key) ??
-        [...counts.values()].find(({ label }) =>
-          isSameText(label, option.value),
-        );
-      if (entry) {
-        entry.count += 1;
-      } else {
-        counts.set(key, { label: option.value, count: 1 });
-      }
+  for (const option of answers.flatMap(
+    (answer) => splitChoiceAnswer(answer).picked,
+  )) {
+    const key = getOptionKey(option);
+    // Options saved before they had ids are only comparable by label.
+    const entry =
+      counts.get(key) ??
+      [...counts.values()].find(({ label }) => isSameText(label, option.value));
+    if (entry) {
+      entry.count += 1;
+    } else {
+      counts.set(key, { label: option.value, count: 1 });
     }
-
-    if (unknown.length > 0) otherTexts.push(unknown.join(SEPARATOR));
   }
 
-  const otherLabel = config.options.find((option) => option.isOther)?.value;
-
-  return {
-    type: "choice",
-    allowMultiple: config.allowMultiple ?? false,
-    options: [...counts.values()].sort(
-      (first, second) => second.count - first.count,
-    ),
-    other:
-      otherLabel || otherTexts.length > 0
-        ? {
-            label: otherLabel ?? DEFAULT_OTHER_LABEL,
-            count: otherTexts.length,
-            latest: otherTexts.slice(0, MAX_LATEST_OTHER_ANSWERS),
-          }
-        : null,
-  };
+  return [...counts.values()].sort(
+    (first, second) => second.count - first.count,
+  );
 }

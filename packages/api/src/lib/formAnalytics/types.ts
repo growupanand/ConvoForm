@@ -37,9 +37,10 @@ export type AnalyticsFile = {
   isDeleted: boolean;
 };
 
-export type LatestAnswer = {
+export type QuestionAnswer = {
   conversationId: string;
-  personName: string;
+  /** Null until the respondent has a name of their own. */
+  personName: string | null;
   startedAt: Date;
   value: string;
 };
@@ -52,7 +53,7 @@ export type QuestionSummary =
       type: "choice";
       allowMultiple: boolean;
       options: { label: string; count: number }[];
-      other: { label: string; count: number; latest: string[] } | null;
+      other: { label: string; count: number; latest: QuestionAnswer[] } | null;
     }
   | {
       type: "number";
@@ -109,7 +110,7 @@ export type QuestionAnalytics = {
   leftHereCount: number;
   /** People whose first reply was not accepted, so the form asked again. */
   followUpCount: number;
-  latestAnswers: LatestAnswer[];
+  latestAnswers: QuestionAnswer[];
   summary: QuestionSummary;
 };
 

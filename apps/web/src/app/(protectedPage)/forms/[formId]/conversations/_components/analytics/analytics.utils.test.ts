@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { describeDropOff, groupDates } from "./analytics.utils";
+import { describeDropOff, filterAnswers, groupDates } from "./analytics.utils";
 
 const questions = (counts: Record<string, number>) =>
   Object.entries(counts).map(([fieldName, leftHereCount]) => ({
@@ -33,6 +33,33 @@ describe("describeDropOff", () => {
     ],
   ])("describes %j", (counts, expected) => {
     expect(describeDropOff(questions(counts))).toBe(expected);
+  });
+});
+
+describe("filterAnswers", () => {
+  const answers = [
+    { value: "José García", personName: null },
+    { value: "西村数人", personName: "Kazuto" },
+    { value: "ada@example.com", personName: "Ada Lovelace" },
+  ];
+  const search = (term: string) =>
+    filterAnswers(answers, term, (value) => value).map(({ value }) => value);
+
+  it.each([
+    ["", 3],
+    ["  ", 3],
+    ["nothing", 0],
+  ])("returns the expected number of answers for %j", (term, count) => {
+    expect(search(term)).toHaveLength(count);
+  });
+
+  it("ignores case, accents and surrounding spaces", () => {
+    expect(search(" jose GARCIA ")).toEqual(["José García"]);
+  });
+
+  it("finds text in any script and the respondent's name", () => {
+    expect(search("数人")).toEqual(["西村数人"]);
+    expect(search("lovelace")).toEqual(["ada@example.com"]);
   });
 });
 

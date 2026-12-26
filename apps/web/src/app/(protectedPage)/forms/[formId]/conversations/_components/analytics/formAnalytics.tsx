@@ -83,12 +83,7 @@ function Answers({
     <AnalyticsSection title="Answers">
       <div className="grid gap-4 @3xl:grid-cols-2">
         {answered.map((question) => (
-          <QuestionCard
-            key={question.id}
-            formId={formId}
-            question={question}
-            hasFewRespondents={analytics.people !== null}
-          />
+          <QuestionCard key={question.id} formId={formId} question={question} />
         ))}
         {unansweredCount > 0 && (
           <Card

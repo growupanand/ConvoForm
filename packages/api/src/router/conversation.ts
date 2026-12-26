@@ -11,7 +11,10 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 
 import { getOneConversation } from "../actions/conversation";
-import { getFormAnalytics } from "../actions/conversation/getFormAnalytics";
+import {
+  getFormAnalytics,
+  getQuestionAnswers,
+} from "../actions/conversation/getFormAnalytics";
 import { getOrganizationFormsCountByFormId } from "../actions/conversation/getOrganizationFormsCountByFormId";
 import { handleWebsocketConversationStoppedInsights } from "../actions/conversation/handleWebsocketConversationStoppedInsights";
 import {
@@ -364,6 +367,14 @@ export const conversationRouter = createTRPCRouter({
       }),
     )
     .query(({ input, ctx }) => getFormAnalytics(input.formId, ctx)),
+  questionAnswers: orgProtectedProcedure
+    .input(
+      z.object({
+        formId: z.string().min(1),
+        questionId: z.string().min(1),
+      }),
+    )
+    .query(({ input, ctx }) => getQuestionAnswers(input, ctx)),
   getDemoFormResponses: publicProcedure
     .input(
       z.object({
