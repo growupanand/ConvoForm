@@ -4,6 +4,7 @@ const MOBILE_ALLOWED_PREFIXES = [
   "/accept-invitation",
   "/organizations",
   "/settings/invitations",
+  "/settings/ai-providers",
 ] as const;
 
 export function isMobileAllowedPath(pathname: string): boolean {

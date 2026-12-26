@@ -14,6 +14,8 @@ export type ByokProviderDefinition = {
    * for custom hosts: we cannot know their model names, so one must be given.
    */
   defaultTestModel?: string;
+  /** Suggestions for the model field. Any other model name can be typed. */
+  suggestedModels: string[];
   /** How a connection test is performed. */
   testMode: "llm" | "cloudflare-clef";
 };
@@ -41,6 +43,7 @@ export const BYOK_PROVIDERS: Record<AiProviderId, ByokProviderDefinition> = {
     requiresAccountId: false,
     secretPlaceholder: "sk-...",
     defaultTestModel: "gpt-6-luna",
+    suggestedModels: ["gpt-6-luna"],
     testMode: "llm",
   },
   anthropic: {
@@ -51,6 +54,7 @@ export const BYOK_PROVIDERS: Record<AiProviderId, ByokProviderDefinition> = {
     requiresAccountId: false,
     secretPlaceholder: "sk-ant-...",
     defaultTestModel: "claude-haiku-5-5",
+    suggestedModels: ["claude-haiku-5-5", "claude-sonnet-5-6"],
     testMode: "llm",
   },
   google: {
@@ -61,6 +65,7 @@ export const BYOK_PROVIDERS: Record<AiProviderId, ByokProviderDefinition> = {
     requiresAccountId: false,
     secretPlaceholder: "AIza...",
     defaultTestModel: "gemini-3.5-flash-lite",
+    suggestedModels: ["gemini-3.5-flash-lite"],
     testMode: "llm",
   },
   groq: {
@@ -71,6 +76,7 @@ export const BYOK_PROVIDERS: Record<AiProviderId, ByokProviderDefinition> = {
     requiresAccountId: false,
     secretPlaceholder: "gsk_...",
     defaultTestModel: "openai/gpt-oss-120b",
+    suggestedModels: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"],
     testMode: "llm",
   },
   openrouter: {
@@ -81,6 +87,7 @@ export const BYOK_PROVIDERS: Record<AiProviderId, ByokProviderDefinition> = {
     requiresAccountId: false,
     secretPlaceholder: "sk-or-...",
     defaultTestModel: "openai/gpt-6-luna",
+    suggestedModels: ["openai/gpt-6-luna"],
     testMode: "llm",
   },
   cloudflare: {
@@ -91,6 +98,7 @@ export const BYOK_PROVIDERS: Record<AiProviderId, ByokProviderDefinition> = {
     requiresAccountId: true,
     secretPlaceholder: "Workers AI API token",
     defaultTestModel: "@cf/cloudflare/clef-flash",
+    suggestedModels: ["@cf/cloudflare/clef-flash"],
     testMode: "cloudflare-clef",
   },
   custom: {
@@ -101,6 +109,7 @@ export const BYOK_PROVIDERS: Record<AiProviderId, ByokProviderDefinition> = {
     requiresAccountId: false,
     baseUrlPlaceholder: "https://api.example.com/v1",
     secretPlaceholder: "API key",
+    suggestedModels: [],
     testMode: "llm",
   },
 };

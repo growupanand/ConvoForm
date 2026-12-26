@@ -7,16 +7,18 @@ import {
   encryptAiCredentialSecret,
   getAiCredentialLast4,
 } from "@convoform/common";
-import { and, eq, ne } from "@convoform/db";
+import { and, eq, gte, inArray, ne } from "@convoform/db";
 import {
   type AiCredentialStatus,
   type AiProviderCredential,
   type AiUseCase,
   type OrganizationAiSettings,
+  aiFallbackUsage,
   aiProviderCredential,
   aiProviderIdSchema,
   aiUseCaseSchema,
   organizationAiSettings,
+  user,
 } from "@convoform/db/src/schema";
 import {
   forgetSensitiveValue,
@@ -82,6 +84,8 @@ const setEnabledInputSchema = z.object({
 const testInputSchema = z
   .object({
     id: z.string().min(1).optional(),
+    /** Tests a new secret for this saved credential, before it is replaced. */
+    replaceId: z.string().min(1).optional(),
     provider: aiProviderIdSchema.optional(),
     secret: z
       .string()
@@ -94,10 +98,22 @@ const testInputSchema = z
     model: z.string().trim().min(1).max(200).optional(),
   })
   .refine(
-    (value) =>
-      value.id
-        ? !value.provider && !value.secret && !value.accountId && !value.baseUrl
-        : Boolean(value.provider && value.secret),
+    (value) => {
+      if (value.id) {
+        return (
+          !value.replaceId &&
+          !value.provider &&
+          !value.secret &&
+          !value.accountId &&
+          !value.baseUrl
+        );
+      }
+
+      // The provider of a saved credential can't change.
+      return Boolean(
+        value.secret && (value.replaceId ? !value.provider : value.provider),
+      );
+    },
     {
       message:
         "Provide either a saved credential id (with an optional model) or a provider and secret",
@@ -113,6 +129,9 @@ type PublicAiProviderCredential = {
   status: AiProviderCredential["status"];
   lastTestedAt: Date | null;
   lastTestResult: string | null;
+  /** The last failed AI call: a safe category, never provider text. */
+  lastFailureCode: string | null;
+  lastFailureAt: Date | null;
   createdBy: string;
   createdAt: Date;
   updatedAt: Date;
@@ -128,6 +147,8 @@ type PublicCredentialFields = Pick<
   | "status"
   | "lastTestedAt"
   | "lastTestResult"
+  | "lastFailureCode"
+  | "lastFailureAt"
   | "createdBy"
   | "createdAt"
   | "updatedAt"
@@ -170,6 +191,8 @@ function toPublicCredential(
     status: row.status,
     lastTestedAt: row.lastTestedAt,
     lastTestResult: row.lastTestResult,
+    lastFailureCode: row.lastFailureCode,
+    lastFailureAt: row.lastFailureAt,
     createdBy: row.createdBy,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -193,6 +216,11 @@ function toPublicSettings(
       model: row?.backgroundModel ?? null,
     },
   };
+}
+
+/** Fallback calls are counted per UTC day. */
+function getYesterday(): string {
+  return new Date(Date.now() - 24 * 60 * 60 * 1_000).toISOString().slice(0, 10);
 }
 
 function notFoundError() {
@@ -483,10 +511,11 @@ async function updateCredentialTestState(
 export const aiProviderRouter = createTRPCRouter({
   /**
    * Lists connected providers without any secret material, plus the model
-   * selected for each use case.
+   * selected for each use case and how often ConvoForm's default model had to
+   * step in since yesterday (UTC).
    */
   list: orgProtectedProcedure.query(async ({ ctx }) => {
-    const [credentials, settings] = await Promise.all([
+    const [credentials, settings, fallbackDays] = await Promise.all([
       ctx.db.query.aiProviderCredential.findMany({
         where: eq(aiProviderCredential.organizationId, ctx.orgId),
         orderBy: (table, { desc }) => [desc(table.createdAt)],
@@ -500,11 +529,34 @@ export const aiProviderRouter = createTRPCRouter({
       ctx.db.query.organizationAiSettings.findFirst({
         where: eq(organizationAiSettings.organizationId, ctx.orgId),
       }),
+      ctx.db.query.aiFallbackUsage.findMany({
+        columns: { callCount: true },
+        where: and(
+          eq(aiFallbackUsage.organizationId, ctx.orgId),
+          gte(aiFallbackUsage.day, getYesterday()),
+        ),
+      }),
     ]);
 
+    const creatorIds = [...new Set(credentials.map((row) => row.createdBy))];
+    const creators = creatorIds.length
+      ? await ctx.db.query.user.findMany({
+          columns: { id: true, name: true },
+          where: inArray(user.id, creatorIds),
+        })
+      : [];
+
     return {
-      credentials: credentials.map(toPublicCredential),
+      credentials: credentials.map((row) => ({
+        ...toPublicCredential(row),
+        createdByName:
+          creators.find(({ id }) => id === row.createdBy)?.name ?? null,
+      })),
       settings: toPublicSettings(settings),
+      recentFallbackCount: fallbackDays.reduce(
+        (total, { callCount }) => total + callCount,
+        0,
+      ),
     };
   }),
 
@@ -827,7 +879,9 @@ export const aiProviderRouter = createTRPCRouter({
     }),
 
   /**
-   * Runs a small real call with a saved or not-yet-saved secret.
+   * Runs a small real call with a saved or not-yet-saved secret. With
+   * `replaceId`, fields that are not sent come from the saved credential, as in
+   * `replace`, and the saved credential itself does not change.
    *
    * A successful test is the only way a credential becomes `active`.
    */
@@ -922,7 +976,10 @@ export const aiProviderRouter = createTRPCRouter({
         return result;
       }
 
-      const provider = input.provider;
+      const replaced = input.replaceId
+        ? await getCredentialForOrg(ctx, input.replaceId)
+        : undefined;
+      const provider = replaced?.provider ?? input.provider;
       const secret = input.secret;
 
       if (!provider || !secret) {
@@ -933,8 +990,8 @@ export const aiProviderRouter = createTRPCRouter({
 
       const validation = await validateUnsavedTestInput({
         provider,
-        accountId: input.accountId,
-        baseUrl: input.baseUrl,
+        accountId: input.accountId ?? replaced?.accountId ?? undefined,
+        baseUrl: input.baseUrl ?? replaced?.baseUrl ?? undefined,
       });
 
       if (!validation.ok) {
@@ -991,14 +1048,18 @@ async function validateUnsavedTestInput(params: {
       accountId: normalized.accountId ?? undefined,
       baseUrl: normalized.baseUrl ?? undefined,
     };
-  } catch {
+  } catch (error) {
     return {
       ok: false,
       result: {
         ok: false,
         provider: params.provider,
         errorCode: "invalid_configuration",
-        message: "This provider connection is not configured correctly.",
+        // Our own validation messages, such as "must use port 443".
+        message:
+          error instanceof TRPCError && error.code === "BAD_REQUEST"
+            ? error.message
+            : "This provider connection is not configured correctly.",
       },
     };
   }

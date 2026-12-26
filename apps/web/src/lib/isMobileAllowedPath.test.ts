@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { isMobileAllowedPath } from "./isMobileAllowedPath";
 
 describe("isMobileAllowedPath", () => {
-  it("allows sign-up, sign-in, workspace setup and invitations", () => {
+  it("allows sign-up, sign-in, workspace setup, invitations and AI providers", () => {
     expect(isMobileAllowedPath("/auth/register")).toBe(true);
     expect(isMobileAllowedPath("/auth/register/verify-email-address")).toBe(
       true,
@@ -13,6 +13,7 @@ describe("isMobileAllowedPath", () => {
     expect(isMobileAllowedPath("/organizations")).toBe(true);
     expect(isMobileAllowedPath("/accept-invitation/inv_123")).toBe(true);
     expect(isMobileAllowedPath("/settings/invitations")).toBe(true);
+    expect(isMobileAllowedPath("/settings/ai-providers")).toBe(true);
   });
 
   it("keeps the editor and dashboard on the desktop gate", () => {

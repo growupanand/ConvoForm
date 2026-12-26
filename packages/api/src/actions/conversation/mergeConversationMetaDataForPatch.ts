@@ -7,8 +7,15 @@ import type { RespondentMetadata } from "@convoform/db/src/schema";
 export function mergeConversationMetaDataForPatch(
   incoming: RespondentMetadata,
   existing: RespondentMetadata | null | undefined,
+  options: { usedDefaultModel?: boolean } = {},
 ): RespondentMetadata {
-  const merged = { ...incoming };
+  // Only the server may set this one, so the client's value is ignored.
+  const { usedDefaultModel: _usedDefaultModel, ...rest } = incoming;
+  const merged: RespondentMetadata = rest;
+
+  if (options.usedDefaultModel || existing?.usedDefaultModel) {
+    merged.usedDefaultModel = true;
+  }
 
   if (incoming.insights === undefined && existing?.insights !== undefined) {
     merged.insights = existing.insights;

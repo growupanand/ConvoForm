@@ -83,6 +83,7 @@ export class ByokSession {
     ReturnType<typeof classifyAIError>
   >();
   private readonly credentialsWithFailures: Set<string>;
+  private readonly defaultModelUseCases = new Set<AiUseCase>();
 
   constructor(
     private readonly organizationAi: OrganizationAi,
@@ -171,14 +172,21 @@ export class ByokSession {
     );
   }
 
+  /** True when a call that should use the own key ran on the default model. */
+  hasUsedDefaultModel(useCase: AiUseCase): boolean {
+    return this.defaultModelUseCases.has(useCase);
+  }
+
   /** Fails closed: if the cap can't be checked, ConvoForm's key is not used. */
-  async reserveFallback(): Promise<boolean> {
+  async reserveFallback(useCase: AiUseCase): Promise<boolean> {
     const isAllowed =
       (await this.runHook("reserve_fallback", () =>
         this.hooks.reserveFallback(this.organizationAi.organizationId),
       )) ?? false;
 
-    if (!isAllowed) {
+    if (isAllowed) {
+      this.defaultModelUseCases.add(useCase);
+    } else {
       getLogger().warn("byok:fallback_refused", {
         organizationId: this.organizationAi.organizationId,
       });

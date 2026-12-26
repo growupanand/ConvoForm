@@ -11,6 +11,7 @@ import { FormFieldResponsesTable } from "@/components/formFieldResponsesTable";
 import { FormFieldResponsesTableSkeleton } from "@/components/formFieldResponsesTableSkeleton";
 import { formatDuration } from "@/lib/utils";
 import { FileText, Globe, Info, Languages, Send, Timer } from "lucide-react";
+import Link from "next/link";
 import {
   ConversationJourney,
   ConversationJourneySkeleton,
@@ -177,6 +178,21 @@ export default function ConversationDetail({
                 </ConversationDetailSectionHeading>
                 <ConversationLabelChips metaData={conversation.metaData} />
               </div>
+              {conversation.metaData.usedDefaultModel && (
+                <p
+                  data-part="default-model-note"
+                  className="mb-3 text-sm text-muted-foreground"
+                >
+                  Answered with ConvoForm's default model, because your own AI
+                  key did not work.{" "}
+                  <Link
+                    href="/settings/ai-providers"
+                    className="text-foreground underline underline-offset-4"
+                  >
+                    Check your AI providers
+                  </Link>
+                </p>
+              )}
               <TranscriptCard
                 isBusy={conversation.isInProgress}
                 transcript={transcript}

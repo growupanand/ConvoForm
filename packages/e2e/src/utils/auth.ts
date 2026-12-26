@@ -101,6 +101,30 @@ export async function signInWithTestUtils(
   return session;
 }
 
+/** Signs a context in as a new plain member of an existing organization. */
+export async function signInAsNewMember(
+  context: BrowserContext,
+  { email, organizationId }: { email: string; organizationId: string },
+) {
+  const { id: userId } = await findOrCreateTestUser({
+    email,
+    name: "E2E Member",
+  });
+  const test = (await testAuth.$context).test;
+  if (!test.addMember) {
+    throw new Error("The Better Auth organization plugin is not loaded.");
+  }
+
+  await test.addMember({ userId, organizationId, role: "member" });
+  await context.addCookies(
+    await test.getCookies({
+      userId,
+      domain: new URL(getBaseUrl()).hostname,
+      session: { activeOrganizationId: organizationId },
+    }),
+  );
+}
+
 async function requestMagicLink(
   page: Page,
   {
