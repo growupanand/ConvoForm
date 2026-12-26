@@ -38,7 +38,7 @@ export default function ArticlesPage() {
   return (
     <main className="min-w-0">
       <PageHero
-        tone="sky"
+        tone="mist"
         title="Notes on forms that talk back"
         lead="Each article follows one unclear answer: what a scripted form does with it, what a follow-up adds, and where the limits are."
       />
@@ -58,11 +58,11 @@ export default function ArticlesPage() {
                   href={article.href}
                   className="group grid gap-x-16 gap-y-5 py-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:py-16"
                 >
-                  <h2 className="font-display text-[clamp(2.125rem,4.6vw,3.75rem)] font-bold leading-[0.98] tracking-[-0.022em] transition-colors duration-150 group-hover:text-marketing-blue-700">
+                  <h2 className="font-display text-[clamp(1.625rem,2.8vw,2.25rem)] font-semibold leading-[1.12] tracking-[-0.03em] transition-colors duration-150 group-hover:text-marketing-blue-700">
                     {article.headline}
                   </h2>
                   <div className="font-body">
-                    <p className="text-lg leading-[1.6] text-marketing-muted">
+                    <p className="leading-[1.6] text-marketing-muted">
                       {article.description}
                     </p>
                     <p className="mt-4 text-[0.9375rem] text-marketing-text">

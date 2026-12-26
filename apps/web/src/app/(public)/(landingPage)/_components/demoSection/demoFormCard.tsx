@@ -25,10 +25,10 @@ export const DemoFormCard = ({ isInView }: { isInView: boolean }) => {
   }, [isInView]);
 
   return (
-    <div>
+    <div className="w-full">
       <motion.div initial={{ opacity: 0 }} className="form-card">
         <BrowserWindow
-          className="h-[600px] w-[600px] rounded-[20px] border-[1.25px] border-marketing-hair shadow-none"
+          className="h-[640px] w-full rounded-xl border border-marketing-hair shadow-none"
           link={demoFormLink}
           hideCopyButton
         >

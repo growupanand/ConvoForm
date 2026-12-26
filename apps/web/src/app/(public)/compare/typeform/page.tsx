@@ -127,7 +127,7 @@ export default function TypeformComparePage() {
       <JsonLd data={createFaqPageJsonLd(faqs)} />
 
       <PageHero
-        tone="sky"
+        tone="mist"
         title={hero.title}
         lead={hero.intro}
         actions={
@@ -143,10 +143,10 @@ export default function TypeformComparePage() {
                 <div
                   key={side.title}
                   className={cn(
-                    "w-[92%] rounded-[1.75rem] p-6 sm:p-8",
+                    "rounded-xl border p-6 sm:p-7",
                     index === 0
-                      ? "rounded-bl-lg bg-marketing-paper"
-                      : "ml-auto rounded-br-lg bg-marketing-answer",
+                      ? "border-marketing-hair bg-marketing-paper"
+                      : "border-marketing-ink bg-marketing-paper",
                   )}
                 >
                   <h2 className="font-display text-2xl font-semibold leading-tight">
@@ -201,7 +201,7 @@ export default function TypeformComparePage() {
               </div>
             ))}
           </dl>
-          <div className="rounded-3xl bg-marketing-sky p-4 sm:p-6 lg:sticky lg:top-24">
+          <div className="rounded-xl bg-marketing-mist p-4 sm:p-6 lg:sticky lg:top-24">
             <Exchange
               messages={mechanismExample.messages}
               field={mechanismExample.field}
@@ -242,7 +242,7 @@ export default function TypeformComparePage() {
         </ul>
       </Section>
 
-      <Section tone="sky" labelledBy="pricing-heading" id="pricing">
+      <Section tone="mist" labelledBy="pricing-heading" id="pricing">
         <div className="grid gap-6 lg:grid-cols-2 lg:items-end lg:gap-16">
           <SectionTitle id="pricing-heading">
             What you pay, and what you get
@@ -253,11 +253,11 @@ export default function TypeformComparePage() {
           </Lead>
         </div>
         <div className="mt-10 grid gap-4 lg:grid-cols-2">
-          <div className="rounded-3xl bg-marketing-paper p-6 sm:p-8">
+          <div className="rounded-xl border border-marketing-hair bg-marketing-paper p-6 sm:p-8">
             <h3 className="font-display text-2xl font-semibold">
               Typeform {typeformFreePlan.name}
             </h3>
-            <p className="mt-3 font-display text-4xl font-bold leading-none">
+            <p className="mt-3 font-display text-4xl font-semibold leading-none">
               {typeformFreePlan.responses}
             </p>
             <p className="mt-4 font-body leading-[1.6] text-marketing-muted">
@@ -265,28 +265,25 @@ export default function TypeformComparePage() {
               <SourceLink id={typeformFreePlan.source} about="Typeform Free" />
             </p>
           </div>
-          <div className="rounded-3xl bg-marketing-answer p-6 sm:p-8">
+          <div className="rounded-xl border border-marketing-ink bg-marketing-paper p-6 sm:p-8">
             <h3 className="font-display text-2xl font-semibold">
               {convoformPlan.name}
             </h3>
-            <p className="mt-3 font-display text-4xl font-bold leading-none">
+            <p className="mt-3 font-display text-4xl font-semibold leading-none">
               {convoformPlan.responses}
             </p>
             <p className="mt-4 font-body leading-[1.6]">
               Per organization. {convoformPlan.forms}, {convoformPlan.storage}{" "}
               of file storage and {convoformPlan.ai}. {convoformPlan.files}.{" "}
               {convoformPlan.note}{" "}
-              <ExternalLink
-                href={convoformSources.pricing.url}
-                className="text-marketing-ink decoration-marketing-ink/50 hover:decoration-marketing-ink"
-              >
+              <ExternalLink href={convoformSources.pricing.url}>
                 source
               </ExternalLink>
             </p>
           </div>
         </div>
 
-        <div className="mt-4 rounded-3xl bg-marketing-paper p-6 sm:p-8">
+        <div className="mt-4 rounded-xl border border-marketing-hair bg-marketing-paper p-6 sm:p-8">
           <h3 className="font-display text-2xl font-semibold">
             Typeform&apos;s paid plans
           </h3>
@@ -370,7 +367,9 @@ export default function TypeformComparePage() {
             { title: "Pick ConvoForm if", items: pickConvoform },
           ].map((side) => (
             <div key={side.title}>
-              <h3 className="font-display text-3xl font-bold">{side.title}</h3>
+              <h3 className="font-display text-3xl font-semibold">
+                {side.title}
+              </h3>
               <dl className="mt-5 border-t border-marketing-hair">
                 {side.items.map((item) => (
                   <div
@@ -461,7 +460,7 @@ export default function TypeformComparePage() {
         </table>
       </Section>
 
-      <Section tone="sky" labelledBy="sources-heading" id="sources">
+      <Section tone="mist" labelledBy="sources-heading" id="sources">
         <div className="grid gap-6 lg:grid-cols-2 lg:gap-16">
           <SectionTitle id="sources-heading">
             Every claim has a date and a source
@@ -512,7 +511,7 @@ export default function TypeformComparePage() {
       <FaqSection items={faqs} title="Before you choose" />
 
       <Section className="pt-0 sm:pt-0 lg:pt-0" labelledBy="next-heading">
-        <h2 id="next-heading" className="font-display text-3xl font-bold">
+        <h2 id="next-heading" className="font-display text-3xl font-semibold">
           See it on a form like yours
         </h2>
         <ul className="mt-4 flex flex-wrap gap-x-8">

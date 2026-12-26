@@ -1,11 +1,12 @@
 import { ClosingCta } from "@/components/marketing/closingCta";
 import { PageHero } from "@/components/marketing/pageHero";
+import { DeliveryLog } from "@/components/marketing/sampleTables";
 import { DestinationsScene } from "@/components/marketing/scenes/destinationsScene";
+import { SectionIntro } from "@/components/marketing/sectionIntro";
 import {
   ButtonLink,
   CheckList,
   Lead,
-  ProductShot,
   RegisterButton,
   Section,
   SectionTitle,
@@ -74,7 +75,7 @@ function SheetVisual() {
             Example spreadsheet with a new row added by ConvoForm
           </caption>
           <thead>
-            <tr className="bg-[#e7f4ec]">
+            <tr className="bg-marketing-mist">
               {["Client", "Space", "Budget", "Assigned to"].map((column) => (
                 <th
                   key={column}
@@ -129,10 +130,10 @@ export default function IntegrationsPage() {
         lead="Send every finished conversation to a spreadsheet, your own server or an automation tool. Set it up once for each form."
         actions={
           <>
-            <RegisterButton variant="answer" />
+            <RegisterButton variant="primary" />
             <ButtonLink
               href={`${docsUrl}/concepts/integrations`}
-              variant="outlineDark"
+              variant="outline"
               external
             >
               Read the docs
@@ -141,24 +142,20 @@ export default function IntegrationsPage() {
         }
       />
 
-      <Section labelledBy="overview-heading">
-        <Split
+      <Section defer labelledBy="overview-heading">
+        <SectionIntro
           id="overview-heading"
           title="Five places one answer can land"
-          visual={<DestinationsScene />}
         >
-          <Lead>
-            Only finished conversations are sent. Your own test runs and
-            half-finished ones stay out of your sheet.
-          </Lead>
-          <Lead>
-            Need another app? Point a webhook at a catch hook in Zapier, Make or
-            n8n and pass the answers along from there.
-          </Lead>
-        </Split>
+          Only finished conversations are sent. Need another app? Point a
+          webhook at Zapier, Make or n8n and pass the answers along from there.
+        </SectionIntro>
+        <div className="mt-10">
+          <DestinationsScene />
+        </div>
       </Section>
 
-      <Section tone="sky" labelledBy="sheets-heading">
+      <Section defer tone="mist" labelledBy="sheets-heading">
         <Split
           id="sheets-heading"
           title="Your spreadsheet, one row richer"
@@ -181,7 +178,7 @@ export default function IntegrationsPage() {
         </Split>
       </Section>
 
-      <Section tone="night" labelledBy="webhooks-heading">
+      <Section defer tone="night" labelledBy="webhooks-heading">
         <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
           <div>
             <SectionTitle id="webhooks-heading">
@@ -215,7 +212,7 @@ export default function IntegrationsPage() {
             <pre
               // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable code needs keyboard access
               tabIndex={0}
-              className="overflow-x-auto rounded-2xl border border-white/15 bg-[#060d22] p-5 font-mono text-[0.8125rem] leading-[1.65] text-[#d7e3ff] sm:p-6"
+              className="overflow-x-auto rounded-2xl border border-white/15 bg-[#14171f] p-5 font-mono text-[0.8125rem] leading-[1.65] text-[#d5dae3] sm:p-6"
             >
               <code>{payload}</code>
             </pre>
@@ -224,16 +221,10 @@ export default function IntegrationsPage() {
             </figcaption>
           </figure>
         </div>
-        <ProductShot
-          name="webhook-log"
-          onDark
-          className="mx-auto mt-14 max-w-[56rem]"
-          sizes="(min-width: 960px) 896px, (min-width: 640px) 100vw, 150vw"
-          alt="Delivery log for a webhook endpoint, listing status, HTTP code, latency, attempts and time"
-        />
+        <DeliveryLog onDark className="mt-14" />
       </Section>
 
-      <Section labelledBy="more-heading">
+      <Section defer labelledBy="more-heading">
         <SectionTitle id="more-heading">Also built in</SectionTitle>
         <div className="mt-10">
           <SpecList

@@ -1,7 +1,8 @@
 import { ClosingCta } from "@/components/marketing/closingCta";
 import { PageHero } from "@/components/marketing/pageHero";
+import { ResponsesTable } from "@/components/marketing/sampleTables";
+import { ResponseMock } from "@/components/marketing/scenes/responseMock";
 import {
-  CheckList,
   Lead,
   ProductShot,
   RegisterButton,
@@ -20,21 +21,6 @@ export const metadata = createPageMetadata({
     "Read clean answers, a short AI summary and the full conversation side by side. See where people stop, get labels for tone, sentiment and lead temperature, and export to CSV.",
   path: responsesFeaturePath,
 });
-
-const detailParts = [
-  { name: "TLDR", detail: "A few lines on who this is and what they want." },
-  {
-    name: "User inquiries",
-    detail: "Questions the person asked you, so none get lost in the chat.",
-  },
-  { name: "Collected information", detail: "The saved value for every field." },
-  {
-    name: "Journey",
-    detail:
-      "When they started, finished or gave up, and whether your webhook delivered.",
-  },
-  { name: "Tracking", detail: "The values that came in on the link." },
-] as const;
 
 function LabelRow({
   name,
@@ -68,41 +54,22 @@ export default function ResponsesPage() {
         ]}
         title="Know what they said, and what they meant"
         lead="Each response gives you the clean answers, a short summary and the full conversation. Skim the first two, and check the third when it matters."
-        actions={<RegisterButton variant="answer" />}
+        actions={<RegisterButton variant="light" />}
       />
 
       <Section
+        defer
         tone="night"
         labelledBy="detail-heading"
-        className="pt-0 sm:pt-0 lg:pt-0"
+        containerClassName="lg:py-16"
       >
-        <div className="grid gap-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:gap-14">
-          <ProductShot
-            name="response-detail"
-            onDark
-            priority
-            sizes="(min-width: 1024px) 740px, (min-width: 640px) 100vw, 150vw"
-            alt="One response in ConvoForm, with a timeline, summary, collected answers, labels and the full chat"
-          />
-          <div className="lg:pt-6">
-            <SectionTitle id="detail-heading" className="text-4xl lg:text-5xl">
-              What&apos;s on the page
-            </SectionTitle>
-            <CheckList
-              onDark
-              className="mt-6 gap-5 text-white/90"
-              items={detailParts.map((part) => (
-                <span key={part.name}>
-                  <strong className="font-semibold">{part.name}.</strong>{" "}
-                  {part.detail}
-                </span>
-              ))}
-            />
-          </div>
-        </div>
+        <SectionTitle id="detail-heading" className="mb-10">
+          What&apos;s on the page
+        </SectionTitle>
+        <ResponseMock />
       </Section>
 
-      <Section tone="sky" labelledBy="labels-heading">
+      <Section defer tone="mist" labelledBy="labels-heading">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
           <div>
             <SectionTitle id="labels-heading">
@@ -144,7 +111,7 @@ export default function ResponsesPage() {
         </div>
       </Section>
 
-      <Section labelledBy="analytics-heading">
+      <Section defer labelledBy="analytics-heading">
         <Split
           id="analytics-heading"
           title="See who finished and who walked away"
@@ -169,7 +136,7 @@ export default function ResponsesPage() {
         </Split>
       </Section>
 
-      <Section tone="sky" labelledBy="table-heading">
+      <Section defer tone="mist" labelledBy="table-heading">
         <div className="grid gap-6 lg:grid-cols-2 lg:items-end lg:gap-16">
           <SectionTitle id="table-heading">
             A table you can take with you
@@ -179,11 +146,7 @@ export default function ResponsesPage() {
             language and labels. Export all of it to CSV.
           </Lead>
         </div>
-        <ProductShot
-          name="responses-table"
-          className="mt-12"
-          alt="Table of form responses with status, channel, language, labels and each collected answer"
-        />
+        <ResponsesTable className="mt-12" />
         <div className="mt-14">
           <SpecList
             items={[

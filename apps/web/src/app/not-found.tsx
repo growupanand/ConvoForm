@@ -1,40 +1,32 @@
 import { PublicLayout } from "@/components/common/publicLayout/publicLayout";
+import { PipNote } from "@/components/marketing/pip";
 import {
-  Bubble,
   ButtonLink,
-  Container,
+  Lead,
   PageTitle,
+  Section,
 } from "@/components/marketing/ui";
 import { featuresPath } from "@/lib/marketingPaths";
 
 export default function NotFound() {
   return (
     <PublicLayout>
-      <main
-        data-tone="dark"
-        className="min-w-0 bg-marketing-blue-600 py-16 text-white sm:py-24"
-      >
-        <Container>
-          <Bubble
-            voice="form"
-            onDark
-            className="max-w-[44rem] rounded-[2rem] rounded-bl-lg px-6 py-6 sm:px-10 sm:py-9"
-          >
-            <PageTitle>This page took a wrong turn</PageTitle>
-            <p className="mt-5 max-w-[34rem] font-body text-lg leading-[1.55] text-marketing-muted">
-              It was moved, renamed or never existed. Where would you like to go
-              instead?
-            </p>
-          </Bubble>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-end">
-            <ButtonLink href={featuresPath} variant="outlineDark">
+      <main className="min-w-0">
+        <Section className="border-t-0" containerClassName="lg:py-32">
+          <PageTitle className="max-w-[14ch]">
+            This page took a wrong turn
+          </PageTitle>
+          <Lead className="mt-5">It was moved, renamed or never existed.</Lead>
+          <PipNote mood="thinking" className="mt-8">
+            Where would you like to go instead?
+          </PipNote>
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <ButtonLink href="/">Back to home</ButtonLink>
+            <ButtonLink href={featuresPath} variant="outline">
               See the features
             </ButtonLink>
-            <ButtonLink href="/" variant="answer">
-              Back to home
-            </ButtonLink>
           </div>
-        </Container>
+        </Section>
       </main>
     </PublicLayout>
   );

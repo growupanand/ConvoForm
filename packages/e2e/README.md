@@ -95,6 +95,6 @@ The database must contain a **published form with id `demo`** (the landing demo 
 
 ## Landing scenes smoke test
 
-`src/tests/landing.scenes.smoke.spec.ts` checks that the hero animation plays once and can be paused, resumed and replayed from the keyboard, and that every scene shows its final frame with `?static=1`, with reduced motion and without JavaScript.
+`src/tests/landing.scenes.smoke.spec.ts` checks that the hero animation can be paused and resumed from the keyboard, that picking an option stops the rotating scenes, that the sample editor updates its preview, and that every scene shows its final frame with `?static=1`, with reduced motion and without JavaScript.
 
 The three smoke specs run in the `landing-smoke` project (signed out, no `setup` dependency).

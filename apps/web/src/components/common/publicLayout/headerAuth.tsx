@@ -18,7 +18,7 @@ export function HeaderAuth() {
     <div className="flex items-center gap-2">
       <Link
         href="/dashboard"
-        className="inline-flex min-h-10 items-center gap-2 rounded-full px-3 font-body text-[0.9375rem] font-medium text-marketing-ink transition-colors duration-150 hover:bg-marketing-sky"
+        className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 font-body text-[0.9375rem] font-medium text-marketing-ink transition-colors duration-150 hover:bg-marketing-mist"
       >
         <LayoutDashboard className="size-4" aria-hidden="true" />
         <span className="max-[899px]:hidden">Dashboard</span>

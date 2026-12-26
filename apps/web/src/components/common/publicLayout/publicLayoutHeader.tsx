@@ -15,7 +15,7 @@ import { Suspense } from "react";
 import { FeaturesMenu, MobileMenu } from "./headerMenus";
 
 const navLinkClass =
-  "inline-flex min-h-10 items-center rounded-full px-3 font-body text-[0.9375rem] font-medium text-marketing-ink transition-colors duration-150 hover:bg-marketing-sky";
+  "inline-flex min-h-10 items-center rounded-lg px-3 font-body text-[0.9375rem] font-medium text-marketing-ink transition-colors duration-150 hover:bg-marketing-mist";
 
 export function PublicLayoutHeader({
   className,
@@ -28,7 +28,7 @@ export function PublicLayoutHeader({
         className,
       )}
     >
-      <div className="mx-auto flex h-16 w-full max-w-[1240px] items-center gap-2 px-5 sm:px-8">
+      <div className="mx-auto flex h-16 w-full max-w-[1240px] items-center gap-2 px-5 sm:px-8 lg:px-12">
         <BrandLogo variant="lockup" size={24} href="/" className="shrink-0" />
 
         {!hideSignIn && (
@@ -70,7 +70,7 @@ export function PublicLayoutHeader({
             <Link
               href={registerPath}
               prefetch={false}
-              className="hidden min-h-10 items-center justify-center whitespace-nowrap rounded-full bg-marketing-blue-600 px-5 font-body text-[0.9375rem] font-semibold leading-none text-white transition-colors duration-150 hover:bg-marketing-blue-700 min-[420px]:inline-flex"
+              className="hidden min-h-10 items-center justify-center whitespace-nowrap rounded-lg bg-marketing-ink px-5 font-body text-[0.9375rem] font-semibold leading-none text-white transition-colors duration-150 hover:bg-[#2a2f3a] min-[420px]:inline-flex"
             >
               Start free
             </Link>

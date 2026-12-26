@@ -1,34 +1,36 @@
 import { type Page, expect, test } from "@playwright/test";
 
-// Runs in the `landing-smoke` project: signed out, no auth setup. The product
-// scenes play once when they scroll into view and settle on their final frame.
-// Only the hero runs longer than five seconds, so only it has a control.
+// Runs in the `landing-smoke` project: signed out, no auth setup. The hero loops
+// while it is on screen and other scenes rotate through examples. Each has a
+// pause button, and all of them rest on a finished frame without motion.
 
 const heroScene = (page: Page) => page.locator(".scene").first();
-const items = (page: Page) => page.locator(".scene .scene-item");
 
-const button = (page: Page, name: "Pause" | "Play" | "Replay") =>
+const button = (page: Page, name: "Pause" | "Play") =>
   heroScene(page).getByRole("button", { name: `${name} animation` });
 
 async function expectEverySceneFinished(page: Page) {
-  expect(await items(page).count()).toBeGreaterThan(0);
+  const items = page.locator(".scene-item");
+  expect(await items.count()).toBeGreaterThan(0);
   await expect
     .poll(() =>
-      items(page).evaluateAll(
+      items.evaluateAll(
         (nodes) =>
           nodes.filter((node) => getComputedStyle(node).opacity !== "1").length,
       ),
     )
     .toBe(0);
+  await expect(heroScene(page).getByText("4 of 4 saved")).toBeVisible();
+  await expect(
+    page.locator("#how-it-works").getByText("Finished"),
+  ).toBeVisible();
 }
 
 for (const width of [360, 1280]) {
   test.describe(`Landing scenes at ${width}px`, () => {
     test.use({ viewport: { width, height: 1000 } });
 
-    test("the hero plays once, pauses, resumes and replays", async ({
-      page,
-    }) => {
+    test("the hero pauses and resumes from the keyboard", async ({ page }) => {
       await page.goto("/");
 
       const pause = button(page, "Pause");
@@ -41,30 +43,64 @@ for (const width of [360, 1280]) {
       // Keyboard activation keeps focus on the same control.
       await pause.focus();
       await page.keyboard.press("Enter");
-      const play = button(page, "Play");
-      await expect(play).toBeFocused();
+      await expect(button(page, "Play")).toBeFocused();
 
-      const shown = () =>
-        heroScene(page).locator('.scene-item[data-on="true"]').count();
-      const whenPaused = await shown();
-      await page.waitForTimeout(2_000);
-      expect(await shown()).toBe(whenPaused);
+      const step = () => heroScene(page).getAttribute("data-step");
+      const whenPaused = await step();
+      await page.waitForTimeout(3_500);
+      expect(await step()).toBe(whenPaused);
 
       await page.keyboard.press("Enter");
       await expect(pause).toBeFocused();
+      await expect.poll(step, { timeout: 10_000 }).not.toBe(whenPaused);
+    });
 
-      const replay = button(page, "Replay");
-      await expect(replay).toBeVisible({ timeout: 20_000 });
+    test("picking an example stops the rotation", async ({ page }) => {
+      await page.goto("/");
+
+      const section = page.locator(
+        'section[aria-labelledby="destinations-heading"]',
+      );
+      const webhooks = section.getByRole("button", { name: /^Webhooks/ });
+      await webhooks.scrollIntoViewIfNeeded();
+      await webhooks.click();
+      await expect(section.getByText("200 OK in 184 ms")).toBeVisible();
+
+      // Longer than one turn of the rotation.
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(6_000);
+      await expect(webhooks).toHaveAttribute("aria-pressed", "true");
+    });
+
+    test("the sample editor updates its preview", async ({ page }) => {
+      await page.goto("/");
+
+      const editor = page.locator('section[aria-labelledby="editor-heading"]');
+      const title = editor.getByLabel("Title").first();
+      await title.scrollIntoViewIfNeeded();
+      await title.fill("Book a site visit");
       await expect(
-        heroScene(page).locator('.scene-item[data-on="false"]'),
-      ).toHaveCount(0);
+        editor.getByText("Book a site visit", { exact: true }).last(),
+      ).toBeVisible();
+    });
 
-      // It never loops by itself.
-      await page.waitForTimeout(2_000);
-      await expect(replay).toBeVisible();
+    test("how it works options change with a click and arrow keys", async ({
+      page,
+    }) => {
+      await page.goto("/");
 
-      await replay.click();
-      await expect(pause).toBeVisible();
+      const targets = page.getByRole("radiogroup", {
+        name: "Where the answers go",
+      });
+      await targets.scrollIntoViewIfNeeded();
+      await targets.getByRole("radio", { name: "Webhook" }).click();
+      await expect(
+        page.locator("#how-it-works").getByText("POST api.example.com/leads"),
+      ).toBeVisible();
+      await page.keyboard.press("ArrowRight");
+      await expect(
+        targets.getByRole("radio", { name: "Google Sheet" }),
+      ).toHaveAttribute("aria-checked", "true");
     });
   });
 }

@@ -30,7 +30,7 @@ export function LegalSection({ id, title, children }: LegalSectionProps) {
       id={id}
       className="scroll-mt-24 border-t border-marketing-hair py-9 first:border-t-0 first:pt-0"
     >
-      <h2 className="font-display text-3xl font-bold leading-tight tracking-[-0.015em] text-marketing-ink">
+      <h2 className="font-display text-3xl font-semibold leading-tight tracking-[-0.015em] text-marketing-ink">
         <a
           href={`#${id}`}
           className="rounded-sm hover:underline hover:underline-offset-4"
@@ -68,7 +68,7 @@ export function LegalPage({
 
   return (
     <main id="top" className="min-w-0">
-      <section className="bg-marketing-sky py-12 sm:py-16">
+      <section className="bg-marketing-mist py-12 sm:py-16">
         <Container>
           <PageTitle>{title}</PageTitle>
           <p className="mt-5 font-body text-marketing-muted">

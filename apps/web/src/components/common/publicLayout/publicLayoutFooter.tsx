@@ -96,7 +96,7 @@ export function PublicLayoutFooter({ className }: { className?: string }) {
         className,
       )}
     >
-      <div className="mx-auto w-full max-w-[1240px] px-5 pb-10 pt-14 sm:px-8">
+      <div className="mx-auto w-full max-w-[1240px] px-5 pb-10 pt-14 sm:px-8 lg:px-12">
         <div className="grid gap-12 lg:grid-cols-[minmax(0,3fr)_minmax(0,9fr)]">
           <div>
             <BrandLogo variant="lockup" size={28} href="/" />
@@ -111,7 +111,7 @@ export function PublicLayoutFooter({ className }: { className?: string }) {
           >
             {columns.map((column) => (
               <div key={column.title}>
-                <h2 className="font-display text-lg font-semibold leading-tight text-marketing-ink">
+                <h2 className="font-display text-[0.9375rem] font-semibold leading-tight text-marketing-ink">
                   {column.title}
                 </h2>
                 <ul className="mt-2">

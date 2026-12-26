@@ -60,7 +60,7 @@ export function FeaturesMenu() {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((current) => !current)}
-        className="inline-flex min-h-10 items-center gap-1 rounded-full px-3 font-body text-[0.9375rem] font-medium text-marketing-ink transition-colors duration-150 hover:bg-marketing-sky aria-expanded:bg-marketing-sky"
+        className="inline-flex min-h-10 items-center gap-1 rounded-lg px-3 font-body text-[0.9375rem] font-medium text-marketing-ink transition-colors duration-150 hover:bg-marketing-mist aria-expanded:bg-marketing-mist"
       >
         Features
         <ChevronDown
@@ -82,7 +82,7 @@ export function FeaturesMenu() {
             <li key={page.href}>
               <Link
                 href={page.href}
-                className="block rounded-xl px-4 py-3 transition-colors duration-150 hover:bg-marketing-sky"
+                className="block rounded-xl px-4 py-3 transition-colors duration-150 hover:bg-marketing-mist"
               >
                 <span className="block font-body font-semibold leading-tight text-marketing-ink">
                   {page.label}
@@ -96,7 +96,7 @@ export function FeaturesMenu() {
         </ul>
         <Link
           href={featuresPath}
-          className="mt-1 block rounded-xl bg-marketing-sky px-4 py-3 font-body text-sm font-semibold text-marketing-blue-700 hover:bg-marketing-blue-100"
+          className="mt-1 block rounded-xl bg-marketing-mist px-4 py-3 font-body text-sm font-semibold text-marketing-blue-700 hover:bg-marketing-blue-100"
         >
           See every feature
         </Link>
@@ -129,7 +129,7 @@ export function MobileMenu() {
         aria-controls={panelId}
         aria-label={open ? "Close menu" : "Open menu"}
         onClick={() => setOpen((current) => !current)}
-        className="inline-flex size-11 items-center justify-center rounded-full text-marketing-ink transition-colors duration-150 hover:bg-marketing-sky"
+        className="inline-flex size-11 items-center justify-center rounded-full text-marketing-ink transition-colors duration-150 hover:bg-marketing-mist"
       >
         {open ? (
           <X className="size-5" aria-hidden="true" />
@@ -172,7 +172,7 @@ export function MobileMenu() {
         <Link
           href={registerPath}
           prefetch={false}
-          className="mt-6 flex min-h-12 items-center justify-center rounded-full bg-marketing-blue-600 font-body font-semibold text-white"
+          className="mt-6 flex min-h-12 items-center justify-center rounded-lg bg-marketing-ink font-body font-semibold text-white"
         >
           Start free
         </Link>

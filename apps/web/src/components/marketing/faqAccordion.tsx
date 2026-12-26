@@ -31,7 +31,7 @@ export function MarketingFaqItem({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((current) => !current)}
-        className="flex w-full items-center justify-between gap-6 py-5 text-left font-display text-xl font-semibold leading-tight text-marketing-ink transition-colors duration-150 hover:text-marketing-blue-700 sm:text-2xl"
+        className="flex w-full items-center justify-between gap-6 py-5 text-left font-display text-lg font-semibold leading-tight tracking-[-0.015em] text-marketing-ink transition-colors duration-150 hover:text-marketing-blue-700"
       >
         {question}
         <Plus
@@ -42,7 +42,7 @@ export function MarketingFaqItem({
 
       <div id={panelId} className="t-faq-panel">
         <div className="t-faq-panel-inner">
-          <div className="max-w-[65ch] pb-6 font-body leading-[1.65] text-marketing-muted">
+          <div className="max-w-[65ch] pb-6 font-body text-[0.9375rem] leading-[1.65] text-marketing-muted">
             {children}
           </div>
         </div>

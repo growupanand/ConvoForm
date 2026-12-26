@@ -2,7 +2,6 @@ import type { UseCaseContent } from "@/components/marketing/useCasePage";
 
 export const customerFeedbackContent: UseCaseContent = {
   name: "Customer feedback",
-  tone: "answer",
   title: "Get past “it was fine”",
   lead: "Ratings tell you something is wrong. A follow-up tells you what. ConvoForm asks it straight away, while people still remember.",
   ctaLabel: "Create a feedback form",

@@ -2,7 +2,6 @@ import type { UseCaseContent } from "@/components/marketing/useCasePage";
 
 export const leadCaptureContent: UseCaseContent = {
   name: "Lead capture",
-  tone: "blue",
   title: "Know the job before you call back",
   lead: "Turn “I need a quote” into a scope, a budget and a date. ConvoForm asks the second question for you, while the person is still interested.",
   ctaLabel: "Create an enquiry form",

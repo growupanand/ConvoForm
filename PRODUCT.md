@@ -70,5 +70,5 @@ The form asks the follow-up question a counsellor would otherwise ask by hand ("
 ## Accessibility & Inclusion
 
 - Public pages must not scroll horizontally at 360px wide.
-- Every animation plays once when it scrolls into view and has a static final state under `prefers-reduced-motion: reduce`. Anything longer than five seconds can be paused.
+- Animations run only while they are on screen and have a static final state under `prefers-reduced-motion: reduce`. A scene may loop or rotate, but only with a visible pause button, and it stops as soon as the visitor picks something.
 - Lighthouse mobile score of 90 or more on public pages.

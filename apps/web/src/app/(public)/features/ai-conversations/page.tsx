@@ -1,12 +1,12 @@
 import { ClosingCta } from "@/components/marketing/closingCta";
 import { PageHero } from "@/components/marketing/pageHero";
+import { Phone } from "@/components/marketing/phone";
 import { ToneSwitcher } from "@/components/marketing/scenes/toneSwitcher";
 import {
   ButtonLink,
   CheckList,
   Exchange,
   Lead,
-  Phone,
   ProductShot,
   RegisterButton,
   Section,
@@ -78,8 +78,8 @@ export default function AiConversationsPage() {
         lead="Your form reads each answer before it moves on. If the answer doesn't cover what you asked for, the next message is a follow-up, not the next field."
         actions={
           <>
-            <RegisterButton variant="answer" />
-            <ButtonLink href={demoPath} variant="outlineDark">
+            <RegisterButton variant="primary" />
+            <ButtonLink href={demoPath} variant="outline">
               Try a live form
             </ButtonLink>
           </>
@@ -101,13 +101,13 @@ export default function AiConversationsPage() {
         }
       />
 
-      <Section labelledBy="rules-heading">
+      <Section defer labelledBy="rules-heading">
         <Split
           id="rules-heading"
           title="You decide what a good answer is"
           visual={
             <div className="grid gap-4">
-              <div className="rounded-3xl bg-marketing-sky p-6 sm:p-8">
+              <div className="rounded-xl bg-marketing-mist p-6 sm:p-8">
                 <p className="font-body text-sm text-marketing-text">
                   What you write in the editor
                 </p>
@@ -142,7 +142,7 @@ export default function AiConversationsPage() {
         </Split>
       </Section>
 
-      <Section tone="sky" labelledBy="tone-heading">
+      <Section defer tone="mist" labelledBy="tone-heading">
         <Split
           id="tone-heading"
           title="It can sound like you"
@@ -160,7 +160,7 @@ export default function AiConversationsPage() {
         </Split>
       </Section>
 
-      <Section labelledBy="language-heading">
+      <Section defer labelledBy="language-heading">
         <div className="grid items-end gap-6 lg:grid-cols-2 lg:gap-16">
           <SectionTitle id="language-heading">
             One form in English and Hindi
@@ -188,7 +188,7 @@ export default function AiConversationsPage() {
         </Lead>
       </Section>
 
-      <Section tone="sky" labelledBy="types-heading">
+      <Section defer tone="mist" labelledBy="types-heading">
         <div className="grid gap-12 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-16">
           <div>
             <div className="lg:sticky lg:top-24">
@@ -198,7 +198,7 @@ export default function AiConversationsPage() {
               <Phone
                 screen="refs"
                 alt="A repeating group on a phone, collecting a name and phone number for each reference"
-                className="mt-8 hidden max-w-[17rem] lg:block"
+                className="mt-8 hidden aspect-[10/15] max-w-[15rem] lg:flex"
               />
             </div>
           </div>

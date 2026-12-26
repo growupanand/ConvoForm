@@ -1,44 +1,171 @@
-/* Shared rules for the step-by-step product scenes (see useSequence.ts). */
+/* Shared rules for the product scenes (see useSequence.ts and stage.tsx). */
 
+:root {
+  --mk-travel: cubic-bezier(0.5, 0, 0.12, 1);
+  --mk-arrive: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---------- drawings that scale with their column ---------- */
+.mk-stage {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+}
+
+.mk-stage__in {
+  --u: calc(100cqw / var(--w));
+  position: relative;
+  height: calc(var(--h) * var(--u));
+  font-size: calc(14 * var(--u));
+  line-height: 1.35;
+}
+
+.mk-piece {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--bw) * var(--u));
+  height: calc(var(--bh) * var(--u));
+  border-radius: calc(var(--r) * var(--u));
+  transform: translate(calc(var(--x) * var(--u)), calc(var(--y) * var(--u)))
+    rotate(var(--turn, 0deg));
+  transition:
+    transform 760ms var(--mk-travel),
+    width 760ms var(--mk-travel),
+    height 760ms var(--mk-travel),
+    border-radius 760ms var(--mk-travel),
+    background-color 420ms ease,
+    border-color 420ms ease,
+    box-shadow 420ms ease,
+    color 420ms ease,
+    font-size 760ms var(--mk-travel),
+    opacity 320ms ease;
+}
+
+.mk-piece[data-shown="false"] {
+  opacity: 0;
+}
+
+.mk-layer {
+  transition: opacity 320ms ease;
+}
+
+.mk-layer[data-on="false"] {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 180ms ease,
+    visibility 0s 180ms;
+}
+
+.mk-stage__in[data-still] *,
+.mk-stage__in[data-still] {
+  transition: none !important;
+}
+
+@container (max-width: 459px) {
+  .mk-stage__in {
+    --u: calc(100cqw / var(--cw));
+    height: calc(var(--ch) * var(--u));
+  }
+
+  .mk-piece {
+    width: calc(var(--cbw) * var(--u));
+    height: calc(var(--cbh) * var(--u));
+    border-radius: calc(var(--cr) * var(--u));
+    transform: translate(calc(var(--cx) * var(--u)), calc(var(--cy) * var(--u)))
+      rotate(var(--turn, 0deg));
+  }
+}
+
+/* A looping scene fades back in at its start. */
+.mk-restart {
+  animation: mk-fade 520ms var(--mk-arrive);
+}
+
+@keyframes mk-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- items that arrive one by one ---------- */
 .scene-item {
   transition:
-    opacity 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 260ms var(--mk-arrive),
+    transform 420ms var(--mk-arrive);
 }
 
 .scene-item[data-on="false"] {
   opacity: 0;
-  transform: translateY(14px);
-}
-
-.scene-item[data-from="left"][data-on="false"] {
-  transform: translate(-18px, 10px) scale(0.96);
-}
-
-.scene-item[data-from="right"][data-on="false"] {
-  transform: translate(18px, 10px) scale(0.96);
+  transform: translateY(10px);
 }
 
 /* Before hydration the finished scene would flash, so hold it back when a
    motion-ready browser is about to play it. */
 @media (prefers-reduced-motion: no-preference) {
-  html[data-js="1"]:not([data-static="1"])
-    .scene[data-phase="idle"]
-    .scene-item {
+  html[data-js="1"]:not([data-static="1"]) .scene[data-phase="idle"] :is(
+      .scene-item,
+      .scene-hold
+    ) {
     opacity: 0;
+  }
+}
+
+.mk-pop {
+  animation: mk-pop 380ms var(--mk-arrive);
+}
+
+@keyframes mk-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+.mk-caret::after {
+  content: "";
+  display: inline-block;
+  width: 1px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.12em;
+  background: currentColor;
+  animation: mk-blink 900ms steps(1) infinite;
+}
+
+@keyframes mk-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Fills while an option waits for its turn to end. */
+.mk-timer {
+  transform-origin: 0 50%;
+  animation: mk-timer linear forwards;
+}
+
+.mk-timer[data-running="false"] {
+  animation-play-state: paused;
+}
+
+@keyframes mk-timer {
+  from {
+    transform: scaleX(0);
   }
 }
 
 .scene-dots {
   display: inline-flex;
-  gap: 5px;
+  gap: 0.3em;
   align-items: center;
-  height: 1.4em;
+  height: 1.35em;
 }
 
 .scene-dots i {
-  width: 7px;
-  height: 7px;
+  width: 0.4em;
+  height: 0.4em;
   border-radius: 50%;
   background: currentColor;
   opacity: 0.35;
@@ -56,21 +183,76 @@
 @keyframes scene-dot {
   40% {
     opacity: 1;
-    transform: translateY(-3px);
+    transform: translateY(-0.2em);
   }
-}
-
-.scene-cell {
-  transition: background-color 900ms ease 500ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .scene-item,
-  .scene-cell {
+  .mk-piece,
+  .mk-layer {
     transition: none;
   }
 
-  .scene-dots i {
+  .scene-dots i,
+  .mk-restart,
+  .mk-pop,
+  .mk-timer,
+  .mk-caret::after {
     animation: none;
   }
+}
+
+/* An answer passing from one column to the next. */
+.mk-handoff {
+  animation: mk-handoff 760ms var(--mk-travel) both;
+}
+
+@keyframes mk-handoff {
+  from {
+    opacity: 0;
+    transform: translateX(-60%);
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(170%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-handoff {
+    display: none;
+  }
+}
+
+.mk-hop {
+  animation: mk-hop 900ms var(--mk-arrive);
+}
+
+@keyframes mk-hop {
+  0%,
+  55%,
+  100% {
+    transform: translateY(0);
+  }
+  25% {
+    transform: translateY(-16px) rotate(-4deg);
+  }
+  75% {
+    transform: translateY(-7px) rotate(3deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-hop {
+    animation: none;
+  }
+}
+
+/* Sample code uses the device's own monospace face, so nothing is downloaded. */
+.mk-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }

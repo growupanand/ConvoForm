@@ -29,7 +29,7 @@ function Command({ children }: { children: string }) {
     <pre
       // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable code needs keyboard access
       tabIndex={0}
-      className="mt-4 overflow-x-auto rounded-xl bg-marketing-night px-5 py-4 font-mono text-[0.875rem] leading-[1.7] text-[#d7e3ff]"
+      className="mt-4 overflow-x-auto rounded-xl bg-marketing-night px-5 py-4 font-mono text-[0.875rem] leading-[1.7] text-[#d5dae3]"
     >
       <code>{children}</code>
     </pre>
@@ -66,7 +66,7 @@ export default async function OpenSourcePage() {
         lead="People trust your form with their answers. ConvoForm is open source under Apache 2.0, so you can check what happens to them or keep them on your own server."
         actions={
           <>
-            <ButtonLink href={selfHostingDocsUrl} variant="answer" external>
+            <ButtonLink href={selfHostingDocsUrl} variant="light" external>
               Self-hosting guide
             </ButtonLink>
             <ButtonLink href={repositoryUrl} variant="outlineDark" external>
@@ -108,7 +108,7 @@ export default async function OpenSourcePage() {
         </div>
       </Section>
 
-      <Section tone="sky" labelledBy="own-heading">
+      <Section tone="mist" labelledBy="own-heading">
         <div className="grid gap-12 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-16">
           <SectionTitle id="own-heading">What stays with you</SectionTitle>
           <SpecList
@@ -160,7 +160,7 @@ export default async function OpenSourcePage() {
         </div>
       </Section>
 
-      <Section tone="answer" labelledBy="help-heading" className="lg:py-20">
+      <Section tone="mist" labelledBy="help-heading">
         <div className="grid gap-8 lg:grid-cols-2 lg:items-end lg:gap-16">
           <div>
             <SectionTitle id="help-heading">
@@ -172,7 +172,11 @@ export default async function OpenSourcePage() {
             </p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row lg:justify-end">
-            <ButtonLink href={`${repositoryUrl}/issues`} variant="ink" external>
+            <ButtonLink
+              href={`${repositoryUrl}/issues`}
+              variant="primary"
+              external
+            >
               Open an issue
             </ButtonLink>
             <ButtonLink

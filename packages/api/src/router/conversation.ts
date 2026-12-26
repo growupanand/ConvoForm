@@ -674,6 +674,7 @@ export const conversationRouter = createTRPCRouter({
           isInProgress: true,
           channelType: true,
           formFieldResponses: true,
+          metaData: true,
         },
       });
 
@@ -689,6 +690,13 @@ export const conversationRouter = createTRPCRouter({
         formFieldResponses: row.formFieldResponses.map(({ fieldValue }) => ({
           fieldValue,
         })),
+        // This list is public, so it stops at the country and device type. The
+        // IP address, city and coordinates must never leave the server.
+        country: row.metaData?.geoDetails?.country ?? null,
+        deviceType: row.metaData?.userAgent?.device?.type ?? null,
+        os: row.metaData?.userAgent?.os?.name ?? null,
+        browser: row.metaData?.userAgent?.browser?.name ?? null,
+        language: row.metaData?.language ?? null,
       }));
     }),
   generateInsights: publicProcedure

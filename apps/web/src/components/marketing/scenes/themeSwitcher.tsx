@@ -63,7 +63,7 @@ export function ThemeSwitcher() {
                 className={cn(
                   "inline-flex min-h-11 items-center gap-2 rounded-full border px-3.5 font-body text-sm font-medium transition-colors duration-150",
                   index === themeIndex
-                    ? "border-marketing-ink bg-marketing-sky"
+                    ? "border-marketing-ink bg-marketing-mist"
                     : "border-marketing-hair hover:border-marketing-blue-600",
                 )}
               >
@@ -91,7 +91,7 @@ export function ThemeSwitcher() {
                 className={cn(
                   "min-h-11 border px-4 font-body text-sm font-medium transition-colors duration-150",
                   index === shapeIndex
-                    ? "border-marketing-ink bg-marketing-sky"
+                    ? "border-marketing-ink bg-marketing-mist"
                     : "border-marketing-hair hover:border-marketing-blue-600",
                 )}
                 style={{ borderRadius: item.radius }}

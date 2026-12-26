@@ -46,13 +46,13 @@ export default function ChangelogPage() {
   return (
     <main className="min-w-0">
       <PageHero
-        tone="sky"
+        tone="mist"
         title="Changelog"
         lead="What changed in ConvoForm, release by release. The newest is at the top."
         actions={
           <ButtonLink
             href={`${repositoryUrl}/issues/new?template=feature_request.yml`}
-            variant="ink"
+            variant="primary"
             external
           >
             Suggest a feature

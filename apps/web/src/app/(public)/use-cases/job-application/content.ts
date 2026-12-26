@@ -4,7 +4,6 @@ import { jobApplicationArticlePath } from "@/lib/marketingPaths";
 
 export const jobApplicationContent: UseCaseContent = {
   name: "Job applications",
-  tone: "night",
   title: "Start the screening call knowing the basics",
   lead: "Collect role, experience, CTC, notice period and location in one conversation. Candidates answer from their phone, and unclear answers get a follow-up.",
   ctaLabel: "Create a job application form",

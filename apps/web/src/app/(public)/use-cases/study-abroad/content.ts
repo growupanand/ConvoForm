@@ -3,7 +3,6 @@ import { studyAbroadArticlePath } from "@/lib/marketingPaths";
 
 export const studyAbroadContent: UseCaseContent = {
   name: "Study abroad",
-  tone: "blue",
   title: "Start counselling with the student's full story",
   lead: "Collect destination, course, intake, marks, budget and test status in one conversation. Students answer in their own words, and unclear answers get a follow-up.",
   ctaLabel: "Create a student intake form",

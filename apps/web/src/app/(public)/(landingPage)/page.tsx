@@ -1,44 +1,37 @@
 import { JsonLd } from "@/components/common/jsonLd";
-import { ClosingCta } from "@/components/marketing/closingCta";
 import { FaqSection } from "@/components/marketing/faqSection";
-import { AnswerLab } from "@/components/marketing/scenes/answerLab";
+import { Phone } from "@/components/marketing/phone";
 import { DestinationsScene } from "@/components/marketing/scenes/destinationsScene";
 import { DraftScene } from "@/components/marketing/scenes/draftScene";
+import { EditorMock } from "@/components/marketing/scenes/editorMock";
+import { Finale } from "@/components/marketing/scenes/finale";
 import { HeroStage } from "@/components/marketing/scenes/heroStage";
+import { HowItWorks } from "@/components/marketing/scenes/howItWorks";
+import { ResponseMock } from "@/components/marketing/scenes/responseMock";
+import { SectionIntro } from "@/components/marketing/sectionIntro";
 import {
   ArrowLink,
   ButtonLink,
-  CheckList,
-  Lead,
   PageTitle,
-  Phone,
-  ProductShot,
   RegisterButton,
   Section,
   SectionTitle,
-  Split,
 } from "@/components/marketing/ui";
 import {
   conversationsFeaturePath,
-  customerFeedbackUseCasePath,
   demoPath,
   formBuilderFeaturePath,
   integrationsFeaturePath,
-  jobApplicationUseCasePath,
-  leadCaptureUseCasePath,
   openSourcePath,
   repositoryUrl,
   responsesFeaturePath,
-  studyAbroadUseCasePath,
 } from "@/lib/marketingPaths";
 import {
   createFaqPageJsonLd,
   softwareApplicationJsonLd,
 } from "@/lib/structuredData";
-import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import { DemoSection } from "./_components/demoSection";
 import { FAQ_ITEMS } from "./_components/faq/content";
 import {
@@ -64,59 +57,60 @@ export const metadata: Metadata = {
   openGraph: { title: { absolute: title }, description },
 };
 
-const answerScreens = [
-  {
-    screen: "space",
-    label: "Choices",
-    alt: "Form on a phone asking which kind of space the project is for, with tappable choices",
-  },
-  {
-    screen: "date",
-    label: "Dates",
-    alt: "Form on a phone asking for a start date, with a calendar",
-  },
-  {
-    screen: "rating",
-    label: "Ratings",
-    alt: "Form on a phone asking for a star rating",
-  },
-  {
-    screen: "video",
-    label: "Video replies",
-    alt: "Form on a phone inviting a recorded video answer",
-  },
-  {
-    screen: "file",
-    label: "Files",
-    alt: "Form on a phone asking for a file upload",
-  },
-  {
-    screen: "hiq",
-    label: "Hindi",
-    alt: "The same form asking its question in Hindi",
-  },
+const facts = [
+  { name: "Nine answer types", detail: "Text to recorded video" },
+  { name: "English and Hindi", detail: "In one form" },
+  { name: "Signed webhooks", detail: "Retried and logged" },
+  { name: "Apache 2.0", detail: "Hosted or on your server" },
 ] as const;
 
-const useCases = [
+const answerScreens = [
+  { screen: "budget", label: "Text", alt: "A text answer about budget" },
+  { screen: "space", label: "Choice", alt: "Tappable choices for a team" },
   {
-    name: "Lead capture",
-    detail: "Budget, timing and scope, clear before you call back",
-    href: leadCaptureUseCasePath,
+    screen: "num",
+    label: "Number",
+    alt: "A number answer with plus and minus",
+  },
+  { screen: "date", label: "Date", alt: "A calendar to pick a date" },
+  { screen: "rating", label: "Rating", alt: "A five-star rating" },
+  { screen: "video", label: "Video", alt: "A question answered with video" },
+  { screen: "photo", label: "Photo", alt: "A question answered with a photo" },
+  { screen: "file", label: "File", alt: "A file upload for a résumé" },
+  { screen: "refs", label: "Repeating group", alt: "A list of references" },
+  { screen: "hiq", label: "And in Hindi", alt: "A question asked in Hindi" },
+] as const;
+
+const controls = [
+  {
+    name: "Roles for your team",
+    detail:
+      "Owners, admins and members. Forms and responses belong to the organization, not to one person's account.",
   },
   {
-    name: "Customer feedback",
-    detail: "“It was ok” becomes the thing you can fix",
-    href: customerFeedbackUseCasePath,
+    name: "Every publish is a version",
+    detail:
+      "See what a form looked like at any point. People who are halfway through finish on the version they started.",
   },
   {
-    name: "Job applications",
-    detail: "CTC, notice period and location in units you can compare",
-    href: jobApplicationUseCasePath,
+    name: "Verified delivery",
+    detail:
+      "Webhooks carry an HMAC-SHA256 signature, are tried up to 8 times, and leave a log you can read.",
   },
   {
-    name: "Study-abroad intake",
-    detail: "Marks with a scale, budgets with a currency",
-    href: studyAbroadUseCasePath,
+    name: "Private recordings",
+    detail:
+      "Videos and photos open through short-lived links, and only for signed-in members of your organization.",
+  },
+  {
+    name: "Your own server",
+    detail:
+      "Run it with Docker, your PostgreSQL and your AI provider. Answers then stay under your agreements.",
+  },
+  {
+    name: "Code you can inspect",
+    detail:
+      "Every line is on GitHub under Apache 2.0, including the prompts that write the follow-ups.",
   },
 ] as const;
 
@@ -126,252 +120,256 @@ export default function Home() {
       <JsonLd data={softwareApplicationJsonLd} />
       <JsonLd data={createFaqPageJsonLd(FAQ_ITEMS)} />
 
-      <section data-tone="dark" className="bg-marketing-blue-600 text-white">
-        <HeroStage>
-          <PageTitle className="text-[clamp(3.25rem,8vw,6rem)] leading-[0.9]">
-            Forms that talk back.
-          </PageTitle>
-          <p className="mt-6 max-w-[34rem] font-body text-lg leading-[1.55] text-white sm:text-xl">
-            ConvoForm asks one question at a time. When an answer is unclear, it
-            asks again, politely. You get a clean row instead of a guess.
-          </p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <RegisterButton variant="answer" />
-            <ButtonLink href={demoPath} variant="outlineDark">
-              Try a live form
-            </ButtonLink>
+      <Section
+        className="border-t-0"
+        containerClassName="py-10 sm:py-14 lg:py-14"
+      >
+        <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-14">
+          <div className="min-w-0">
+            <PageTitle className="text-[clamp(2.75rem,5.8vw,4.75rem)] leading-[1]">
+              Forms that talk back.
+            </PageTitle>
+            <p className="mt-6 max-w-[31rem] font-body text-[1.0625rem] leading-[1.6] text-marketing-muted sm:text-lg">
+              ConvoForm asks one question at a time and follows up when an
+              answer is unclear. Use it when a vague answer costs you a phone
+              call.
+            </p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <RegisterButton />
+              <ButtonLink href={demoPath} variant="outline">
+                Try a live form
+              </ButtonLink>
+            </div>
+            <p className="mt-4 font-body text-sm text-marketing-text">
+              Free in beta. No credit card. Open source.
+            </p>
           </div>
-          <p className="mt-4 font-body text-sm text-white">
-            Free in beta. No credit card. Open source.
-          </p>
-        </HeroStage>
-      </section>
-
-      <Section tone="sky" labelledBy="lab-heading" className="mt-12 lg:mt-16">
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end lg:gap-16">
-          <SectionTitle id="lab-heading">
-            People answer forms the way they talk
-          </SectionTitle>
-          <Lead>
-            A text box accepts anything. ConvoForm checks each answer against
-            what you asked for, and follows up when something is missing.
-          </Lead>
-        </div>
-        <div className="mt-10">
-          <AnswerLab />
+          <div className="min-w-0">
+            <HeroStage />
+          </div>
         </div>
       </Section>
 
-      <Section labelledBy="build-heading">
-        <Split
-          id="build-heading"
-          title={
-            <>
-              Describe the form.
-              <br />
-              Get a draft.
-            </>
-          }
-          visual={<DraftScene />}
+      <Section
+        labelledBy="facts-heading"
+        containerClassName="py-0 sm:py-0 lg:py-0 px-0 sm:px-0 lg:px-0"
+      >
+        <h2 id="facts-heading" className="sr-only">
+          ConvoForm at a glance
+        </h2>
+        <dl className="grid grid-cols-2 font-body lg:grid-cols-4">
+          {facts.map((fact) => (
+            <div
+              key={fact.name}
+              className="border-marketing-hair px-5 py-5 odd:border-r max-lg:[&:nth-child(-n+2)]:border-b sm:px-8 lg:border-r lg:px-6 lg:first:pl-12 lg:last:border-r-0"
+            >
+              <dt className="text-[0.9375rem] font-medium">{fact.name}</dt>
+              <dd className="mt-0.5 text-sm text-marketing-text">
+                {fact.detail}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
+
+      <Section
+        id="how-it-works"
+        tone="mist"
+        defer
+        labelledBy="how-heading"
+        containerClassName="px-0 pb-0 sm:px-0 sm:pb-0 lg:px-0 lg:pb-0"
+      >
+        <SectionIntro
+          id="how-heading"
+          title="From a form to clean answers"
+          className="px-5 sm:px-8 lg:px-12"
+          pip="I'm Pip. I ask the questions, so I'll show you around. Try any option in the three columns."
         >
-          <Lead>
-            Write what you need in plain words. AI picks the questions and field
-            types, and you edit the draft before anyone sees it.
-          </Lead>
-          <CheckList
-            className="text-marketing-muted"
-            items={[
-              "Import a form you already have in Google Forms",
-              "Start from a Google Sheet or an Excel file",
-              "Begin with one of seven ready-made prompts",
-              "Or build it field by field",
-            ]}
-          />
-          <div>
+          Bring a form from anywhere, let people answer where they already are,
+          and get the result in the tool you use.
+        </SectionIntro>
+        <div className="mt-10 lg:mt-12">
+          <HowItWorks />
+        </div>
+      </Section>
+
+      <Section defer labelledBy="build-heading">
+        <SectionIntro
+          id="build-heading"
+          title="Describe the form. Get a draft."
+        >
+          Write what you need in plain words. AI picks the questions and answer
+          types, and you edit the draft before anyone sees it.
+        </SectionIntro>
+        <div className="mt-10">
+          <DraftScene />
+        </div>
+      </Section>
+
+      <Section tone="mist" defer labelledBy="editor-heading">
+        <SectionIntro
+          id="editor-heading"
+          title="Change anything. See it as you type."
+          link={
             <ArrowLink href={formBuilderFeaturePath}>
               See the form builder
             </ArrowLink>
-          </div>
-        </Split>
-        <ProductShot
-          name="editor"
-          className="mt-14 lg:mt-20"
-          alt="The ConvoForm editor: fields on the left, the welcome screen and questions in the middle, and design settings on the right"
-        />
+          }
+        >
+          This editor works. Rewrite a question, add one, or give the form your
+          own look.
+        </SectionIntro>
+        <div className="mt-10">
+          <EditorMock />
+        </div>
       </Section>
 
-      <section
-        aria-labelledby="answers-heading"
-        className="bg-marketing-sky py-16 sm:py-20 lg:py-28"
+      <Section
+        defer
+        labelledBy="answers-heading"
+        containerClassName="px-0 sm:px-0 lg:px-0"
       >
-        <div className="mx-auto grid w-full max-w-[1240px] gap-5 px-5 sm:px-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end lg:gap-16">
-          <SectionTitle id="answers-heading">
-            Tap, type, record or upload
-          </SectionTitle>
-          <div>
-            <Lead>
-              Each question gets the right input, in English or Hindi. It all
-              runs in the phone&apos;s browser, with nothing to install.
-            </Lead>
-            <ArrowLink href={conversationsFeaturePath} className="mt-4">
+        <SectionIntro
+          id="answers-heading"
+          title="Tap, type, record or upload"
+          className="px-5 sm:px-8 lg:px-12"
+          link={
+            <ArrowLink href={conversationsFeaturePath}>
               See how conversations work
             </ArrowLink>
-          </div>
-        </div>
+          }
+        >
+          Each question gets the right input. It all runs in the phone&apos;s
+          browser, with nothing to install.
+        </SectionIntro>
         <ul
           // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs to be reachable by keyboard
           tabIndex={0}
           aria-label="Answer types"
-          className="mx-auto mt-10 flex w-full max-w-[1240px] snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-4 sm:scroll-px-8 sm:gap-6 sm:px-8 xl:grid xl:grid-cols-6 xl:gap-4 xl:overflow-visible"
+          className="mt-10 flex w-full snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-4 sm:scroll-px-8 sm:gap-6 sm:px-8 lg:grid lg:grid-cols-5 lg:gap-x-6 lg:gap-y-8 lg:overflow-visible lg:px-12 lg:pb-0"
         >
           {answerScreens.map((item) => (
             <li
               key={item.screen}
-              className="w-[13.5rem] shrink-0 snap-start xl:w-auto"
+              className="w-[12.5rem] shrink-0 snap-start lg:w-auto"
             >
-              <Phone screen={item.screen} alt={item.alt} sizes="216px" />
-              <p className="mt-3 text-center font-display text-xl font-semibold">
+              <Phone
+                screen={item.screen}
+                alt={item.alt}
+                className="aspect-[10/15]"
+              />
+              <p className="mt-3 text-center font-body text-[0.9375rem] font-medium">
                 {item.label}
               </p>
             </li>
           ))}
         </ul>
-      </section>
+      </Section>
 
-      <Section tone="night" labelledBy="responses-heading">
-        <div className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
-          <div className="lg:sticky lg:top-28 lg:self-start">
-            <SectionTitle id="responses-heading">
-              Read the summary first, then the whole chat
-            </SectionTitle>
-            <Lead className="mt-5 text-white/85">
-              Every response opens with the clean answers and a short summary.
-              The full conversation sits next to them, so you can always check
-              what the person really said.
-            </Lead>
-            <CheckList
-              onDark
-              className="mt-7 text-white/85"
-              items={[
-                "Questions the respondent asked, pulled out for you to answer",
-                "Labels for tone, sentiment and how warm a lead looks",
-                "Unfinished conversations, with the point where they stopped",
-                "Live view while someone is still answering",
-              ]}
-            />
-            <ButtonLink
-              href={responsesFeaturePath}
-              variant="outlineDark"
-              className="mt-8"
-            >
+      <Section tone="night" defer labelledBy="responses-heading">
+        <SectionIntro
+          onDark
+          id="responses-heading"
+          title="Read the summary first, then the whole chat"
+          link={
+            <ButtonLink href={responsesFeaturePath} variant="outlineDark">
               See responses
             </ButtonLink>
-          </div>
-          <ProductShot
-            name="response-detail"
-            onDark
-            sizes="(min-width: 1024px) 700px, (min-width: 640px) 100vw, 150vw"
-            alt="A response in ConvoForm: collected answers, a short summary, the respondent's own questions, labels and the full conversation"
-          />
+          }
+        >
+          Every response opens with the short version. The full conversation is
+          on the same page, so you can always check.
+        </SectionIntro>
+        <div className="mt-12">
+          <ResponseMock />
         </div>
       </Section>
 
-      <Section labelledBy="destinations-heading">
-        <Split
+      <Section defer labelledBy="destinations-heading">
+        <SectionIntro
           id="destinations-heading"
           title="One answer, everywhere you need it"
-          flip
-          visual={<DestinationsScene />}
-        >
-          <Lead>
-            Finished conversations go to the tools you already work in. Connect
-            a Google Sheet once and each new response adds a row.
-          </Lead>
-          <Lead>
-            Webhooks are signed and retried, so they work with your own server
-            as well as Zapier, Make and n8n.
-          </Lead>
-          <div>
+          link={
             <ArrowLink href={integrationsFeaturePath}>
               See integrations
             </ArrowLink>
-          </div>
-        </Split>
+          }
+        >
+          Finished conversations go to the tools you already work in. Connect
+          them once for each form.
+        </SectionIntro>
+        <div className="mt-10">
+          <DestinationsScene />
+        </div>
       </Section>
 
       <Section
-        id="use-cases"
-        tone="answer"
-        labelledBy="use-cases-heading"
-        className="lg:py-24"
+        id="demo"
+        tone="mist"
+        labelledBy="demo-heading"
+        className="overflow-x-clip"
       >
-        <SectionTitle id="use-cases-heading">
-          Useful when a vague answer costs you a phone call
-        </SectionTitle>
-        <ul className="mt-10 border-t border-marketing-ink/25">
-          {useCases.map((item) => (
-            <li key={item.href} className="border-b border-marketing-ink/25">
-              <Link
-                href={item.href}
-                className="group grid items-center gap-x-8 gap-y-1 py-6 sm:grid-cols-[minmax(0,5fr)_minmax(0,6fr)_auto]"
-              >
-                <span className="font-display text-3xl font-bold leading-tight sm:text-4xl">
-                  {item.name}
-                </span>
-                <span className="font-body text-base leading-normal sm:text-lg">
-                  {item.detail}
-                </span>
-                <ArrowRight
-                  aria-hidden="true"
-                  className="hidden size-7 transition-transform duration-200 group-hover:translate-x-1.5 motion-reduce:transition-none sm:block"
-                />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </Section>
-
-      <Section id="demo" labelledBy="demo-heading" className="overflow-x-clip">
-        <SectionTitle id="demo-heading" className="text-center">
-          Answer one yourself
-        </SectionTitle>
-        <Lead className="mx-auto mt-4 hidden text-center lg:block">
-          This is a real form. Give it a vague answer and watch your response
-          appear in the table.
-        </Lead>
-        <div className="mt-6 font-sans lg:mt-12 lg:min-h-[600px]">
+        <SectionIntro id="demo-heading" title="Answer one yourself">
+          This is a real form.{" "}
+          <span className="hidden lg:inline">
+            Your response shows up on the right as you type, with the country
+            and device it came from. Everyone on this page can see that list.
+          </span>
+          <span className="lg:hidden">
+            It opens on its own page, the way your respondents would see it.
+          </span>
+        </SectionIntro>
+        <div className="mt-8 font-sans lg:mt-10 lg:min-h-[640px]">
           <DemoSection />
         </div>
       </Section>
 
-      <Section tone="sky" labelledBy="open-heading">
-        <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
+      <Section defer labelledBy="controls-heading">
+        <SectionIntro
+          id="controls-heading"
+          title="Answers you can account for"
+          link={
+            <ArrowLink href={openSourcePath}>See how to self-host</ArrowLink>
+          }
+        >
+          When people trust your form with their details, someone in your
+          company will ask where those details go.
+        </SectionIntro>
+        <dl className="mt-10 grid border-l border-t border-marketing-hair sm:grid-cols-2 lg:grid-cols-3">
+          {controls.map((item) => (
+            <div
+              key={item.name}
+              className="border-b border-r border-marketing-hair p-6 lg:p-7"
+            >
+              <dt className="font-display text-base font-semibold tracking-[-0.01em]">
+                {item.name}
+              </dt>
+              <dd className="mt-2 font-body text-[0.9375rem] leading-[1.6] text-marketing-muted">
+                {item.detail}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
+
+      <Section tone="mist" defer labelledBy="open-heading">
+        <figure className="grid gap-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-16">
           <div>
-            <SectionTitle id="open-heading">
-              Open source, so you can check
-            </SectionTitle>
-            <Lead className="mt-5">
-              Every line is on GitHub under Apache 2.0. Use the hosted version,
-              or run ConvoForm on your own server with your own database and AI
-              key.
-            </Lead>
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-              <ButtonLink href={openSourcePath} variant="ink">
-                Self-host ConvoForm
-              </ButtonLink>
+            <SectionTitle id="open-heading">Built in the open</SectionTitle>
+            <div className="mt-6">
               <ButtonLink href={repositoryUrl} variant="outline" external>
                 View on GitHub
               </ButtonLink>
             </div>
           </div>
-          <figure className="rounded-3xl bg-marketing-paper p-7 sm:p-10">
-            <blockquote className="font-display text-2xl font-medium leading-[1.25] sm:text-[1.75rem]">
+          <div>
+            <blockquote className="font-display text-xl font-medium leading-[1.45] tracking-[-0.015em] sm:text-2xl sm:leading-[1.4]">
               <p>{FOUNDER_NOTE_QUOTE}</p>
             </blockquote>
-            <figcaption className="mt-7 flex flex-wrap items-center gap-4 font-body">
+            <figcaption className="mt-7 flex flex-wrap items-center gap-4 font-body text-[0.9375rem]">
               <FounderPhoto />
               <span>
-                <span className="block font-semibold">{FOUNDER_NAME}</span>
+                <span className="block font-medium">{FOUNDER_NAME}</span>
                 <span className="block text-sm text-marketing-text">
                   {FOUNDER_ROLE}
                 </span>
@@ -386,18 +384,18 @@ export default function Home() {
                 <Image
                   src="/images/winnerPeerlist.svg"
                   alt=""
-                  width={76}
-                  height={75}
+                  width={60}
+                  height={59}
                 />
               </a>
             </figcaption>
-          </figure>
-        </div>
+          </div>
+        </figure>
       </Section>
 
       <FaqSection items={FAQ_ITEMS} />
 
-      <ClosingCta question="What would you like to ask people?" />
+      <Finale />
     </main>
   );
 }

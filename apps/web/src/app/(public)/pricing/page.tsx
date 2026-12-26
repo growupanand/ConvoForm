@@ -4,7 +4,6 @@ import { FaqSection } from "@/components/marketing/faqSection";
 import {
   ButtonLink,
   CheckList,
-  Container,
   Lead,
   PageTitle,
   RegisterButton,
@@ -89,44 +88,38 @@ export default function PricingPage() {
     <main className="min-w-0">
       <JsonLd data={createFaqPageJsonLd(faqs)} />
 
-      <section
-        data-tone="dark"
-        className="bg-marketing-blue-600 py-12 text-white sm:py-16 lg:py-20"
+      <Section
+        className="border-t-0"
+        containerClassName="px-0 pb-0 sm:px-0 sm:pb-0 lg:px-0 lg:pb-0"
       >
-        <Container>
-          <div className="grid items-end gap-8 lg:grid-cols-2 lg:gap-16">
-            <div>
-              <PageTitle className="text-[clamp(3.25rem,8vw,6rem)] leading-[0.95]">
-                Free while we&apos;re in beta
-              </PageTitle>
-            </div>
-            <div>
-              <p className="max-w-[34rem] font-body text-lg leading-[1.55] sm:text-xl">
-                Every feature, one plan, no credit card. The limits below are
-                the whole catch.
-              </p>
-              <div className="mt-7">
-                <RegisterButton variant="answer" />
-              </div>
+        <div className="grid items-end gap-8 px-5 sm:px-8 lg:grid-cols-2 lg:gap-16 lg:px-12">
+          <PageTitle>Free while we&apos;re in beta</PageTitle>
+          <div>
+            <p className="max-w-[34rem] font-body text-lg leading-[1.55] text-marketing-muted">
+              Every feature, one plan, no credit card. The limits below are the
+              whole catch.
+            </p>
+            <div className="mt-7">
+              <RegisterButton />
             </div>
           </div>
-          <dl className="mt-12 grid overflow-hidden rounded-3xl bg-marketing-paper text-marketing-ink sm:grid-cols-2 lg:grid-cols-4">
-            {limits.map((limit) => (
-              <div
-                key={limit.label}
-                className="flex flex-col-reverse justify-end border-b border-marketing-hair-soft p-6 last:border-b-0 sm:p-8 lg:border-b-0 lg:border-r lg:last:border-r-0"
-              >
-                <dt className="mt-2 font-body text-marketing-muted">
-                  {limit.label}
-                </dt>
-                <dd className="font-display text-5xl font-bold leading-none tracking-[-0.02em] sm:text-6xl">
-                  {limit.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </Container>
-      </section>
+        </div>
+        <dl className="mt-12 grid grid-cols-2 border-t border-marketing-hair lg:mt-16 lg:grid-cols-4">
+          {limits.map((limit) => (
+            <div
+              key={limit.label}
+              className="flex flex-col-reverse justify-end border-marketing-hair px-5 py-7 odd:border-r max-lg:[&:nth-child(-n+2)]:border-b sm:px-8 lg:border-r lg:py-9 lg:first:pl-12 lg:last:border-r-0"
+            >
+              <dt className="mt-2 font-body text-[0.9375rem] text-marketing-muted">
+                {limit.label}
+              </dt>
+              <dd className="font-display text-4xl font-semibold leading-none tracking-[-0.03em] sm:text-5xl">
+                {limit.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
 
       <Section labelledBy="included-heading">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
@@ -146,9 +139,9 @@ export default function PricingPage() {
         </div>
       </Section>
 
-      <Section tone="sky" labelledBy="ways-heading">
+      <Section tone="mist" labelledBy="ways-heading">
         <SectionTitle id="ways-heading">Two ways to run it</SectionTitle>
-        <div className="mt-10 rounded-3xl bg-marketing-paper">
+        <div className="mt-10 rounded-xl border border-marketing-hair bg-marketing-paper">
           <table className="w-full border-collapse text-[0.9375rem] sm:text-base text-left font-body">
             <caption className="sr-only">
               Hosted ConvoForm compared with self-hosted ConvoForm
@@ -158,13 +151,13 @@ export default function PricingPage() {
                 <td className="p-3 pl-5 sm:p-5 sm:pl-8" />
                 <th
                   scope="col"
-                  className="p-3 py-5 font-display text-xl font-semibold sm:p-5 sm:text-2xl"
+                  className="p-3 py-5 font-display text-xl font-semibold sm:p-5 sm:text-xl"
                 >
                   Hosted
                 </th>
                 <th
                   scope="col"
-                  className="p-3 py-5 font-display text-xl font-semibold sm:p-5 sm:text-2xl"
+                  className="p-3 py-5 font-display text-xl font-semibold sm:p-5 sm:text-xl"
                 >
                   Self-hosted
                 </th>

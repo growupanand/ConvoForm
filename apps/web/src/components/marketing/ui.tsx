@@ -7,40 +7,50 @@ import type { ReactNode } from "react";
 
 /**
  * Building blocks for the public site. The system is documented in DESIGN.md:
- * the form speaks in blue, the person answers in marigold.
+ * a neutral page with hairline dividers, and one accent that marks an answer.
  */
 
-type Tone = "paper" | "sky" | "blue" | "night" | "answer";
+export type Tone = "paper" | "mist" | "night";
 
 const toneClass: Record<Tone, string> = {
   paper: "bg-marketing-paper text-marketing-ink",
-  sky: "bg-marketing-sky text-marketing-ink",
-  blue: "bg-marketing-blue-600 text-white",
+  mist: "bg-marketing-mist text-marketing-ink",
   night: "bg-marketing-night text-white",
-  answer: "bg-marketing-answer text-marketing-ink",
 };
 
-const isDark = (tone: Tone) => tone === "blue" || tone === "night";
+const lineClass = (tone: Tone) =>
+  tone === "night" ? "border-white/10" : "border-marketing-hair";
 
+/** The page column. `rails` draws the vertical hairlines beside it. */
 export function Container({
   children,
   className,
-}: { children: ReactNode; className?: string }) {
+  rails = false,
+}: { children: ReactNode; className?: string; rails?: boolean }) {
   return (
     <div
-      className={cn("mx-auto w-full max-w-[1240px] px-5 sm:px-8", className)}
+      className={cn(
+        "mx-auto w-full max-w-[1240px] px-5 sm:px-8 lg:px-12",
+        rails && "border-marketing-hair xl:border-x",
+        className,
+      )}
     >
       {children}
     </div>
   );
 }
 
+/**
+ * A full-width band. A hairline runs edge to edge above it, and the page
+ * rails continue through it.
+ */
 export function Section({
   tone = "paper",
   id,
   labelledBy,
   className,
   containerClassName,
+  defer = false,
   children,
 }: {
   tone?: Tone;
@@ -48,20 +58,37 @@ export function Section({
   labelledBy?: string;
   className?: string;
   containerClassName?: string;
+  /**
+   * Lets the browser skip layout, and the fonts it needs, until the section is
+   * near the screen. Use it below the first screen of a long page.
+   */
+  defer?: boolean;
   children: ReactNode;
 }) {
   return (
     <section
       id={id}
       aria-labelledby={labelledBy}
-      data-tone={isDark(tone) ? "dark" : "light"}
+      data-tone={tone === "night" ? "dark" : "light"}
       className={cn(
-        "scroll-mt-16 py-16 sm:py-20 lg:py-28",
+        "scroll-mt-16 border-t",
+        defer &&
+          "[contain-intrinsic-size:auto_56rem] [content-visibility:auto]",
+        lineClass(tone),
         toneClass[tone],
         className,
       )}
     >
-      <Container className={containerClassName}>{children}</Container>
+      <Container
+        rails
+        className={cn(
+          "py-16 sm:py-20 lg:py-24",
+          lineClass(tone),
+          containerClassName,
+        )}
+      >
+        {children}
+      </Container>
     </section>
   );
 }
@@ -73,7 +100,7 @@ export function PageTitle({
   return (
     <h1
       className={cn(
-        "font-display text-[clamp(2.75rem,6.4vw,5rem)] font-bold leading-[0.95] tracking-[-0.025em]",
+        "font-display text-[clamp(2.375rem,4.8vw,3.75rem)] font-semibold leading-[1.04] tracking-[-0.04em]",
         className,
       )}
     >
@@ -91,7 +118,7 @@ export function SectionTitle({
     <h2
       id={id}
       className={cn(
-        "font-display text-[clamp(2.125rem,4.4vw,3.5rem)] font-bold leading-none tracking-[-0.022em]",
+        "font-display text-[clamp(1.75rem,3.1vw,2.625rem)] font-semibold leading-[1.1] tracking-[-0.035em]",
         className,
       )}
     >
@@ -107,7 +134,7 @@ export function Lead({
   return (
     <p
       className={cn(
-        "max-w-[60ch] font-body text-[1.0625rem] leading-[1.6] text-marketing-muted sm:text-lg",
+        "max-w-[60ch] font-body text-base leading-[1.6] text-marketing-muted sm:text-[1.0625rem]",
         className,
       )}
     >
@@ -117,18 +144,16 @@ export function Lead({
 }
 
 const buttonBase =
-  "inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 font-body text-base font-semibold leading-none transition-colors duration-150";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 font-body text-[0.9375rem] font-medium leading-none transition-colors duration-150";
 
 const buttonVariants = {
-  /** The visitor's reply, so it wears the answer colour on dark grounds. */
-  answer:
-    "bg-marketing-answer text-marketing-ink hover:bg-marketing-answer-hover",
-  primary: "bg-marketing-blue-600 text-white hover:bg-marketing-blue-700",
-  ink: "bg-marketing-ink text-white hover:bg-[#1b2a57]",
+  primary: "bg-marketing-ink text-white hover:bg-[#2a2f3a]",
   outline:
-    "border border-marketing-hair bg-marketing-paper text-marketing-ink hover:border-marketing-blue-600 hover:text-marketing-blue-700",
+    "border border-marketing-hair bg-marketing-paper text-marketing-ink hover:border-marketing-slate",
+  /** The same two on a night band. */
+  light: "bg-white text-marketing-ink hover:bg-[#dfe3ea]",
   outlineDark:
-    "border border-white/45 text-white hover:border-white hover:bg-white/10",
+    "border border-white/25 text-white hover:border-white/60 hover:bg-white/5",
 } as const;
 
 export function ButtonLink({
@@ -192,7 +217,7 @@ export function ArrowLink({
     <Link
       href={href}
       className={cn(
-        "group inline-flex min-h-8 items-center gap-1.5 rounded-sm font-body text-base font-semibold text-marketing-blue-700 underline decoration-marketing-blue-200 decoration-2 underline-offset-[5px] transition-colors duration-150 hover:decoration-marketing-blue-600",
+        "group inline-flex min-h-8 items-center gap-1.5 rounded-sm font-body text-[0.9375rem] font-medium text-marketing-blue-700 underline decoration-marketing-blue-200 underline-offset-[5px] transition-colors duration-150 hover:decoration-marketing-blue-600",
         className,
       )}
     >
@@ -276,16 +301,16 @@ export function Bubble({
   return (
     <div
       className={cn(
-        "w-fit max-w-[88%] rounded-[1.375rem] px-4 py-3 font-body text-[0.9375rem] leading-[1.4] sm:px-5 sm:text-base",
+        "w-fit max-w-[88%] rounded-2xl px-4 py-2.5 font-body text-[0.9375rem] leading-[1.45]",
         voice === "person"
-          ? "ml-auto rounded-br-md bg-marketing-answer text-marketing-ink"
-          : "rounded-bl-md text-marketing-ink",
+          ? "ml-auto rounded-br-[5px] bg-marketing-answer text-white"
+          : "rounded-bl-[5px] text-marketing-ink",
         voice === "form" &&
           (onDark
             ? "bg-white"
             : followUp
-              ? "bg-marketing-blue-100"
-              : "bg-marketing-sky"),
+              ? "bg-marketing-answer-soft shadow-[inset_0_0_0_1px_var(--color-marketing-blue-200)]"
+              : "bg-[#f0f2f5]"),
         className,
       )}
     >
@@ -314,7 +339,7 @@ export function Exchange({
   return (
     <figure
       className={cn(
-        "rounded-2xl bg-marketing-paper p-5 text-marketing-ink sm:p-7",
+        "rounded-xl border border-marketing-hair bg-marketing-paper p-5 text-marketing-ink sm:p-7",
         className,
       )}
     >
@@ -358,14 +383,9 @@ export function SavedValue({
 }
 
 const productImages = {
-  editor: { width: 2160, height: 1350 },
-  "editor-design": { width: 632, height: 1016 },
-  "response-detail": { width: 1700, height: 1939 },
   analytics: { width: 1800, height: 1232 },
-  "responses-table": { width: 2000, height: 1030 },
   languages: { width: 1700, height: 1271 },
   "bulk-links": { width: 1700, height: 1351 },
-  "webhook-log": { width: 1500, height: 832 },
 } as const;
 
 /**
@@ -399,7 +419,7 @@ export function ProductShot({
     <figure className={className}>
       <div
         className={cn(
-          "overflow-hidden rounded-2xl border bg-[#f5f5f5]",
+          "overflow-hidden rounded-xl border bg-[#f5f5f5]",
           onDark ? "border-white/15" : "border-marketing-hair",
         )}
         style={crop ? { aspectRatio: crop } : undefined}
@@ -433,43 +453,6 @@ export function ProductShot({
   );
 }
 
-export type PhoneScreen =
-  | "budget"
-  | "space"
-  | "date"
-  | "rating"
-  | "video"
-  | "refs"
-  | "file"
-  | "num"
-  | "hi"
-  | "hiq";
-
-export function Phone({
-  screen,
-  alt,
-  className,
-  sizes = "280px",
-}: { screen: PhoneScreen; alt: string; className?: string; sizes?: string }) {
-  return (
-    <div
-      className={cn(
-        "overflow-hidden rounded-[2rem] border-[7px] border-marketing-ink bg-marketing-ink",
-        className,
-      )}
-    >
-      <Image
-        src={`/images/product/phone-${screen}.webp`}
-        alt={alt}
-        width={780}
-        height={1520}
-        sizes={sizes}
-        className="h-auto w-full rounded-[1.5rem]"
-      />
-    </div>
-  );
-}
-
 export function CheckList({
   items,
   kind = "yes",
@@ -493,7 +476,7 @@ export function CheckList({
             className={cn(
               "mt-1 size-4 shrink-0",
               onDark
-                ? "text-marketing-answer"
+                ? "text-marketing-blue-300"
                 : kind === "yes"
                   ? "text-marketing-blue-600"
                   : "text-marketing-text",
@@ -520,12 +503,12 @@ export function SpecList({
       {items.map((item) => (
         <div
           key={item.term}
-          className="grid gap-x-8 gap-y-1 border-b border-marketing-hair py-5 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]"
+          className="grid gap-x-8 gap-y-1 border-b border-marketing-hair py-4 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]"
         >
-          <dt className="font-display text-xl font-semibold leading-tight">
+          <dt className="font-display text-base font-semibold leading-[1.6] tracking-[-0.01em]">
             {item.term}
           </dt>
-          <dd className="max-w-[62ch] font-body leading-[1.6] text-marketing-muted">
+          <dd className="max-w-[62ch] font-body text-[0.9375rem] leading-[1.65] text-marketing-muted">
             {item.detail}
           </dd>
         </div>

@@ -37,7 +37,7 @@ export function ToneSwitcher() {
                 "min-h-11 rounded-full px-4 font-body font-medium transition-colors duration-150",
                 index === active
                   ? "bg-marketing-ink text-white"
-                  : "bg-marketing-sky hover:bg-marketing-blue-100",
+                  : "bg-marketing-mist hover:bg-marketing-blue-100",
               )}
             >
               {item.name}

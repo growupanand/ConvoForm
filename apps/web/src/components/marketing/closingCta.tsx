@@ -1,11 +1,9 @@
+import { Companion } from "@/components/common/companion/companion";
 import { demoPath } from "@/lib/marketingPaths";
 import type { ReactNode } from "react";
-import { Bubble, ButtonLink, Container, RegisterButton } from "./ui";
+import { ButtonLink, RegisterButton, Section, SectionTitle } from "./ui";
 
-/**
- * Every page ends as a conversation does: the form asks, the visitor answers
- * with the button.
- */
+/** The last band of every page but the landing page, which has its `Finale`. */
 export function ClosingCta({
   question,
   registerLabel = "Create a free form",
@@ -20,34 +18,29 @@ export function ClosingCta({
   const second = secondary ?? { label: "Try a sample form", href: demoPath };
 
   return (
-    <section
-      aria-labelledby="closing-heading"
-      data-tone="dark"
-      className="bg-marketing-blue-600 py-16 text-white sm:py-24"
+    <Section
+      tone="night"
+      labelledBy="closing-heading"
+      containerClassName="grid gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16"
     >
-      <Container>
-        <Bubble
-          voice="form"
-          onDark
-          className="max-w-[min(100%,46rem)] rounded-[2rem] rounded-bl-lg px-6 py-5 sm:px-10 sm:py-8"
+      <div>
+        <Companion onDark size={60} mood="happy" />
+        <SectionTitle
+          id="closing-heading"
+          className="mt-6 max-w-[18ch] text-[clamp(2rem,4.2vw,3.25rem)] leading-[1.06]"
         >
-          <h2
-            id="closing-heading"
-            className="font-display text-[clamp(2rem,5vw,3.75rem)] font-bold leading-none tracking-[-0.022em]"
-          >
-            {question}
-          </h2>
-        </Bubble>
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end">
+          {question}
+        </SectionTitle>
+      </div>
+      <div>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <RegisterButton variant="light">{registerLabel}</RegisterButton>
           <ButtonLink href={second.href} variant="outlineDark">
             {second.label}
           </ButtonLink>
-          <RegisterButton variant="answer">{registerLabel}</RegisterButton>
         </div>
-        <p className="mt-5 font-body text-sm text-white sm:text-right">
-          {note}
-        </p>
-      </Container>
-    </section>
+        <p className="mt-4 font-body text-sm text-white/65">{note}</p>
+      </div>
+    </Section>
   );
 }

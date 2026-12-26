@@ -8,15 +8,14 @@ import { ImageResponse } from "next/og";
 export const OG_IMAGE_SIZE = { width: 1200, height: 630 };
 export const OG_IMAGE_CONTENT_TYPE = "image/png";
 
-const INK = "#0b1533";
+const INK = "#0b0d12";
 const SLATE = "#94a3b8";
 const BLUE = "#2563eb";
-const ANSWER = "#ffc53d";
 
 type OgImageProps = {
   /** The form's line, in the white bubble. */
   title: string;
-  /** The reply, in the marigold bubble. */
+  /** The reply, in the blue bubble. */
   description: string;
 };
 
@@ -76,7 +75,7 @@ async function loadGoogleFont(
 
 export async function loadFonts() {
   const fonts = await Promise.all([
-    loadGoogleFont("Anek Latin", 700),
+    loadGoogleFont("Geist", 600),
     loadGoogleFont("Bricolage Grotesque", 700),
     loadGoogleFont("Inter", 500),
   ]);
@@ -112,7 +111,7 @@ export async function renderOgImage({ title, description }: OgImageProps) {
         flexDirection: "column",
         width: "100%",
         height: "100%",
-        backgroundColor: BLUE,
+        backgroundColor: "#f7f8fa",
         color: INK,
         fontFamily: "Inter",
       }}
@@ -130,15 +129,12 @@ export async function renderOgImage({ title, description }: OgImageProps) {
           style={{
             display: "flex",
             alignSelf: "flex-start",
-            maxWidth: 960,
-            padding: "34px 48px 30px",
-            backgroundColor: "#ffffff",
-            borderRadius: "44px 44px 44px 10px",
-            fontFamily: "Anek Latin",
-            fontWeight: 700,
-            fontSize: title.length > 48 ? 66 : 82,
+            maxWidth: 980,
+            fontFamily: "Geist",
+            fontWeight: 600,
+            fontSize: title.length > 48 ? 64 : 80,
             lineHeight: 1,
-            letterSpacing: "-0.025em",
+            letterSpacing: "-0.045em",
           }}
         >
           {title}
@@ -148,10 +144,11 @@ export async function renderOgImage({ title, description }: OgImageProps) {
             display: "flex",
             alignSelf: "flex-end",
             maxWidth: 820,
-            marginTop: 24,
-            padding: "24px 34px",
-            backgroundColor: ANSWER,
-            borderRadius: "34px 34px 8px 34px",
+            marginTop: 44,
+            padding: "22px 30px",
+            backgroundColor: BLUE,
+            color: "#ffffff",
+            borderRadius: "22px 22px 6px 22px",
             fontWeight: 500,
             fontSize: 27,
             lineHeight: 1.4,
@@ -168,6 +165,7 @@ export async function renderOgImage({ title, description }: OgImageProps) {
           height: 104,
           padding: "0 64px",
           backgroundColor: "#ffffff",
+          borderTop: "1px solid #e4e7ec",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>

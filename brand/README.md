@@ -139,6 +139,23 @@ geometry inline with no tile background.
 - No tile background in UI — the page supplies the paper or surface colour.
 - No gradients, borders, shadows or animation on the logo.
 
+## The companion
+
+"Pip" is a character made from the logo's two bars: the dark bar has eyes, the
+blue bar speaks. It guides visitors on the marketing site and can be reused in
+the app for empty states, onboarding and loading.
+
+- It is not the logo. Never use it in the header, favicon, app icons, social
+  images or anywhere the brand must be recognised, and never swap one for the
+  other.
+- Use `Companion` in `apps/web/src/components/common/companion/`. The name is
+  `COMPANION_NAME` in the same file, so it can be changed in one place.
+- Moods: `idle`, `thinking`, `talking`, `happy`. Pick the one that matches what
+  is happening; don't use it as decoration.
+- One on screen at a time, small, next to one short useful sentence. No
+  costumes, hands, jokes or errors blamed on the visitor.
+- It may move; the logo may not. It holds still under reduced motion.
+
 ## Regenerating assets
 
 From the repo root:

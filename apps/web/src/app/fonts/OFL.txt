@@ -1,8 +1,5 @@
 Fonts in this directory are licensed under the SIL Open Font License, Version 1.1.
 
-Anek Latin (subset to Latin, width 80-100, weight 400-800)
-Copyright 2021 The Anek Project Authors (https://github.com/EkType/Anek)
-
 Bricolage Grotesque
 Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
 

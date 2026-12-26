@@ -144,7 +144,7 @@ function ArticleSection({
     >
       <h2
         id={`${id}-heading`}
-        className="font-display text-[clamp(1.875rem,3.4vw,2.75rem)] font-bold leading-[1.05] tracking-[-0.018em]"
+        className="font-display text-[clamp(1.875rem,3.4vw,2.75rem)] font-semibold leading-[1.05] tracking-[-0.018em]"
       >
         {heading}
       </h2>
@@ -155,7 +155,7 @@ function ArticleSection({
 
 function PullQuote({ children }: { children: ReactNode }) {
   return (
-    <blockquote className="my-10 rounded-[2rem] rounded-br-lg bg-marketing-answer px-7 py-7 font-display text-[1.75rem] font-semibold leading-[1.12] sm:ml-auto sm:max-w-[34rem] sm:px-9 sm:text-4xl">
+    <blockquote className="my-12 border-l-2 border-marketing-answer pl-6 font-display text-2xl font-medium leading-[1.35] tracking-[-0.02em] sm:pl-8 sm:text-[1.75rem]">
       {children}
     </blockquote>
   );
@@ -207,7 +207,7 @@ export function ArticlePage({
       <JsonLd data={createArticleJsonLd(article)} />
 
       <article>
-        <header className="bg-marketing-sky py-12 sm:py-16 lg:py-20">
+        <header className="bg-marketing-mist py-12 sm:py-16 lg:py-20">
           <Container className="max-w-[56rem]">
             <Breadcrumb
               items={[
@@ -283,7 +283,7 @@ export function ArticlePage({
               ))}
             </dl>
 
-            <div className="mt-8 rounded-3xl bg-marketing-sky p-4 sm:p-6">
+            <div className="mt-8 rounded-xl bg-marketing-mist p-4 sm:p-6">
               <p className="px-2 pb-4 font-body sm:px-3">
                 A regular form saves{" "}
                 <strong className="font-semibold">“{example.typed}”</strong>.

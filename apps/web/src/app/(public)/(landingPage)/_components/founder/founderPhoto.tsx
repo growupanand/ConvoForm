@@ -12,7 +12,7 @@ export function FounderPhoto() {
       sizes="72px"
       loading="lazy"
       unoptimized
-      className="size-[72px] shrink-0 rounded-full bg-marketing-sky object-cover"
+      className="size-[72px] shrink-0 rounded-full bg-marketing-mist object-cover"
     />
   );
 }

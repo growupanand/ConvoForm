@@ -1,10 +1,10 @@
 import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
-import { Breadcrumb, Container, PageTitle } from "./ui";
+import { Breadcrumb, PageTitle, Section, type Tone } from "./ui";
 
 /** Opening band for every page below the landing page. */
 export function PageHero({
-  tone = "blue",
+  tone = "paper",
   breadcrumb,
   title,
   lead,
@@ -12,7 +12,7 @@ export function PageHero({
   visual,
   className,
 }: {
-  tone?: "blue" | "night" | "sky" | "answer";
+  tone?: Tone;
   breadcrumb?: ReadonlyArray<{ label: string; href?: string }>;
   title: ReactNode;
   lead: ReactNode;
@@ -20,49 +20,46 @@ export function PageHero({
   visual?: ReactNode;
   className?: string;
 }) {
-  const dark = tone === "blue" || tone === "night";
+  const dark = tone === "night";
 
   return (
-    <section
-      data-tone={dark ? "dark" : "light"}
-      className={cn(
-        "py-12 sm:py-16 lg:py-20",
-        tone === "blue" && "bg-marketing-blue-600 text-white",
-        tone === "night" && "bg-marketing-night text-white",
-        tone === "sky" && "bg-marketing-sky text-marketing-ink",
-        tone === "answer" && "bg-marketing-answer text-marketing-ink",
-        className,
-      )}
+    <Section
+      tone={tone}
+      className={cn("border-t-0", className)}
+      containerClassName="py-12 sm:py-16 lg:py-20"
     >
-      <Container>
-        {breadcrumb ? <Breadcrumb items={breadcrumb} className="mb-6" /> : null}
-        <div
-          className={cn(
-            visual &&
-              "grid items-center gap-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-16",
-          )}
-        >
-          <div className="min-w-0">
-            <PageTitle className={visual ? undefined : "max-w-[15ch]"}>
-              {title}
-            </PageTitle>
-            <p
-              className={cn(
-                "mt-6 max-w-[38rem] font-body text-lg leading-[1.55] sm:text-xl",
-                !dark && tone !== "answer" && "text-marketing-muted",
-              )}
-            >
-              {lead}
-            </p>
-            {actions ? (
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                {actions}
-              </div>
-            ) : null}
-          </div>
-          {visual ? <div className="min-w-0">{visual}</div> : null}
+      {breadcrumb ? (
+        <Breadcrumb
+          items={breadcrumb}
+          className={cn("mb-6", !dark && "text-marketing-text")}
+        />
+      ) : null}
+      <div
+        className={cn(
+          visual &&
+            "grid items-center gap-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-16",
+        )}
+      >
+        <div className="min-w-0">
+          <PageTitle className={visual ? undefined : "max-w-[18ch]"}>
+            {title}
+          </PageTitle>
+          <p
+            className={cn(
+              "mt-5 max-w-[36rem] font-body text-[1.0625rem] leading-[1.6] sm:text-lg",
+              dark ? "text-white/80" : "text-marketing-muted",
+            )}
+          >
+            {lead}
+          </p>
+          {actions ? (
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              {actions}
+            </div>
+          ) : null}
         </div>
-      </Container>
-    </section>
+        {visual ? <div className="min-w-0">{visual}</div> : null}
+      </div>
+    </Section>
   );
 }

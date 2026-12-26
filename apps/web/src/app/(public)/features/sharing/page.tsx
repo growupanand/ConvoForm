@@ -1,11 +1,11 @@
 import { ClosingCta } from "@/components/marketing/closingCta";
 import { PageHero } from "@/components/marketing/pageHero";
+import { Phone } from "@/components/marketing/phone";
 import { PersonalLink } from "@/components/marketing/scenes/personalLink";
 import {
   Bubble,
   CheckList,
   Lead,
-  Phone,
   ProductShot,
   RegisterButton,
   Section,
@@ -46,14 +46,13 @@ export default function SharingPage() {
   return (
     <main className="min-w-0">
       <PageHero
-        tone="answer"
         breadcrumb={[
           { label: "Features", href: featuresPath },
           { label: "Sharing" },
         ]}
         title="One form, a link for everyone"
         lead="Paste it in a WhatsApp group, an Instagram bio or an email. People tap, answer in their browser and never make an account."
-        actions={<RegisterButton variant="ink" />}
+        actions={<RegisterButton variant="primary" />}
         visual={
           <ul className="grid gap-2.5">
             {links.map((link) => (
@@ -79,7 +78,7 @@ export default function SharingPage() {
         }
       />
 
-      <Section labelledBy="hidden-heading" tone="sky">
+      <Section defer labelledBy="hidden-heading" tone="mist">
         <Split
           id="hidden-heading"
           title="Ask less by knowing more"
@@ -105,7 +104,7 @@ export default function SharingPage() {
         </Split>
       </Section>
 
-      <Section labelledBy="bulk-heading">
+      <Section defer labelledBy="bulk-heading">
         <div className="grid gap-6 lg:grid-cols-2 lg:items-end lg:gap-16">
           <SectionTitle id="bulk-heading">
             5,000 personal links from one spreadsheet
@@ -126,13 +125,13 @@ export default function SharingPage() {
         </Lead>
       </Section>
 
-      <Section tone="night" labelledBy="telegram-heading">
+      <Section defer tone="night" labelledBy="telegram-heading">
         <Split
           id="telegram-heading"
           title="Or skip the browser and use Telegram"
           flip
           visual={
-            <figure className="rounded-3xl bg-white/10 p-5 sm:p-8">
+            <figure className="rounded-xl bg-white/10 p-5 sm:p-8">
               <div className="grid gap-2.5">
                 <Bubble voice="form" onDark>
                   Hi! What kind of space are we designing?
@@ -161,7 +160,7 @@ export default function SharingPage() {
         </Split>
       </Section>
 
-      <Section tone="sky" labelledBy="language-heading">
+      <Section defer tone="mist" labelledBy="language-heading">
         <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16">
           <div>
             <SectionTitle id="language-heading">

@@ -14,7 +14,6 @@ import { cn } from "@/lib/utils";
 // TODO: Disabled because getting some unexpected transitions when switching any page
 // import { unstable_ViewTransition as ViewTransition } from "react";
 import {
-  anekLatin,
   bricolageGrotesque,
   inter,
   jetBrainsMono,
@@ -92,7 +91,6 @@ export default function RootLayout({
       lang="en"
       className={cn(
         GeistSans.variable,
-        anekLatin.variable,
         bricolageGrotesque.variable,
         inter.variable,
         jetBrainsMono.variable,

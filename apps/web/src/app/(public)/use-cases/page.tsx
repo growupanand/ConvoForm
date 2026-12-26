@@ -33,7 +33,7 @@ const useCases = [
     linkLabel: "See the lead capture use case",
     typed: "asap",
     saved: "Before 15 March 2027",
-    tone: "bg-marketing-sky",
+    tone: "bg-marketing-mist",
   },
   {
     title: "Customer feedback",
@@ -51,7 +51,7 @@ const useCases = [
     linkLabel: "See the job application use case",
     typed: "6",
     saved: "₹6 LPA current, ₹8 LPA expected",
-    tone: "bg-marketing-sky",
+    tone: "bg-marketing-mist",
   },
   {
     title: "Study-abroad intake",
@@ -69,22 +69,25 @@ export default function UseCasesPage() {
     <main className="min-w-0">
       <PageHero
         title="Start with the work you already do"
-        lead="Pick the job closest to yours. Each one shows the questions to ask, the answers that need a second question, and the record you end up with."
-        actions={<RegisterButton variant="answer" />}
+        lead="ConvoForm earns its place when a vague answer costs you a phone call. Pick the job closest to yours. Each one shows the questions to ask, the answers that need a second question, and the record you end up with."
+        actions={<RegisterButton variant="primary" />}
       />
 
       {useCases.map((item) => (
         <section
           key={item.href}
           aria-label={item.title}
-          className={cn("py-14 sm:py-20", item.tone)}
+          className={cn("border-t border-marketing-hair", item.tone)}
         >
-          <Container className="grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
+          <Container
+            rails
+            className="grid items-center gap-8 py-14 sm:py-16 lg:grid-cols-2 lg:gap-16"
+          >
             <div>
-              <h2 className="font-display text-[clamp(2.25rem,5vw,4rem)] font-bold leading-none tracking-[-0.022em]">
+              <h2 className="font-display text-[clamp(1.875rem,3.4vw,2.75rem)] font-semibold leading-[1.08] tracking-[-0.035em]">
                 {item.title}
               </h2>
-              <p className="mt-4 max-w-[48ch] font-body text-lg leading-[1.55] text-marketing-muted">
+              <p className="mt-4 max-w-[48ch] font-body text-[1.0625rem] leading-[1.6] text-marketing-muted">
                 {item.body}
               </p>
               <ArrowLink href={item.href} className="mt-6">
@@ -92,14 +95,14 @@ export default function UseCasesPage() {
               </ArrowLink>
             </div>
             <div className="grid gap-3">
-              <Bubble voice="person" className="px-6 py-4 text-lg sm:text-xl">
+              <Bubble voice="person" className="px-4 py-2.5">
                 {item.typed}
               </Bubble>
-              <p className="border-l-4 border-marketing-answer py-2 pl-5 font-body">
+              <p className="border-l-2 border-marketing-answer py-2 pl-5 font-body">
                 <span className="block text-sm text-marketing-text">
                   Saved after one follow-up
                 </span>
-                <span className="mt-1 block font-display text-3xl font-bold leading-tight sm:text-4xl">
+                <span className="mt-1 block font-display text-xl font-semibold leading-tight tracking-[-0.02em] sm:text-2xl">
                   {item.saved}
                 </span>
               </p>
@@ -108,8 +111,8 @@ export default function UseCasesPage() {
         </section>
       ))}
 
-      <section className="border-t border-marketing-hair-soft bg-marketing-paper py-12">
-        <Container>
+      <section className="border-t border-marketing-hair bg-marketing-paper">
+        <Container rails className="py-10">
           <p className="font-body text-lg text-marketing-muted">
             Examples use illustrative data. Have a workflow that would fit?{" "}
             <ExternalLink

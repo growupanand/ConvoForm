@@ -556,16 +556,16 @@ test.describe("Public pages", () => {
     });
   });
 
-  test("the landing use-case section links to job applications", async ({
+  test("the landing drafts link to the job applications use case", async ({
     page,
   }) => {
     await page.goto("/");
 
+    const drafts = page.locator('section[aria-labelledby="build-heading"]');
+    await drafts.getByRole("button", { name: "Job application" }).click();
     await expect(
-      page
-        .locator("#use-cases")
-        .getByRole("link", { name: /job applications/i }),
-    ).toHaveAttribute("href", "/use-cases/job-application");
+      drafts.locator('a[href="/use-cases/job-application"]'),
+    ).toBeVisible();
   });
 
   test("changelog release anchors deep-link to a release", async ({ page }) => {
@@ -709,20 +709,20 @@ test.describe("Public pages at 360px", () => {
 test.describe("Public pages without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
-  for (const path of ["/", "/use-cases/study-abroad"]) {
-    test(`${path} shows the finished conversation`, async ({ page }) => {
-      await page.goto(path);
+  test("/use-cases/study-abroad shows the finished conversation", async ({
+    page,
+  }) => {
+    await page.goto("/use-cases/study-abroad");
 
-      await expect(
-        page.getByText("₹20 lakh per year, tuition + living").first(),
-      ).toBeVisible();
-    });
-  }
+    await expect(
+      page.getByText("₹20 lakh per year, tuition + living").first(),
+    ).toBeVisible();
+  });
 
   test("the landing hero is readable", async ({ page }) => {
     await page.goto("/");
 
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.getByText("₹10–12 lakh").first()).toBeVisible();
+    await expect(page.getByText("4 of 4 saved")).toBeVisible();
   });
 });

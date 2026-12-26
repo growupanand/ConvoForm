@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-25T22:00:00.000Z",
+  "generatedAt": "2026-12-26T12:00:00.000Z",
   "title": "Design System: ConvoForm",
   "extensions": {
     "colorMeta": {
@@ -8,9 +8,9 @@
         "role": "neutral",
         "displayName": "Paper"
       },
-      "sky": {
+      "mist": {
         "role": "neutral",
-        "displayName": "Sky"
+        "displayName": "Mist"
       },
       "night": {
         "role": "neutral",
@@ -38,7 +38,7 @@
       },
       "blue-600": {
         "role": "primary",
-        "displayName": "Form Blue",
+        "displayName": "Answer Blue",
         "tonalRamp": [
           "#1d4ed8",
           "#2563eb",
@@ -50,14 +50,9 @@
           "#eff6ff"
         ]
       },
-      "answer": {
-        "role": "secondary",
-        "displayName": "Answer Marigold",
-        "tonalRamp": [
-          "#ffc53d",
-          "#ffd366",
-          "#fff1cc"
-        ]
+      "answer-soft": {
+        "role": "primary",
+        "displayName": "Answer Soft"
       }
     },
     "typographyMeta": {
@@ -88,26 +83,26 @@
     },
     "shadows": [
       {
-        "name": "hero-table",
-        "value": "0 24px 60px -28px rgba(11,21,51,0.55)",
-        "purpose": "The hero's responses table only."
+        "name": "window",
+        "value": "0 30px 60px -48px rgba(14,17,22,0.5)",
+        "purpose": "Under a drawn app window, nothing else."
       }
     ],
     "motion": [
       {
-        "name": "item-in",
-        "value": "260ms opacity, 420ms transform, cubic-bezier(0.22, 1, 0.36, 1)",
-        "purpose": "A bubble, field or destination arriving."
+        "name": "morph",
+        "value": "cubic-bezier(0.65, 0, 0.35, 1)",
+        "purpose": "A field becoming a chat, a saved value, a row."
       },
       {
-        "name": "fly-to-cell",
-        "value": "620ms cubic-bezier(0.65, 0, 0.35, 1)",
-        "purpose": "An answer moving from its bubble to its cell."
+        "name": "rotate",
+        "value": "5s to 9s per option",
+        "purpose": "Examples and previews, until the visitor picks one."
       },
       {
-        "name": "in-view-threshold",
-        "value": "0.35",
-        "purpose": "Starts a scene, once."
+        "name": "in-view",
+        "value": "on screen only",
+        "purpose": "Scenes stop when they leave the screen."
       }
     ],
     "breakpoints": [
@@ -128,15 +123,15 @@
       "refersTo": "button-primary",
       "description": "Main action on light bands.",
       "html": "<a class=\"ds-btn\" href=\"#\">Create a free form</a>",
-      "css": ".ds-btn { display: inline-flex; min-height: 48px; align-items: center; border-radius: 999px; padding: 0 24px; background: #2563eb; color: #fff; font: 600 16px/1 Geist, system-ui, sans-serif; text-decoration: none; } .ds-btn:hover { background: #1d4ed8; }"
+      "css": ".ds-btn { display: inline-flex; min-height: 44px; align-items: center; border-radius: 8px; padding: 0 20px; background: #0e1116; color: #fff; font: 500 15px/1 Geist, system-ui, sans-serif; text-decoration: none; } .ds-btn:hover { background: #2a2f3a; }"
     },
     {
-      "name": "Answer Button",
+      "name": "Light Button",
       "kind": "button",
-      "refersTo": "button-answer",
-      "description": "Main action on blue and night bands.",
-      "html": "<a class=\"ds-btn-answer\" href=\"#\">Create a free form</a>",
-      "css": ".ds-btn-answer { display: inline-flex; min-height: 48px; align-items: center; border-radius: 999px; padding: 0 24px; background: #ffc53d; color: #0b1533; font: 600 16px/1 Geist, system-ui, sans-serif; text-decoration: none; } .ds-btn-answer:hover { background: #ffd366; }"
+      "refersTo": "button-light",
+      "description": "Main action on the night band.",
+      "html": "<a class=\"ds-btn-light\" href=\"#\">Create a free form</a>",
+      "css": ".ds-btn-light { display: inline-flex; min-height: 44px; align-items: center; border-radius: 8px; padding: 0 20px; background: #fff; color: #0e1116; font: 500 15px/1 Geist, system-ui, sans-serif; text-decoration: none; }"
     },
     {
       "name": "Conversation",
@@ -144,32 +139,27 @@
       "refersTo": "bubble-form",
       "description": "Form bubble, person bubble and saved value.",
       "html": "<div class=\"ds-chat\"><p class=\"ds-form\">What budget do you have in mind?</p><p class=\"ds-person\">20</p><mark class=\"ds-saved\">₹20 lakh per year</mark></div>",
-      "css": ".ds-chat { display: grid; gap: 10px; max-width: 360px; color: #0b1533; font: 400 16px/1.4 Geist, system-ui, sans-serif; } .ds-chat p { margin: 0; padding: 12px 18px; border-radius: 22px; } .ds-form { justify-self: start; background: #eaf1ff; border-bottom-left-radius: 6px !important; } .ds-person { justify-self: end; background: #ffc53d; border-bottom-right-radius: 6px !important; } .ds-saved { justify-self: start; background: #fff1cc; border-radius: 6px; padding: 2px 8px; font-weight: 600; }"
+      "css": ".ds-chat { display: grid; gap: 8px; max-width: 360px; color: #0e1116; font: 400 15px/1.45 Geist, system-ui, sans-serif; } .ds-chat p { margin: 0; padding: 8px 14px; border-radius: 12px; } .ds-form { justify-self: start; background: #f0f1f4; } .ds-person { justify-self: end; background: #2563eb; color: #fff; } .ds-saved { justify-self: start; background: #edf3ff; border-radius: 6px; padding: 2px 8px; font-weight: 600; }"
     }
   ],
   "narrative": {
-    "northStar": "Two voices",
-    "overview": "A page is a conversation between a form and a person. The form is blue, the person is marigold, and an answer keeps its marigold from the bubble to the saved row.",
+    "northStar": "One accent, for the answer",
+    "overview": "A neutral page with thin full-width lines. Blue is the only accent and it marks an answer: the bubble, the saved value, the new row.",
     "keyCharacteristics": [
-      "Full-width bands of blue, night, sky, paper and marigold.",
-      "Large, compact Anek Latin headlines with Geist body text.",
-      "The product's conversations and real app screens are the pictures.",
+      "White, mist and night bands separated by hairlines.",
+      "Geist for everything, tight semibold headings.",
+      "Working mock-ups of the product instead of screenshots.",
       "Mobile first."
     ],
     "rules": [
       {
-        "name": "The Two Voices Rule",
-        "body": "Blue belongs to the form and marigold to the person. Don't swap them or add a third accent.",
+        "name": "The One Accent Rule",
+        "body": "Blue marks an answer or the thing you can act on. No second accent.",
         "section": "colors"
       },
       {
-        "name": "The Small Text Rule",
-        "body": "On blue, text under 18px is solid white.",
-        "section": "colors"
-      },
-      {
-        "name": "The Play Once Rule",
-        "body": "Scenes play once, stop on the finished frame, and can be paused if longer than five seconds.",
+        "name": "The Pause Rule",
+        "body": "A scene that loops or rotates has a pause button and stops when the visitor picks something.",
         "section": "motion"
       }
     ]

@@ -1,11 +1,11 @@
 import { ClosingCta } from "@/components/marketing/closingCta";
 import { PageHero } from "@/components/marketing/pageHero";
 import { DraftScene } from "@/components/marketing/scenes/draftScene";
+import { EditorMock } from "@/components/marketing/scenes/editorMock";
 import { ThemeSwitcher } from "@/components/marketing/scenes/themeSwitcher";
 import {
   CheckList,
   Lead,
-  ProductShot,
   RegisterButton,
   Section,
   SectionTitle,
@@ -38,7 +38,6 @@ export default function FormBuilderPage() {
   return (
     <main className="min-w-0">
       <PageHero
-        tone="sky"
         breadcrumb={[
           { label: "Features", href: featuresPath },
           { label: "Form builder" },
@@ -46,14 +45,21 @@ export default function FormBuilderPage() {
         title="Say what you need. Edit what you get."
         lead="Write a sentence or two about your form. AI drafts the questions, picks the field types and hands you something you can change."
         actions={<RegisterButton>Draft a form</RegisterButton>}
-        visual={
-          <div className="[&_.scene]:bg-marketing-blue-100">
-            <DraftScene />
-          </div>
-        }
       />
 
-      <Section labelledBy="starts-heading">
+      <Section
+        defer
+        tone="mist"
+        labelledBy="draft-heading"
+        containerClassName="lg:py-16"
+      >
+        <h2 id="draft-heading" className="sr-only">
+          Drafts from a description
+        </h2>
+        <DraftScene />
+      </Section>
+
+      <Section defer labelledBy="starts-heading">
         <SectionTitle id="starts-heading" className="max-w-[18ch]">
           Four ways in, none of them a blank page
         </SectionTitle>
@@ -87,26 +93,22 @@ export default function FormBuilderPage() {
         </div>
       </Section>
 
-      <Section tone="night" labelledBy="editor-heading">
+      <Section defer tone="mist" labelledBy="editor-heading">
         <div className="grid gap-6 lg:grid-cols-2 lg:items-end lg:gap-16">
           <SectionTitle id="editor-heading">
             Fields, conversation and design on one screen
           </SectionTitle>
-          <Lead className="text-white/85">
+          <Lead>
             Edit on the left and see the form in the middle. Press “Test with
             AI” to talk to your draft before anybody else does.
           </Lead>
         </div>
-        <ProductShot
-          name="editor"
-          onDark
-          priority
-          className="mt-12"
-          alt="The ConvoForm editor with form fields, a live preview and the design panel side by side"
-        />
+        <div className="mt-12">
+          <EditorMock />
+        </div>
       </Section>
 
-      <Section labelledBy="design-heading">
+      <Section defer labelledBy="design-heading">
         <Split
           id="design-heading"
           title="Seven themes, or your own colours"
@@ -127,7 +129,7 @@ export default function FormBuilderPage() {
         </Split>
       </Section>
 
-      <Section tone="sky" labelledBy="publish-heading">
+      <Section defer tone="mist" labelledBy="publish-heading">
         <div className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
           <div>
             <SectionTitle id="publish-heading">

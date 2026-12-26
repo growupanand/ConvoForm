@@ -64,13 +64,13 @@
   /* Marketing design tokens */
   --color-marketing-paper: #ffffff;
   --color-marketing-surface: #ffffff;
-  --color-marketing-ink: #0b1533;
-  --color-marketing-muted: #44506c;
-  --color-marketing-text: #5a6580;
-  --color-marketing-label: #5a6580;
+  --color-marketing-ink: #0e1116;
+  --color-marketing-muted: #4a505c;
+  --color-marketing-text: #626977;
+  --color-marketing-label: #626977;
   --color-marketing-slate: #94a3b8;
-  --color-marketing-hair: #ccd6e8;
-  --color-marketing-hair-soft: #e2e9f5;
+  --color-marketing-hair: #e1e4ea;
+  --color-marketing-hair-soft: #eceef2;
   --color-marketing-blue-50: #eff6ff;
   --color-marketing-blue-100: #dbeafe;
   --color-marketing-blue-200: #bfdbfe;
@@ -79,12 +79,11 @@
   --color-marketing-blue-500: #3b82f6;
   --color-marketing-blue-600: #2563eb;
   --color-marketing-blue-700: #1d4ed8;
-  /* Two voices: the form speaks in blue, the person answers in marigold. */
-  --color-marketing-sky: #eaf1ff;
-  --color-marketing-night: #0b1533;
-  --color-marketing-answer: #ffc53d;
-  --color-marketing-answer-soft: #fff1cc;
-  --color-marketing-answer-hover: #ffd366;
+  /* One accent. Blue marks an answer, as in the logo's lower bar. */
+  --color-marketing-mist: #f7f8fa;
+  --color-marketing-night: #0b0d12;
+  --color-marketing-answer: #2563eb;
+  --color-marketing-answer-soft: #edf3ff;
 
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
@@ -221,13 +220,13 @@
     /* Marketing design tokens (see DESIGN.md) */
     --marketing-paper: #ffffff;
     --marketing-surface: #ffffff;
-    --marketing-ink: #0b1533;
-    --marketing-muted: #44506c;
-    --marketing-text: #5a6580;
-    --marketing-label: #5a6580;
+    --marketing-ink: #0e1116;
+    --marketing-muted: #4a505c;
+    --marketing-text: #626977;
+    --marketing-label: #626977;
     --marketing-slate: #94a3b8;
-    --marketing-hair: #ccd6e8;
-    --marketing-hair-soft: #e2e9f5;
+    --marketing-hair: #e1e4ea;
+    --marketing-hair-soft: #eceef2;
     --marketing-blue-50: #eff6ff;
     --marketing-blue-100: #dbeafe;
     --marketing-blue-200: #bfdbfe;
@@ -320,28 +319,24 @@
 /* Public marketing surfaces: avoid one-word last lines in body copy and
    balance the wrapping of headings. Scoped so dashboard copy is unchanged. */
 .public-site {
-  --public-font-display: var(--font-anek);
+  --public-font-display: var(--font-geist-sans);
   --public-font-body: var(--font-geist-sans);
 
   accent-color: var(--color-marketing-blue-600);
 }
 
 .public-site ::selection {
-  background: var(--color-marketing-answer);
+  background: var(--color-marketing-blue-200);
   color: var(--color-marketing-ink);
 }
 
 .public-site :is(a, button, summary, [tabindex]):focus-visible {
-  outline: 3px solid var(--color-marketing-blue-600);
-  outline-offset: 3px;
+  outline: 2px solid var(--color-marketing-blue-600);
+  outline-offset: 2px;
 }
 
 .public-site [data-tone="dark"] :is(a, button, [tabindex]):focus-visible {
-  outline-color: var(--color-marketing-answer);
-}
-
-.public-site .font-display {
-  font-stretch: 88%;
+  outline-color: var(--color-marketing-blue-300);
 }
 
 .public-site :is(p, li) {

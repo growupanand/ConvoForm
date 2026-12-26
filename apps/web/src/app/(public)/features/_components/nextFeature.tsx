@@ -10,22 +10,32 @@ export function NextFeature({ current }: { current: string }) {
   if (!next) return null;
 
   return (
-    <nav aria-label="Next feature" className="bg-marketing-answer">
+    <nav
+      aria-label="Next feature"
+      className="border-t border-marketing-hair bg-marketing-paper"
+    >
       <Link
         href={next.href}
-        className="group block py-10 text-marketing-ink sm:py-12"
+        className="group block text-marketing-ink transition-colors duration-150 hover:bg-marketing-mist"
       >
-        <Container className="flex items-center justify-between gap-6">
+        <Container
+          rails
+          className="flex items-center justify-between gap-6 py-9 sm:py-10"
+        >
           <span>
-            <span className="block font-body text-base">Next</span>
-            <span className="block font-display text-4xl font-bold leading-none tracking-[-0.02em] sm:text-5xl">
+            <span className="block font-body text-sm text-marketing-text">
+              Next
+            </span>
+            <span className="mt-1 block font-display text-2xl font-semibold leading-tight tracking-[-0.03em] sm:text-3xl">
               {next.label}
             </span>
-            <span className="mt-2 block font-body">{next.description}</span>
+            <span className="mt-1 block font-body text-[0.9375rem] text-marketing-muted">
+              {next.description}
+            </span>
           </span>
           <ArrowRight
             aria-hidden="true"
-            className="size-9 shrink-0 transition-transform duration-200 group-hover:translate-x-2 motion-reduce:transition-none"
+            className="size-6 shrink-0 transition-transform duration-200 group-hover:translate-x-2 motion-reduce:transition-none"
           />
         </Container>
       </Link>
