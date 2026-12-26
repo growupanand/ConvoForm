@@ -33,6 +33,12 @@ export const RATE_LIMIT_CONFIGS = {
     prefix: RateLimitPrefix.AI,
     description: "AI requests from unidentified users",
   },
+  [RateLimitCategory.AI_PUBLIC_FORM_GENERATION]: {
+    requests: 10,
+    window: "1d",
+    prefix: RateLimitPrefix.AI,
+    description: "AI form generation by unidentified users",
+  },
   [RateLimitCategory.AI_PROTECTED_SESSION]: {
     requests: 150,
     window: "1d",

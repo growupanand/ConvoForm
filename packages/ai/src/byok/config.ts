@@ -7,6 +7,7 @@ export const DEFAULT_BYOK_CHAT_TIMEOUT_MS = 10_000;
 export const DEFAULT_BYOK_BACKGROUND_TIMEOUT_MS = 30_000;
 export const DEFAULT_BYOK_FALLBACK_DAILY_LIMIT = 30;
 export const DEFAULT_BYOK_FAILURE_LIMIT = 5;
+export const DEFAULT_AI_DAILY_CONVERSATION_LIMIT = 20;
 
 /**
  * Time for the second try on ConvoForm's key. The answer turn can hold one
@@ -51,6 +52,18 @@ export function getByokConfig(): ByokConfig {
       { min: 1, max: 1_000 },
     ),
   };
+}
+
+/**
+ * How many responses per UTC day an organization can start on ConvoForm's
+ * shared key. -1 means no limit.
+ */
+export function getDailyConversationLimit(): number {
+  return parseInteger(
+    process.env.AI_DAILY_CONVERSATION_LIMIT,
+    DEFAULT_AI_DAILY_CONVERSATION_LIMIT,
+    { min: -1, max: 1_000_000 },
+  );
 }
 
 function parseInteger(

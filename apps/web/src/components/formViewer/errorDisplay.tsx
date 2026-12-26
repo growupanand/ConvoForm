@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { DAILY_RESPONSE_LIMIT_MESSAGE } from "@convoform/common";
 import { Button } from "@convoform/ui";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { useFormContext } from "./formContext";
@@ -26,11 +27,14 @@ export function ErrorDisplay({ error, onRetry, fontColor }: ErrorDisplayProps) {
     error.message.includes("429") ||
     error.message.includes("Too Many Requests");
 
-  const title = isRateLimitError ? t("error.rateLimitTitle") : t("error.title");
+  const kind = error.message.includes(DAILY_RESPONSE_LIMIT_MESSAGE)
+    ? "dailyLimit"
+    : isRateLimitError
+      ? "rateLimit"
+      : null;
 
-  const message = isRateLimitError
-    ? t("error.rateLimitMessage")
-    : t("error.message");
+  const title = t(kind ? `error.${kind}Title` : "error.title");
+  const message = t(kind ? `error.${kind}Message` : "error.message");
 
   return (
     <div
@@ -47,18 +51,21 @@ export function ErrorDisplay({ error, onRetry, fontColor }: ErrorDisplayProps) {
           <p className="text-muted-foreground">{message}</p>
         </div>
 
-        <Button
-          onClick={onRetry}
-          variant="outline"
-          size="lg"
-          className={cn(
-            "gap-2",
-            ...getButtonChromeClasses(currentFormDesign.theme),
-          )}
-        >
-          <RefreshCw className="h-4 w-4" />
-          {t("common.tryAgain")}
-        </Button>
+        {/* Trying again can only work tomorrow. */}
+        {kind !== "dailyLimit" && (
+          <Button
+            onClick={onRetry}
+            variant="outline"
+            size="lg"
+            className={cn(
+              "gap-2",
+              ...getButtonChromeClasses(currentFormDesign.theme),
+            )}
+          >
+            <RefreshCw className="h-4 w-4" />
+            {t("common.tryAgain")}
+          </Button>
+        )}
 
         {/* Show technical error in development */}
         {process.env.NODE_ENV === "development" && (

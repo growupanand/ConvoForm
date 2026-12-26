@@ -16,6 +16,7 @@ import {
   getUseCasesOf,
 } from "./aiProviders.utils";
 import { ConnectionForm } from "./connectionForm";
+import { useRefreshAiProviders } from "./useRefreshAiProviders";
 
 type Props = {
   credentials: SavedCredential[];
@@ -86,7 +87,7 @@ function ProviderRow({
   settings: AiSettings;
   canManage: boolean;
 }>) {
-  const utils = api.useUtils();
+  const refresh = useRefreshAiProviders();
   const [openForm, setOpenForm] = useState<"replace" | "test" | null>(null);
   const [testModel, setTestModel] = useState("");
   const testMutation = api.aiProvider.test.useMutation({
@@ -98,11 +99,11 @@ function ProviderRow({
         toast.error(result.message);
       }
     },
-    onSettled: () => utils.aiProvider.list.invalidate(),
+    onSettled: refresh,
   });
   const deleteMutation = api.aiProvider.delete.useMutation({
     onSuccess: () => toast.success("Provider removed"),
-    onSettled: () => utils.aiProvider.list.invalidate(),
+    onSettled: refresh,
   });
 
   const { name, defaultTestModel } = getByokProvider(credential.provider);

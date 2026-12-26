@@ -133,6 +133,23 @@ export const enforceRateLimit = {
   },
 
   /**
+   * Rate limiting for the public AI form generator (10 requests per day). It
+   * runs on ConvoForm's shared AI key, so one visitor must not use much of it.
+   * @param identifier - Optional unique identifier for the user/client (defaults to "anonymous")
+   * @param customErrorMessage - Optional custom error message
+   */
+  AI_PUBLIC_FORM_GENERATION: async (
+    identifier?: string,
+    customErrorMessage?: string,
+  ): Promise<void> => {
+    return enforceRateLimitInternal(
+      identifier,
+      RateLimitCategory.AI_PUBLIC_FORM_GENERATION,
+      customErrorMessage,
+    );
+  },
+
+  /**
    * Rate limiting for AI requests from authenticated sessions (150 requests per day)
    * @param identifier - Optional unique identifier for the user/client (defaults to "anonymous")
    * @param customErrorMessage - Optional custom error message

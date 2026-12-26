@@ -28,30 +28,22 @@ import { buildFormVersionSnapshot } from "@convoform/db/src/schema/formVersions/
 import { enforceRateLimit } from "@convoform/rate-limiter";
 import { z } from "zod/v4";
 import {
-  createOrganizationAiSession,
-  getOrganizationAi,
+  getOrganizationAiSession,
+  isOrgUsingByok,
 } from "../lib/aiCredentials/organizationAi";
 import { getClientIp } from "../lib/clientIp";
 import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { publicProcedure } from "../procedures/publicProcedure";
 import { createTRPCRouter } from "../trpc";
-import type { ActionContext } from "../types/actionContextType";
 
-/**
- * The signed-in organization's own AI keys. The public generator never calls
- * this, so it always runs on ConvoForm's default model.
- */
-async function getByokSession(
-  ctx: ActionContext & { auth: { orgId?: string | null } },
-) {
-  return ctx.auth.orgId
-    ? createOrganizationAiSession(
-        await getOrganizationAi(ctx.auth.orgId, ctx),
-        ctx,
-      )
-    : null;
-}
+/** The most fields one generation can return, whoever pays for the AI. */
+const MAX_FIELDS_PER_GENERATION = 15;
+
+const FREE_FIELDS_PER_GENERATION = getPlanLimit(
+  PLAN_IDS.FREE,
+  FEATURE_NAMES.AI_FORM_FIELDS_PER_GENERATION,
+);
 
 /**
  * Input schema for generating form fields
@@ -65,7 +57,7 @@ const generateFieldsInputSchema = z.object({
   maxFields: z
     .number()
     .min(1)
-    .max(15)
+    .max(MAX_FIELDS_PER_GENERATION)
     .optional()
     .describe("Maximum number of fields to generate"),
   templateType: z.string().optional().describe("Template type hint"),
@@ -105,15 +97,12 @@ export const aiFormGenerationRouter = createTRPCRouter({
     .mutation(async ({ input, ctx }) => {
       // Public demo endpoint: rate-limit by caller IP so it cannot be used to
       // burn AI quota anonymously.
-      await enforceRateLimit.AI_PUBLIC_SESSION(getClientIp(ctx));
+      await enforceRateLimit.AI_PUBLIC_FORM_GENERATION(getClientIp(ctx));
 
       // Apply default free tier limits for public usage
       const maxFields = Math.min(
-        input.maxFields ?? 8,
-        getPlanLimit(
-          PLAN_IDS.FREE,
-          FEATURE_NAMES.AI_FORM_FIELDS_PER_GENERATION,
-        ),
+        input.maxFields ?? FREE_FIELDS_PER_GENERATION,
+        FREE_FIELDS_PER_GENERATION,
       );
 
       const params: GenerateFormFieldsParams = {
@@ -140,14 +129,16 @@ export const aiFormGenerationRouter = createTRPCRouter({
     .input(generateFieldsInputSchema)
     .output(generateFormFieldsOutputSchema)
     .mutation(async ({ input, ctx }) => {
-      // Check user's current plan and apply limits
-      const maxFields = Math.min(
-        input.maxFields ?? 8,
-        getPlanLimit(
-          PLAN_IDS.FREE,
-          FEATURE_NAMES.AI_FORM_FIELDS_PER_GENERATION,
-        ),
-      );
+      const byok = await getOrganizationAiSession(ctx.auth.orgId, ctx);
+      const isUsingOwnKey = isOrgUsingByok(byok);
+      if (!isUsingOwnKey) {
+        await enforceRateLimit.AI_PROTECTED_SESSION(ctx.userId);
+      }
+
+      const fieldLimit = isUsingOwnKey
+        ? MAX_FIELDS_PER_GENERATION
+        : FREE_FIELDS_PER_GENERATION;
+      const maxFields = Math.min(input.maxFields ?? fieldLimit, fieldLimit);
 
       const params: GenerateFormFieldsParams = {
         formContext: input.formContext,
@@ -158,7 +149,7 @@ export const aiFormGenerationRouter = createTRPCRouter({
           organizationId: ctx.auth.orgId ?? undefined,
           actionType: "generateFormFields",
         },
-        byok: await getByokSession(ctx),
+        byok,
       };
 
       try {
@@ -194,7 +185,7 @@ export const aiFormGenerationRouter = createTRPCRouter({
           organizationId: ctx.auth.orgId ?? undefined,
           actionType: "generateFormMetadata",
         },
-        byok: await getByokSession(ctx),
+        byok: await getOrganizationAiSession(ctx.auth.orgId, ctx),
       };
 
       try {
@@ -212,7 +203,10 @@ export const aiFormGenerationRouter = createTRPCRouter({
   createFormFromFields: orgProtectedProcedure
     .input(createFormFromFieldsInputSchema)
     .mutation(async ({ input, ctx }) => {
-      await enforceRateLimit.CORE_CREATE(ctx.userId);
+      const byok = await getOrganizationAiSession(ctx.orgId, ctx);
+      if (!isOrgUsingByok(byok)) {
+        await enforceRateLimit.CORE_CREATE(ctx.userId);
+      }
 
       const organizationId = ctx.orgId;
 
@@ -331,22 +325,25 @@ export const aiFormGenerationRouter = createTRPCRouter({
   }),
 
   /**
-   * Get user's AI generation limits (without usage tracking for now)
+   * Get the organization's AI generation limits (without usage tracking for
+   * now). A limit of -1 means that the organization has no limit.
    */
-  getUsageLimits: authProtectedProcedure.query(async () => {
-    // Return current plan limits
+  getUsageLimits: authProtectedProcedure.query(async ({ ctx }) => {
+    const isUsingOwnKey = isOrgUsingByok(
+      await getOrganizationAiSession(ctx.auth.orgId, ctx),
+    );
+
     return {
       fieldsPerGeneration: {
-        limit: getPlanLimit(
-          PLAN_IDS.FREE,
-          FEATURE_NAMES.AI_FORM_FIELDS_PER_GENERATION,
-        ),
+        limit: isUsingOwnKey ? -1 : FREE_FIELDS_PER_GENERATION,
       },
       generationsPerMonth: {
-        limit: getPlanLimit(
-          PLAN_IDS.FREE,
-          FEATURE_NAMES.AI_FORM_GENERATIONS_PER_MONTH,
-        ),
+        limit: isUsingOwnKey
+          ? -1
+          : getPlanLimit(
+              PLAN_IDS.FREE,
+              FEATURE_NAMES.AI_FORM_GENERATIONS_PER_MONTH,
+            ),
       },
       planId: PLAN_IDS.FREE, // TODO: Get from user's actual plan
     };

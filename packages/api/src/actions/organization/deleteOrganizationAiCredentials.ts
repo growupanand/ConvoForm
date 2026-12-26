@@ -1,5 +1,6 @@
 import { eq } from "@convoform/db";
 import {
+  aiConversationUsage,
   aiFallbackUsage,
   aiProviderCredential,
   organizationAiSettings,
@@ -7,8 +8,8 @@ import {
 import type { ActionContext } from "../../types/actionContextType";
 
 /**
- * Removes an organization's saved AI keys, model choices and fallback counts. Audit rows are
- * kept on purpose: they hold no secrets and record who managed the keys.
+ * Removes an organization's saved AI keys, model choices and usage counts. Audit rows
+ * are kept on purpose: they hold no secrets and record who managed the keys.
  */
 export async function deleteOrganizationAiCredentials(
   organizationId: string,
@@ -24,5 +25,8 @@ export async function deleteOrganizationAiCredentials(
     await tx
       .delete(aiFallbackUsage)
       .where(eq(aiFallbackUsage.organizationId, organizationId));
+    await tx
+      .delete(aiConversationUsage)
+      .where(eq(aiConversationUsage.organizationId, organizationId));
   });
 }

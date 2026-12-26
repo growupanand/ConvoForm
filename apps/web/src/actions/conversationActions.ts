@@ -1,9 +1,10 @@
-import { checkNThrowErrorFormSubmissionLimit } from "@/actions";
 import {
+  assertCanStartConversation,
   createConversation,
   getOneConversation,
 } from "@convoform/api/src/actions/conversation";
-import { getPublishedFormWithFields } from "@convoform/api/src/actions/form";
+import { getPublishedFormWithOrganizationAi } from "@convoform/api/src/actions/form";
+import { createOrganizationAiSession } from "@convoform/api/src/lib/aiCredentials/organizationAi";
 import { db } from "@convoform/db";
 import {
   type CoreConversation,
@@ -36,14 +37,12 @@ export const createConversationWithMetadata = async (
   });
 
   // Get the latest published form fields
-  const formWithFormFields = await getPublishedFormWithFields(formId, { db });
+  const loaded = await getPublishedFormWithOrganizationAi(formId, { db });
 
-  if (!formWithFormFields) {
+  if (!loaded) {
     throw new Error("Form not found");
   }
-
-  // Check form submission limits
-  await checkNThrowErrorFormSubmissionLimit(formWithFormFields);
+  const { form: formWithFormFields, organizationAi } = loaded;
 
   // Create or get existing conversation
   let conversationData: any;
@@ -58,6 +57,14 @@ export const createConversationWithMetadata = async (
     }
     conversationData = existingConversation;
   } else {
+    await assertCanStartConversation(
+      {
+        form: formWithFormFields,
+        byok: createOrganizationAiSession(organizationAi, { db }),
+      },
+      { db },
+    );
+
     // Create new conversation with metadata
     const fieldsWithEmptyData = formWithFormFields.formFields.map((field) => ({
       id: field.id,

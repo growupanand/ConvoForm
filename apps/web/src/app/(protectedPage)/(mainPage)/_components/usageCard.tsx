@@ -16,6 +16,7 @@ import {
 
 import { api } from "@/trpc/react";
 import { Progress } from "@convoform/ui";
+import Link from "next/link";
 
 export function UsageCard() {
   const { data, isLoading } = api.usage.getUsgae.useQuery();
@@ -39,9 +40,27 @@ export function UsageCard() {
           const displayValue = usage.readableValue
             ? usage.readableValue
             : usage.value.toString();
+
+          if (usage.limit === null) {
+            return (
+              <SidebarMenuItem key={usage.label} className="px-2 py-1 text-sm">
+                <div className="flex items-baseline justify-between gap-4">
+                  <span className="text-nowrap">{usage.label}</span>
+                  <span className="text-subtle-foreground font-bold text-xs">
+                    {displayValue}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Unlimited (using your own AI key)
+                </p>
+              </SidebarMenuItem>
+            );
+          }
+
           const displayLimit = usage.readableLimit
             ? usage.readableLimit
             : usage.limit.toString();
+          const isLimitReached = usage.value >= usage.limit;
 
           return (
             <SidebarMenuItem
@@ -74,6 +93,18 @@ export function UsageCard() {
                   </div>
                 </div>
               </SidebarMenuButton>
+              {usage.endsWithOwnKey && isLimitReached && (
+                <p className="px-2 text-xs text-muted-foreground">
+                  Limit reached.{" "}
+                  <Link
+                    href="/settings/ai-providers"
+                    className="font-medium text-foreground underline underline-offset-2"
+                  >
+                    Use your own AI key
+                  </Link>{" "}
+                  to remove it.
+                </p>
+              )}
             </SidebarMenuItem>
           );
         })}

@@ -6,6 +6,7 @@ import {
   type TrackedConversation,
   createConversationEventTracker,
 } from "./conversationEventTracker";
+import { DailyResponseLimitError } from "./conversationStartLimits";
 
 export type ConversationFailureStage =
   | "start"
@@ -21,6 +22,8 @@ export type RespondentEventTracker = ConversationEventTracker & {
 /** A safe category. Raw messages can contain the answer or database values. */
 export function getConversationErrorType(error: unknown): string {
   if (isRateLimitError(error)) return "rate_limited";
+
+  if (error instanceof DailyResponseLimitError) return "daily_limit_reached";
 
   if (isResponseLimitError(error)) return "response_limit_reached";
 

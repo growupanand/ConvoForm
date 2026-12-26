@@ -28,6 +28,7 @@ import {
   getConnectionProblem,
   toConnectionInput,
 } from "./aiProviders.utils";
+import { useRefreshAiProviders } from "./useRefreshAiProviders";
 
 type Props = {
   /** Set when the key of a connected provider is replaced. */
@@ -37,7 +38,7 @@ type Props = {
 
 /** The key lives in this component's state only, and is gone once it closes. */
 export function ConnectionForm({ credential, onClose }: Readonly<Props>) {
-  const utils = api.useUtils();
+  const refresh = useRefreshAiProviders();
   // The input of a finished mutation holds the key, so it is dropped at once.
   const mutationOptions = { gcTime: 0 };
   const testMutation = api.aiProvider.test.useMutation(mutationOptions);
@@ -144,7 +145,7 @@ export function ConnectionForm({ credential, onClose }: Readonly<Props>) {
       // The key is saved as "Not tested" and can be tested from the list.
     }
 
-    await utils.aiProvider.list.invalidate();
+    await refresh();
     onClose();
   };
 

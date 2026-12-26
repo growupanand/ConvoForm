@@ -1,3 +1,4 @@
+import { getDailyConversationLimit } from "@convoform/ai/src/byok/config";
 import { FEATURE_NAMES, formatFileSize, getPlanLimit } from "@convoform/common";
 import { and, count, eq, gte, like, notLike, sum } from "@convoform/db";
 import {
@@ -7,6 +8,11 @@ import {
 } from "@convoform/db/src/schema";
 import { PHOTO_LIMITS } from "@convoform/db/src/schema/formFields/photo";
 import { VIDEO_LIMITS } from "@convoform/db/src/schema/formFields/video";
+import { getDailyResponseCount } from "../actions/conversation/conversationStartLimits";
+import {
+  getOrganizationAiSession,
+  isOrgUsingByok,
+} from "../lib/aiCredentials/organizationAi";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { createTRPCRouter } from "../trpc";
 
@@ -73,13 +79,34 @@ export const usageRouter = createTRPCRouter({
     const videoStorageUsed = Number(videoStorageResult?.value || 0);
     const photoStorageUsed = Number(photoStorageResult?.value || 0);
 
+    // An organization that runs on its own AI key has no response limits. The
+    // storage limits below always apply.
+    const isUsingOwnKey = isOrgUsingByok(
+      await getOrganizationAiSession(ctx.orgId, ctx),
+    );
+    const dailyLimit = getDailyConversationLimit();
+
     return [
       {
         label: "Responses",
         value: conversationsCount,
-        limit: getPlanLimit("free", FEATURE_NAMES.FORM_RESPONSES),
+        limit: isUsingOwnKey
+          ? null
+          : getPlanLimit("free", FEATURE_NAMES.FORM_RESPONSES),
         limitPeriod: "total",
+        endsWithOwnKey: true,
       },
+      ...(isUsingOwnKey || dailyLimit === -1
+        ? []
+        : [
+            {
+              label: "Responses today",
+              value: await getDailyResponseCount(ctx.orgId, ctx),
+              limit: dailyLimit,
+              limitPeriod: "daily (UTC)",
+              endsWithOwnKey: true,
+            },
+          ]),
       {
         label: "File Storage",
         value: storageUsed,

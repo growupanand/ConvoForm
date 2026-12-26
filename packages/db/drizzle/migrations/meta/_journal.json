@@ -358,6 +358,13 @@
       "when": 1798306822235,
       "tag": "0050_byok_failures_and_fallback_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798314189874,
+      "tag": "0051_ai_conversation_usage",
+      "breakpoints": true
     }
   ]
 }

@@ -75,6 +75,26 @@ test("owner can connect a provider, use it for Chat and remove it", async ({
     timeout: 30_000,
   });
 
+  await test.step("Chat and Background on the key lift the response limits", async () => {
+    const unlimited = page.getByText("Unlimited (using your own AI key)");
+    await expect(page.getByText("Background still runs on")).toBeVisible();
+    await expect(unlimited).toHaveCount(0);
+
+    const background = page.getByRole("form", { name: "Background model" });
+    await background.getByLabel("Provider").click();
+    await page.getByRole("option", { name: new RegExp(label) }).click();
+    await background.getByRole("button", { name: "Test", exact: true }).click();
+    await expect(background.getByText("This model works.")).toBeVisible({
+      timeout: 30_000,
+    });
+    await background.getByRole("button", { name: "Save" }).click();
+
+    await expect(unlimited).toBeVisible({ timeout: 30_000 });
+    await expect(
+      page.getByText("your organization has no response limits"),
+    ).toBeVisible();
+  });
+
   await test.step("a member sees the list without any controls", async () => {
     const email = `e2e_member_${Date.now()}@example.com`;
     const { organizationId } = await getTestUserSession();
@@ -146,4 +166,8 @@ test("owner can connect a provider, use it for Chat and remove it", async ({
   await dialog.getByRole("button", { name: "Remove" }).click();
   await expect(page.getByText(label)).toHaveCount(0, { timeout: 30_000 });
   await expect(chat.getByLabel("Provider")).toContainText("ConvoForm default");
+  await expect(page.getByText("The free limits apply")).toBeVisible();
+  await expect(page.getByText("Unlimited (using your own AI key)")).toHaveCount(
+    0,
+  );
 });

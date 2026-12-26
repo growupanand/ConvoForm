@@ -179,6 +179,28 @@ export function createOrganizationAiSession(
   return createByokSession(organizationAi, createHooks(ctx));
 }
 
+/** The signed-in organization's own keys, for callers without a form. */
+export async function getOrganizationAiSession(
+  organizationId: string | null | undefined,
+  ctx: ActionContext,
+): Promise<ByokSession | null> {
+  return organizationId
+    ? createOrganizationAiSession(
+        await getOrganizationAi(organizationId, ctx),
+        ctx,
+      )
+    : null;
+}
+
+/**
+ * True when Chat and Background both run on the organization's own active key.
+ * Only then do the response and AI form generation limits not apply. Decisions
+ * don't count: ConvoForm's default there does not use the shared Groq key.
+ */
+export function isOrgUsingByok(byok: ByokSession | null | undefined): boolean {
+  return Boolean(byok?.getTarget("chat") && byok.getTarget("background"));
+}
+
 function createHooks({ db }: ActionContext): ByokHooks {
   return {
     decryptSecret: decryptStoredCredential,

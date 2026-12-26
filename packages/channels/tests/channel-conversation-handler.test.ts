@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
+import * as realAi from "@convoform/ai";
 
 const initializeError: { current: Error | null } = { current: null };
 
@@ -8,7 +9,9 @@ type ServiceOptions = {
 };
 const services: ServiceOptions[] = [];
 
+// Bun keeps module mocks across files, so keep everything else real.
 mock.module("@convoform/ai", () => ({
+  ...realAi,
   CoreService: class CoreService {
     constructor(options: ServiceOptions) {
       services.push(options);
