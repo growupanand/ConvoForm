@@ -6,6 +6,7 @@ import type { FieldConfiguration } from "@convoform/db/src/schema";
 import { getRepeatableGroupResponseEntries } from "@convoform/db/src/schema/formFields/repeatableGroup";
 import { type ChoiceAnswer, summarizeChoiceAnswers } from "./choiceAnswers";
 import { getNumberStats, getQuantile } from "./numberStats";
+import { type NormalizedResponse, normalizeResponse } from "./storedResponse";
 import type {
   AnalyticsConversation,
   AnalyticsField,
@@ -63,14 +64,16 @@ export function buildFormAnalytics({
   respondents.forEach((conversation, index) => {
     const isFinished = conversation.finishedAt !== null;
     const personName = getPersonName(conversation, respondents.length - index);
-    const steps = conversation.formFieldResponses.map((response) => ({
-      response,
-      question: questions.findOrAdd(response),
-    }));
+    const steps = conversation.formFieldResponses
+      .map(normalizeResponse)
+      .map((response) => ({
+        response,
+        question: questions.findOrAdd(response),
+      }));
     const answeredQuestionIds = new Set<string>();
 
     for (const { response, question } of steps) {
-      if (!response.fieldValue || answeredQuestionIds.has(question.id)) {
+      if (response.answer === null || answeredQuestionIds.has(question.id)) {
         continue;
       }
       answeredQuestionIds.add(question.id);
@@ -78,8 +81,8 @@ export function buildFormAnalytics({
         conversationId: conversation.id,
         personName,
         startedAt: conversation.createdAt,
-        value: response.fieldValue,
-        configuration: response.fieldConfiguration,
+        value: response.answer,
+        configuration: response.configuration,
       });
     }
 
@@ -94,7 +97,9 @@ export function buildFormAnalytics({
         conversation.finishedAt.getTime() - conversation.createdAt.getTime(),
       );
     } else {
-      const unanswered = steps.filter(({ response }) => !response.fieldValue);
+      const unanswered = steps.filter(
+        ({ response }) => response.answer === null,
+      );
       const leftAt =
         unanswered.find(
           ({ response }) =>
@@ -173,9 +178,7 @@ function createQuestionList(fields: AnalyticsField[]) {
   );
 
   return {
-    findOrAdd(
-      response: AnalyticsConversation["formFieldResponses"][number],
-    ): Question {
+    findOrAdd(response: NormalizedResponse): Question {
       // Match by id so a renamed question stays one question. Only rows from
       // before ids were stored fall back to the name.
       const existing = response.id
@@ -188,11 +191,7 @@ function createQuestionList(fields: AnalyticsField[]) {
       const added: Question = {
         id: response.id ?? `name:${response.fieldName}`,
         fieldName: response.fieldName,
-        // The oldest rows have no configuration either.
-        configuration: response.fieldConfiguration ?? {
-          inputType: "text",
-          inputConfiguration: {},
-        },
+        configuration: response.configuration,
         isRemoved: true,
         answers: [],
         leftHereCount: 0,
@@ -267,18 +266,15 @@ function summarizeAnswers(
     case "multipleChoice":
       return summarizeChoiceAnswers(
         configuration.inputConfiguration,
-        answers.map(
-          ({ value, configuration: answered }): ChoiceAnswer =>
-            answered?.inputType === "multipleChoice"
-              ? {
-                  value,
-                  options: answered.inputConfiguration.options,
-                  allowMultiple:
-                    answered.inputConfiguration.allowMultiple ?? false,
-                }
-              : // The question had another type when this person answered.
-                { value, options: [], allowMultiple: false },
-        ),
+        answers.map(({ value, configuration: answered }): ChoiceAnswer => {
+          // Without options of their own (the question was of another type, or
+          // the row predates field types), compare with today's options.
+          const { options, allowMultiple = false } =
+            answered.inputType === "multipleChoice"
+              ? answered.inputConfiguration
+              : configuration.inputConfiguration;
+          return { value, options, allowMultiple };
+        }),
       );
     case "number":
       return {
@@ -313,10 +309,7 @@ function summarizeAnswers(
 }
 
 function getNumericValues(answers: Answer[]): number[] {
-  return answers
-    .filter(({ value }) => value.trim() !== "")
-    .map(({ value }) => Number(value))
-    .filter(Number.isFinite);
+  return answers.map(({ value }) => Number(value)).filter(Number.isFinite);
 }
 
 function summarizeRatings(

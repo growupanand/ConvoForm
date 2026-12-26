@@ -279,6 +279,44 @@ describe("buildFormAnalytics questions", () => {
     ]);
   });
 
+  it("reads the oldest rows, which have no field type and raw JSON values", () => {
+    const fields = [
+      field("age", "Age", {
+        inputType: "number",
+        inputConfiguration: {},
+      } as FieldConfiguration),
+      field("skills", "Skills", skills),
+      field("name", "Full name"),
+      field("email", "Email"),
+      field("score", "Score"),
+    ];
+    const values = [25, ["Java", "UI/UX Design"], { first: "Asha" }, "  ", 0];
+    const old = conversation([], {}, fields);
+    old.formFieldResponses = fields.map(({ fieldName }, index) => ({
+      fieldName,
+      fieldValue: values[index],
+    }));
+
+    const result = analyze([old], fields);
+    const [age, skill, name, email, score] = result.questions;
+
+    expect(result.questions).toHaveLength(5);
+    expect(age?.summary).toMatchObject({ stats: { median: 25 } });
+    expect(skill?.latestAnswers[0]?.value).toBe("Java, UI/UX Design");
+    expect(skill?.summary).toMatchObject({
+      options: [
+        { label: "Java", count: 1 },
+        { label: "UI/UX Design", count: 1 },
+        { label: "Project Management", count: 0 },
+      ],
+      other: null,
+    });
+    expect(name?.latestAnswers[0]?.value).toBe('{"first":"Asha"}');
+    expect(email).toMatchObject({ answeredCount: 0, leftHereCount: 1 });
+    // Zero is an answer, not a missing one.
+    expect(score?.latestAnswers[0]?.value).toBe("0");
+  });
+
   it("ignores answers from before a question became a number", () => {
     const age = field("age", "Age", {
       inputType: "number",

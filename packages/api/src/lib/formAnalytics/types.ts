@@ -3,6 +3,7 @@ import type {
   FieldConfiguration,
   FormField,
 } from "@convoform/db/src/schema";
+import type { StoredResponse } from "./storedResponse";
 
 /** The question list respondents see, in form order. */
 export type AnalyticsField = Pick<
@@ -21,10 +22,7 @@ export type AnalyticsConversation = Pick<
   | "channelType"
   | "currentFieldId"
 > & {
-  /** Rows written before field ids were stored have no `id`. */
-  formFieldResponses: Array<
-    Omit<Conversation["formFieldResponses"][number], "id"> & { id?: string }
-  >;
+  formFieldResponses: StoredResponse[];
   /**
    * One entry per respondent message, in order: true when the reply was not
    * accepted and the question was asked again.
