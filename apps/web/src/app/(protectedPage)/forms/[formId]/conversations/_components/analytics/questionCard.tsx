@@ -9,7 +9,7 @@ import { FileDisplay } from "@/components/fileDisplay";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import { Card } from "@convoform/ui";
 import { getQuestionAnchor, groupDates, pluralize } from "./analytics.utils";
-import { AnswerBrowser, AnswerList } from "./answerBrowser";
+import { AnswerBrowser } from "./answerBrowser";
 import { BarList, ColumnChart } from "./chartParts";
 import { RemovedBadge } from "./dropOffTable";
 import { QuestionTypeIcon } from "./questionTypeIcon";
@@ -53,13 +53,12 @@ export function QuestionCard({ formId, question }: Props) {
 
 function SummaryContent({ formId, question }: Props) {
   const { summary } = question;
-  const latest = question.latestAnswers;
   const isTooFewForChart = question.answeredCount < MIN_ANSWERS_FOR_CHART;
   const browserProps = {
     formId,
     questionId: question.id,
     label: question.fieldName,
-    latestAnswers: latest,
+    latestAnswers: question.latestAnswers,
     totalCount: question.answeredCount,
   };
 
@@ -111,7 +110,11 @@ function SummaryContent({ formId, question }: Props) {
         formatNumberWithAffixes(value, summary);
       if (!summary.stats || isTooFewForChart) {
         return (
-          <AnswerList formId={formId} answers={latest} renderValue={format} />
+          <AnswerBrowser
+            {...browserProps}
+            renderValue={format}
+            getSearchText={format}
+          />
         );
       }
       const { stats } = summary;
@@ -144,15 +147,15 @@ function SummaryContent({ formId, question }: Props) {
     case "date": {
       const format = (value: string | number) =>
         summary.includeTime ? formatDateTime(value) : formatDate(value);
+      const formatAnswer = (value: string) =>
+        Number.isNaN(new Date(value).getTime()) ? value : format(value);
       const grouped = groupDates(summary.values);
       if (!grouped || isTooFewForChart) {
         return (
-          <AnswerList
-            formId={formId}
-            answers={latest}
-            renderValue={(value) =>
-              Number.isNaN(new Date(value).getTime()) ? value : format(value)
-            }
+          <AnswerBrowser
+            {...browserProps}
+            renderValue={formatAnswer}
+            getSearchText={formatAnswer}
           />
         );
       }
@@ -166,13 +169,14 @@ function SummaryContent({ formId, question }: Props) {
         </>
       );
     }
-    case "rating":
+    case "rating": {
+      const format = (value: string) => `${value} out of ${summary.maxRating}`;
       if (summary.average === null || isTooFewForChart) {
         return (
-          <AnswerList
-            formId={formId}
-            answers={latest}
-            renderValue={(value) => `${value} out of ${summary.maxRating}`}
+          <AnswerBrowser
+            {...browserProps}
+            renderValue={format}
+            getSearchText={format}
           />
         );
       }
@@ -192,6 +196,7 @@ function SummaryContent({ formId, question }: Props) {
           />
         </>
       );
+    }
     case "file":
       return (
         <>
@@ -212,24 +217,22 @@ function SummaryContent({ formId, question }: Props) {
               </strong>
             )}
             {summary.unavailableCount > 0 &&
-              ` ${pluralize(summary.unavailableCount, "file")} already deleted.`}
+              ` ${pluralize(summary.unavailableCount, "file")} no longer available.`}
           </Note>
         </>
       );
     case "media":
       return (
-        <>
-          <AnswerBrowser
-            {...browserProps}
-            renderValue={(value) => (
-              <FileDisplay
-                fileId={value}
-                kind={summary.kind}
-                display="thumbnail"
-              />
-            )}
-          />
-        </>
+        <AnswerBrowser
+          {...browserProps}
+          renderValue={(value) => (
+            <FileDisplay
+              fileId={value}
+              kind={summary.kind}
+              display="thumbnail"
+            />
+          )}
+        />
       );
     case "group":
       return (

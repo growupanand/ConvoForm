@@ -9,6 +9,7 @@ import { assertFormInOrg, formNotFoundError } from "../../lib/formAccess";
 import {
   type FormAnalytics,
   type QuestionAnswer,
+  type StoredResponse,
   buildFormAnalytics,
   buildQuestionAnswers,
 } from "../../lib/formAnalytics";
@@ -27,7 +28,9 @@ export async function getFormAnalytics(
 
   const fileIds = conversations.flatMap(({ formFieldResponses }) =>
     formFieldResponses.flatMap(({ fieldConfiguration, fieldValue }) =>
-      fieldConfiguration?.inputType === "fileUpload" && fieldValue
+      fieldConfiguration?.inputType === "fileUpload" &&
+      typeof fieldValue === "string" &&
+      fieldValue
         ? [fieldValue]
         : [],
     ),
@@ -53,15 +56,26 @@ export async function getFormAnalytics(
   return buildFormAnalytics({ fields, conversations, files });
 }
 
-/** Every answer to one question, for reading and searching all of them. */
+/**
+ * Every answer to one question, for reading and searching all of them. Reads
+ * only that question's answers and no transcripts, so opening several lists of
+ * a large form stays cheap without caching anyone's answers in memory.
+ */
 export async function getQuestionAnswers(
   { formId, questionId }: { formId: string; questionId: string },
   ctx: OrgActionContext,
 ): Promise<QuestionAnswer[]> {
-  return buildQuestionAnswers(await loadResponses(formId, ctx), questionId);
+  return buildQuestionAnswers(
+    await loadResponses(formId, ctx, { questionId }),
+    questionId,
+  );
 }
 
-async function loadResponses(formId: string, ctx: OrgActionContext) {
+async function loadResponses(
+  formId: string,
+  ctx: OrgActionContext,
+  { questionId }: { questionId?: string } = {},
+) {
   await assertFormInOrg(ctx, formId);
 
   const [fields, conversations] = await Promise.all([
@@ -76,11 +90,12 @@ async function loadResponses(formId: string, ctx: OrgActionContext) {
         isInProgress: conversation.isInProgress,
         channelType: conversation.channelType,
         currentFieldId: conversation.currentFieldId,
-        formFieldResponses: conversation.formFieldResponses,
-        // Only the flags: transcripts are large and hold the whole chat.
-        replyNeededFollowUp: sql<
-          boolean[] | null
-        >`(select jsonb_agg(coalesce(message->>'needsFollowUp', 'false') = 'true' order by position) from unnest(${conversation.transcript}) with ordinality as t(message, position) where message->>'role' = 'user')`,
+        formFieldResponses: questionId
+          ? selectResponsesTo(questionId)
+          : conversation.formFieldResponses,
+        replyNeededFollowUp: questionId
+          ? sql<null>`null`
+          : selectFollowUpFlags(),
       })
       .from(conversation)
       .where(
@@ -94,6 +109,24 @@ async function loadResponses(formId: string, ctx: OrgActionContext) {
   ]);
 
   return { fields, conversations };
+}
+
+/**
+ * The answers to one question. Other questions keep only their id and name, so
+ * answers are assigned to questions the same way as in a full read. Entries
+ * without an id are kept whole, because they are matched by name.
+ */
+function selectResponsesTo(questionId: string) {
+  return sql<
+    StoredResponse[]
+  >`(select coalesce(jsonb_agg(case when coalesce(response->>'id', '') in ('', ${questionId}) then response else jsonb_build_object('id', response->'id', 'fieldName', response->'fieldName') end order by position), '[]'::jsonb) from unnest(${conversation.formFieldResponses}) with ordinality as t(response, position))`;
+}
+
+/** Only the flags: transcripts are large and hold the whole chat. */
+function selectFollowUpFlags() {
+  return sql<
+    boolean[] | null
+  >`(select jsonb_agg(coalesce(message->>'needsFollowUp', 'false') = 'true' order by position) from unnest(${conversation.transcript}) with ordinality as t(message, position) where message->>'role' = 'user')`;
 }
 
 /** What respondents are asked today; the draft only before the first publish. */

@@ -132,6 +132,7 @@ export type FormAnalytics = {
   /** Answered every question, but the form was never marked as finished. */
   leftAfterLastQuestionCount: number;
   medianFinishTimeMs: number | null;
+  /** Counts only questions that are still on the published form. */
   mostAnswersByOnePerson: number;
   lastStartedAt: Date | null;
   questions: QuestionAnalytics[];

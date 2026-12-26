@@ -36,7 +36,7 @@ function getMetrics(analytics: FormAnalytics): Metric[] {
     {
       label: "Finished",
       value: String(finishedCount),
-      note: "answered every question",
+      note: "submitted the form",
     },
     {
       label: "Finish rate",
@@ -92,7 +92,7 @@ function getFewRespondentsMetrics(analytics: FormAnalytics): Metric[] {
     },
     {
       label: "Furthest anyone got",
-      value: `${Math.min(analytics.mostAnswersByOnePerson, questionCount)} of ${questionCount}`,
+      value: `${analytics.mostAnswersByOnePerson} of ${questionCount}`,
       note: "questions answered",
     },
     {

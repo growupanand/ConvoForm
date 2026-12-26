@@ -136,6 +136,27 @@ describe("buildFormAnalytics totals", () => {
     ]);
   });
 
+  it("ignores removed questions in how far anyone got", () => {
+    const result = analyze([
+      conversation(["1", "2", "A"], {}, [
+        field("phone", "Phone"),
+        field("fax", "Fax"),
+        field("name", "Full name"),
+      ]),
+    ]);
+
+    expect(result.mostAnswersByOnePerson).toBe(1);
+    // The table per person still shows them.
+    expect(result.people?.[0]?.answeredQuestionIds).toHaveLength(3);
+  });
+
+  it("sends every answer while there are few respondents", () => {
+    const many = Array.from({ length: 30 }, () => conversation(["A"]));
+
+    expect(analyze(many.slice(1)).questions[0]?.latestAnswers).toHaveLength(29);
+    expect(analyze(many).questions[0]?.latestAnswers).toHaveLength(10);
+  });
+
   it("lists each person only while there are few of them", () => {
     const many = Array.from({ length: 30 }, () => conversation(["A"]));
 

@@ -4,7 +4,7 @@ import type { QuestionAnswer } from "@convoform/api";
 import { Button, Input } from "@convoform/ui";
 import { Search } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { timeAgo } from "@/lib/utils";
 import { api } from "@/trpc/react";
@@ -12,11 +12,11 @@ import { filterAnswers } from "./analytics.utils";
 
 /** Rows added each time the end of the list comes near. */
 const PAGE_SIZE = 50;
-/** Files and media load one preview per row, so they grow in smaller steps. */
-const PREVIEW_PAGE_SIZE = 10;
 const LOAD_MORE_DISTANCE_PX = 200;
 /** Up to this many answers are readable at a glance. */
 const MAX_PLAIN_LIST_LENGTH = 5;
+/** From this many rows on, the list is always taller than its box. */
+const MIN_SCROLLABLE_LENGTH = 8;
 
 type AnswerBrowserProps = {
   formId: string;
@@ -26,13 +26,17 @@ type AnswerBrowserProps = {
   latestAnswers: QuestionAnswer[];
   totalCount: number;
   renderValue: (value: string) => React.ReactNode;
-  /** The text to search in. Leave out for answers without text. */
+  /**
+   * The text to search in. Leave out for files and media: they have no search,
+   * and their previews load only once they scroll into view.
+   */
   getSearchText?: (value: string) => string;
 };
 
 /**
  * All answers to one question in a scrollable, searchable list. It opens with
- * the latest ones and loads the rest when someone scrolls or searches.
+ * the latest ones and loads the rest when someone scrolls, searches or asks for
+ * all of them.
  */
 export function AnswerBrowser({
   formId,
@@ -43,9 +47,9 @@ export function AnswerBrowser({
   renderValue,
   getSearchText,
 }: AnswerBrowserProps) {
-  const pageSize = getSearchText ? PAGE_SIZE : PREVIEW_PAGE_SIZE;
+  const listRef = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState("");
-  const [visibleCount, setVisibleCount] = useState(pageSize);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [isAllWanted, setIsAllWanted] = useState(false);
   const hasMoreThanLatest = totalCount > latestAnswers.length;
 
@@ -60,6 +64,9 @@ export function AnswerBrowser({
   const isSearching = search.trim() !== "";
   const isLoadingAll =
     isAllWanted && hasMoreThanLatest && allAnswersQuery.isPending;
+  const shownAnswers = matches.slice(0, visibleCount);
+  const isEverythingShown =
+    answers.length >= totalCount && shownAnswers.length === matches.length;
 
   if (totalCount <= MAX_PLAIN_LIST_LENGTH) {
     return (
@@ -72,6 +79,28 @@ export function AnswerBrowser({
   }
 
   const loadAll = () => setIsAllWanted(true);
+  const showAll = () => {
+    loadAll();
+    setVisibleCount(Number.POSITIVE_INFINITY);
+    // The button goes away, so hand the keyboard over to the list.
+    listRef.current?.focus();
+  };
+
+  const getStatus = () => {
+    if (allAnswersQuery.isError) {
+      return "Only the latest answers could be loaded.";
+    }
+    if (isLoadingAll) return `Loading all ${totalCount} answers…`;
+    if (isSearching) {
+      return `${matches.length} of ${answers.length} answers match`;
+    }
+    if (!isEverythingShown) {
+      return `Showing ${shownAnswers.length} of ${totalCount} answers`;
+    }
+    return totalCount >= MIN_SCROLLABLE_LENGTH
+      ? `Scroll to see all ${totalCount} answers`
+      : null;
+  };
 
   return (
     <div className="min-w-0 space-y-3">
@@ -90,13 +119,14 @@ export function AnswerBrowser({
             onFocus={loadAll}
             onChange={(event) => {
               setSearch(event.target.value);
-              setVisibleCount(pageSize);
+              setVisibleCount(PAGE_SIZE);
               loadAll();
             }}
           />
         </div>
       )}
       <div
+        ref={listRef}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: lets the keyboard scroll the list
         tabIndex={0}
         role="region"
@@ -108,49 +138,84 @@ export function AnswerBrowser({
           if (distanceToEnd > LOAD_MORE_DISTANCE_PX) return;
           loadAll();
           if (visibleCount < matches.length) {
-            setVisibleCount(visibleCount + pageSize);
+            setVisibleCount(visibleCount + PAGE_SIZE);
           }
         }}
       >
         <AnswerList
           formId={formId}
-          answers={matches.slice(0, visibleCount)}
-          renderValue={renderValue}
+          answers={shownAnswers}
+          renderValue={
+            getSearchText
+              ? renderValue
+              : (value) => (
+                  <RenderInView>{() => renderValue(value)}</RenderInView>
+                )
+          }
         />
-        {isLoadingAll && (
-          <p className="py-2 text-muted-foreground text-sm">
-            Loading all {totalCount} answers…
-          </p>
-        )}
-        {allAnswersQuery.isError && (
-          <p className="flex items-center gap-3 py-2 text-sm">
-            Only the latest answers could be loaded.
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => allAnswersQuery.refetch()}
-            >
-              Try again
-            </Button>
-          </p>
-        )}
         {isSearching && matches.length === 0 && !isLoadingAll && (
           <p className="text-muted-foreground wrap-anywhere">
             No answer contains “{search.trim()}”.
           </p>
         )}
       </div>
-      <p role="status" className="text-muted-foreground text-sm empty:hidden">
-        {isSearching
-          ? !isLoadingAll &&
-            `${matches.length} of ${answers.length} answers match`
-          : hasMoreThanLatest && `Scroll to see all ${totalCount} answers`}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <p role="status" className="text-muted-foreground text-sm">
+          {getStatus()}
+        </p>
+        {allAnswersQuery.isError ? (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => allAnswersQuery.refetch()}
+          >
+            Try again
+          </Button>
+        ) : (
+          !isEverythingShown &&
+          !isLoadingAll && (
+            <Button size="sm" variant="outline" onClick={showAll}>
+              {isSearching
+                ? `Show all ${matches.length} matches`
+                : `Show all ${totalCount} answers`}
+            </Button>
+          )
+        )}
+      </div>
     </div>
   );
 }
 
-export function AnswerList({
+/**
+ * Renders its content once it scrolls into view. Each preview needs a request
+ * of its own, and a form can have hundreds of files.
+ */
+function RenderInView({ children }: { children: () => React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [isInView, setIsInView] = useState(false);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      setIsInView(true);
+      observer.disconnect();
+    });
+    observer.observe(element);
+
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={ref} className="min-h-10">
+      {isInView && children()}
+    </div>
+  );
+}
+
+function AnswerList({
   formId,
   answers,
   renderValue,

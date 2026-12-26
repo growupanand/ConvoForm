@@ -22,6 +22,7 @@ import type {
   QuestionSummary,
 } from "./types";
 
+/** Answers sent with the page. Forms with few respondents send all of them. */
 const MAX_LATEST_ANSWERS = 10;
 const EXPIRING_SOON_MS = 7 * 24 * 60 * 60 * 1000;
 const DEFAULT_MAX_RATING = 5;
@@ -46,6 +47,12 @@ type Question = {
   followUpCount: number;
 };
 
+type SummaryContext = {
+  filesById: Map<string, AnalyticsFile>;
+  now: number;
+  maxLatestAnswers: number;
+};
+
 type BuildFormAnalyticsInput = {
   /** Fields of the published form, in form order. */
   fields: AnalyticsField[];
@@ -65,6 +72,13 @@ export function buildFormAnalytics({
     now,
   });
   const filesById = new Map(files.map((file) => [file.id, file]));
+  const publishedIds = new Set(
+    questions.filter(({ isRemoved }) => !isRemoved).map(({ id }) => id),
+  );
+  const hasFewRespondents = people.length < FEW_RESPONDENTS_LIMIT;
+  const maxLatestAnswers = hasFewRespondents
+    ? Number.POSITIVE_INFINITY
+    : MAX_LATEST_ANSWERS;
 
   return {
     ...totals,
@@ -82,13 +96,17 @@ export function buildFormAnalytics({
         : null,
     mostAnswersByOnePerson: Math.max(
       0,
-      ...people.map((person) => person.answeredQuestionIds.length),
+      ...people.map(
+        (person) =>
+          person.answeredQuestionIds.filter((id) => publishedIds.has(id))
+            .length,
+      ),
     ),
     lastStartedAt: people[0]?.startedAt ?? null,
     questions: questions.map((question) =>
-      toQuestionAnalytics(question, filesById, now),
+      toQuestionAnalytics(question, { filesById, now, maxLatestAnswers }),
     ),
-    people: people.length < FEW_RESPONDENTS_LIMIT ? people : null,
+    people: hasFewRespondents ? people : null,
   };
 }
 
@@ -279,8 +297,7 @@ function getStepsWithFollowUp(
 
 function toQuestionAnalytics(
   question: Question,
-  filesById: Map<string, AnalyticsFile>,
-  now: number,
+  context: SummaryContext,
 ): QuestionAnalytics {
   return {
     id: question.id,
@@ -291,20 +308,23 @@ function toQuestionAnalytics(
     leftHereCount: question.leftHereCount,
     followUpCount: question.followUpCount,
     latestAnswers: question.answers
-      .slice(0, MAX_LATEST_ANSWERS)
+      .slice(0, context.maxLatestAnswers)
       .map(toQuestionAnswer),
-    summary: summarizeAnswers(question, filesById, now),
+    summary: summarizeAnswers(question, context),
   };
 }
 
 function summarizeAnswers(
   { configuration, answers }: Question,
-  filesById: Map<string, AnalyticsFile>,
-  now: number,
+  { filesById, now, maxLatestAnswers }: SummaryContext,
 ): QuestionSummary {
   switch (configuration.inputType) {
     case "multipleChoice":
-      return summarizeChoices(configuration.inputConfiguration, answers);
+      return summarizeChoices(
+        configuration.inputConfiguration,
+        answers,
+        maxLatestAnswers,
+      );
     case "number":
       return {
         type: "number",
@@ -356,6 +376,7 @@ function getListedAnswers({
 function summarizeChoices(
   config: ChoiceConfig,
   answers: Answer[],
+  maxLatestAnswers: number,
 ): QuestionSummary {
   const otherAnswers = getOtherAnswers(config, answers);
   const otherLabel = config.options.find((option) => option.isOther)?.value;
@@ -372,7 +393,7 @@ function summarizeChoices(
         ? {
             label: otherLabel ?? DEFAULT_OTHER_LABEL,
             count: otherAnswers.length,
-            latest: otherAnswers.slice(0, MAX_LATEST_ANSWERS),
+            latest: otherAnswers.slice(0, maxLatestAnswers),
           }
         : null,
   };
