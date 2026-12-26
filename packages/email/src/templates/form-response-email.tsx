@@ -68,8 +68,6 @@ export const FormResponseEmail = ({
 
     return (
         <Html>
-            <Head />
-            <Preview>{previewText}</Preview>
             <Tailwind
                 config={{
                     theme: {
@@ -109,6 +107,9 @@ export const FormResponseEmail = ({
                     },
                 }}
             >
+                {/* Tailwind crashes without a Head inside it when a class can't be inlined. */}
+                <Head />
+                <Preview>{previewText}</Preview>
                 <Body className="bg-gray-50 font-sans antialiased text-gray-900 my-auto mx-auto px-2 py-10">
                     <Container className="border border-gray-200 rounded-xl mx-auto p-8 max-w-[600px] bg-white shadow-sm">
                         {/* Header */}
@@ -183,11 +184,11 @@ export const FormResponseEmail = ({
                                         </div>
                                     )}
 
-                                    <div className="space-y-4">
+                                    <div>
                                         {transcript.slice(-10).map((msg, index) => (
                                             <div
                                                 key={index}
-                                                className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"
+                                                className={`flex flex-col mb-4 ${msg.role === "user" ? "items-end" : "items-start"
                                                     }`}
                                             >
                                                 <div
