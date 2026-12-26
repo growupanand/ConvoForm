@@ -72,6 +72,19 @@ describe("mergeConversationMetaDataForPatch", () => {
     expect(merged.isOwnerPreview).toBe(true);
   });
 
+  it("lets only the server note that the default model answered", () => {
+    expect(
+      mergeConversationMetaDataForPatch({ usedDefaultModel: true }, {}),
+    ).toEqual({});
+    expect(
+      mergeConversationMetaDataForPatch({}, {}, { usedDefaultModel: true }),
+    ).toEqual({ usedDefaultModel: true });
+    // Once noted, a later answer on the own key does not remove it.
+    expect(
+      mergeConversationMetaDataForPatch({}, { usedDefaultModel: true }),
+    ).toEqual({ usedDefaultModel: true });
+  });
+
   it("uses the incoming owner preview flag when the client patch includes it", () => {
     const merged = mergeConversationMetaDataForPatch(
       { isOwnerPreview: false },

@@ -15,6 +15,7 @@ import { createWebhookDeliveriesForCompletedConversation } from "../webhook/crea
 import { buildConversationAnalyticsTrackPayload } from "./conversationAnalytics";
 import { generateAndSaveInsights } from "./generateAndSaveInsights";
 import { generateAndSaveLabels } from "./generateAndSaveLabels";
+import { markDefaultModelUse } from "./markDefaultModelUse";
 import { mergeConversationMetaDataForPatch } from "./mergeConversationMetaDataForPatch";
 
 export type PatchConversationOptions = {
@@ -72,7 +73,11 @@ export async function patchConversation(
       },
     });
 
-    const { metaData: incomingMetaData, ...restUpdatedData } = updatedData;
+    const usedDefaultModel = options.byok?.hasUsedDefaultModel("chat") ?? false;
+    const { metaData, ...restUpdatedData } = updatedData;
+    const incomingMetaData =
+      metaData ??
+      (usedDefaultModel ? existingConversation?.metaData ?? {} : undefined);
 
     const patchSet = {
       ...restUpdatedData,
@@ -86,6 +91,7 @@ export async function patchConversation(
             metaData: mergeConversationMetaDataForPatch(
               incomingMetaData,
               existingConversation?.metaData,
+              { usedDefaultModel },
             ),
           }
         : {}),
@@ -214,6 +220,8 @@ export async function patchConversation(
     }
 
     if (isNewlyCompleted && updatedConversation) {
+      await markDefaultModelUse(updatedConversation, ctx, options.byok);
+
       // Labels are written before webhook fan-out so the payload includes them.
       // They have a hard per-label timeout, so this stays within the completion
       // budget even when the provider is slow.

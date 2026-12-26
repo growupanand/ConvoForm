@@ -17,6 +17,7 @@ import {
 } from "@convoform/ui";
 import {
   FileText,
+  KeyRound,
   LayoutDashboardIcon,
   MessageSquare,
   Zap,
@@ -59,6 +60,12 @@ export function AppSidebar({ orgId }: { orgId: string }) {
         link: "/settings/integrations",
         isActive: pathname.includes("/settings/integrations"),
         icon: <Zap />,
+      },
+      {
+        name: "AI providers",
+        link: "/settings/ai-providers",
+        isActive: pathname.includes("/settings/ai-providers"),
+        icon: <KeyRound />,
       },
     ],
     [pathname],

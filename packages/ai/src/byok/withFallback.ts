@@ -185,7 +185,7 @@ async function tryByok<T>(
     }
   }
 
-  if (!(await byok.reserveFallback())) {
+  if (!(await byok.reserveFallback(target.useCase))) {
     throw new ByokFallbackUnavailableError(
       failure.errorType,
       failure.httpStatus,

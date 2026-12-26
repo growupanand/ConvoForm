@@ -117,6 +117,11 @@ export const respondentMetadataSchema = z
     isOwnerPreview: z.boolean().optional(),
     /** Set when a ConvoForm employee tests a form; analytics can exclude it. */
     isUserEmployee: z.boolean().optional(),
+    /**
+     * Set by the server when the organization has its own AI key for chat, but
+     * ConvoForm's default model answered because that key did not work.
+     */
+    usedDefaultModel: z.boolean().optional(),
     /** The language the respondent is currently filling the form in. */
     language: languageCodeSchema.optional(),
   })

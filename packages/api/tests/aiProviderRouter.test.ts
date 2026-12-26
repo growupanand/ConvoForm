@@ -117,6 +117,7 @@ function createDbMock() {
     conflicts: [] as unknown[],
     deleted: [] as unknown[],
     auditRows: [] as Record<string, unknown>[],
+    fallbackDays: [] as { callCount: number }[],
     lastFindManyArgs: undefined as unknown,
   };
 
@@ -189,6 +190,12 @@ function createDbMock() {
       },
       organizationMember: {
         findFirst: memberFindFirst,
+      },
+      aiFallbackUsage: {
+        findMany: async () => state.fallbackDays,
+      },
+      user: {
+        findMany: async () => [{ id: userId, name: "Asha" }],
       },
     },
     insert,
@@ -431,6 +438,32 @@ describe("aiProviderRouter", () => {
           }),
         }),
       );
+    });
+  });
+
+  describe("list for the settings page", () => {
+    it("adds who connected a key and how often the default stepped in", async () => {
+      const dbMock = createDbMock();
+      dbMock.state.credentials = [
+        createCredential({
+          lastFailureCode: "rate_limited",
+          lastFailureAt: now,
+        }),
+        createCredential({ id: "credential_2", createdBy: "user_gone" }),
+      ];
+      dbMock.state.fallbackDays = [{ callCount: 4 }, { callCount: 8 }];
+
+      const result = await aiProviderRouter
+        .createCaller(createCtx(dbMock.db))
+        .list();
+
+      expect(result.recentFallbackCount).toBe(12);
+      expect(result.credentials[0]).toMatchObject({
+        createdByName: "Asha",
+        lastFailureCode: "rate_limited",
+        lastFailureAt: now,
+      });
+      expect(result.credentials[1]?.createdByName).toBeNull();
     });
   });
 
@@ -1344,6 +1377,25 @@ describe("aiProviderRouter", () => {
           errorCode: "invalid_configuration",
         }),
       ]);
+    });
+
+    it("says what is wrong with an unsaved base URL", async () => {
+      assertSafeAiBaseUrlMock.mockImplementationOnce(async () => {
+        throw new Error("AI provider base URL must use port 443");
+      });
+      const result = await aiProviderRouter
+        .createCaller(createCtx(createDbMock().db))
+        .test({
+          provider: "custom",
+          secret,
+          baseUrl: "https://llm.example.com:8443/v1",
+        });
+
+      expect(result).toMatchObject({
+        ok: false,
+        message: "AI provider base URL must use port 443",
+      });
+      expect(testAiProviderConnectionMock).not.toHaveBeenCalled();
     });
 
     it("never leaks the secret into results, audits, logs or analytics", async () => {

@@ -382,6 +382,8 @@ describe("chat on the organization's own key", () => {
 
     // The failed key is not tried again for the next question.
     expect(calls).toEqual([ORG, DEFAULT, DEFAULT]);
+    expect(byok?.hasUsedDefaultModel("chat")).toBe(true);
+    expect(byok?.hasUsedDefaultModel("background")).toBe(false);
     expect(result.savedAnswer).toBe("Priya");
     expect(result.question).toBe("Default question?");
     expect(hooks.reserveFallback).toHaveBeenCalledTimes(2);
@@ -469,6 +471,7 @@ describe("chat on the organization's own key", () => {
     const result = await replyToForm(byok);
 
     expect(calls).toEqual([ORG]);
+    expect(byok?.hasUsedDefaultModel("chat")).toBe(false);
     expect(result.savedAnswer).toBe(REPLY);
     // The plain question, written without AI.
     expect(result.question).toContain("City");

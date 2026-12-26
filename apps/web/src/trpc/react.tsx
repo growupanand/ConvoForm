@@ -19,6 +19,11 @@ import { useState } from "react";
 import SuperJSON from "superjson";
 import { getTRPCErrorMessage } from "./utils";
 
+/** tRPC passes the path both ways, but its types only have it for requests. */
+function isAiProviderCall(op: object): boolean {
+  return "path" in op && String(op.path).startsWith("aiProvider.");
+}
+
 export const api = createTRPCReact<AppRouter>();
 
 export function makeQueryClient() {
@@ -78,9 +83,11 @@ export function TRPCReactProvider(props: { children: React.ReactNode }) {
     api.createClient({
       links: [
         loggerLink({
+          // The log has the whole input, and these calls carry an API key.
           enabled: (op) =>
-            process.env.NODE_ENV === "development" ||
-            (op.direction === "down" && op.result instanceof Error),
+            !isAiProviderCall(op) &&
+            (process.env.NODE_ENV === "development" ||
+              (op.direction === "down" && op.result instanceof Error)),
         }),
         unstable_httpBatchStreamLink({
           url: getTRPCUrl(),
