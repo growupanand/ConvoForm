@@ -1,3 +1,4 @@
+import { assertDevelopmentOnly } from "@/lib/developmentOnly";
 import { getModelConfig } from "@convoform/ai";
 import {
   type UIMessage,
@@ -26,6 +27,8 @@ export type MyUIMessage = UIMessage<
 const AI_MODEL = getModelConfig();
 
 export async function GET(_request: NextRequest) {
+  assertDevelopmentOnly();
+
   // const newSteam = new ReadableStream({
   //   start: async (controller) => {
   //     controller.enqueue("hello world");

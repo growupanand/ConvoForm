@@ -1,3 +1,4 @@
+import { assertDevelopmentOnly } from "@/lib/developmentOnly";
 import { CoreService, type CoreServiceUIMessage } from "@convoform/ai";
 import type {
   CoreConversation,
@@ -142,6 +143,8 @@ export async function POST(_request: NextRequest) {
 }
 
 async function handleRequest() {
+  assertDevelopmentOnly();
+
   const stream = createUIMessageStream<CoreServiceUIMessage>({
     execute: async ({ writer }) => {
       console.log("🚀 Starting conversation playground with mock answer...");
