@@ -362,15 +362,30 @@ describe("aiProviderRouter", () => {
       expect(result.credentials).toHaveLength(1);
     });
 
-    it("lets an admin manage credentials", async () => {
-      const dbMock = createDbMock();
-      dbMock.state.memberRole = "admin";
-      dbMock.state.credential = createCredential();
+    for (const role of ["admin", "member,admin", "member, admin"]) {
+      it(`lets the role "${role}" manage credentials`, async () => {
+        const dbMock = createDbMock();
+        dbMock.state.memberRole = role;
+        dbMock.state.credential = createCredential();
 
-      await expect(
-        createCaller(dbMock).delete({ id: "credential_1" }),
-      ).resolves.toEqual({ success: true });
-    });
+        await expect(
+          createCaller(dbMock).delete({ id: "credential_1" }),
+        ).resolves.toEqual({ success: true });
+      });
+    }
+
+    for (const role of ["member", "member,billing-admin"]) {
+      it(`forbids the role "${role}" from managing credentials`, async () => {
+        const dbMock = createDbMock();
+        dbMock.state.memberRole = role;
+        dbMock.state.credential = createCredential();
+
+        await expect(
+          createCaller(dbMock).delete({ id: "credential_1" }),
+        ).rejects.toMatchObject({ code: "FORBIDDEN" });
+        expect(dbMock.deleteMock).not.toHaveBeenCalled();
+      });
+    }
   });
 
   describe("list", () => {
@@ -1015,6 +1030,33 @@ describe("aiProviderRouter", () => {
       expect(dbMock.state.auditRows).toEqual([
         expect.objectContaining({ action: "test", result: "failure" }),
       ]);
+    });
+
+    it("keeps a custom key active when no model was given", async () => {
+      const dbMock = createDbMock();
+      dbMock.state.credential = createCredential({
+        ...(await encryptAiCredentialSecret({
+          secret,
+          organizationId,
+          provider: "custom",
+          masterKey,
+          keyVersion: 1,
+        })),
+        provider: "custom",
+        baseUrl: "https://llm.example.com/v1",
+      });
+      testAiProviderConnectionMock.mockImplementationOnce(async () => ({
+        ok: false,
+        provider: "custom",
+        errorCode: "invalid_configuration",
+        message: "Enter a model name to test this provider.",
+      }));
+
+      const caller = aiProviderRouter.createCaller(createCtx(dbMock.db));
+      const result = await caller.test({ id: "credential_1" });
+
+      expect(result.ok).toBe(false);
+      expect(credentialUpdates(dbMock)).toHaveLength(0);
     });
 
     it("records the result but keeps a disabled credential disabled", async () => {

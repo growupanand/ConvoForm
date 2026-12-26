@@ -887,13 +887,17 @@ export const aiProviderRouter = createTRPCRouter({
           }),
         );
 
-        // Testing a specific model that is missing or unsuitable says nothing
-        // about the key, so it must not mark a working key as failing.
+        // A missing or unsuitable model says nothing about the key, so it must
+        // not mark a working key as failing.
+        const isModelMissing =
+          !input.model && !getByokProvider(existing.provider).defaultTestModel;
         const isModelProblem =
-          input.model !== undefined &&
-          !result.ok &&
-          (result.errorCode === "not_found" ||
-            result.errorCode === "structured_output_unsupported");
+          isModelMissing ||
+          (input.model !== undefined &&
+            !result.ok &&
+            (result.errorCode === "not_found" ||
+              result.errorCode === "incomplete_response" ||
+              result.errorCode === "structured_output_unsupported"));
 
         await ctx.db.transaction(async (tx) => {
           if (!isModelProblem) {

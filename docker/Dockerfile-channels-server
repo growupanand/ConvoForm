@@ -29,7 +29,7 @@ ENV DATABASE_URL=postgresql://postgres:postgres@localhost:5432/convoform \
     BETTER_AUTH_SECRET=build-placeholder \
     ENCRYPTION_KEY=build-placeholder \
     AI_API_KEY=build-placeholder \
-    CONVERSATION_MODEL=openai:gpt-4o-mini \
+    CONVERSATION_MODEL=openai:gpt-6-luna \
     VERCEL_URL=build-placeholder
 
 RUN bun run build --filter=channels-server...

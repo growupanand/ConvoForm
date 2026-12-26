@@ -7,6 +7,7 @@ import { createGuardedFetch } from "@convoform/common";
 import type { AiProviderId } from "@convoform/db/src/schema";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import {
+  APICallError,
   type LanguageModel,
   NoObjectGeneratedError,
   generateObject,
@@ -24,6 +25,16 @@ export const DEFAULT_PROVIDER_TEST_TIMEOUT_MS = 15_000;
  */
 const TEST_MAX_OUTPUT_TOKENS = 1_000;
 
+/**
+ * Models we test with reasoning off, like the built-in default in
+ * `llm-providers.ts`. Only list models that accept the "none" effort: others
+ * reject the request.
+ */
+const MODELS_WITHOUT_REASONING: Partial<Record<AiProviderId, string[]>> = {
+  openai: ["gpt-6-luna", "gpt-6-sol"],
+  openrouter: ["openai/gpt-6-luna"],
+};
+
 export const AI_PROVIDER_TEST_ERROR_CODES = [
   "invalid_credentials",
   "forbidden",
@@ -34,6 +45,7 @@ export const AI_PROVIDER_TEST_ERROR_CODES = [
   "provider_error",
   "invalid_configuration",
   "structured_output_unsupported",
+  "incomplete_response",
 ] as const;
 
 export type AiProviderTestErrorCode =
@@ -76,12 +88,24 @@ const ERROR_MESSAGES: Record<AiProviderTestErrorCode, string> = {
     "This provider connection is not configured correctly.",
   structured_output_unsupported:
     "This model cannot return structured answers, which ConvoForm needs. Choose another model.",
+  incomplete_response:
+    "The model stopped before giving a full answer. It may have refused the test, or used its output limit on reasoning. Try again or choose another model.",
 };
+
+const MISSING_MODEL_MESSAGE =
+  "Enter a model name to test this provider. It has no default model.";
 
 class StructuredOutputUnsupportedError extends Error {
   constructor() {
     super("Model does not support structured output");
     this.name = "StructuredOutputUnsupportedError";
+  }
+}
+
+class IncompleteResponseError extends Error {
+  constructor() {
+    super("Model stopped before giving a full answer");
+    this.name = "IncompleteResponseError";
   }
 }
 
@@ -119,6 +143,14 @@ export async function testAiProviderConnection(
     return failure(input.provider, "invalid_configuration");
   }
 
+  if (!model) {
+    return failure(
+      input.provider,
+      "invalid_configuration",
+      MISSING_MODEL_MESSAGE,
+    );
+  }
+
   try {
     const fetchImpl = resolveFetch(input);
 
@@ -152,12 +184,13 @@ export async function testAiProviderConnection(
 function failure(
   provider: AiProviderId,
   errorCode: AiProviderTestErrorCode,
+  message = ERROR_MESSAGES[errorCode],
 ): AiProviderConnectionTestResult {
   return {
     ok: false,
     provider,
     errorCode,
-    message: ERROR_MESSAGES[errorCode],
+    message,
   };
 }
 
@@ -202,6 +235,7 @@ async function runLanguageModelTest({
     maxOutputTokens: TEST_MAX_OUTPUT_TOKENS,
     maxRetries: 0,
     abortSignal: signal,
+    providerOptions: getReasoningOptions(provider, model),
   };
 
   try {
@@ -213,15 +247,22 @@ async function runLanguageModelTest({
     });
   } catch (error) {
     if (NoObjectGeneratedError.isInstance(error)) {
-      throw new StructuredOutputUnsupportedError();
+      // A cut-off, refused or empty answer says nothing about whether the model
+      // supports structured output. We don't retry with a larger limit, because
+      // real answer extraction has the same limit and would fail too.
+      throw error.finishReason === "length" ||
+        error.finishReason === "content-filter" ||
+        !error.text?.trim()
+        ? new IncompleteResponseError()
+        : new StructuredOutputUnsupportedError();
     }
 
-    if (!isRejectedRequest(error)) {
+    if (!isStructuredOutputRejection(error)) {
       throw error;
     }
 
-    // The provider rejected the request itself. If a plain text call works,
-    // the key and model are fine and only structured output is missing.
+    // If a plain text call works, the key and model are fine and only
+    // structured output is missing.
     await generateText({
       ...callSettings,
       prompt: "Reply with the single word OK.",
@@ -230,9 +271,43 @@ async function runLanguageModelTest({
   }
 }
 
-function isRejectedRequest(error: unknown): boolean {
-  const statusCode = getStatusCode(error);
-  return statusCode === 400 || statusCode === 422;
+function getReasoningOptions(
+  provider: AiProviderId,
+  model: string,
+): Record<string, Record<string, string>> | undefined {
+  if (!MODELS_WITHOUT_REASONING[provider]?.includes(model)) {
+    return undefined;
+  }
+
+  // The OpenRouter provider copies its options into the request body as is.
+  return provider === "openrouter"
+    ? { openrouter: { reasoning_effort: "none" } }
+    : { openai: { reasoningEffort: "none" } };
+}
+
+/**
+ * True when the provider rejected the request because it does not support the
+ * parameter that carries our schema. The SDK sends it as a response format or
+ * as a tool, depending on the provider. The error text is only matched here,
+ * never stored or returned.
+ */
+function isStructuredOutputRejection(error: unknown): boolean {
+  if (
+    !APICallError.isInstance(error) ||
+    (error.statusCode !== 400 && error.statusCode !== 422)
+  ) {
+    return false;
+  }
+
+  const details = `${error.message} ${error.responseBody ?? ""}`;
+  return (
+    /response[_ ]?(format|schema|mime_?type)|json[_ ](schema|object|mode)|structured[_ ]outputs?|\btools?\b|tool_choice|function calling/i.test(
+      details,
+    ) &&
+    /unsupported|(not|n't) (support(ed)?|enabled|available|allowed|permitted)|unknown|unrecognized/i.test(
+      details,
+    )
+  );
 }
 
 function createLanguageModel({
@@ -347,6 +422,10 @@ function mapTestError(error: unknown): AiProviderTestErrorCode {
 
   if (error instanceof StructuredOutputUnsupportedError) {
     return "structured_output_unsupported";
+  }
+
+  if (error instanceof IncompleteResponseError) {
+    return "incomplete_response";
   }
 
   if (error instanceof ProviderTestTimeoutError) {

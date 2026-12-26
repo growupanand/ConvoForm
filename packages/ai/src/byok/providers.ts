@@ -9,8 +9,11 @@ export type ByokProviderDefinition = {
   requiresAccountId: boolean;
   baseUrlPlaceholder?: string;
   secretPlaceholder: string;
-  /** Model used by the "Test connection" action when none is supplied. */
-  defaultTestModel: string;
+  /**
+   * Model used by the "Test connection" action when none is supplied. Left out
+   * for custom hosts: we cannot know their model names, so one must be given.
+   */
+  defaultTestModel?: string;
   /** How a connection test is performed. */
   testMode: "llm" | "cloudflare-clef";
 };
@@ -98,7 +101,6 @@ export const BYOK_PROVIDERS: Record<AiProviderId, ByokProviderDefinition> = {
     requiresAccountId: false,
     baseUrlPlaceholder: "https://api.example.com/v1",
     secretPlaceholder: "API key",
-    defaultTestModel: "gpt-6-luna",
     testMode: "llm",
   },
 };
