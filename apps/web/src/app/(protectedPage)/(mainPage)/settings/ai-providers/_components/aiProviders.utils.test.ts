@@ -97,6 +97,42 @@ describe("getConnectionProblem", () => {
   });
 });
 
+describe("replacing a Cloudflare key", () => {
+  const cloudflare: ConnectionValues = {
+    ...custom,
+    provider: "cloudflare",
+    baseUrl: "",
+    model: "",
+  };
+
+  it("keeps the saved account ID when the field is empty", () => {
+    const values = { ...cloudflare, accountId: " " };
+
+    expect(getConnectionProblem(values, { isReplacing: true })).toBeNull();
+    expect(toConnectionInput(values)).toEqual({ secret: values.secret });
+    // A new connection has no saved account ID.
+    expect(getConnectionProblem(values)).toContain("account ID");
+  });
+
+  it("checks and sends an account ID that was typed", () => {
+    const accountId = "0123456789abcdef".repeat(2);
+
+    expect(
+      getConnectionProblem(
+        { ...cloudflare, accountId: "my-account" },
+        { isReplacing: true },
+      ),
+    ).toContain("32 characters");
+    expect(
+      getConnectionProblem({ ...cloudflare, accountId }, { isReplacing: true }),
+    ).toBeNull();
+    expect(toConnectionInput({ ...cloudflare, accountId })).toEqual({
+      secret: cloudflare.secret,
+      accountId,
+    });
+  });
+});
+
 describe("toConnectionInput", () => {
   it("sends only the fields the provider takes", () => {
     const values = { ...custom, accountId: "a".repeat(32) };
@@ -218,7 +254,9 @@ describe("getFailureNotice", () => {
     );
 
     expect(notice?.title).toBe("Your OpenAI key failed recently");
-    expect(notice?.description).toContain("used 12 times since yesterday");
+    expect(notice?.description).toContain(
+      "used 12 times since the start of yesterday (UTC)",
+    );
     expect(notice?.description).toContain("limit was reached");
   });
 
@@ -239,5 +277,43 @@ describe("getFailureNotice", () => {
     expect(notice?.title).toBe("Your OpenAI key is not working");
     expect(notice?.description).toContain("rejected the key");
     expect(notice?.description).toContain("used for Chat until");
+  });
+
+  it("names every broken key that is in use", () => {
+    const notice = getFailureNotice(
+      createList(
+        [
+          createCredential({
+            label: "Agency account",
+            status: "failing",
+            lastTestResult: "auth_error",
+          }),
+          createCredential({
+            id: "key_2",
+            provider: "groq",
+            label: "Groq",
+            status: "failing",
+            lastTestResult: "rate_limited",
+          }),
+          createCredential({
+            id: "key_3",
+            label: "Old key",
+            status: "failing",
+          }),
+        ],
+        {
+          chat: ownKey,
+          decisions: { credentialId: "key_2", model: "openai/gpt-oss-120b" },
+          background: ownKey,
+        },
+      ),
+    );
+
+    expect(notice?.title).toBe("2 of your keys are not working");
+    expect(notice?.description).toBe(
+      "Agency account (Chat and Background): The provider rejected the key. " +
+        "Groq (Decisions): The provider's limit was reached. Check your plan and credit there. " +
+        "ConvoForm's default model is used for Chat, Decisions and Background until these keys are tested or replaced.",
+    );
   });
 });

@@ -164,20 +164,33 @@ export function getFailureNotice(
   { credentials, settings, recentFallbackCount }: AiProviderList,
   now = Date.now(),
 ): { title: string; description: string } | null {
-  const broken = credentials.find(
+  const getNames = (keys: SavedCredential[]) =>
+    joinNames(
+      USE_CASE_IDS.filter((useCase) =>
+        keys.some(({ id }) => id === settings[useCase].credentialId),
+      ).map((useCase) => USE_CASES[useCase].name),
+    );
+  const broken = credentials.filter(
     ({ id, status }) =>
       status === "failing" && getUseCasesOf(settings, id).length > 0,
   );
+  const [firstBroken] = broken;
 
-  if (broken) {
-    const names = joinNames(
-      getUseCasesOf(settings, broken.id).map(
-        (useCase) => USE_CASES[useCase].name,
-      ),
+  if (firstBroken && broken.length === 1) {
+    return {
+      title: `Your ${getByokProvider(firstBroken.provider).name} key is not working`,
+      description: `${getCredentialProblem(firstBroken)} ConvoForm's default model is used for ${getNames(broken)} until the key is tested or replaced.`,
+    };
+  }
+
+  if (firstBroken) {
+    const problems = broken.map(
+      (key) =>
+        `${key.label} (${getNames([key])}): ${getCredentialProblem(key)}`,
     );
     return {
-      title: `Your ${getByokProvider(broken.provider).name} key is not working`,
-      description: `${getCredentialProblem(broken)} ConvoForm's default model is used for ${names} until the key is tested or replaced.`,
+      title: `${broken.length} of your keys are not working`,
+      description: `${problems.join(" ")} ConvoForm's default model is used for ${getNames(broken)} until these keys are tested or replaced.`,
     };
   }
 
@@ -200,7 +213,7 @@ export function getFailureNotice(
     title: `Your ${getByokProvider(recent.provider).name} key failed recently`,
     description: `${getFailureReason(recent.lastFailureCode)} ConvoForm's default model was used ${
       recentFallbackCount === 1 ? "once" : `${recentFallbackCount} times`
-    } since yesterday.`,
+    } since the start of yesterday (UTC).`,
   };
 }
 
@@ -224,7 +237,10 @@ export type ConnectionTestState =
  * Finds mistakes that need no request. The server checks everything again.
  * Returns null when the connection can be tested.
  */
-export function getConnectionProblem(values: ConnectionValues): string | null {
+export function getConnectionProblem(
+  values: ConnectionValues,
+  { isReplacing = false }: { isReplacing?: boolean } = {},
+): string | null {
   const { requiresAccountId, requiresBaseUrl, defaultTestModel } =
     getByokProvider(values.provider);
 
@@ -232,7 +248,14 @@ export function getConnectionProblem(values: ConnectionValues): string | null {
     return "Enter the full API key.";
   }
 
-  if (requiresAccountId && !/^[a-f0-9]{32}$/i.test(values.accountId.trim())) {
+  // The page never gets the saved account ID, so an empty field keeps it.
+  const accountId = values.accountId.trim();
+  const keepsAccountId = isReplacing && !accountId;
+  if (
+    requiresAccountId &&
+    !keepsAccountId &&
+    !/^[a-f0-9]{32}$/i.test(accountId)
+  ) {
     return "The account ID must be 32 characters long, with only the letters a to f and digits.";
   }
 
@@ -270,15 +293,16 @@ function getBaseUrlProblem(baseUrl: string): string | null {
     : null;
 }
 
-/** Only the fields that the chosen provider needs. */
+/** Only the fields that the chosen provider needs and that were filled in. */
 export function toConnectionInput(values: ConnectionValues) {
   const { requiresAccountId, requiresBaseUrl } = getByokProvider(
     values.provider,
   );
+  const accountId = values.accountId.trim();
 
   return {
     secret: values.secret.trim(),
-    ...(requiresAccountId ? { accountId: values.accountId.trim() } : {}),
+    ...(requiresAccountId && accountId ? { accountId } : {}),
     ...(requiresBaseUrl ? { baseUrl: values.baseUrl.trim() } : {}),
   };
 }

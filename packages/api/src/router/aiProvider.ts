@@ -84,6 +84,8 @@ const setEnabledInputSchema = z.object({
 const testInputSchema = z
   .object({
     id: z.string().min(1).optional(),
+    /** Tests a new secret for this saved credential, before it is replaced. */
+    replaceId: z.string().min(1).optional(),
     provider: aiProviderIdSchema.optional(),
     secret: z
       .string()
@@ -96,10 +98,22 @@ const testInputSchema = z
     model: z.string().trim().min(1).max(200).optional(),
   })
   .refine(
-    (value) =>
-      value.id
-        ? !value.provider && !value.secret && !value.accountId && !value.baseUrl
-        : Boolean(value.provider && value.secret),
+    (value) => {
+      if (value.id) {
+        return (
+          !value.replaceId &&
+          !value.provider &&
+          !value.secret &&
+          !value.accountId &&
+          !value.baseUrl
+        );
+      }
+
+      // The provider of a saved credential can't change.
+      return Boolean(
+        value.secret && (value.replaceId ? !value.provider : value.provider),
+      );
+    },
     {
       message:
         "Provide either a saved credential id (with an optional model) or a provider and secret",
@@ -865,7 +879,9 @@ export const aiProviderRouter = createTRPCRouter({
     }),
 
   /**
-   * Runs a small real call with a saved or not-yet-saved secret.
+   * Runs a small real call with a saved or not-yet-saved secret. With
+   * `replaceId`, fields that are not sent come from the saved credential, as in
+   * `replace`, and the saved credential itself does not change.
    *
    * A successful test is the only way a credential becomes `active`.
    */
@@ -960,7 +976,10 @@ export const aiProviderRouter = createTRPCRouter({
         return result;
       }
 
-      const provider = input.provider;
+      const replaced = input.replaceId
+        ? await getCredentialForOrg(ctx, input.replaceId)
+        : undefined;
+      const provider = replaced?.provider ?? input.provider;
       const secret = input.secret;
 
       if (!provider || !secret) {
@@ -971,8 +990,8 @@ export const aiProviderRouter = createTRPCRouter({
 
       const validation = await validateUnsavedTestInput({
         provider,
-        accountId: input.accountId,
-        baseUrl: input.baseUrl,
+        accountId: input.accountId ?? replaced?.accountId ?? undefined,
+        baseUrl: input.baseUrl ?? replaced?.baseUrl ?? undefined,
       });
 
       if (!validation.ok) {

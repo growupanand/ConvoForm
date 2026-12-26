@@ -1,14 +1,25 @@
+import { db, eq } from "@convoform/db";
+import { form as formTable } from "@convoform/db/src/schema";
 import { expect, test } from "@playwright/test";
 
+import { createBlankForm, publishForm } from "../agent/helpers/formUi";
+import {
+  deleteTestUser,
+  getTestUserSession,
+  signInAsNewMember,
+} from "../utils/auth";
+
 // `E2E_MOCK_LLM` makes the connection test pass for any key that does not
-// contain "invalid". No request leaves for a real provider.
+// contain "invalid", and answers the chat. No request leaves for a real
+// provider.
 const INVALID_KEY = "e2e-invalid-key-0000";
 const VALID_KEY = "e2e-fake-key-secret-wxyz";
 
 test("owner can connect a provider, use it for Chat and remove it", async ({
   page,
+  browser,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   const label = `E2E key ${Date.now()}`;
 
   await page.goto("/settings/ai-providers");
@@ -64,6 +75,71 @@ test("owner can connect a provider, use it for Chat and remove it", async ({
     timeout: 30_000,
   });
 
+  await test.step("a member sees the list without any controls", async () => {
+    const email = `e2e_member_${Date.now()}@example.com`;
+    const { organizationId } = await getTestUserSession();
+    // Without this, the context would start with the owner's cookies.
+    const context = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+    });
+
+    try {
+      await signInAsNewMember(context, { email, organizationId });
+      const memberPage = await context.newPage();
+      await memberPage.goto("/settings/ai-providers");
+
+      await expect(
+        memberPage.getByText("Only owners and admins can change these"),
+      ).toBeVisible({ timeout: 30_000 });
+      const main = memberPage.getByRole("main").first();
+      await expect(
+        main.getByRole("listitem").filter({ hasText: label }).first(),
+      ).toContainText("••••wxyz");
+      await expect(
+        main.getByRole("button", { name: /Add|Test|Replace|Remove|Save/ }),
+      ).toHaveCount(0);
+      await expect(main.getByRole("combobox")).toHaveCount(0);
+    } finally {
+      await context.close();
+      await deleteTestUser(email);
+    }
+  });
+
+  await test.step("a response arrives while Chat uses the key", async () => {
+    const formId = await createBlankForm(page);
+
+    try {
+      await publishForm(page);
+      await page.goto(`/view/${formId}`);
+      await page.getByRole("button", { name: "Start" }).click();
+      const answer = page.getByPlaceholder("Type here...");
+      await answer.fill("Ada Lovelace");
+      await answer.press("Enter");
+      await expect(
+        page.getByRole("heading", { name: "Thank you for filling the form." }),
+      ).toBeVisible({ timeout: 30_000 });
+
+      await page.goto(`/forms/${formId}/conversations`);
+      await page
+        .locator(
+          `a[href^="/forms/${formId}/conversations/"]:not([href$="/table"])`,
+        )
+        .first()
+        .click();
+      await expect(page.getByText("Chat History")).toBeVisible({
+        timeout: 30_000,
+      });
+      await expect(page.getByText("Ada Lovelace").first()).toBeVisible();
+      // The key works, so nothing says that the default model stepped in.
+      await expect(
+        page.getByText("Answered with ConvoForm's default model"),
+      ).toHaveCount(0);
+    } finally {
+      await db.delete(formTable).where(eq(formTable.id, formId));
+    }
+  });
+
+  await page.goto("/settings/ai-providers");
   await row.getByRole("button", { name: "Remove" }).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("500 responses");

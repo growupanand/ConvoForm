@@ -111,4 +111,26 @@ describe("ConnectionFormView", () => {
     expect(custom).toContain("Must start with https://");
     expect(custom).toContain("Model for the test");
   });
+
+  it("does not ask for the Cloudflare account ID again on replace", () => {
+    const hint = "Leave empty to keep the current account ID.";
+    const cloudflare = { ...values, provider: "cloudflare" as const };
+
+    const replacing = render(
+      { status: "untested" },
+      { values: cloudflare, isReplacing: true },
+    ).html;
+    expect(replacing).toMatch(/<input[^>]*id="ai-provider-account"/);
+    expect(replacing).toContain(hint);
+
+    expect(
+      render({ status: "untested" }, { values: cloudflare }).html,
+    ).not.toContain(hint);
+    expect(
+      render(
+        { status: "passed" },
+        { values: cloudflare, isReplacing: true },
+      ).isDisabled("Save"),
+    ).toBe(false);
+  });
 });

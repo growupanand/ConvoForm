@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
+import { createByokSession } from "@convoform/ai/src/byok/session";
 import { drizzle } from "drizzle-orm/node-postgres";
 
 import { markDefaultModelUse } from "../src/actions/conversation/markDefaultModelUse";
@@ -11,7 +12,7 @@ function createDb(query = mock(async () => ({ rows: [], rowCount: 0 }))) {
 }
 
 describe("markDefaultModelUse", () => {
-  it("writes the note only when the chosen chat key is not active", async () => {
+  it("writes the note only when the chosen chat key is failing", async () => {
     const { db, query } = createDb();
     await markDefaultModelUse(target, { db } as any, null);
 
@@ -24,9 +25,9 @@ describe("markDefaultModelUse", () => {
     expect(statement.text).toContain("usedDefaultModel");
     expect(statement.text).toContain("exists");
     expect(statement.text).toContain('"chatCredentialId"');
-    expect(statement.text).toContain('"status" <> ');
+    expect(statement.text).toContain('"AiProviderCredential"."status" = ');
     expect(values).toEqual(
-      expect.arrayContaining(["conv_1", "org_1", "active"]),
+      expect.arrayContaining(["conv_1", "org_1", "failing"]),
     );
   });
 
@@ -41,6 +42,26 @@ describe("markDefaultModelUse", () => {
     );
 
     expect(query).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when the daily cap stopped the default model", async () => {
+    const byok = createByokSession(
+      {
+        organizationId: "org_1",
+        credentials: [
+          { id: "key_1", organizationId: "org_1", provider: "openai" },
+        ],
+        settings: { chatCredentialId: "key_1", chatModel: "gpt-6-luna" },
+      } as any,
+      { reserveFallback: async () => false } as any,
+    );
+    expect(await byok?.reserveFallback("chat")).toBe(false);
+
+    const { db, query } = createDb();
+    await markDefaultModelUse(target, { db } as any, byok);
+
+    expect(query).not.toHaveBeenCalled();
+    expect(byok?.hasUsedDefaultModel("chat")).toBe(false);
   });
 
   it("never fails the conversation", async () => {

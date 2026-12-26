@@ -1359,6 +1359,82 @@ describe("aiProviderRouter", () => {
       );
     });
 
+    describe("a new key for a saved Cloudflare credential", () => {
+      const savedAccountId = "a".repeat(32);
+
+      async function createCloudflareDb() {
+        const dbMock = createDbMock();
+        dbMock.state.credential = createCredential({
+          provider: "cloudflare",
+          accountId: savedAccountId,
+        });
+        return dbMock;
+      }
+
+      it("uses the saved account id and changes nothing", async () => {
+        const dbMock = await createCloudflareDb();
+        const result = await aiProviderRouter
+          .createCaller(createCtx(dbMock.db))
+          .test({ replaceId: "credential_1", secret });
+
+        expect(result).toMatchObject({ ok: true });
+        expect(testAiProviderConnectionMock).toHaveBeenCalledWith({
+          provider: "cloudflare",
+          secret,
+          model: undefined,
+          accountId: savedAccountId,
+          baseUrl: undefined,
+        });
+        expect(dbMock.state.updated).toHaveLength(0);
+        expect(JSON.stringify(result)).not.toContain(savedAccountId);
+      });
+
+      it("prefers an account id that was sent", async () => {
+        const dbMock = await createCloudflareDb();
+        const accountId = "b".repeat(32);
+        await aiProviderRouter
+          .createCaller(createCtx(dbMock.db))
+          .test({ replaceId: "credential_1", secret, accountId });
+
+        expect(testAiProviderConnectionMock).toHaveBeenCalledWith(
+          expect.objectContaining({ accountId }),
+        );
+      });
+
+      it("keeps the saved account id when the key is replaced", async () => {
+        const dbMock = await createCloudflareDb();
+        await aiProviderRouter
+          .createCaller(createCtx(dbMock.db))
+          .replace({ id: "credential_1", secret });
+
+        expect(credentialUpdates(dbMock)[0]?.values).toMatchObject({
+          accountId: savedAccountId,
+          status: "untested",
+        });
+      });
+
+      it("needs the new secret, and a credential of this organization", async () => {
+        const caller = aiProviderRouter.createCaller(
+          createCtx(createDbMock().db),
+        );
+
+        await expect(
+          caller.test({ replaceId: "credential_1" }),
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+        await expect(
+          caller.test({
+            replaceId: "credential_1",
+            provider: "openai",
+            secret,
+          }),
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+        await expect(
+          caller.test({ replaceId: "credential_of_other_org", secret }),
+        ).rejects.toMatchObject({ code: "NOT_FOUND" });
+        expect(testAiProviderConnectionMock).not.toHaveBeenCalled();
+      });
+    });
+
     it("rejects an unsaved custom test without a base URL", async () => {
       const dbMock = createDbMock();
       const caller = aiProviderRouter.createCaller(createCtx(dbMock.db));

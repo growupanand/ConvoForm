@@ -1,5 +1,5 @@
 import type { ByokSession } from "@convoform/ai/src/byok/session";
-import { and, eq, exists, ne, sql } from "@convoform/db";
+import { and, eq, exists, sql } from "@convoform/db";
 import {
   aiProviderCredential,
   conversation,
@@ -10,15 +10,17 @@ import type { ActionContext } from "../../types/actionContextType";
 
 /**
  * Notes that ConvoForm's default model answered because the organization's own
- * chat key is not usable. A key that stopped working is not loaded for calls at
- * all, so the request's session can't tell. One statement and never fatal.
+ * chat key is failing. A failing key is not loaded for calls at all, so the
+ * request's session can't tell. An untested or switched-off key is not broken,
+ * so it gets no note. One statement and never fatal.
  */
 export async function markDefaultModelUse(
   { id, organizationId }: { id: string; organizationId: string },
   { db }: ActionContext,
   byok: ByokSession | null | undefined,
 ): Promise<void> {
-  // The own key was used. A fallback during a call is saved with the answers.
+  // The own key was tried. A fallback during a call is saved with the answers,
+  // and only if the daily cap allowed it. Calls without the own key have no cap.
   if (byok?.getTarget("chat")) {
     return;
   }
@@ -52,7 +54,7 @@ export async function markDefaultModelUse(
               .where(
                 and(
                   eq(organizationAiSettings.organizationId, organizationId),
-                  ne(aiProviderCredential.status, "active"),
+                  eq(aiProviderCredential.status, "failing"),
                 ),
               ),
           ),

@@ -66,7 +66,9 @@ export function ConnectionForm({ credential, onClose }: Readonly<Props>) {
   };
 
   const handleTest = async () => {
-    const problem = getConnectionProblem(values);
+    const problem = getConnectionProblem(values, {
+      isReplacing: credential !== undefined,
+    });
     if (problem) {
       setTest({ status: "failed", message: problem });
       return;
@@ -78,7 +80,10 @@ export function ConnectionForm({ credential, onClose }: Readonly<Props>) {
     let result: ConnectionTestState;
     try {
       const response = await testMutation.mutateAsync({
-        provider: values.provider,
+        // The server fills in the saved details that are not sent.
+        ...(credential
+          ? { replaceId: credential.id }
+          : { provider: values.provider }),
         ...toConnectionInput(values),
         model: values.model.trim() || undefined,
       });
@@ -247,7 +252,11 @@ export function ConnectionFormView({
           <Field
             label="Account ID"
             id="ai-provider-account"
-            hint="You can find it in your Cloudflare dashboard, under Workers AI."
+            hint={
+              isReplacing
+                ? "Leave empty to keep the current account ID."
+                : "You can find it in your Cloudflare dashboard, under Workers AI."
+            }
           >
             <Input
               id="ai-provider-account"
