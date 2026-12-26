@@ -58,10 +58,17 @@ export function ConversationsSidebar({ formId }: Props) {
     formId,
   });
 
+  const apiUtils = api.useUtils();
+
   const conversations = data ?? [];
   const closeSheet = () => setState((cs) => ({ ...cs, open: false }));
 
   useEffect(() => {
+    const refreshResponses = () => {
+      refetchConversationsList();
+      apiUtils.conversation.formAnalytics.invalidate({ formId });
+    };
+
     // Use sendMessage instead of socket.emit
     sendMessage("join-room-form", { formId });
 
@@ -72,12 +79,12 @@ export function ConversationsSidebar({ formId }: Props) {
         dismissible: true,
         duration: 1500,
       });
-      refetchConversationsList();
+      refreshResponses();
     };
 
     // Handler for conversation stopped events
     const handleConversationStopped = () => {
-      refetchConversationsList();
+      refreshResponses();
     };
 
     // Register event handlers

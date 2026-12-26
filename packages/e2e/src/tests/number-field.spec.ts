@@ -101,12 +101,11 @@ test.describe("Number field", () => {
       respondentContext = undefined;
 
       await page.goto(`/forms/${formId}/conversations`);
-      await expect(page.getByText("Number Question Analysis")).toBeVisible({
+      await expect(page.getByRole("heading", { name: "Age" })).toBeVisible({
         timeout: 30_000,
       });
-      await expect(page.getByText("Age", { exact: true })).toBeVisible();
-      await expect(page.getByText("1 total", { exact: true })).toBeVisible();
-      await expect(page.getByText("₹25 yrs")).toHaveCount(3);
+      await expect(page.getByText("1 answer", { exact: true })).toBeVisible();
+      await expect(page.getByText("₹25 yrs", { exact: true })).toBeVisible();
 
       await page.goto(`/forms/${formId}/conversations/table`);
       await expect(page.getByText("₹25 yrs").first()).toBeVisible({
