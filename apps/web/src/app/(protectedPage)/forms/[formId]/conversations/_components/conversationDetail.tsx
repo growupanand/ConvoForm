@@ -26,6 +26,10 @@ type Props = {
   journeyData?: ConversationJourneyData;
 };
 
+/**
+ * The response page. The marketing site renders this same component with sample
+ * data and finds its parts by `data-part`.
+ */
 export default function ConversationDetail({
   conversation,
   journeyData,
@@ -117,16 +121,20 @@ export default function ConversationDetail({
         {/* {getStatusBadge()} */}
       </CardHeader>
       <CardContent>
-        <ConversationJourney
-          conversation={conversation}
-          journeyData={journeyData}
-        />
+        <div data-part="journey">
+          <ConversationJourney
+            conversation={conversation}
+            journeyData={journeyData}
+          />
+        </div>
         <div className="grid gap-10 grid-cols-5 px-2">
           <div className="col-span-2 space-y-6">
             {conversation.metaData?.insights && (
-              <InsightsCard insights={conversation.metaData.insights} />
+              <div data-part="summary">
+                <InsightsCard insights={conversation.metaData.insights} />
+              </div>
             )}
-            <div>
+            <div data-part="answers">
               <ConversationDetailSectionHeading>
                 Collected information
               </ConversationDetailSectionHeading>
@@ -137,7 +145,7 @@ export default function ConversationDetail({
               </div>
             </div>
             {trackingEntries.length > 0 && (
-              <div>
+              <div data-part="tracking">
                 <ConversationDetailSectionHeading>
                   Tracking
                 </ConversationDetailSectionHeading>
@@ -162,7 +170,7 @@ export default function ConversationDetail({
             )}
           </div>
           <div className="col-span-3 space-y-6 ">
-            <div>
+            <div data-part="chat">
               <div className="flex justify-between items-baseline">
                 <ConversationDetailSectionHeading>
                   Chat History

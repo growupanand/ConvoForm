@@ -165,4 +165,5 @@ Motion shows cause and effect: a form becomes a question, a question leads to an
 - **Don't** use more than one Pip on screen, or let it stand in for the logo.
 - **Don't** use gradient text, dot grids, glows or glass effects.
 - **Don't** invent customers, quotes, ratings, usage numbers or paid prices.
+- The response page on the site is the app's own `ConversationDetail` with sample data (`scenes/sampleResponse.tsx`). Change the app component, not a copy.
 - **Don't** let a mock-up do something the app can't do, and label its data as sample or illustrative.

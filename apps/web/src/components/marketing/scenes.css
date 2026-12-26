@@ -256,3 +256,52 @@
 .mk-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
+
+/* The app's response page, shown inside the marketing site. */
+.mk-app-page [data-part] {
+  border-radius: 0.5rem;
+  outline: 2px solid transparent;
+  outline-offset: 6px;
+  transition: outline-color 300ms;
+}
+
+[data-picked="journey"] .mk-app-page [data-part="journey"],
+[data-picked="summary"] .mk-app-page [data-part="summary"],
+[data-picked="answers"] .mk-app-page [data-part="answers"],
+[data-picked="chat"] .mk-app-page [data-part="chat"],
+[data-picked="tracking"] .mk-app-page [data-part="tracking"] {
+  outline-color: var(--color-marketing-blue-600);
+}
+
+@media (width < 64rem) {
+  .mk-app-page > .sticky {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .mk-app-page .grid-cols-5 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mk-app-page [data-part="summary"] .overflow-y-auto {
+    max-height: none;
+    overflow: visible;
+    resize: none;
+  }
+
+  /* Half and half leaves too little room for an email address. */
+  .mk-app-page tr {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 0;
+  }
+
+  .mk-app-page td,
+  .mk-app-page td * {
+    text-align: left;
+  }
+
+  .mk-app-page .col-span-2,
+  .mk-app-page .col-span-3 {
+    grid-column: auto;
+  }
+}

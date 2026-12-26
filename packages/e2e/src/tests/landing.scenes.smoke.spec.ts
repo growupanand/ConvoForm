@@ -105,6 +105,27 @@ for (const width of [360, 1280]) {
   });
 }
 
+test.describe("Response page", () => {
+  test("shows the app page and keeps its bar while it scrolls", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const section = page.locator(
+      'section[aria-labelledby="responses-heading"]',
+    );
+    await section.scrollIntoViewIfNeeded();
+
+    const response = section.getByRole("region", { name: /^Sample response/ });
+    await expect(response.getByText("Chat History")).toBeVisible();
+
+    await section.getByRole("button", { name: "Tracking data" }).click();
+    await expect(response.getByText("utm_campaign")).toBeInViewport();
+    await expect(
+      response.getByRole("heading", { name: "Priya Nair" }),
+    ).toBeInViewport();
+  });
+});
+
 test.describe("Landing scene fallbacks", () => {
   test("?static=1 shows every final frame and no control", async ({ page }) => {
     await page.goto("/?static=1");
