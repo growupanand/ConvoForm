@@ -67,11 +67,11 @@ export function LegalToc({
     return (
       <details
         ref={detailsRef}
-        className="group sticky top-[72px] z-[5] mb-[22px] rounded-[14px] border-[1.25px] border-marketing-hair bg-marketing-surface/95 backdrop-blur-[8px] min-[900px]:hidden"
+        className="group sticky top-[72px] z-[5] mb-[22px] rounded-2xl border border-marketing-hair bg-marketing-paper min-[900px]:hidden"
       >
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-2.5 px-4 py-[13px] font-mono text-xs font-medium leading-[1.2] text-marketing-muted focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-marketing-blue-600 [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2.5 px-4 py-3.5 font-body text-[0.9375rem] font-medium leading-tight text-marketing-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-marketing-blue-600 [&::-webkit-details-marker]:hidden">
           <span className="shrink-0">On this page</span>
-          <span className="min-w-0 flex-1 truncate text-right text-marketing-blue-600">
+          <span className="min-w-0 flex-1 truncate text-right text-marketing-blue-700">
             {activeTitle}
           </span>
           <ChevronDown
@@ -80,8 +80,8 @@ export function LegalToc({
           />
         </summary>
 
-        <ol className="max-h-[60vh] overflow-auto border-t-[1.25px] border-marketing-hair-soft py-1.5">
-          {sections.map((section, index) => (
+        <ol className="max-h-[60vh] overflow-auto border-t border-marketing-hair-soft py-1.5">
+          {sections.map((section) => (
             <li key={section.id}>
               <a
                 href={`#${section.id}`}
@@ -91,12 +91,9 @@ export function LegalToc({
                 }}
                 className={cn(
                   "flex gap-2.5 px-4 py-2.5 font-body text-[15px] leading-[1.4] text-marketing-muted transition-colors duration-150 hover:text-marketing-ink",
-                  section.id === activeId && "text-marketing-blue-600",
+                  section.id === activeId && "text-marketing-blue-700",
                 )}
               >
-                <span className="font-mono text-[11px] leading-[1.9] text-marketing-label">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
                 {section.title}
               </a>
             </li>
@@ -111,12 +108,12 @@ export function LegalToc({
       aria-label="On this page"
       className="sticky top-24 hidden max-h-[calc(100vh-120px)] self-start overflow-auto pt-1.5 min-[900px]:block"
     >
-      <div className="mb-3.5 font-mono text-[11px] font-medium uppercase leading-none tracking-[0.1em] text-marketing-label">
+      <div className="mb-3 font-body text-[0.9375rem] font-semibold text-marketing-ink">
         On this page
       </div>
 
-      <ol className="border-l-[1.25px] border-marketing-hair">
-        {sections.map((section, index) => {
+      <ol className="border-l-2 border-marketing-hair">
+        {sections.map((section) => {
           const active = section.id === activeId;
           return (
             <li key={section.id}>
@@ -124,18 +121,10 @@ export function LegalToc({
                 href={`#${section.id}`}
                 aria-current={active ? "true" : undefined}
                 className={cn(
-                  "-ml-[1.25px] flex gap-2.5 border-l-[1.25px] border-transparent py-[7px] pl-4 font-body text-sm leading-[1.4] text-marketing-muted transition-colors duration-150 hover:text-marketing-ink",
-                  active && "border-marketing-blue-600 text-marketing-blue-600",
+                  "-ml-0.5 flex gap-2.5 border-l-2 border-transparent py-[7px] pl-4 font-body text-sm leading-[1.4] text-marketing-muted transition-colors duration-150 hover:text-marketing-ink",
+                  active && "border-marketing-blue-600 text-marketing-blue-700",
                 )}
               >
-                <span
-                  className={cn(
-                    "font-mono text-[11px] leading-[1.9] text-marketing-label",
-                    active && "text-marketing-blue-600",
-                  )}
-                >
-                  {String(index + 1).padStart(2, "0")}
-                </span>
                 {section.title}
               </a>
             </li>
@@ -145,9 +134,9 @@ export function LegalToc({
 
       <a
         href="#top"
-        className="mt-5 inline-block font-mono text-xs leading-none text-marketing-label transition-colors duration-150 hover:text-marketing-ink"
+        className="mt-5 inline-block font-body text-sm text-marketing-text transition-colors duration-150 hover:text-marketing-ink"
       >
-        ↑ Back to top
+        Back to top
       </a>
     </nav>
   );

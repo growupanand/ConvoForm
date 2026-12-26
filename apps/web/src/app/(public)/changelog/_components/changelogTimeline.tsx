@@ -66,7 +66,7 @@ function CategoryTags({ counts }: { counts: ReleaseSummary["counts"] }) {
           )}
         >
           {categoryLabels[category]}
-          <i className={styles.tagCount}>×{counts[category]}</i>
+          <i className={styles.tagCount}>{counts[category]}</i>
         </span>
       ))}
     </div>
@@ -127,8 +127,6 @@ export function ReleaseEntry({
         {latest ? <span className={styles.latestBadge}>Latest</span> : null}
       </div>
 
-      <span className={styles.dot} aria-hidden="true" />
-
       <div className={styles.body}>
         <div className={styles.head}>
           <h2 className={styles.version}>
@@ -153,9 +151,6 @@ export function ReleaseEntry({
 
         <div className={styles.meta}>
           <span>{commitLabel}</span>
-          <span className={styles.sep} aria-hidden="true">
-            ·
-          </span>
           <a
             href={releaseGithubUrl(release.version)}
             target="_blank"
@@ -215,9 +210,6 @@ export function ChangelogTimeline({
 }) {
   return (
     <div className={styles.timeline}>
-      <div className={styles.line} aria-hidden="true" />
-      <div className={styles.lineTail} aria-hidden="true" />
-
       <ol className={styles.releases}>
         {releases.map((release, index) => (
           <ReleaseEntry

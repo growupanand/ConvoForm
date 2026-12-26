@@ -1,30 +1,26 @@
 "use client";
 
 import { ConversationStatusBadge } from "@/components/StatusBadge";
+import type { CompanionMood } from "@/components/common/companion/companion";
+import { PipNote } from "@/components/marketing/pip";
+import { Globe } from "@/components/marketing/scenes/globe";
+import { countryCentre } from "@/components/marketing/scenes/globeData";
+import { logTried } from "@/components/marketing/visitLog";
 import { QueryComponent } from "@/components/queryComponents/queryComponent";
-import { timeAgo } from "@/lib/utils";
+import { isConversationInProgress } from "@/lib/conversationStatus";
+import { cn, formatDuration, timeAgo } from "@/lib/utils";
 import { api } from "@/trpc/react";
-import {
-  ScrollArea,
-  ScrollBar,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@convoform/ui";
 import {
   registerEventHandler,
   removeEventHandler,
   sendMessage,
 } from "@convoform/websocket-client";
-import { AnimatePresence, motion } from "motion/react";
-import { useEffect } from "react";
+import { motion } from "motion/react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_FORM_ID } from "../constants";
 import { ResponsesTableSkeleton } from "./responsesTableSkeleton";
 
-type DemoFormResponse = {
+export type DemoFormResponse = {
   id: string;
   name: string;
   createdAt: Date;
@@ -33,61 +29,32 @@ type DemoFormResponse = {
   isInProgress: boolean;
   channelType: string | null;
   formFieldResponses: Array<{ fieldValue: string | null }>;
+  country: string | null;
+  deviceType: string | null;
+  os: string | null;
+  browser: string | null;
+  language: string | null;
 };
 
-// Sample data to replace "No data" entries
-const sampleResponses = [
-  {
-    id: "sample-1",
-    name: "Marketing Survey",
-    fieldValue: "Feedback on new product features",
-    status: "active",
-    time: "5 minutes ago",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date(),
-    isInProgress: true,
-    finishedAt: null,
-    channelType: null,
-    formFieldResponses: [
-      { fieldValue: "Feedback on new product features" },
-      { fieldValue: null },
-      { fieldValue: null },
-    ],
-  },
-  {
-    id: "sample-2",
-    name: "Customer Feedback",
-    fieldValue: "Support ticket submission",
-    status: "active",
-    time: "12 minutes ago",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date(),
-    finishedAt: new Date(),
-    isInProgress: false,
-    channelType: null,
-    formFieldResponses: [
-      { fieldValue: "Support ticket submission" },
-      { fieldValue: null },
-      { fieldValue: null },
-    ],
-  },
-];
+const languages: Record<string, string> = { en: "English", hi: "Hindi" };
 
-// Custom hook to handle websocket connections and updates
+const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
+function countryName(code: string | null) {
+  if (!code || !/^[A-Za-z]{2}$/.test(code)) return null;
+  return countryNames.of(code.toUpperCase()) ?? null;
+}
+
 function useFormWebsocket(formId: string, refetch: () => void) {
   useEffect(() => {
     const handleConversationUpdate = () => refetch();
 
-    // Subscribe to updates for this conversation
     sendMessage("join-room-form", { formId });
 
-    // Register event handlers
     registerEventHandler("conversation:started", handleConversationUpdate);
     registerEventHandler("conversation:updated", handleConversationUpdate);
     registerEventHandler("conversation:stopped", handleConversationUpdate);
 
     return () => {
-      // Clean up event handlers when component unmounts
       removeEventHandler("conversation:started", handleConversationUpdate);
       removeEventHandler("conversation:updated", handleConversationUpdate);
       removeEventHandler("conversation:stopped", handleConversationUpdate);
@@ -95,133 +62,249 @@ function useFormWebsocket(formId: string, refetch: () => void) {
   }, [formId, refetch]);
 }
 
-// Component for the status badge
+const answeredCount = (response: DemoFormResponse) =>
+  response.formFieldResponses.filter((field) => field.fieldValue).length;
 
-// Component for a single response row
-function ResponseRow({
-  conversation,
-}: { conversation: DemoFormResponse; existingResponses: DemoFormResponse[] }) {
-  const formFieldResponsesWithValues = conversation.formFieldResponses.filter(
-    (i) => i.fieldValue,
-  );
+/** Visits that ended before the first answer have nothing to show. */
+const hasSomethingToShow = (response: DemoFormResponse) =>
+  isConversationInProgress(response) ||
+  Boolean(response.finishedAt) ||
+  answeredCount(response) > 0;
 
-  // Calculate completion percentage
-  const completionPercentage = conversation.finishedAt
-    ? 100
-    : Math.round(
-        (formFieldResponsesWithValues.length /
-          conversation.formFieldResponses.length) *
-          100,
-      );
+/** Until the first answers name a conversation, it carries a default title. */
+const displayName = ({ name }: DemoFormResponse) =>
+  !name || name.toLowerCase() === "new conversation" ? "A visitor" : name;
 
+function Detail({ name, value }: { name: string; value: string | null }) {
   return (
-    <motion.tr key={conversation.id} layout>
-      <TableCell className="font-medium">
-        {conversation.name || "Anonymous submission"}
-        {conversation.formFieldResponses.length > 0 && (
-          <div className="text-xs text-gray-500 mt-1 truncate max-w-[200px]">
-            {conversation.formFieldResponses.find((d) => d.fieldValue)
-              ?.fieldValue || "No data"}
-          </div>
-        )}
-      </TableCell>
-      <TableCell className="text-center">
-        <ConversationStatusBadge conversation={conversation} />
-      </TableCell>
-      <TableCell className="text-center">
-        <span className="font-medium">{completionPercentage}%</span>
-      </TableCell>
-      <TableCell className="text-right text-sm text-gray-500">
-        {timeAgo(conversation.createdAt)}
-      </TableCell>
-    </motion.tr>
+    <div className="flex items-baseline justify-between gap-4 border-b border-marketing-hair-soft py-[0.4375rem] last:border-b-0">
+      <dt className="text-marketing-text">{name}</dt>
+      <dd
+        key={value}
+        className="mk-pop min-w-0 truncate font-medium text-marketing-ink"
+      >
+        {value ?? "Not known"}
+      </dd>
+    </div>
   );
 }
 
-// Component for the responses table
-function ResponsesTable({ responses }: { responses: DemoFormResponse[] }) {
-  const sortedResponses = [...responses].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+export function DemoResponses({
+  responses,
+}: { responses: DemoFormResponse[] }) {
+  const sorted = useMemo(
+    () =>
+      responses
+        .filter(hasSomethingToShow)
+        .sort(
+          (a, b) =>
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        ),
+    [responses],
+  );
+  const [picked, setPicked] = useState<string | null>(null);
+  const [arrived, setArrived] = useState<string | null>(null);
+  const known = useRef<Set<string> | null>(null);
+
+  // A response that wasn't there before takes the stage.
+  useEffect(() => {
+    const newest = sorted.find(
+      (response) => known.current && !known.current.has(response.id),
+    );
+    if (newest) {
+      setPicked(newest.id);
+      setArrived(newest.id);
+    }
+    known.current = new Set(sorted.map((response) => response.id));
+  }, [sorted]);
+
+  const selected =
+    sorted.find((response) => response.id === picked) ??
+    // Open on one the globe can point to, not on a visit with no location.
+    sorted.find(
+      (response) =>
+        answeredCount(response) > 0 && countryCentre(response.country),
+    ) ??
+    sorted[0];
+  const places = useMemo(
+    () =>
+      sorted.flatMap((response) => {
+        const centre = countryCentre(response.country);
+        return centre ? [centre] : [];
+      }),
+    [sorted],
   );
 
-  // Use sample data when there are no real responses
-  const displayResponses = responses.length === 0 ? [] : sortedResponses;
+  if (!selected) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-6 p-8">
+        <Globe
+          places={[]}
+          label="A globe with no responses on it yet"
+          className="w-64"
+        />
+        <PipNote>
+          No answers here yet. Answer the form and you&apos;ll be the first dot.
+        </PipNote>
+      </div>
+    );
+  }
+
+  const country = countryName(selected.country);
+  const answered = answeredCount(selected);
+  const total = selected.formFieldResponses.length;
+  const isNew = selected.id === arrived;
+  const finished = Boolean(selected.finishedAt);
+  const progress = finished ? 1 : total ? answered / total : 0;
+
+  const mood: CompanionMood = isNew
+    ? finished
+      ? "happy"
+      : selected.isInProgress
+        ? "thinking"
+        : "idle"
+    : "idle";
+  const line = isNew
+    ? finished
+      ? `Done. That's ${total} clean answers${country ? ` from ${country}` : ""}.`
+      : answered
+        ? `${answered} of ${total} saved. The rest arrive as they're typed.`
+        : `Someone just started${country ? ` in ${country}` : ""}. Is that you?`
+    : "Answer the form and watch it appear here. Or pick an earlier response.";
 
   return (
-    <ScrollArea className="h-full min-h-[300px] rounded-none">
-      <Table>
-        <TableHeader className="sticky top-0 z-30 bg-marketing-surface/95 backdrop-blur-xs">
-          <TableRow>
-            <TableHead className="w-[200px]">Submission</TableHead>
-            <TableHead className="text-center">Status</TableHead>
-            <TableHead className="text-center">Completion</TableHead>
-            <TableHead className="text-right">Submitted</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <AnimatePresence>
-            {displayResponses.length === 0 ? (
-              <>
-                {/* Sample entries instead of empty state */}
-                {sampleResponses.map((sample) => (
-                  <TableRow key={sample.id} className="opacity-70">
-                    <TableCell className="font-medium">
-                      {sample.name}
-                      <div className="text-xs text-gray-500 mt-1 truncate max-w-[200px]">
-                        {sample.fieldValue}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <ConversationStatusBadge conversation={sample} />
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <div className="flex flex-col items-center">
-                        <span className="font-medium">45%</span>
-                        <span className="text-xs text-gray-500">
-                          5 answered
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <span className="text-sm">3 min</span>
-                    </TableCell>
-                    <TableCell className="text-right text-sm text-gray-500">
-                      {sample.time}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </>
-            ) : (
-              sortedResponses.map((conversation) => (
-                <ResponseRow
-                  key={conversation.id}
-                  conversation={conversation}
-                  existingResponses={responses}
-                />
-              ))
+    <div className="flex h-full flex-col font-body">
+      <PipNote
+        live
+        mood={mood}
+        className="min-h-[4.25rem] border-b border-marketing-hair-soft px-5 py-3"
+      >
+        {line}
+      </PipNote>
+      <div className="grid grid-cols-[minmax(0,13.5rem)_minmax(0,1fr)] items-center gap-5 px-5 py-4 xl:gap-7">
+        <Globe
+          places={places}
+          focus={countryCentre(selected.country)}
+          label={
+            country
+              ? `Globe turned to ${country}, where this response came from`
+              : "Globe of recent responses"
+          }
+          className="w-full"
+        />
+        <dl className="min-w-0 text-[0.8125rem]">
+          <Detail name="Country" value={country} />
+          <Detail
+            name="Device"
+            value={
+              selected.channelType?.toLowerCase() === "telegram"
+                ? "Telegram"
+                : [
+                    selected.deviceType
+                      ? selected.deviceType.charAt(0).toUpperCase() +
+                        selected.deviceType.slice(1)
+                      : selected.os
+                        ? "Desktop"
+                        : null,
+                    selected.os,
+                  ]
+                    .filter(Boolean)
+                    .join(", ") || null
+            }
+          />
+          <Detail name="Browser" value={selected.browser} />
+          <Detail
+            name="Language"
+            value={languages[selected.language ?? "en"] ?? selected.language}
+          />
+          <Detail
+            name="Time taken"
+            value={formatDuration(
+              new Date(selected.finishedAt ?? selected.updatedAt).getTime() -
+                new Date(selected.createdAt).getTime(),
+              true,
             )}
-          </AnimatePresence>
-        </TableBody>
-      </Table>
-      <ScrollBar orientation="horizontal" />
-    </ScrollArea>
+          />
+          <div className="pt-2.5">
+            <dt className="sr-only">Progress</dt>
+            <dd>
+              <span className="flex justify-between text-marketing-text">
+                <span>Answered</span>
+                <span className="font-medium tabular-nums text-marketing-ink">
+                  {finished ? total : answered} of {total}
+                </span>
+              </span>
+              <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-marketing-hair">
+                <span
+                  className="block h-full origin-left bg-marketing-blue-600 transition-transform duration-500 motion-reduce:transition-none"
+                  style={{ transform: `scaleX(${progress})` }}
+                />
+              </span>
+            </dd>
+          </div>
+        </dl>
+      </div>
+
+      <ul
+        aria-label="Recent responses"
+        className="min-h-0 flex-1 overflow-y-auto border-t border-marketing-hair"
+      >
+        {sorted.map((response) => {
+          const on = response.id === selected.id;
+          const where = countryName(response.country);
+          return (
+            <motion.li
+              key={response.id}
+              layout="position"
+              className="border-b border-marketing-hair-soft"
+            >
+              <button
+                type="button"
+                aria-pressed={on}
+                onClick={() => {
+                  logTried("Live responses");
+                  setPicked(response.id);
+                  setArrived(null);
+                }}
+                className={cn(
+                  "relative grid w-full grid-cols-[minmax(0,1fr)_auto_6.25rem] items-center gap-3 px-5 py-2.5 text-left text-sm transition-colors duration-150",
+                  on
+                    ? "bg-marketing-answer-soft before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-marketing-blue-600"
+                    : "hover:bg-marketing-mist",
+                )}
+              >
+                <span className="min-w-0">
+                  <span className="block truncate font-medium text-marketing-ink">
+                    {displayName(response)}
+                  </span>
+                  <span className="block truncate text-[0.8125rem] text-marketing-text">
+                    {where ?? "Location not known"}
+                  </span>
+                </span>
+                <ConversationStatusBadge conversation={response} />
+                <span className="whitespace-nowrap text-right text-[0.8125rem] text-marketing-text">
+                  {timeAgo(response.createdAt)}
+                </span>
+              </button>
+            </motion.li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
-// Main component
 export function LiveDemoResponses() {
-  // Get existing responses for the demo form
   const query = api.conversation.getDemoFormResponses.useQuery(
     { formId: DEMO_FORM_ID },
-    { refetchInterval: 30000 }, // Refetch every 30 seconds
+    { refetchInterval: 30000 },
   );
 
-  // Set up websocket connection for live updates
   useFormWebsocket(DEMO_FORM_ID, query.refetch);
 
   return (
     <QueryComponent query={query} loadingComponent={<ResponsesTableSkeleton />}>
-      {(data) => <ResponsesTable responses={data ?? []} />}
+      {(data) => <DemoResponses responses={data ?? []} />}
     </QueryComponent>
   );
 }

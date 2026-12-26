@@ -1,11 +1,21 @@
-import { GithubStars } from "@/app/(public)/(landingPage)/_components/githubStar";
 import { BrandLogo } from "@/components/common/brandLogo";
+import { GithubStars } from "@/components/common/publicLayout/githubStars";
 import { HeaderAuth } from "@/components/common/publicLayout/headerAuth";
-import { useCasesPath } from "@/lib/marketingPaths";
+import {
+  openSourcePath,
+  pricingPath,
+  registerPath,
+  repositoryUrl,
+  useCasesPath,
+} from "@/lib/marketingPaths";
 import { cn } from "@/lib/utils";
 import { Github } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
+import { FeaturesMenu, MobileMenu } from "./headerMenus";
+
+const navLinkClass =
+  "inline-flex min-h-10 items-center rounded-lg px-3 font-body text-[0.9375rem] font-medium text-marketing-ink transition-colors duration-150 hover:bg-marketing-mist";
 
 export function PublicLayoutHeader({
   className,
@@ -14,55 +24,58 @@ export function PublicLayoutHeader({
   return (
     <header
       className={cn(
-        "sticky top-0 z-50 border-b border-marketing-hair-soft bg-marketing-paper/86 backdrop-blur-[14px]",
+        "sticky top-0 z-50 border-b border-marketing-hair-soft bg-marketing-paper",
         className,
       )}
     >
-      <div className="mx-auto flex h-[58px] w-full max-w-[1160px] items-center justify-between gap-2 px-4 min-[900px]:h-16 min-[900px]:gap-3 min-[900px]:px-6">
-        <BrandLogo variant="lockup" size={22} href="/" className="shrink-0" />
+      <div className="mx-auto flex h-16 w-full max-w-[1240px] items-center gap-2 px-5 sm:px-8 lg:px-12">
+        <BrandLogo variant="lockup" size={24} href="/" className="shrink-0" />
 
         {!hideSignIn && (
           <nav
             aria-label="Main"
-            className="flex items-center gap-1.5 min-[900px]:gap-1.5"
+            className="flex flex-1 items-center justify-end gap-1"
           >
-            <Link
-              href={useCasesPath}
-              className="hidden rounded-full px-3 py-2.5 text-sm font-medium text-marketing-muted transition-colors duration-200 hover:text-marketing-ink min-[900px]:inline-flex"
-            >
-              Use cases
-            </Link>
+            <div className="mr-auto ml-6 hidden items-center gap-0.5 min-[960px]:flex">
+              <FeaturesMenu />
+              <Link href={useCasesPath} className={navLinkClass}>
+                Use cases
+              </Link>
+              <Link href={pricingPath} className={navLinkClass}>
+                Pricing
+              </Link>
+              <Link href={openSourcePath} className={navLinkClass}>
+                Open source
+              </Link>
+            </div>
 
-            <Link
-              href="https://github.com/growupanand/ConvoForm"
+            <a
+              href={repositoryUrl}
               target="_blank"
               rel="noopener noreferrer nofollow"
-              aria-label="Visit the ConvoForm GitHub repository"
-              className="hidden items-center gap-1.5 rounded-full border-[1.25px] border-marketing-hair px-3 py-2 font-mono text-[12.5px] leading-none text-marketing-muted transition-colors duration-200 hover:border-marketing-slate hover:text-marketing-ink min-[900px]:inline-flex"
+              aria-label="ConvoForm on GitHub"
+              className={cn(
+                navLinkClass,
+                "hidden gap-1.5 min-[1100px]:inline-flex",
+              )}
             >
-              <Github className="size-3.5" aria-hidden="true" />
-              GitHub
-              <Suspense
-                fallback={
-                  <span className="font-mono text-[12.5px] text-marketing-slate">
-                    ★
-                  </span>
-                }
-              >
+              <Github className="size-4" aria-hidden="true" />
+              <Suspense fallback={null}>
                 <GithubStars />
               </Suspense>
-            </Link>
+            </a>
 
             <HeaderAuth />
 
             <Link
-              href="/auth/register"
+              href={registerPath}
               prefetch={false}
-              rel="noopener noreferrer nofollow"
-              className="inline-flex items-center justify-center whitespace-nowrap rounded-full bg-marketing-blue-600 px-4 py-2.5 text-sm font-semibold leading-none text-white shadow-[0_10px_26px_-14px_rgba(37,99,235,0.7)] transition duration-150 hover:-translate-y-px hover:bg-marketing-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marketing-blue-600"
+              className="hidden min-h-10 items-center justify-center whitespace-nowrap rounded-lg bg-marketing-ink px-5 font-body text-[0.9375rem] font-semibold leading-none text-white transition-colors duration-150 hover:bg-[#2a2f3a] min-[420px]:inline-flex"
             >
               Start free
             </Link>
+
+            <MobileMenu />
           </nav>
         )}
       </div>

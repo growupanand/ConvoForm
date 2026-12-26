@@ -23,7 +23,7 @@ import {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#fafbfc",
+  themeColor: "#ffffff",
 };
 
 export const metadata: Metadata = {

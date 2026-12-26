@@ -27,31 +27,36 @@ export function formatDateTime(input: string | number): string {
 }
 
 // get time ago from date
+const ago = (amount: number, unit: string) => {
+  const count = Math.floor(amount);
+  return `${count} ${unit}${count === 1 ? "" : "s"} ago`;
+};
+
 export function timeAgo(date: string | number | Date) {
   const seconds = Math.floor(
     (new Date().getTime() - new Date(date).getTime()) / 1000,
   );
   let interval = seconds / 31536000;
   if (interval > 1) {
-    return `${Math.floor(interval)} years ago`;
+    return ago(interval, "year");
   }
   interval = seconds / 2592000;
   if (interval > 1) {
-    return `${Math.floor(interval)} months ago`;
+    return ago(interval, "month");
   }
   interval = seconds / 86400;
   if (interval > 1) {
-    return `${Math.floor(interval)} days ago`;
+    return ago(interval, "day");
   }
   interval = seconds / 3600;
   if (interval > 1) {
-    return `${Math.floor(interval)} hours ago`;
+    return ago(interval, "hour");
   }
   interval = seconds / 60;
   if (interval > 1) {
-    return `${Math.floor(interval)} minutes ago`;
+    return ago(interval, "minute");
   }
-  return `${Math.floor(seconds)} seconds ago`;
+  return ago(seconds, "second");
 }
 
 let timeoutId: ReturnType<typeof setTimeout> | undefined;

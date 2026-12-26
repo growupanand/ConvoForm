@@ -62,15 +62,15 @@
   --color-brand-950: #172554;
 
   /* Marketing design tokens */
-  --color-marketing-paper: #fafbfc;
+  --color-marketing-paper: #ffffff;
   --color-marketing-surface: #ffffff;
-  --color-marketing-ink: #0f172a;
-  --color-marketing-muted: #475569;
-  --color-marketing-text: #64748b;
-  --color-marketing-label: #64748b;
+  --color-marketing-ink: #0e1116;
+  --color-marketing-muted: #4a505c;
+  --color-marketing-text: #626977;
+  --color-marketing-label: #626977;
   --color-marketing-slate: #94a3b8;
-  --color-marketing-hair: #cbd5e1;
-  --color-marketing-hair-soft: #e2e8f0;
+  --color-marketing-hair: #e1e4ea;
+  --color-marketing-hair-soft: #eceef2;
   --color-marketing-blue-50: #eff6ff;
   --color-marketing-blue-100: #dbeafe;
   --color-marketing-blue-200: #bfdbfe;
@@ -79,6 +79,11 @@
   --color-marketing-blue-500: #3b82f6;
   --color-marketing-blue-600: #2563eb;
   --color-marketing-blue-700: #1d4ed8;
+  /* One accent. Blue marks an answer, as in the logo's lower bar. */
+  --color-marketing-mist: #f7f8fa;
+  --color-marketing-night: #0b0d12;
+  --color-marketing-answer: #2563eb;
+  --color-marketing-answer-soft: #edf3ff;
 
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
@@ -86,10 +91,13 @@
 
   --font-sans: var(--font-geist-sans), var(--font-noto-devanagari), system-ui,
     sans-serif;
-  --font-display: var(--font-bricolage), var(--font-inter),
+  /* `.public-site` swaps in the marketing faces; the app keeps its own. */
+  --font-display: var(--public-font-display, var(--font-bricolage)),
     var(--font-noto-devanagari), system-ui, sans-serif;
-  --font-body: var(--font-inter), var(--font-noto-devanagari), system-ui,
-    sans-serif;
+  --font-body: var(--public-font-body, var(--font-inter)),
+    var(--font-noto-devanagari), system-ui, sans-serif;
+  /* The logo wordmark never changes face. */
+  --font-wordmark: var(--font-bricolage), system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular,
     monospace;
 }
@@ -210,15 +218,15 @@
     --sidebar-ring: 217.2 91.2% 59.8%;
 
     /* Marketing design tokens (see DESIGN.md) */
-    --marketing-paper: #fafbfc;
+    --marketing-paper: #ffffff;
     --marketing-surface: #ffffff;
-    --marketing-ink: #0f172a;
-    --marketing-muted: #475569;
-    --marketing-text: #64748b;
-    --marketing-label: #64748b;
+    --marketing-ink: #0e1116;
+    --marketing-muted: #4a505c;
+    --marketing-text: #626977;
+    --marketing-label: #626977;
     --marketing-slate: #94a3b8;
-    --marketing-hair: #cbd5e1;
-    --marketing-hair-soft: #e2e8f0;
+    --marketing-hair: #e1e4ea;
+    --marketing-hair-soft: #eceef2;
     --marketing-blue-50: #eff6ff;
     --marketing-blue-100: #dbeafe;
     --marketing-blue-200: #bfdbfe;
@@ -310,6 +318,27 @@
 
 /* Public marketing surfaces: avoid one-word last lines in body copy and
    balance the wrapping of headings. Scoped so dashboard copy is unchanged. */
+.public-site {
+  --public-font-display: var(--font-geist-sans);
+  --public-font-body: var(--font-geist-sans);
+
+  accent-color: var(--color-marketing-blue-600);
+}
+
+.public-site ::selection {
+  background: var(--color-marketing-blue-200);
+  color: var(--color-marketing-ink);
+}
+
+.public-site :is(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-marketing-blue-600);
+  outline-offset: 2px;
+}
+
+.public-site [data-tone="dark"] :is(a, button, [tabindex]):focus-visible {
+  outline-color: var(--color-marketing-blue-300);
+}
+
 .public-site :is(p, li) {
   text-wrap: pretty;
 }

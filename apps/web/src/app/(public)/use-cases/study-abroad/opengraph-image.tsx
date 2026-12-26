@@ -11,7 +11,6 @@ export const contentType = OG_IMAGE_CONTENT_TYPE;
 
 export default function Image() {
   return renderOgImage({
-    eyebrow: "Study abroad",
     title: "Student intake, before the first call",
     description:
       "Collect destination, course, intake, marks, budget and test details through an AI conversation, so counsellors start with context.",

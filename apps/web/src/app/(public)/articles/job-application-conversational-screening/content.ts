@@ -1,25 +1,22 @@
-import {
-  jobApplicationScenario,
-  jobFields,
-} from "@/app/(public)/use-cases/job-application/content";
+import { jobApplicationContent } from "@/app/(public)/use-cases/job-application/content";
 import {
   jobApplicationArticlePath,
   jobApplicationUseCasePath,
-  studyAbroadArticlePath,
 } from "@/lib/marketingPaths";
 
 /** The article reuses the use-case fields so both pages tell the same story. */
-export { jobApplicationScenario, jobFields };
+export const example = {
+  fields: jobApplicationContent.fields.items,
+  exchange: jobApplicationContent.heroExchange,
+  typed: "6",
+} as const;
 
 export const article = {
   path: jobApplicationArticlePath,
   title: "AI Follow-ups vs. Branching in Job Application Screening",
-  headlineLead: "A branch routes the answer.",
-  headlineAccent: "A follow-up asks what it means.",
   headline: "A branch routes the answer. A follow-up asks what it means.",
   description:
     "A candidate types “6” for CTC. Scripted branching can only route on answers you planned for. A follow-up asks whether that 6 is current or expected pay, using ConvoForm’s six-field job application.",
-  eyebrow: "Article · Job applications",
   publishedAt: "2026-11-08",
   publishedLabel: "8 November 2026",
   readingTime: "9 min read",
@@ -39,11 +36,8 @@ export const article = {
   ],
   links: {
     useCase: jobApplicationUseCasePath,
-    studyAbroadArticle: studyAbroadArticlePath,
     docs: "https://docs.convoform.com",
     formCreationDocs: "https://docs.convoform.com/concepts/form-creation",
-    demo: "/view/demo",
-    homeDemo: "/#demo",
   },
 } as const;
 
@@ -52,7 +46,7 @@ export const introduction = {
   paragraphs: [
     "A job application asks for the facts a recruiter needs before a conversation: the role, years of experience, current and expected pay, notice period, location, and somewhere to see the candidate’s work. The fields are not complicated. The answers are.",
     "A plain form stores what was typed. A form with scripted logic routes on it. ConvoForm’s job-application use case takes a third approach: when an answer is too thin for the field’s description, it can ask a follow-up written for that answer. CTC is the cleanest place to see the difference, because “6” is an entirely normal thing for a candidate to type.",
-    "This is a product example, not a customer story. It uses the same six fields and the same scenario that render the job-application use-case page, and the data on both pages is illustrative.",
+    "This is a product example, not a customer story. The names, numbers and answers are illustrative.",
   ],
   glance: [
     "A branch selects a path you wrote before the form was shared.",
@@ -62,20 +56,18 @@ export const introduction = {
 } as const;
 
 export const branchingSection = {
-  eyebrow: "01 — Scripted branching",
   heading: "A branch is a decision made without the answer",
   paragraphs: [
     "Screening logic is usually a script. If the candidate needs visa sponsorship, show these questions. If they cannot relocate, stop. If the role is sales, ask about quota. Every condition is written before the first application arrives, because whoever builds the form has to decide what every possible answer means.",
     "That is the right shape for closed questions. Work authorization, shift availability, a required licence, or a fixed salary band can all be exact. A branch can prove that every candidate who answered “no” saw the same follow-up. For consistency and compliance, that is a real advantage.",
     "Free-text answers break the assumption that the options are known. CTC is the obvious one: a number without a unit, a period, or a distinction between current and expected pay. Notice period is close behind. “Soon” could mean two weeks, a month, or already serving notice. “3-4” years of experience is a range, not a figure.",
-    "You can write branches for all of these. But each branch needs a condition, and each condition needs an answer format you predicted. The long tail — “6 fixed, 8 variable”, “₹6.5L”, “current 6, expecting 8-9”, “negotiable for the right role” — is where branches get expensive and the answers get flattened.",
+    "You can write branches for all of these. But each branch needs a condition, and each condition needs an answer format you predicted. The long tail, “6 fixed, 8 variable”, “₹6.5L”, “current 6, expecting 8-9”, “negotiable for the right role”, is where branches get expensive and the answers get flattened.",
   ],
   pullQuote:
     "A branch can choose a question. It cannot ask what the answer meant.",
 } as const;
 
 export const followUpSection = {
-  eyebrow: "02 — AI follow-ups",
   heading: "A follow-up starts from the field’s description",
   paragraphs: [
     "In ConvoForm, a field is more than a label. The CTC field in the job-application form is described as “Current and expected CTC, in LPA”. That description is what the follow-up works from, together with the answer and the conversation so far.",
@@ -87,13 +79,11 @@ export const followUpSection = {
 } as const;
 
 export const exampleSection = {
-  eyebrow: "03 — The real example",
   heading: "The same six fields, and the answer “6”",
   paragraphs: [
-    "The example below imports the fields and the scenario from the job-application use-case content, so the article and the product page cannot drift into two different stories.",
+    "These are the fields from ConvoForm’s job-application page, so you can compare the two.",
     "Each field carries the detail a recruiter needs, and the example column shows what a usable answer looks like once the detail is there.",
   ],
-  tableLabel: "Imported from the job-application use-case content",
   sceneCaption:
     "The static form saves the answer exactly as typed: “6”. The conversational form asks whether that is current or expected CTC. The candidate answers “current. expecting 8”, and the recruiter sees ₹6 LPA current and ₹8 LPA expected before the call.",
   sceneNote:
@@ -105,7 +95,6 @@ export const exampleSection = {
 } as const;
 
 export const notSection = {
-  eyebrow: "04 — Scope",
   heading: "What a follow-up is not",
   paragraphs: [
     "A follow-up makes an answer clearer. It does not turn a job application into an assessment. These boundaries matter before you put a form in front of candidates.",
@@ -113,7 +102,7 @@ export const notSection = {
   items: [
     {
       title: "It is not a shortlisting tool",
-      body: "ConvoForm does not score, rank, compare, shortlist, or reject candidates. It collects and clarifies the fields you configured; a person still decides who moves forward.",
+      body: "ConvoForm does not rank, compare, shortlist, or reject candidates. It labels conversations by tone, sentiment and lead temperature, and none of those is a hiring decision. It collects and clarifies the fields you configured; a person still decides who moves forward.",
     },
     {
       title: "It is not a background check",
@@ -129,17 +118,12 @@ export const notSection = {
     },
     {
       title: "It is not your ATS",
-      body: "Answers can be exported to CSV or sent to Google Sheets. There is no direct ATS integration today, and ConvoForm does not schedule interviews or message candidates.",
-    },
-    {
-      title: "It is not deterministic",
-      body: "The same unclear answer can produce different follow-up wording on different runs. Read the conversation before acting on an important detail.",
+      body: "Answers can be exported to CSV, sent to Google Sheets, or posted to a webhook. There is no direct ATS integration today, and ConvoForm does not schedule interviews or message candidates.",
     },
   ],
 } as const;
 
 export const limitationsSection = {
-  eyebrow: "05 — Limitations",
   heading: "Limitations, stated plainly",
   paragraphs: [
     "The point of a follow-up is a clearer answer, not a more impressive demo. These are the limits a hiring team should know before using one in a live application.",
@@ -165,15 +149,10 @@ export const limitationsSection = {
       title: "Hiring rules still apply",
       body: "A generated follow-up does not replace your policies on equal opportunity, candidate consent, data retention, or anything else your process requires. You remain responsible for the questions you ask.",
     },
-    {
-      title: "A recruiter still decides",
-      body: "ConvoForm gives the first call a better starting point. Your team reviews the answers, verifies what matters, and makes every hiring decision.",
-    },
   ],
 } as const;
 
 export const chooseSection = {
-  eyebrow: "06 — Choosing",
   heading: "When a scripted branch is still the right tool",
   paragraphs: [
     "Branching and follow-ups are not competing answers to the same question. They are different answers to different questions.",
@@ -197,25 +176,13 @@ export const chooseSection = {
     ],
   },
   closing:
-    "A screening form can use both. Branch where the answer must be exact. Follow up where the answer needs to be understood. The mistake is expecting a generated follow-up to behave like a branch — it will not ask the same question every time, and it will not make the decision for you.",
-} as const;
-
-export const relatedArticle = {
-  eyebrow: "Related article",
-  heading: "The same distinction, applied to a student budget",
-  body: "The study-abroad article uses the same comparison on a different field: a student types “20” for budget, and the follow-up asks for the currency and what the amount covers. If you want the mechanism without the hiring context, start there.",
-  linkLabel: "Read the study-abroad article",
+    "A screening form can use both. Branch where the answer must be exact. Follow up where the answer needs to be understood. The mistake is expecting a generated follow-up to behave like a branch: it will not ask the same question every time, and it will not make the decision for you.",
 } as const;
 
 export const cta = {
-  eyebrow: "See it in context",
   heading: "See the screening form this article describes",
   body: "The job-application use-case page walks through the same six fields, the same CTC follow-up, and what ConvoForm does not do today. The demo lets you try a conversational form before you create one.",
   primaryLabel: "See the job-application use case",
   secondaryLabel: "Try the demo form",
   docsLabel: "docs",
-  homeDemoLabel: "try the live demo on the homepage",
-  buildNote:
-    "Prefer to build? Create a screening form, share it with the role, and test a few unclear answers before candidates arrive.",
-  quote: "A branch routes the answer. A follow-up asks what it means.",
 } as const;

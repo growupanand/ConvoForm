@@ -79,7 +79,8 @@ The database must contain a **published form with id `demo`** (the landing demo 
 
 `src/tests/publicPages.smoke.spec.ts` covers the signed-out marketing pages:
 
-- `/use-cases`, `/use-cases/study-abroad`, `/use-cases/job-application`, `/articles`, both article pages, `/changelog`, `/privacy` and `/terms` load and show their `h1`.
+- Every page in `PUBLIC_PAGES` (features, pricing, open source, use cases, comparison, articles, changelog and legal) loads, shows its `h1` and is in the sitemap where it belongs. Add new public pages to that list.
+- The header's **Features** menu opens, links to each feature page and closes with Escape.
 - `/llms.txt` returns the public page and documentation links.
 - Homepage ships `SoftwareApplication` and `FAQPage` JSON-LD; both use-case pages ship `FAQPage` JSON-LD that matches their rendered FAQs.
 - `/view/demo` uses the published demo form name in its title instead of the generic "Submit Form".
@@ -89,6 +90,11 @@ The database must contain a **published form with id `demo`** (the landing demo 
 - Changelog release anchors deep-link, expand older releases, and the page HTML stays under 100 KB.
 - Privacy's table of contents tracks the scroll position.
 - A public 404 URL renders the marketing shell.
+- The landing page and the study-abroad page are readable without JavaScript.
 - None of the pages scroll horizontally at 360px.
 
-Both smoke specs run in the `landing-smoke` project (signed out, no `setup` dependency).
+## Landing scenes smoke test
+
+`src/tests/landing.scenes.smoke.spec.ts` checks that the hero animation can be paused and resumed from the keyboard, that picking an option stops the rotating scenes, that the sample editor updates its preview, and that every scene shows its final frame with `?static=1`, with reduced motion and without JavaScript.
+
+The three smoke specs run in the `landing-smoke` project (signed out, no `setup` dependency).

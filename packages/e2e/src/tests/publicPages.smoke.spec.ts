@@ -20,6 +20,19 @@ const PRIVATE_FORM_OVERVIEW =
   "E2E private overview that must not leak into metadata.";
 
 const PUBLIC_PAGES = [
+  { path: "/features", heading: /everything convoform does today/i },
+  { path: "/features/ai-conversations", heading: /it asks\. it listens/i },
+  { path: "/features/form-builder", heading: /say what you need/i },
+  { path: "/features/responses", heading: /know what they said/i },
+  { path: "/features/integrations", heading: /answers go where the work is/i },
+  { path: "/features/sharing", heading: /one form, a link/i },
+  { path: "/pricing", heading: /free while we're in beta/i },
+  { path: "/open-source", heading: /read the code/i },
+  { path: "/use-cases/lead-capture", heading: /know the job/i },
+  {
+    path: "/use-cases/customer-feedback",
+    heading: /get past/i,
+  },
   { path: "/use-cases", heading: /start with the work/i },
   { path: "/use-cases/study-abroad", heading: /start counselling/i },
   {
@@ -140,6 +153,33 @@ test.describe("Public pages", () => {
     await expect(
       page.locator("footer").getByRole("link", { name: "Use cases" }),
     ).toHaveAttribute("href", "/use-cases");
+  });
+
+  test("the features menu opens and links to every feature page", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    const button = page
+      .locator("header")
+      .getByRole("button", { name: "Features" });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+
+    for (const slug of [
+      "ai-conversations",
+      "form-builder",
+      "responses",
+      "integrations",
+      "sharing",
+    ]) {
+      await expect(
+        page.locator(`header a[href="/features/${slug}"]`).first(),
+      ).toBeVisible();
+    }
+
+    await page.keyboard.press("Escape");
+    await expect(button).toHaveAttribute("aria-expanded", "false");
   });
 
   test("articles is linked from the footer", async ({ page }) => {
@@ -327,20 +367,12 @@ test.describe("Public pages", () => {
     expect(data.author.name).toBe("Utkarsh Anand");
   });
 
-  test("the sitemap includes the articles index, both articles and the Typeform comparison", async ({
-    request,
-  }) => {
+  test("the sitemap includes every public page", async ({ request }) => {
     const response = await request.get("/sitemap.xml");
     const body = await response.text();
 
-    expect(body).toContain("https://www.convoform.com/articles</loc>");
-
-    for (const url of [
-      "https://www.convoform.com/articles/study-abroad-conversational-intake",
-      "https://www.convoform.com/articles/job-application-conversational-screening",
-      "https://www.convoform.com/compare/typeform",
-    ]) {
-      expect(body).toContain(url);
+    for (const { path } of PUBLIC_PAGES) {
+      expect(body).toContain(`https://www.convoform.com${path}</loc>`);
     }
   });
 
@@ -355,6 +387,9 @@ test.describe("Public pages", () => {
     const body = await response.text();
     for (const url of [
       "https://www.convoform.com/",
+      "https://www.convoform.com/features",
+      "https://www.convoform.com/pricing",
+      "https://www.convoform.com/open-source",
       "https://www.convoform.com/use-cases",
       "https://www.convoform.com/use-cases/study-abroad",
       "https://www.convoform.com/use-cases/job-application",
@@ -521,16 +556,16 @@ test.describe("Public pages", () => {
     });
   });
 
-  test("the landing use-case section links to job applications", async ({
+  test("the landing drafts link to the job applications use case", async ({
     page,
   }) => {
     await page.goto("/");
 
+    const drafts = page.locator('section[aria-labelledby="build-heading"]');
+    await drafts.getByRole("button", { name: "Job application" }).click();
     await expect(
-      page
-        .locator("#use-cases")
-        .getByRole("link", { name: /job applications/i }),
-    ).toHaveAttribute("href", "/use-cases/job-application");
+      drafts.locator('a[href="/use-cases/job-application"]'),
+    ).toBeVisible();
   });
 
   test("changelog release anchors deep-link to a release", async ({ page }) => {
@@ -599,7 +634,7 @@ test.describe("Public pages", () => {
   test("unknown top-level URLs render the 404 shell instead of sign-in", async ({
     page,
   }) => {
-    const response = await page.goto("/pricing");
+    const response = await page.goto("/this-page-does-not-exist");
 
     expect(response?.status()).toBe(404);
     await expect(
@@ -674,18 +709,20 @@ test.describe("Public pages at 360px", () => {
 test.describe("Public pages without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("the before/after stage shows its static final frame", async ({
+  test("/use-cases/study-abroad shows the finished conversation", async ({
     page,
   }) => {
     await page.goto("/use-cases/study-abroad");
 
-    const stage = page.locator('main [role="img"]').first();
-    const layers = stage.locator(":scope > div");
-
-    await expect(layers.nth(0)).toBeHidden();
-    await expect(layers.nth(1)).toBeVisible();
     await expect(
-      layers.nth(1).getByText("₹20 lakh per year, tuition + living").first(),
+      page.getByText("₹20 lakh per year, tuition + living").first(),
     ).toBeVisible();
+  });
+
+  test("the landing hero is readable", async ({ page }) => {
+    await page.goto("/");
+
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText("4 of 4 saved")).toBeVisible();
   });
 });

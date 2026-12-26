@@ -52,7 +52,7 @@ function BrandMark({ size }: { size: number }) {
 function BrandWordmark({ size }: { size: number }) {
   return (
     <span
-      className="font-display font-semibold leading-none tracking-[-0.01em] text-foreground"
+      className="font-wordmark font-semibold leading-none tracking-[-0.01em] text-foreground"
       style={{ fontSize: size * 0.9 }}
     >
       <span className="text-brand-600">Convo</span>Form

@@ -22,6 +22,7 @@ export const inter = localFont({
   display: "swap",
   variable: "--font-inter",
   weight: "400 700",
+  preload: false,
   adjustFontFallback: false,
   fallback: ["Inter Fallback"],
 });
@@ -31,6 +32,7 @@ export const jetBrainsMono = localFont({
   display: "swap",
   variable: "--font-jetbrains-mono",
   weight: "400 500",
+  preload: false,
   adjustFontFallback: false,
   fallback: ["JetBrains Mono Fallback"],
 });

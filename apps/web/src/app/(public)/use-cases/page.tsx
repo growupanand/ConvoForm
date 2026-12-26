@@ -1,150 +1,130 @@
+import { ClosingCta } from "@/components/marketing/closingCta";
+import { PageHero } from "@/components/marketing/pageHero";
 import {
+  ArrowLink,
+  Bubble,
+  Container,
+  ExternalLink,
+  RegisterButton,
+} from "@/components/marketing/ui";
+import { createPageMetadata } from "@/lib/marketingMetadata";
+import {
+  customerFeedbackUseCasePath,
   jobApplicationUseCasePath,
+  leadCaptureUseCasePath,
+  repositoryUrl,
   studyAbroadUseCasePath,
+  useCasesPath,
 } from "@/lib/marketingPaths";
-import type { Metadata } from "next";
-import Link from "next/link";
+import { cn } from "@/lib/utils";
 
-const useCasesDescription =
-  "See how teams use ConvoForm to collect the details they need before the first call, from study-abroad student intake to job applications.";
+export const metadata = createPageMetadata({
+  title: "Use Cases",
+  description:
+    "See how teams can use ConvoForm to collect the details they need before the first call: leads, customer feedback, job applications and study-abroad intake.",
+  path: useCasesPath,
+});
 
-export const metadata: Metadata = {
-  title: "Use cases",
-  description: useCasesDescription,
-  alternates: {
-    canonical: "/use-cases",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Use cases",
-    description: useCasesDescription,
-  },
-  openGraph: {
-    title: "Use cases",
-    description: useCasesDescription,
-  },
-};
-
-const useCaseCards = [
+const useCases = [
   {
-    kicker: "Education",
-    title: "Study abroad",
-    description:
-      "Collect a full student profile — destination, course, intake, marks, budget and test status — before the first counselling call.",
-    chips: ["Destination", "Course", "Intake", "Marks", "Budget", "Tests"],
-    href: studyAbroadUseCasePath,
-    linkLabel: "See the study-abroad use case",
+    title: "Lead capture",
+    body: "Scope, budget and timing from someone who only wrote “need a quote”.",
+    href: leadCaptureUseCasePath,
+    linkLabel: "See the lead capture use case",
+    typed: "asap",
+    saved: "Before 15 March 2027",
+    tone: "bg-marketing-mist",
   },
   {
-    kicker: "Hiring",
+    title: "Customer feedback",
+    body: "The reason behind the rating, asked while people still remember it.",
+    href: customerFeedbackUseCasePath,
+    linkLabel: "See the customer feedback use case",
+    typed: "it was ok",
+    saved: "Waited 25 minutes for food",
+    tone: "bg-marketing-paper",
+  },
+  {
     title: "Job applications",
-    description:
-      "Collect experience, CTC, notice period and location before the first call.",
-    chips: ["Role", "Experience", "CTC", "Notice period", "Location", "Links"],
+    body: "Experience, CTC, notice period and location before the first call, in units you can compare.",
     href: jobApplicationUseCasePath,
     linkLabel: "See the job application use case",
+    typed: "6",
+    saved: "₹6 LPA current, ₹8 LPA expected",
+    tone: "bg-marketing-mist",
+  },
+  {
+    title: "Study-abroad intake",
+    body: "Destination, course, intake, marks, budget and tests before the first counselling session.",
+    href: studyAbroadUseCasePath,
+    linkLabel: "See the study-abroad use case",
+    typed: "20",
+    saved: "₹20 lakh per year, tuition + living",
+    tone: "bg-marketing-paper",
   },
 ] as const;
-
-const cardClass =
-  "group relative isolate flex min-w-0 flex-col overflow-hidden rounded-[22px] border-[1.25px] border-marketing-hair bg-marketing-surface p-6 transition-colors duration-200 hover:border-marketing-blue-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marketing-blue-600 min-[900px]:rounded-[26px] min-[900px]:p-9";
 
 export default function UseCasesPage() {
   return (
     <main className="min-w-0">
-      <section className="relative isolate min-w-0 overflow-x-clip px-4 pb-10 pt-10 min-[900px]:pb-14 min-[900px]:pt-16">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 bg-marketing-dot-grid bg-[length:22px_22px] [mask-image:linear-gradient(to_bottom,#000_20%,transparent_90%)]"
-        />
+      <PageHero
+        title="Start with the work you already do"
+        lead="ConvoForm earns its place when a vague answer costs you a phone call. Pick the job closest to yours. Each one shows the questions to ask, the answers that need a second question, and the record you end up with."
+        actions={<RegisterButton variant="primary" />}
+      />
 
-        <div className="mx-auto w-full max-w-[1160px]">
-          <h1 className="max-w-[760px] font-display text-[clamp(36px,5vw,62px)] font-bold leading-[1.04] tracking-[-0.035em] text-marketing-ink">
-            <span
-              aria-hidden="true"
-              className="mb-4 flex items-center gap-2 font-mono text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-marketing-blue-600"
-            >
-              <span className="size-1.5 rounded-full bg-marketing-blue-600" />
-              Use cases
-            </span>
-            Start with the work{" "}
-            <span className="text-marketing-blue-600">you already do</span>
-          </h1>
+      {useCases.map((item) => (
+        <section
+          key={item.href}
+          aria-label={item.title}
+          className={cn("border-t border-marketing-hair", item.tone)}
+        >
+          <Container
+            rails
+            className="grid items-center gap-8 py-14 sm:py-16 lg:grid-cols-2 lg:gap-16"
+          >
+            <div>
+              <h2 className="font-display text-[clamp(1.875rem,3.4vw,2.75rem)] font-semibold leading-[1.08] tracking-[-0.035em]">
+                {item.title}
+              </h2>
+              <p className="mt-4 max-w-[48ch] font-body text-[1.0625rem] leading-[1.6] text-marketing-muted">
+                {item.body}
+              </p>
+              <ArrowLink href={item.href} className="mt-6">
+                {item.linkLabel}
+              </ArrowLink>
+            </div>
+            <div className="grid gap-3">
+              <Bubble voice="person" className="px-4 py-2.5">
+                {item.typed}
+              </Bubble>
+              <p className="border-l-2 border-marketing-answer py-2 pl-5 font-body">
+                <span className="block text-sm text-marketing-text">
+                  Saved after one follow-up
+                </span>
+                <span className="mt-1 block font-display text-xl font-semibold leading-tight tracking-[-0.02em] sm:text-2xl">
+                  {item.saved}
+                </span>
+              </p>
+            </div>
+          </Container>
+        </section>
+      ))}
 
-          <p className="mt-[18px] max-w-[620px] font-body text-[16px] leading-[1.6] text-marketing-muted min-[900px]:text-[17px]">
-            Each use case collects the details your team actually needs, asks a
-            follow-up when an answer is unclear, and leaves you a clean record
-            to review before the first conversation.
-          </p>
-        </div>
-      </section>
-
-      <section
-        aria-labelledby="use-cases-heading"
-        className="min-w-0 px-4 pb-16 pt-2 min-[900px]:pb-24"
-      >
-        <div className="mx-auto w-full max-w-[1160px]">
-          <h2 id="use-cases-heading" className="sr-only">
-            Use cases
-          </h2>
-
-          <ul className="grid list-none grid-cols-1 gap-5 p-0 min-[900px]:grid-cols-2">
-            {useCaseCards.map((useCase) => (
-              <li
-                key={useCase.href}
-                className="min-w-0 max-w-[760px] min-[900px]:max-w-none"
-              >
-                <Link href={useCase.href} className={cardClass}>
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 -z-10 bg-marketing-dot-grid bg-[length:22px_22px] [mask-image:radial-gradient(ellipse_90%_60%_at_50%_80%,#000_25%,transparent_80%)] min-[900px]:[mask-image:radial-gradient(ellipse_70%_90%_at_72%_50%,#000_25%,transparent_80%)]"
-                  />
-
-                  <span className="font-mono text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-marketing-blue-600">
-                    {useCase.kicker}
-                  </span>
-
-                  <h3 className="mt-4 font-display text-[clamp(24px,2.6vw,32px)] font-semibold leading-[1.12] tracking-[-0.02em] text-marketing-ink">
-                    {useCase.title}
-                  </h3>
-
-                  <p className="mt-3 max-w-[520px] font-body text-[15px] leading-[1.6] text-marketing-muted">
-                    {useCase.description}
-                  </p>
-
-                  <ul className="mt-6 flex list-none flex-wrap gap-1.5 p-0">
-                    {useCase.chips.map((chip) => (
-                      <li
-                        key={chip}
-                        className="rounded-full border border-marketing-hair-soft bg-marketing-surface px-2.5 py-1.5 font-body text-[11.5px] font-medium leading-none text-marketing-muted"
-                      >
-                        {chip}
-                      </li>
-                    ))}
-                  </ul>
-
-                  <span className="mt-auto inline-flex items-center gap-2 self-start border-b border-marketing-blue-200 pb-0.5 pt-7 font-body text-sm font-semibold leading-[1.4] text-marketing-blue-600 transition-colors duration-150 group-hover:text-marketing-blue-700">
-                    {useCase.linkLabel} <span aria-hidden="true">→</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-
-          <p className="mt-8 max-w-[620px] font-body text-[15px] leading-[1.6] text-marketing-muted">
-            Have a workflow that would fit?{" "}
-            <a
-              href="https://github.com/growupanand/ConvoForm/issues/new?template=feature_request.yml"
-              target="_blank"
-              rel="noopener noreferrer nofollow"
-              className="font-semibold text-marketing-blue-600 underline decoration-marketing-blue-200 underline-offset-4 transition-colors duration-150 hover:text-marketing-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marketing-blue-600"
+      <section className="border-t border-marketing-hair bg-marketing-paper">
+        <Container rails className="py-10">
+          <p className="font-body text-lg text-marketing-muted">
+            Examples use illustrative data. Have a workflow that would fit?{" "}
+            <ExternalLink
+              href={`${repositoryUrl}/issues/new?template=feature_request.yml`}
             >
               Suggest a use case
-            </a>
-            .
+            </ExternalLink>
           </p>
-        </div>
+        </Container>
       </section>
+
+      <ClosingCta question="What do you keep asking twice?" />
     </main>
   );
 }

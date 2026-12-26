@@ -11,7 +11,6 @@ export const contentType = OG_IMAGE_CONTENT_TYPE;
 
 export default function Image() {
   return renderOgImage({
-    eyebrow: "Changelog",
     title: "Product updates, release by release",
     description:
       "New features, improvements and fixes in every ConvoForm release.",

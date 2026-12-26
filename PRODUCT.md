@@ -8,7 +8,7 @@ web
 
 ## Users
 
-Small teams and agencies that collect enquiries, applications or feedback and then follow up with a person. The sharpest-fit audience is **Indian study-abroad consultancies**: founder-led, non-technical owners and counsellors who qualify student leads before the first call.
+Small teams and agencies that collect enquiries, applications or feedback and then follow up with a person. The marketing site speaks to anyone who loses time to vague answers, with four worked examples: lead capture, customer feedback, job applications and study-abroad intake. The sharpest-fit audience is still **Indian study-abroad consultancies**: founder-led, non-technical owners and counsellors who qualify student leads before the first call.
 
 How they meet ConvoForm matters for every public page:
 
@@ -32,14 +32,17 @@ The form asks the follow-up question a counsellor would otherwise ask by hand ("
 
 - Creators build and review forms in the web dashboard. Respondents answer on the public form link, mostly on mobile.
 - Forms are shared as links over WhatsApp, Instagram and websites. Telegram is also supported as a channel.
-- Responses can be exported to CSV and synced to Google Sheets. Google Forms can be imported.
+- Finished responses add rows to Google Sheets, fill in an uploaded Excel file, export to CSV and trigger signed webhooks. Google Forms can be imported, and a form can start from a sheet's columns.
 - Production runs on Vercel (`sin1`) with the database in Singapore.
 
 ## Capabilities and Constraints
 
+- Nine answer types: text, number, multiple choice, date, rating, file, photo, recorded video and repeating groups. Forms run in English and Hindi, in six tones or a custom one.
+- At most two follow-ups in a row for one question. There is no conditional branching, payment field, website embed, custom domain or WhatsApp bot.
+- The form builder needs a desktop screen. Respondents can use any phone.
 - Free plan: 500 responses in total per organization, 10 forms, 100 MB of file storage, 5 AI form generations per month (8 fields each). Source: `packages/common/src/config/bmp/pricing.ts`.
 - **Currency:** prices and examples on the marketing site are in **INR** (₹, with Indian units such as lakh). Paid-plan prices are not decided; do not show any.
-- The landing page's live demo (`apps/web/src/app/(public)/(landingPage)/_components/demoSection/`, form id `demo`) is a real, working form. It stays exactly as it is.
+- The landing page's live demo (`apps/web/src/app/(public)/(landingPage)/_components/demoSection/`, form id `demo`) is a real, working form. Keep it real; never replace it with a recording.
 - Auth is built-in (better-auth). Sign in lives at `/auth/sign-in`, sign up at `/auth/register`. Google OAuth and email magic links are supported; no password.
 - Undecided: which AI provider production uses, and the promise "existing users will hear about it first" (both tracked in #516).
 
@@ -48,7 +51,7 @@ The form asks the follow-up question a counsellor would otherwise ask by hand ("
 - Name: **ConvoForm**.
 - Maker: **Utkarsh Anand** ([@growupanand](https://github.com/growupanand)). Founder note signature: "Utkarsh Anand · Builder of ConvoForm". Footer: "Made by Utkarsh Anand".
 - Voice: plain and honest. Short sentences, no jargon, no hype. Professional but approachable; a reliable business tool, not a consumer toy.
-- Visual system: see `DESIGN.md`. Approved mockups: `docs/design/marketing/`.
+- Visual system: see `DESIGN.md`. `docs/design/marketing/` holds mockups of the previous site.
 
 ## Evidence on Hand
 
@@ -67,5 +70,5 @@ The form asks the follow-up question a counsellor would otherwise ask by hand ("
 ## Accessibility & Inclusion
 
 - Public pages must not scroll horizontally at 360px wide.
-- Every animation is triggered in view, pauses off-screen and has a static final state under `prefers-reduced-motion: reduce`.
+- Animations run only while they are on screen and have a static final state under `prefers-reduced-motion: reduce`. A scene may loop or rotate, but only with a visible pause button, and it stops as soon as the visitor picks something.
 - Lighthouse mobile score of 90 or more on public pages.

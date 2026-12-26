@@ -11,7 +11,6 @@ export const contentType = OG_IMAGE_CONTENT_TYPE;
 
 export default function Image() {
   return renderOgImage({
-    eyebrow: "Article · Job applications",
     title: "Six, and what it means",
     description:
       "A candidate types “6” for CTC. A branch saves it. A follow-up asks whether it is current or expected pay.",

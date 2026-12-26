@@ -73,7 +73,21 @@ describe("conversation.getDemoFormResponses", () => {
         formId: DEMO_FORM_ID,
         organizationId: "org_1",
         transcript: [{ role: "user", content: "private transcript" }],
-        metaData: { ipAddress: "203.0.113.10" },
+        metaData: {
+          ipAddress: "203.0.113.10",
+          geoDetails: {
+            country: "IN",
+            city: "Pune",
+            latitude: "18.52",
+            longitude: "73.85",
+          },
+          userAgent: {
+            device: { type: "mobile", model: "Pixel 9" },
+            os: { name: "Android", version: "16" },
+            browser: { name: "Chrome", version: "140" },
+            ua: "private user agent",
+          },
+        },
         formFieldResponses: [
           {
             id: "field_1",
@@ -98,8 +112,19 @@ describe("conversation.getDemoFormResponses", () => {
       finishedAt: createdAt,
       isInProgress: false,
       channelType: "web",
+      country: "IN",
+      deviceType: "mobile",
+      os: "Android",
+      browser: "Chrome",
+      language: null,
       formFieldResponses: [{ fieldValue: "Ada" }],
     });
+    // The list is public: no address, place finer than a country, or device
+    // details that could point at one person.
+    const sent = JSON.stringify(result[0]);
+    for (const secret of ["203.0.113", "Pune", "18.52", "Pixel", "private"]) {
+      expect(sent).not.toContain(secret);
+    }
     expect(result[0]).not.toHaveProperty("organizationId");
     expect(result[0]).not.toHaveProperty("transcript");
     expect(result[0]).not.toHaveProperty("metaData");

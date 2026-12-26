@@ -1,54 +1,80 @@
-import Link from "next/link";
-
 import { BrandLogo } from "@/components/common/brandLogo";
 import {
   articlesPath,
+  changelogPath,
+  customerFeedbackUseCasePath,
+  demoPath,
+  docsUrl,
+  featurePages,
+  featuresPath,
+  jobApplicationUseCasePath,
+  leadCaptureUseCasePath,
+  openSourcePath,
+  pricingPath,
+  repositoryUrl,
+  selfHostingDocsUrl,
+  studyAbroadUseCasePath,
   typeformComparePath,
   useCasesPath,
 } from "@/lib/marketingPaths";
 import { cn } from "@/lib/utils";
+import Link from "next/link";
 
-type FooterLink = {
-  label: string;
-  href: string;
-  external?: boolean;
-};
+type FooterLink = { label: string; href: string };
 
-/**
- * Three columns of three links from 768px up. The order is intentional:
- * explore, resources, company. Below that, the links wrap as one compact nav.
- */
-const footerLinks: ReadonlyArray<FooterLink> = [
-  { label: "Use cases", href: useCasesPath },
-  { label: "Compare", href: typeformComparePath },
-  { label: "Articles", href: articlesPath },
+const columns: ReadonlyArray<{ title: string; links: FooterLink[] }> = [
   {
-    label: "Documentation",
-    href: "https://docs.convoform.com",
-    external: true,
+    title: "Product",
+    links: [
+      { label: "All features", href: featuresPath },
+      ...featurePages.map(({ label, href }) => ({ label, href })),
+      { label: "Pricing", href: pricingPath },
+      { label: "Sample form", href: demoPath },
+    ],
   },
-  { label: "Changelog", href: "/changelog" },
   {
-    label: "GitHub",
-    href: "https://github.com/growupanand/ConvoForm",
-    external: true,
+    title: "Solutions",
+    links: [
+      { label: "Use cases", href: useCasesPath },
+      { label: "Lead capture", href: leadCaptureUseCasePath },
+      { label: "Customer feedback", href: customerFeedbackUseCasePath },
+      { label: "Job applications", href: jobApplicationUseCasePath },
+      { label: "Study abroad", href: studyAbroadUseCasePath },
+      { label: "Compare", href: typeformComparePath },
+    ],
   },
-  { label: "Email", href: "mailto:contact@convoform.com" },
-  { label: "Privacy", href: "/privacy" },
-  { label: "Terms", href: "/terms" },
+  {
+    title: "Learn",
+    links: [
+      { label: "Articles", href: articlesPath },
+      { label: "Changelog", href: changelogPath },
+      { label: "Documentation", href: docsUrl },
+      { label: "Self-hosting guide", href: selfHostingDocsUrl },
+    ],
+  },
+  {
+    title: "Project",
+    links: [
+      { label: "Open source", href: openSourcePath },
+      { label: "GitHub", href: repositoryUrl },
+      { label: "Email", href: "mailto:contact@convoform.com" },
+      { label: "Privacy", href: "/privacy" },
+      { label: "Terms", href: "/terms" },
+    ],
+  },
 ];
 
-const footerLinkClass =
-  "inline-flex min-h-8 items-center rounded-sm py-1.5 text-sm leading-[1.4] text-marketing-muted transition-colors duration-200 hover:text-marketing-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marketing-blue-600";
+const linkClass =
+  "inline-flex min-h-9 items-center rounded-sm font-body text-[0.9375rem] text-marketing-muted transition-colors duration-150 hover:text-marketing-ink hover:underline hover:underline-offset-4";
 
 function FooterNavLink({ link }: { link: FooterLink }) {
-  if (link.external) {
+  if (link.href.startsWith("http")) {
     return (
       <a
         href={link.href}
         target="_blank"
         rel="noopener noreferrer nofollow"
-        className={footerLinkClass}
+        className={linkClass}
       >
         {link.label}
       </a>
@@ -56,7 +82,7 @@ function FooterNavLink({ link }: { link: FooterLink }) {
   }
 
   return (
-    <Link href={link.href} className={footerLinkClass}>
+    <Link href={link.href} className={linkClass}>
       {link.label}
     </Link>
   );
@@ -65,49 +91,59 @@ function FooterNavLink({ link }: { link: FooterLink }) {
 export function PublicLayoutFooter({ className }: { className?: string }) {
   return (
     <footer
-      className={cn("mt-6 border-t-[1.25px] border-marketing-hair", className)}
+      className={cn(
+        "border-t border-marketing-hair-soft bg-marketing-paper",
+        className,
+      )}
     >
-      <div className="mx-auto grid w-full max-w-[1160px] grid-cols-1 gap-6 px-4 pb-6 pt-8 min-[768px]:grid-cols-[240px_minmax(0,1fr)] min-[768px]:items-start min-[768px]:gap-12 min-[768px]:px-6 min-[768px]:pb-8 min-[768px]:pt-10">
-        <div className="flex flex-col items-center text-center min-[768px]:items-start min-[768px]:text-left">
-          <BrandLogo
-            variant="lockup"
-            size={24}
-            href="/"
-            className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marketing-blue-600"
-          />
-          <p className="mt-3 max-w-[260px] font-body text-[14px] leading-[1.55] text-marketing-muted">
-            Forms that talk back.
-          </p>
+      <div className="mx-auto w-full max-w-[1240px] px-5 pb-10 pt-14 sm:px-8 lg:px-12">
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,3fr)_minmax(0,9fr)]">
+          <div>
+            <BrandLogo variant="lockup" size={28} href="/" />
+            <p className="mt-3 font-body text-marketing-muted">
+              Forms that talk back.
+            </p>
+          </div>
+
+          <nav
+            aria-label="Footer"
+            className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4"
+          >
+            {columns.map((column) => (
+              <div key={column.title}>
+                <h2 className="font-display text-[0.9375rem] font-semibold leading-tight text-marketing-ink">
+                  {column.title}
+                </h2>
+                <ul className="mt-2">
+                  {column.links.map((link) => (
+                    <li key={link.href}>
+                      <FooterNavLink link={link} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
         </div>
 
-        <nav
-          aria-label="Footer"
-          className="mx-auto flex max-w-[620px] flex-wrap items-center justify-center gap-x-6 gap-y-1 min-[768px]:mx-0 min-[768px]:grid min-[768px]:max-w-none min-[768px]:grid-flow-col min-[768px]:grid-cols-3 min-[768px]:grid-rows-3 min-[768px]:justify-items-start min-[768px]:gap-x-8 min-[768px]:gap-y-1"
-        >
-          {footerLinks.map((link) => (
-            <FooterNavLink key={link.label} link={link} />
-          ))}
-        </nav>
-      </div>
-
-      <div className="mx-auto flex w-full max-w-[1160px] flex-col items-center gap-2 border-t border-marketing-hair-soft px-4 pb-8 pt-4 text-center min-[768px]:flex-row min-[768px]:justify-between min-[768px]:px-6 min-[768px]:pb-10 min-[768px]:pt-4 min-[768px]:text-left">
-        <Link
-          href="https://github.com/growupanand"
-          target="_blank"
-          rel="noopener noreferrer nofollow"
-          className="inline-flex min-h-7 items-center rounded-sm font-mono text-xs leading-[1.4] text-marketing-text transition-colors duration-200 hover:text-marketing-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marketing-blue-600"
-        >
-          Made by Utkarsh Anand
-        </Link>
-
-        <a
-          href="https://github.com/growupanand/ConvoForm/blob/main/LICENSE"
-          target="_blank"
-          rel="noopener noreferrer nofollow"
-          className="inline-flex min-h-7 items-center rounded-sm font-mono text-xs leading-[1.4] text-marketing-label underline decoration-marketing-hair decoration-dotted underline-offset-4 transition-colors duration-200 hover:text-marketing-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marketing-blue-600"
-        >
-          Open source (Apache 2.0)
-        </a>
+        <div className="mt-12 flex flex-col gap-2 border-t border-marketing-hair-soft pt-6 font-body text-sm text-marketing-text sm:flex-row sm:justify-between">
+          <a
+            href="https://github.com/growupanand"
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className="inline-flex min-h-8 items-center rounded-sm hover:text-marketing-ink"
+          >
+            Made by Utkarsh Anand
+          </a>
+          <a
+            href={`${repositoryUrl}/blob/main/LICENSE`}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className="inline-flex min-h-8 items-center rounded-sm hover:text-marketing-ink"
+          >
+            Open source under Apache 2.0
+          </a>
+        </div>
       </div>
     </footer>
   );

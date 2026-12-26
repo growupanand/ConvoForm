@@ -1,5 +1,6 @@
-import { PLAN_LIMITS, formatFileSize } from "@convoform/common";
-import { BETA_LIMITS } from "@convoform/file-storage/constants";
+import { ExternalLink } from "@/components/marketing/ui";
+import { betaLimitsSentence } from "@/lib/marketingLimits";
+import { selfHostingDocsUrl } from "@/lib/marketingPaths";
 import type { ReactNode } from "react";
 
 /**
@@ -8,11 +9,6 @@ import type { ReactNode } from "react";
  * the FAQ ships without the "(currently …)" clause.
  */
 export const AI_PROVIDER: string | null = null;
-
-const betaResponses = PLAN_LIMITS.FREE_RESPONSES;
-const betaStorage = formatFileSize(BETA_LIMITS.MAX_STORAGE_PER_ORG);
-const maxFileSize = formatFileSize(BETA_LIMITS.MAX_FILE_SIZE);
-const retentionDays = BETA_LIMITS.RETENTION_DAYS;
 
 const dataProviderSentence = AI_PROVIDER
   ? `To run the conversation, answers are sent to a third-party AI model provider (currently ${AI_PROVIDER}).`
@@ -28,14 +24,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: "is-it-free",
     question: "Is it free?",
-    answer: (
-      <>
-        Yes. ConvoForm is in beta, and every feature is free while we&apos;re in
-        beta. The beta limits are {betaResponses} responses per organization and{" "}
-        {betaStorage} of file storage (files up to {maxFileSize} each, kept for{" "}
-        {retentionDays} days).
-      </>
-    ),
+    answer: `Yes. ConvoForm is in beta, and every feature is free while we're in beta. ${betaLimitsSentence}`,
   },
   {
     id: "self-host",
@@ -44,18 +33,19 @@ export const FAQ_ITEMS: FaqItem[] = [
       <>
         Yes. ConvoForm is open source (Apache 2.0). Follow the self-hosting
         guide on{" "}
-        <a
-          href="https://docs.convoform.com/getting-started/self-hosting"
-          target="_blank"
-          rel="noopener noreferrer nofollow"
-          className="rounded-sm text-marketing-blue-600 underline decoration-marketing-blue-200 underline-offset-4 transition-colors duration-200 hover:text-marketing-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marketing-blue-600"
-        >
+        <ExternalLink href={selfHostingDocsUrl}>
           docs.convoform.com
-        </a>{" "}
+        </ExternalLink>{" "}
         to run it with Docker Compose and your own PostgreSQL database and AI
         provider key.
       </>
     ),
+  },
+  {
+    id: "languages",
+    question: "Which languages does it support?",
+    answer:
+      "English and Hindi. You can write one form, translate it with AI, edit any line, and share a link for each language. Answers from both land in the same table.",
   },
   {
     id: "whatsapp-mobile",
