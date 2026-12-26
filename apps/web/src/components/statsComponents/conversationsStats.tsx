@@ -4,23 +4,19 @@ import { StatsCard, type StatsCardProps } from "@/components/common/statsCard";
 import { QueryComponent } from "@/components/queryComponents/queryComponent";
 import { api } from "@/trpc/react";
 
-import { cn, formatDuration } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { Inbox, Radio } from "lucide-react";
 import { StatsGrid } from "./statsGrid";
 import { StatsTitle, StatsTitleSkeleton } from "./statsTitle";
 
 type ConversationsStatsCardProps = {
-  formId?: string;
   title?: string;
-  showExtendedStats?: boolean;
 };
 
 export const ConversationsStats = ({
-  formId,
   title = "Response Metrics",
-  showExtendedStats = false,
 }: ConversationsStatsCardProps) => {
-  const statsQuery = api.conversation.stats.useQuery({ formId });
+  const statsQuery = api.conversation.stats.useQuery({});
   return (
     <QueryComponent
       query={statsQuery}
@@ -58,21 +54,6 @@ export const ConversationsStats = ({
               primaryValue={data.partialTotalCount.toString()}
               description="Respondents who left before finishing"
             />
-
-            {showExtendedStats && (
-              <>
-                <ConversationsStatsCard
-                  title="Average completion time"
-                  primaryValue={formatDuration(data.averageFinishTimeMs, true)}
-                  description="Typical time to submit all answers"
-                />
-                <ConversationsStatsCard
-                  title="Bounce Rate"
-                  primaryValue={`${data.bounceRate}%`}
-                  description="Users who leave without answering any questions"
-                />
-              </>
-            )}
           </StatsGrid>
         </div>
       )}

@@ -1,8 +1,5 @@
-import { MultiChoiceStats } from "@/components/statsComponents/answersStatsComponents/multiChoiceStats";
-import { NumberStats } from "@/components/statsComponents/answersStatsComponents/numberStats";
-import { RatingStats } from "@/components/statsComponents/answersStatsComponents/ratingStats";
-import { ConversationsStats } from "@/components/statsComponents/conversationsStats";
 import { ChartColumnIncreasing } from "lucide-react";
+import { FormAnalytics } from "./_components/analytics/formAnalytics";
 
 type Props = {
   params: Promise<{ formId: string }>;
@@ -20,12 +17,7 @@ export default async function ConversationsStatsPage(props: Readonly<Props>) {
         <span className="transition-all-conversation-heading">Responses</span>{" "}
         <span>Analytics</span>
       </h2>
-      <div className="space-y-10">
-        <ConversationsStats formId={formId} showExtendedStats />
-        <MultiChoiceStats formId={formId} />
-        <RatingStats formId={formId} />
-        <NumberStats formId={formId} />
-      </div>
+      <FormAnalytics formId={formId} />
     </div>
   );
 }

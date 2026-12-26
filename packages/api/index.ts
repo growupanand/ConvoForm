@@ -8,5 +8,12 @@ export {
   personalWorkspaceName,
 } from "@convoform/db/src/authMigration";
 export type { SessionUser } from "./src/trpc";
+export type {
+  FormAnalytics,
+  QuestionAnswer,
+  PersonProgress,
+  QuestionAnalytics,
+  QuestionSummary,
+} from "./src/lib/formAnalytics";
 export { createTRPCContext, appRouter, createCaller };
 export * from "./src/env";

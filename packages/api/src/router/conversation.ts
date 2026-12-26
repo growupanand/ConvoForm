@@ -11,6 +11,10 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 
 import { getOneConversation } from "../actions/conversation";
+import {
+  getFormAnalytics,
+  getQuestionAnswers,
+} from "../actions/conversation/getFormAnalytics";
 import { getOrganizationFormsCountByFormId } from "../actions/conversation/getOrganizationFormsCountByFormId";
 import { handleWebsocketConversationStoppedInsights } from "../actions/conversation/handleWebsocketConversationStoppedInsights";
 import {
@@ -335,14 +339,6 @@ export const conversationRouter = createTRPCRouter({
             sql<number>`count(*) filter (where ${conversation.finishedAt} is null and not ${isLiveConversation})`.mapWith(
               Number,
             ),
-          totalFinishTime:
-            sql<number>`sum(extract(epoch from (${conversation.finishedAt} - ${conversation.createdAt})) * 1000) filter (where ${conversation.finishedAt} is not null)`.mapWith(
-              Number,
-            ),
-          bouncedCount:
-            sql<number>`count(*) filter (where cardinality(${conversation.formFieldResponses}) = 0 or not exists (select 1 from unnest(${conversation.formFieldResponses}) as resp where resp->>'fieldValue' is not null))`.mapWith(
-              Number,
-            ),
         })
         .from(conversation)
         .where(and(...filters));
@@ -353,300 +349,32 @@ export const conversationRouter = createTRPCRouter({
           finishedTotalCount: 0,
           partialTotalCount: 0,
           liveTotalCount: 0,
-          totalFinishTime: 0,
-          bouncedCount: 0,
-          averageFinishTimeMs: 0,
-          bounceRate: 0,
         };
       }
 
-      const stats = {
+      return {
         totalCount: Number(statsResult.totalCount),
         finishedTotalCount: Number(statsResult.finishedTotalCount),
         partialTotalCount: Number(statsResult.partialTotalCount),
         liveTotalCount: Number(statsResult.liveTotalCount),
-        totalFinishTime: Number(statsResult.totalFinishTime),
-        bouncedCount: Number(statsResult.bouncedCount),
       };
-
-      // Calculate average finish time if there are any finished conversations
-      let averageFinishTimeMs = 0;
-      if (stats.finishedTotalCount > 0) {
-        averageFinishTimeMs = Math.floor(
-          stats.totalFinishTime / stats.finishedTotalCount,
-        );
-      }
-
-      // Calculate bounce rate
-      const bounceRate =
-        stats.totalCount > 0
-          ? Math.round((stats.bouncedCount / stats.totalCount) * 100)
-          : 0;
-
-      return { ...stats, averageFinishTimeMs, bounceRate };
     }),
-  multiChoiceStats: orgProtectedProcedure
+  /** Totals, drop-off and answers per question for one form's analytics page. */
+  formAnalytics: orgProtectedProcedure
     .input(
       z.object({
         formId: z.string().min(1),
       }),
     )
-    .query(async ({ input, ctx }) => {
-      const results = await ctx.db
-        .select({
-          fieldName: sql<string>`resp->>'fieldName'`.as("fieldName"),
-          option: sql<string>`resp->>'fieldValue'`.as("option"),
-          count: count().as("count"),
-        })
-        .from(conversation)
-        .innerJoin(
-          sql`unnest(${conversation.formFieldResponses}) as resp`,
-          sql`true`,
-        )
-        .where(
-          and(
-            eq(conversation.organizationId, ctx.orgId),
-            eq(conversation.formId, input.formId),
-            notOwnerPreview(conversation),
-            sql`resp->'fieldConfiguration'->>'inputType' = 'multipleChoice'`,
-            sql`resp->>'fieldValue' is not null`,
-          ),
-        )
-        .groupBy(sql`resp->>'fieldName'`, sql`resp->>'fieldValue'`);
-
-      const fieldStats: Record<
-        string,
-        {
-          fieldName: string;
-          options: { option: string; count: number }[];
-          total: number;
-        }
-      > = {};
-
-      for (const row of results) {
-        if (!fieldStats[row.fieldName]) {
-          fieldStats[row.fieldName] = {
-            fieldName: row.fieldName,
-            options: [],
-            total: 0,
-          };
-        }
-        const stats = fieldStats[row.fieldName];
-        if (stats) {
-          const countValue = Number(row.count);
-          stats.options.push({
-            option: row.option,
-            count: countValue,
-          });
-          stats.total += countValue;
-        }
-      }
-
-      return Object.values(fieldStats).map((field) => ({
-        fieldName: field.fieldName,
-        totalResponses: field.total,
-        options: field.options.map((opt) => ({
-          ...opt,
-          percentage: Math.round((opt.count / field.total) * 100),
-        })),
-      }));
-    }),
-  ratingStats: orgProtectedProcedure
+    .query(({ input, ctx }) => getFormAnalytics(input.formId, ctx)),
+  questionAnswers: orgProtectedProcedure
     .input(
       z.object({
         formId: z.string().min(1),
+        questionId: z.string().min(1),
       }),
     )
-    .query(async ({ input, ctx }) => {
-      const results = await ctx.db
-        .select({
-          fieldName: sql<string>`resp->>'fieldName'`.as("fieldName"),
-          rating: sql<string>`resp->>'fieldValue'`.as("rating"),
-          count: count().as("count"),
-          maxRating:
-            sql<number>`coalesce((resp->'fieldConfiguration'->'inputConfiguration'->>'maxRating')::int, 5)`.as(
-              "maxRating",
-            ),
-        })
-        .from(conversation)
-        .innerJoin(
-          sql`unnest(${conversation.formFieldResponses}) as resp`,
-          sql`true`,
-        )
-        .where(
-          and(
-            eq(conversation.organizationId, ctx.orgId),
-            eq(conversation.formId, input.formId),
-            notOwnerPreview(conversation),
-            sql`resp->'fieldConfiguration'->>'inputType' = 'rating'`,
-            sql`resp->>'fieldValue' is not null`,
-          ),
-        )
-        .groupBy(
-          sql`resp->>'fieldName'`,
-          sql`resp->>'fieldValue'`,
-          sql`resp->'fieldConfiguration'->'inputConfiguration'->>'maxRating'`,
-        );
-
-      const fieldStats: Record<
-        string,
-        {
-          fieldName: string;
-          ratings: { rating: number; count: number }[];
-          totalRatings: number;
-          maxRating: number;
-          sumRatings: number;
-        }
-      > = {};
-
-      for (const row of results) {
-        if (!fieldStats[row.fieldName]) {
-          fieldStats[row.fieldName] = {
-            fieldName: row.fieldName,
-            ratings: [],
-            totalRatings: 0,
-            maxRating: Number(row.maxRating),
-            sumRatings: 0,
-          };
-        }
-        const stats = fieldStats[row.fieldName];
-        if (stats) {
-          const ratingValue = Number.parseInt(row.rating, 10);
-          const countValue = Number(row.count);
-          if (!Number.isNaN(ratingValue)) {
-            stats.ratings.push({
-              rating: ratingValue,
-              count: countValue,
-            });
-            stats.totalRatings += countValue;
-            stats.sumRatings += ratingValue * countValue;
-          }
-        }
-      }
-
-      return Object.values(fieldStats).map((field) => {
-        const averageRating =
-          field.totalRatings > 0
-            ? (field.sumRatings / field.totalRatings).toFixed(1)
-            : "0";
-
-        const distribution = Array.from(
-          { length: field.maxRating },
-          (_, i) => i + 1,
-        ).map((ratingValue) => {
-          const ratingData = field.ratings.find(
-            (r) => r.rating === ratingValue,
-          );
-          const countValue = ratingData?.count ?? 0;
-          return {
-            rating: ratingValue,
-            count: countValue,
-            percentage:
-              field.totalRatings > 0
-                ? Math.round((countValue / field.totalRatings) * 100)
-                : 0,
-          };
-        });
-
-        return {
-          fieldName: field.fieldName,
-          totalResponses: field.totalRatings,
-          averageRating,
-          maxRating: field.maxRating,
-          distribution,
-        };
-      });
-    }),
-  numberStats: orgProtectedProcedure
-    .input(
-      z.object({
-        formId: z.string().min(1),
-      }),
-    )
-    .query(async ({ input, ctx }) => {
-      // Snapshot labels and affixes come from the newest conversation for the
-      // field. Older responses still contribute to the numeric aggregates.
-      const latestSnapshotOrder = sql`${conversation.createdAt} DESC, ${conversation.id} DESC`;
-      const results = await ctx.db
-        .select({
-          fieldId: sql<string>`resp->>'id'`.as("fieldId"),
-          fieldName:
-            sql<string>`(array_agg(resp->>'fieldName' ORDER BY ${latestSnapshotOrder}))[1]`.as(
-              "fieldName",
-            ),
-          count: count().as("count"),
-          min: sql<string>`min((resp->>'fieldValue')::numeric)`.as("min"),
-          max: sql<string>`max((resp->>'fieldValue')::numeric)`.as("max"),
-          average: sql<string>`avg((resp->>'fieldValue')::numeric)`.as(
-            "average",
-          ),
-          prefix: sql<
-            string | null
-          >`(array_agg(resp->'fieldConfiguration'->'inputConfiguration'->>'prefix' ORDER BY ${latestSnapshotOrder}))[1]`.as(
-            "prefix",
-          ),
-          suffix: sql<
-            string | null
-          >`(array_agg(resp->'fieldConfiguration'->'inputConfiguration'->>'suffix' ORDER BY ${latestSnapshotOrder}))[1]`.as(
-            "suffix",
-          ),
-        })
-        .from(conversation)
-        .innerJoin(
-          sql`unnest(${conversation.formFieldResponses}) as resp`,
-          sql`true`,
-        )
-        .where(
-          and(
-            eq(conversation.organizationId, ctx.orgId),
-            eq(conversation.formId, input.formId),
-            notOwnerPreview(conversation),
-            sql`resp->'fieldConfiguration'->>'inputType' = 'number'`,
-            sql`resp->>'fieldValue' ~ '^-?[0-9]+(\\.[0-9]+)?$'`,
-          ),
-        )
-        .groupBy(sql`resp->>'id'`);
-
-      const stats: Array<{
-        fieldId: string;
-        fieldName: string;
-        count: number;
-        min: number;
-        max: number;
-        average: number;
-        prefix: string | null;
-        suffix: string | null;
-      }> = [];
-
-      for (const row of results) {
-        const countValue = Number(row.count);
-        const minValue = Number(row.min);
-        const maxValue = Number(row.max);
-        const averageValue = Number(row.average);
-
-        if (
-          !Number.isFinite(countValue) ||
-          !Number.isFinite(minValue) ||
-          !Number.isFinite(maxValue) ||
-          !Number.isFinite(averageValue)
-        ) {
-          continue;
-        }
-
-        stats.push({
-          fieldId: row.fieldId,
-          fieldName: row.fieldName,
-          count: countValue,
-          min: minValue,
-          max: maxValue,
-          average: Math.round(averageValue * 100) / 100,
-          prefix: row.prefix ?? null,
-          suffix: row.suffix ?? null,
-        });
-      }
-
-      return stats;
-    }),
+    .query(({ input, ctx }) => getQuestionAnswers(input, ctx)),
   getDemoFormResponses: publicProcedure
     .input(
       z.object({

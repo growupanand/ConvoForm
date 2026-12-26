@@ -36,8 +36,6 @@ describe("conversationRouter.stats", () => {
       finishedTotalCount: 5,
       liveTotalCount: 3,
       partialTotalCount: 2,
-      totalFinishTime: 250000,
-      bouncedCount: 4,
     };
 
     mockDb.select.mockReturnValue({
@@ -55,8 +53,5 @@ describe("conversationRouter.stats", () => {
     expect(result.finishedTotalCount).toBe(5);
     expect(result.liveTotalCount).toBe(3);
     expect(result.partialTotalCount).toBe(2);
-    expect(result.averageFinishTimeMs).toBe(50000);
-    expect(result.bouncedCount).toBe(4);
-    expect(result.bounceRate).toBe(40);
   });
 });

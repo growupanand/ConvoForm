@@ -99,13 +99,13 @@ Manages form submissions (conversations) between respondents and the form.
     - **Output**: Created conversation.
 - **`stats`** (`query`, `orgProtectedProcedure`)
     - **Input**: `{ formId?: string }`
-    - **Output**: Statistics object (totalCount, finishedTotalCount, bounceRate, etc.).
-- **`multiChoiceStats`** (`query`, `orgProtectedProcedure`)
+    - **Output**: Statistics object (totalCount, finishedTotalCount, partialTotalCount, liveTotalCount).
+- **`formAnalytics`** (`query`, `orgProtectedProcedure`)
     - **Input**: `{ formId: string }`
-    - **Output**: Aggregated stats for multiple choice fields.
-- **`ratingStats`** (`query`, `orgProtectedProcedure`)
-    - **Input**: `{ formId: string }`
-    - **Output**: Aggregated stats for rating fields.
+    - **Output**: `FormAnalytics`: totals, median finish time, and per question the answered, left-here and follow-up counts, a summary for its field type and the latest answers. With fewer than 30 respondents it holds every answer and the progress of each person (`people`, otherwise `null`). People still filling in the form are only counted in `liveCount`; owner previews are left out.
+- **`questionAnswers`** (`query`, `orgProtectedProcedure`)
+    - **Input**: `{ formId: string, questionId: string }`
+    - **Output**: `QuestionAnswer[]`: every answer to one question, newest first. For a multiple choice question, only the answers people typed themselves.
 - **`updateFormFieldResponses`** (`mutation`, `publicProcedure`)
     - **Input**: `{ id: string, formFieldResponses: ... }`
 - **`updateTranscript`** (`mutation`, `publicProcedure`)
