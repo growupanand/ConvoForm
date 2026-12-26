@@ -1,5 +1,7 @@
 import { relations } from "drizzle-orm";
 
+import { aiProviderCredential } from "./aiProviders/aiProviderCredential";
+import { organizationAiSettings } from "./aiProviders/organizationAiSettings";
 import { channelConnection } from "./channelConnections/channelConnection";
 import { conversation } from "./conversations/conversation";
 import { fileUpload } from "./fileUploads/fileUpload";
@@ -30,7 +32,25 @@ export const formRelations = relations(form, ({ many, one }) => ({
   formIntegrations: many(formIntegration),
   spreadsheet: one(formSpreadsheet),
   webhookEndpoints: many(webhookEndpoint),
+  // Matched on the form's organization, so a respondent request can read the
+  // owner's encrypted AI keys in the query that already loads the form.
+  aiProviderCredentials: many(aiProviderCredential),
+  organizationAiSettings: one(organizationAiSettings, {
+    fields: [form.organizationId],
+    references: [organizationAiSettings.organizationId],
+  }),
 }));
+
+/** The other side of `form.aiProviderCredentials`, which Drizzle requires. */
+export const aiProviderCredentialRelations = relations(
+  aiProviderCredential,
+  ({ one }) => ({
+    form: one(form, {
+      fields: [aiProviderCredential.organizationId],
+      references: [form.organizationId],
+    }),
+  }),
+);
 
 export const formVersionRelations = relations(formVersion, ({ one }) => ({
   form: one(form, {

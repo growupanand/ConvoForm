@@ -59,6 +59,8 @@ export class CoreService {
     validatePhotoAnswer?: ConversationServiceDeps["validatePhotoAnswer"];
     /** Omit for previews and playgrounds, which must not send analytics. */
     trackEvent?: ConversationServiceDeps["trackEvent"];
+    /** The organization's own AI keys, loaded next to the conversation. */
+    byok?: ConversationServiceDeps["byok"];
   }) {
     this.conversationManager = new ConversationManager({
       conversation: opts.conversation,
@@ -77,6 +79,7 @@ export class CoreService {
         validateVideoAnswer: opts.validateVideoAnswer,
         validatePhotoAnswer: opts.validatePhotoAnswer,
         trackEvent: opts.trackEvent,
+        byok: opts.byok,
       } satisfies ConversationServiceDeps,
     );
   }

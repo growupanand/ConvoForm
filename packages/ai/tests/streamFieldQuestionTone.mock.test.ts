@@ -3,7 +3,6 @@ import {
   DEFAULT_FORM_TONE,
   type FormFieldResponses,
 } from "@convoform/db/src/schema";
-import { getGenerateEndMessageSystemPrompt } from "../src/ai-actions/generateEndMessage";
 import {
   buildGenerateFieldQuestionPrompt,
   getGenerateFieldQuestionSystemPrompt,
@@ -115,40 +114,5 @@ Respond with only the question text. No explanations or additional formatting.`;
     expect(questionPrompt).toContain("### RESPONSE LANGUAGE");
     expect(questionPrompt).toContain("Hindi (hi)");
     expect(questionPrompt).toContain("Devanagari");
-  });
-});
-
-describe("end message tone prompt", () => {
-  const baseEndParams = {
-    formOverview: "A contact form",
-    transcript: [],
-    formFieldResponses: [],
-  };
-
-  it("keeps the default end message prompt unchanged", () => {
-    const withoutTone = getGenerateEndMessageSystemPrompt(baseEndParams);
-    const withDefault = getGenerateEndMessageSystemPrompt({
-      ...baseEndParams,
-      tone: DEFAULT_FORM_TONE,
-    });
-
-    expect(withDefault).toBe(withoutTone);
-    expect(withDefault).not.toContain("### TONE OF VOICE");
-  });
-
-  it("adds preset and custom tones to the end message prompt", () => {
-    const presetPrompt = getGenerateEndMessageSystemPrompt({
-      ...baseEndParams,
-      tone: { preset: "playful", customText: "" },
-    });
-    expect(presetPrompt).toContain("### TONE OF VOICE");
-    expect(presetPrompt).toContain("Light, upbeat and fun");
-
-    const customPrompt = getGenerateEndMessageSystemPrompt({
-      ...baseEndParams,
-      tone: { preset: "custom", customText: "Grateful and concise" },
-    });
-    expect(customPrompt).toContain("Grateful and concise");
-    expect(customPrompt).toContain("must never change which fields are asked");
   });
 });

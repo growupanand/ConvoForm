@@ -75,7 +75,6 @@ export const llmActionType = z.enum([
   "extractFieldAnswer",
   "generateFieldQuestion",
   "generateConversationName",
-  "generateEndMessage",
   "generateFormFields",
   "generateFormMetadata",
   "generateConversationInsights",

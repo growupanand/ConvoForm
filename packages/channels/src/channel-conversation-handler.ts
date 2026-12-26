@@ -13,7 +13,7 @@
  * streaming — they send/receive complete messages.
  */
 
-import { CoreService } from "@convoform/ai";
+import { type ByokSession, CoreService } from "@convoform/ai";
 import type { PhotoAnswerValidator, VideoAnswerValidator } from "@convoform/ai";
 import type { RespondentEventTracker } from "@convoform/api/src/actions/conversation/respondentEvents";
 import type { CoreConversation } from "@convoform/db/src/schema";
@@ -23,6 +23,13 @@ import type { EdgeTracer } from "@convoform/tracing";
 import type { ChannelMessage } from "./channel";
 import type { SessionManager } from "./session-manager";
 
+/** A conversation and the AI keys its organization wants to use for it. */
+export interface LoadedConversation {
+  conversation: CoreConversation;
+  /** Null or left out: ConvoForm's default models are used. */
+  byok?: ByokSession | null;
+}
+
 /**
  * Options for creating/fetching conversations during channel message handling.
  */
@@ -31,16 +38,16 @@ export interface ConversationOperations {
    * Fetch an existing conversation by ID.
    *
    * @param conversationId - The conversation ID to fetch
-   * @returns The full CoreConversation object
+   * @returns The full CoreConversation object and the organization's AI keys
    */
-  getConversation: (conversationId: string) => Promise<CoreConversation>;
+  getConversation: (conversationId: string) => Promise<LoadedConversation>;
 
   /**
    * Create a new conversation for a form, including channel metadata.
    *
    * @param formId - The form to start a conversation for
    * @param channelInfo - Channel-specific info to attach to the conversation
-   * @returns The newly created CoreConversation object
+   * @returns The new CoreConversation object and the organization's AI keys
    */
   createConversation: (
     formId: string,
@@ -49,14 +56,18 @@ export interface ConversationOperations {
       channelSenderId: string;
       metadata?: Record<string, unknown>;
     },
-  ) => Promise<CoreConversation>;
+  ) => Promise<LoadedConversation>;
 
   /**
    * Persist a conversation update to the database.
    *
    * @param conversation - The updated conversation object
+   * @param options.byok - The AI keys that were loaded with the conversation
    */
-  updateConversation: (conversation: CoreConversation) => Promise<void>;
+  updateConversation: (
+    conversation: CoreConversation,
+    options?: Pick<LoadedConversation, "byok">,
+  ) => Promise<void>;
 
   /**
    * Validate a video answer. Channels cannot record videos, so this is mostly
@@ -229,7 +240,7 @@ export class ChannelConversationHandler {
   ): Promise<string> {
     const { channelType, senderId, metadata } = message;
 
-    const conversation = await operations.createConversation(formId, {
+    const { conversation, byok } = await operations.createConversation(formId, {
       channelType,
       channelSenderId: senderId,
       metadata,
@@ -252,7 +263,9 @@ export class ChannelConversationHandler {
     const tracker = operations.createEventTracker?.(conversation);
     const coreService = new CoreService({
       conversation,
-      onUpdateConversation: operations.updateConversation,
+      onUpdateConversation: (updatedConversation) =>
+        operations.updateConversation(updatedConversation, { byok }),
+      byok,
       validateVideoAnswer: operations.validateVideoAnswer,
       validatePhotoAnswer: operations.validatePhotoAnswer,
       trackEvent: tracker?.track,
@@ -265,9 +278,8 @@ export class ChannelConversationHandler {
     timer.checkpoint("ai_stream_consumed");
 
     // Update session with the conversation context
-    const updatedConversation = await operations.getConversation(
-      conversation.id,
-    );
+    const { conversation: updatedConversation } =
+      await operations.getConversation(conversation.id);
 
     await this.sessionManager.setSession(channelType, senderId, formId, {
       conversationId: conversation.id,
@@ -294,7 +306,8 @@ export class ChannelConversationHandler {
     timer: ReturnType<ILogger["startTimer"]>,
     conversationLogger: ILogger,
   ): Promise<string> {
-    const conversation = await operations.getConversation(conversationId);
+    const { conversation, byok } =
+      await operations.getConversation(conversationId);
     timer.checkpoint("conversation_fetched");
 
     // Conversation already completed — clean up session
@@ -319,7 +332,9 @@ export class ChannelConversationHandler {
     const tracker = operations.createEventTracker?.(conversation);
     const coreService = new CoreService({
       conversation,
-      onUpdateConversation: operations.updateConversation,
+      onUpdateConversation: (updatedConversation) =>
+        operations.updateConversation(updatedConversation, { byok }),
+      byok,
       validateVideoAnswer: operations.validateVideoAnswer,
       validatePhotoAnswer: operations.validatePhotoAnswer,
       trackEvent: tracker?.track,
@@ -332,7 +347,7 @@ export class ChannelConversationHandler {
     timer.checkpoint("ai_stream_consumed");
 
     // Re-fetch conversation to get the updated state
-    const updatedConversation =
+    const { conversation: updatedConversation } =
       await operations.getConversation(conversationId);
 
     // If conversation is complete, clean up the session

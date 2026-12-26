@@ -11,6 +11,9 @@ mock.module("@convoform/logger", () => ({
     error: loggerErrorMock,
     warn: loggerWarnMock,
     flush: loggerFlushMock,
+    // Bun keeps this mock for the test files that run after this one.
+    debug: mock(),
+    startTimer: mock(() => ({ end: mock() })),
   })),
 }));
 

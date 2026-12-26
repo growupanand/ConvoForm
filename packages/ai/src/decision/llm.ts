@@ -1,5 +1,6 @@
 import { type LanguageModel, generateObject } from "ai";
 import { z } from "zod/v4";
+import type { ResolvedModel } from "../byok/resolveModel";
 import { getProviderModel } from "../llm-providers";
 import type { LLMProviderName } from "../providers-config";
 import type { LlmDecisionModelConfig } from "./config";
@@ -39,6 +40,45 @@ export type LlmDecisionAdapterOptions = {
   /** Injectable for tests */
   generate?: LlmDecisionGenerate;
 };
+
+/** An answer check on the organization's own LLM. */
+export function createByokLlmDecisionAdapter(
+  resolved: Pick<ResolvedModel, "model" | "provider" | "modelId">,
+): DecisionAdapter {
+  return {
+    provider: "llm",
+    async check(input, { signal }) {
+      const { object } = await generateObject({
+        model: resolved.model,
+        system: getDecisionSystemPrompt(),
+        prompt: buildDecisionPrompt(input),
+        schema: llmDecisionOutputSchema,
+        abortSignal: signal,
+        ...getByokDecisionCallSettings(resolved),
+      });
+
+      return object;
+    },
+  };
+}
+
+/** Shared by the answer check and the labels, which run on any model. */
+export function getByokDecisionCallSettings({
+  provider,
+  modelId,
+}: Pick<ResolvedModel, "provider" | "modelId">) {
+  return {
+    // Reasoning models spend part of this before they write the answer.
+    maxOutputTokens: 1000,
+    // A failed call goes to ConvoForm's model instead.
+    maxRetries: 0,
+    // Other Groq models reject this option.
+    providerOptions:
+      provider === "groq" && modelId.includes("gpt-oss")
+        ? { groq: { reasoningEffort: "low" } }
+        : undefined,
+  };
+}
 
 export function createLlmDecisionAdapter(
   config: LlmDecisionModelConfig,

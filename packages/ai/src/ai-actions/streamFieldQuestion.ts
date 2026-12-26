@@ -13,14 +13,14 @@ import {
   type ToolSet,
   streamText,
 } from "ai";
-import { getModelConfig, getModelInfo } from "../config";
+import { type AiCallOptions, createStreamModel } from "../byok/withFallback";
 import {
   buildCollectedFieldsContextPrompt,
   buildConversationContextPrompt,
 } from "../prompts/promptHelpers";
 import { buildToneOfVoicePrompt } from "../prompts/tonePrompt";
 
-export interface StreamFieldQuestionParams {
+export interface StreamFieldQuestionParams extends AiCallOptions {
   formOverview: string;
   transcript: Transcript[];
   formFieldResponses: FormFieldResponses[];
@@ -52,14 +52,11 @@ export function streamFieldQuestion(
   onFinish?: StreamTextOnFinishCallback<ToolSet> | undefined,
 ) {
   const { tracer } = params;
-  const modelInfo = getModelInfo();
 
   const spanAttributes = {
     field_id: params.currentField.id,
     field_name: params.currentField.fieldName,
     field_type: params.currentField.fieldConfiguration.inputType,
-    ai_provider: modelInfo.provider,
-    ai_model: modelInfo.model,
     ai_is_first_question: params.isFirstQuestion ?? false,
   };
 
@@ -103,13 +100,27 @@ export function streamFieldQuestion(
 
     const abortSignal = AbortSignal.timeout(QUESTION_TIMEOUT_MS);
 
+    const { model, maxRetries = 3 } = createStreamModel({
+      byok: params.byok,
+      metadata: context,
+      onByokFailure: params.onByokFailure,
+      onModelAttempt: (modelInfo) => {
+        streamSpan?.setAttributes({
+          ai_provider: modelInfo.provider,
+          ai_model: modelInfo.model,
+          ai_model_source: modelInfo.modelSource,
+        });
+        params.onModelAttempt?.(modelInfo);
+      },
+    });
+
     const streamResult = streamText({
-      model: params.model || getModelConfig(context),
+      model: params.model || model,
       temperature: 0.3,
       // Reasoning models can spend part of the budget before visible text.
       // A larger cap avoids an empty question in Hindi.
       maxOutputTokens: 800,
-      maxRetries: 3,
+      maxRetries,
       abortSignal,
       system: getGenerateFieldQuestionSystemPrompt(
         params.formOverview,

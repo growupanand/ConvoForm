@@ -5,6 +5,7 @@ import type {
   UserSentiment,
   UserTone,
 } from "@convoform/db/src/schema";
+import type { AiCallOptions } from "../byok/withFallback";
 
 export type LabelCategory = {
   id: string;
@@ -90,7 +91,7 @@ export type GeneratedConversationLabels = {
   generatedAt: Date;
 };
 
-export type LabelDeps = {
+export type LabelDeps = Pick<AiCallOptions, "byok" | "onByokFailure"> & {
   provider?: LabelProvider;
   model?: string;
   timeoutMs?: number;

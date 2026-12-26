@@ -1,11 +1,15 @@
-import { getByokProvider, supportsAiUseCase } from "@convoform/ai";
 import {
-  decryptAiCredentialSecret,
+  getByokConfig,
+  getByokProvider,
+  supportsAiUseCase,
+} from "@convoform/ai";
+import {
   encryptAiCredentialSecret,
   getAiCredentialLast4,
 } from "@convoform/common";
 import { and, eq, ne } from "@convoform/db";
 import {
+  type AiCredentialStatus,
   type AiProviderCredential,
   type AiUseCase,
   type OrganizationAiSettings,
@@ -26,10 +30,10 @@ import {
   recordAiProviderAudit,
 } from "../lib/aiCredentials/audit";
 import {
-  getAiCredentialMasterKey,
   getCurrentAiCredentialKeyVersion,
   getCurrentAiCredentialMasterKey,
 } from "../lib/aiCredentials/masterKeys";
+import { decryptCredentialSecret } from "../lib/aiCredentials/organizationAi";
 import { assertSafeAiBaseUrl } from "../lib/aiCredentials/ssrf";
 import {
   type AiProviderConnectionTestResult,
@@ -220,21 +224,16 @@ async function getCredentialForOrg(
   return row;
 }
 
-/** Throws when the stored secret or its master key cannot be used. */
-async function decryptCredentialSecret(
-  credential: AiProviderCredential,
-): Promise<string> {
-  return decryptAiCredentialSecret({
-    ciphertext: {
-      encryptedSecret: credential.encryptedSecret,
-      iv: credential.iv,
-      wrappedDataKey: credential.wrappedDataKey,
-      keyVersion: credential.keyVersion,
-    },
-    organizationId: credential.organizationId,
-    provider: credential.provider,
-    masterKey: getAiCredentialMasterKey(credential.keyVersion),
-  });
+/** Switching a broken key off and on must not skip the connection test. */
+function getEnabledStatus({
+  consecutiveFailures,
+  lastTestResult,
+}: AiProviderCredential): AiCredentialStatus {
+  if (consecutiveFailures >= getByokConfig().failureLimit) {
+    return "failing";
+  }
+
+  return lastTestResult === "success" ? "active" : "untested";
 }
 
 function assertCredentialIsActive(credential: AiProviderCredential) {
@@ -442,6 +441,8 @@ async function updateCredentialTestState(
     lastTestedAt: updatedAt,
     lastTestResult: params.lastTestResult,
     updatedAt,
+    // Only a passing test ends a series of failed calls for a `failing` key.
+    ...(params.status === "active" ? { consecutiveFailures: 0 } : {}),
   };
 
   // Only the exact key that was tested may change status. If the credential
@@ -616,6 +617,9 @@ export const aiProviderRouter = createTRPCRouter({
                 status: "untested",
                 lastTestedAt: null,
                 lastTestResult: null,
+                consecutiveFailures: 0,
+                lastFailureCode: null,
+                lastFailureAt: null,
                 updatedAt: new Date(),
               })
               .where(
@@ -794,11 +798,7 @@ export const aiProviderRouter = createTRPCRouter({
           input.id,
         );
 
-        const status = input.enabled
-          ? existing.lastTestResult === "success"
-            ? "active"
-            : "untested"
-          : "disabled";
+        const status = input.enabled ? getEnabledStatus(existing) : "disabled";
 
         const [row] = await tx
           .update(aiProviderCredential)

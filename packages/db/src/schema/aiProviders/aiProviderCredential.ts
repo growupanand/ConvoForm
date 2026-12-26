@@ -41,6 +41,14 @@ export const aiProviderCredential = pgTable(
     lastTestedAt: timestamp("lastTestedAt"),
     /** Safe machine-readable result code, never a provider message */
     lastTestResult: text("lastTestResult"),
+    /**
+     * Runtime failures since the last working call. At the limit the key becomes
+     * `failing`, and only a passing test makes it `active` again.
+     */
+    consecutiveFailures: integer("consecutiveFailures").default(0).notNull(),
+    /** Safe error code of the last failed call, never a provider message */
+    lastFailureCode: text("lastFailureCode"),
+    lastFailureAt: timestamp("lastFailureAt"),
     createdBy: text("createdBy").notNull(),
   },
   (table) => [

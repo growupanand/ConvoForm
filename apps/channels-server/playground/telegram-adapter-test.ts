@@ -53,7 +53,7 @@ function buildMockOperations(): ConversationOperations {
       for (const [, conv] of mockConversations) {
         if (conv.id === conversationId) {
           const finished = conv.questionIndex >= QUESTIONS.length;
-          return {
+          const conversation = {
             id: conv.id,
             formId: MOCK_FORM_ID,
             name: "Mock Conversation",
@@ -95,6 +95,7 @@ function buildMockOperations(): ConversationOperations {
               customEndScreenMessage: null,
             },
           } as any;
+          return { conversation };
         }
       }
       throw new Error(`Conversation not found: ${conversationId}`);
@@ -107,7 +108,7 @@ function buildMockOperations(): ConversationOperations {
         answers: [],
         questionIndex: 0,
       });
-      return {
+      const conversation = {
         id,
         formId,
         name: "Mock Conversation",
@@ -149,6 +150,7 @@ function buildMockOperations(): ConversationOperations {
           customEndScreenMessage: null,
         },
       } as any;
+      return { conversation };
     },
 
     updateConversation: async () => {
@@ -206,10 +208,13 @@ async function pollAndProcess() {
         await sendTelegramMessage(message.senderId, firstQuestion);
 
         // Create mock session
-        const conv = await ops.createConversation(MOCK_FORM_ID, {
-          channelType: "telegram",
-          channelSenderId: message.senderId,
-        });
+        const { conversation: conv } = await ops.createConversation(
+          MOCK_FORM_ID,
+          {
+            channelType: "telegram",
+            channelSenderId: message.senderId,
+          },
+        );
         sessionManager.setSession("telegram", message.senderId, MOCK_FORM_ID, {
           conversationId: conv.id,
           currentFieldId: "field_0",

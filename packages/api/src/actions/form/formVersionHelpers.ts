@@ -1,3 +1,4 @@
+import type { OrganizationAi } from "@convoform/ai/src/byok/session";
 import { eq } from "@convoform/db";
 import {
   type Conversation,
@@ -17,6 +18,7 @@ import {
   buildFormVersionSnapshot,
   normalizeFormDesignSnapshots,
 } from "@convoform/db/src/schema/formVersions/snapshot";
+import { findFormWithOrganizationAi } from "../../lib/aiCredentials/organizationAi";
 import { formNotFoundError, formOrgWhere } from "../../lib/formAccess";
 import type { ActionContext } from "../../types/actionContextType";
 import { getOneFormWithFields } from "./getOneFormWithFields";
@@ -120,7 +122,47 @@ export async function getPublishedFormWithFields(
     where: eq(form.id, formId),
   });
 
-  if (!formRow || !formRow.isPublished) {
+  return formRow && (await resolvePublishedForm(formRow, ctx));
+}
+
+export type FormWithOrganizationAi = {
+  form: PublishedFormWithFields;
+  /** Encrypted AI keys of the form's organization. Never send to a client. */
+  organizationAi: OrganizationAi | null;
+};
+
+/** `getPublishedFormWithFields` plus the owner's AI keys, in one query. */
+export async function getPublishedFormWithOrganizationAi(
+  formId: string,
+  ctx: ActionContext,
+): Promise<FormWithOrganizationAi | undefined> {
+  const result = await findFormRowWithOrganizationAi(formId, ctx);
+  const publishedForm =
+    result && (await resolvePublishedForm(result.form, ctx));
+
+  return (
+    publishedForm && {
+      form: publishedForm,
+      organizationAi: result.organizationAi,
+    }
+  );
+}
+
+function findFormRowWithOrganizationAi(formId: string, ctx: ActionContext) {
+  return findFormWithOrganizationAi((aiRelations) =>
+    ctx.db.query.form.findFirst({
+      where: eq(form.id, formId),
+      with: aiRelations,
+    }),
+  );
+}
+
+async function resolvePublishedForm(
+  formRow: Form,
+  ctx: ActionContext,
+): Promise<PublishedFormWithFields | undefined> {
+  const formId = formRow.id;
+  if (!formRow.isPublished) {
     return undefined;
   }
 
@@ -166,10 +208,31 @@ export async function getFormForConversation(
     where: eq(form.id, conversation.formId),
   });
 
-  if (!formRow) {
-    return undefined;
-  }
+  return formRow && (await resolveConversationForm(formRow, conversation, ctx));
+}
 
+/** `getFormForConversation` plus the owner's AI keys, in one query. */
+export async function getFormForConversationWithOrganizationAi(
+  conversation: Pick<Conversation, "formId" | "formVersionId" | "metaData">,
+  ctx: ActionContext,
+): Promise<FormWithOrganizationAi | undefined> {
+  const result = await findFormRowWithOrganizationAi(conversation.formId, ctx);
+  const conversationForm =
+    result && (await resolveConversationForm(result.form, conversation, ctx));
+
+  return (
+    conversationForm && {
+      form: conversationForm,
+      organizationAi: result.organizationAi,
+    }
+  );
+}
+
+async function resolveConversationForm(
+  formRow: Form,
+  conversation: Pick<Conversation, "formId" | "formVersionId" | "metaData">,
+  ctx: ActionContext,
+): Promise<PublishedFormWithFields | undefined> {
   if (conversation.formVersionId) {
     const version = await getFormVersionById(conversation.formVersionId, ctx);
     if (version) {

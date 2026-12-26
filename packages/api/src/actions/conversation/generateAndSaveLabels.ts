@@ -1,4 +1,5 @@
 import { generateConversationLabels } from "@convoform/ai";
+import type { ByokSession } from "@convoform/ai/src/byok/session";
 import { eq, sql } from "@convoform/db";
 import {
   type Conversation,
@@ -8,6 +9,7 @@ import {
 } from "@convoform/db/src/schema";
 import { createConversationLogger } from "@convoform/logger";
 
+import { findFormWithByokSession } from "../../lib/aiCredentials/organizationAi";
 import type { ActionContext } from "../../types/actionContextType";
 
 type ConversationForLabels = Pick<
@@ -36,6 +38,10 @@ export type GenerateAndSaveLabelsResult =
 export async function generateAndSaveLabels(
   conversationData: ConversationForLabels,
   ctx: ActionContext,
+  options: {
+    /** The request's own AI keys. Left out, they are read with the form. */
+    byok?: ByokSession | null;
+  } = {},
 ): Promise<GenerateAndSaveLabelsResult> {
   const logger = createConversationLogger({
     conversationId: conversationData.id,
@@ -59,14 +65,21 @@ export async function generateAndSaveLabels(
   }
 
   try {
-    const formData = await ctx.db.query.form.findFirst({
-      where: eq(form.id, conversationData.formId),
-      columns: {
-        name: true,
-        overview: true,
-        labelSettings: true,
-      },
-    });
+    const { form: formData, byok } = await findFormWithByokSession(
+      options.byok,
+      (aiRelations) =>
+        ctx.db.query.form.findFirst({
+          where: eq(form.id, conversationData.formId),
+          columns: {
+            organizationId: true,
+            name: true,
+            overview: true,
+            labelSettings: true,
+          },
+          with: aiRelations,
+        }),
+      ctx,
+    );
 
     const categorySettings = formData?.labelSettings;
     const categories =
@@ -87,7 +100,7 @@ export async function generateAndSaveLabels(
           organizationId: conversationData.organizationId,
         },
       },
-      {},
+      { byok },
     );
 
     if (!hasAnyLabel(labels)) {

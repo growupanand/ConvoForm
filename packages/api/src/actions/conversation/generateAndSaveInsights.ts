@@ -1,9 +1,11 @@
+import type { ByokSession } from "@convoform/ai/src/byok/session";
 import { analytics } from "@convoform/analytics";
 import { eq, sql } from "@convoform/db";
 import { conversation, form } from "@convoform/db/src/schema";
 import { createConversationLogger } from "@convoform/logger";
 
 import { generateConversationInsights } from "../../lib/ai";
+import { findFormWithByokSession } from "../../lib/aiCredentials/organizationAi";
 import type { ActionContext } from "../../types/actionContextType";
 import {
   type ConversationForInsights,
@@ -27,6 +29,8 @@ export async function generateAndSaveInsights(
     trigger: InsightsTrigger;
     isPartial: boolean;
     completionStatus: "completed" | "abandoned";
+    /** The request's own AI keys. Left out, they are read with the form. */
+    byok?: ByokSession | null;
   },
 ) {
   const logger = createConversationLogger({
@@ -66,10 +70,16 @@ export async function generateAndSaveInsights(
   logger.info("insights:start", { trigger: options.trigger });
 
   try {
-    const formData = await ctx.db.query.form.findFirst({
-      where: eq(form.id, conversationData.formId),
-      columns: { defaultLanguage: true },
-    });
+    const { form: formData, byok } = await findFormWithByokSession(
+      options.byok,
+      (aiRelations) =>
+        ctx.db.query.form.findFirst({
+          where: eq(form.id, conversationData.formId),
+          columns: { organizationId: true, defaultLanguage: true },
+          with: aiRelations,
+        }),
+      ctx,
+    );
     // Admin-facing output stays in the form's default language, whatever
     // language the respondent used.
     const outputLanguage = formData?.defaultLanguage;
@@ -82,7 +92,7 @@ export async function generateAndSaveInsights(
         formId: conversationData.formId,
         organizationId: conversationData.organizationId,
       },
-      { isPartial: options.isPartial, outputLanguage },
+      { isPartial: options.isPartial, outputLanguage, byok },
     );
 
     const insights = {

@@ -5,11 +5,11 @@ import { getLogger } from "@convoform/logger";
 import type { EdgeTracer } from "@convoform/tracing";
 import { type LanguageModel, generateObject } from "ai";
 import { z } from "zod/v4";
-import { getModelConfig, getModelInfo } from "../config";
+import { type AiCallOptions, runWithFallback } from "../byok/withFallback";
 import { buildConversationContextPrompt } from "../prompts/promptHelpers";
 import { enforceRatingAnswerConstraints } from "../utils/validateRatingAnswer";
 
-export type ExtractFieldAnswerParams = {
+export type ExtractFieldAnswerParams = AiCallOptions & {
   formOverview: string;
   transcript: Transcript[];
   currentField: FormFieldResponses;
@@ -44,14 +44,11 @@ export type ExtractFieldAnswerOutput = z.infer<
  */
 export async function extractFieldAnswer(params: ExtractFieldAnswerParams) {
   const { tracer } = params;
-  const modelInfo = getModelInfo();
 
   const spanAttributes = {
     field_id: params.currentField.id,
     field_name: params.currentField.fieldName,
     field_type: params.currentField.fieldConfiguration.inputType,
-    ai_provider: modelInfo.provider,
-    ai_model: modelInfo.model,
   };
 
   // Context for non-traced logger (error cases only)
@@ -70,15 +67,33 @@ export async function extractFieldAnswer(params: ExtractFieldAnswerParams) {
   );
 
   try {
-    const result = await generateObject({
-      model: params.model || getModelConfig(context),
-      temperature: 0.1,
-      system: getExtractFieldAnswerSystemPrompt(params.formOverview),
-      prompt: buildExtractFieldAnswerPrompt(params),
-      schema: extractFieldAnswerOutputSchema,
-      maxOutputTokens: 1000,
-      maxRetries: 3,
-    });
+    const result = await runWithFallback(
+      {
+        useCase: "chat",
+        byok: params.byok,
+        metadata: context,
+        onByokFailure: params.onByokFailure,
+        onModelAttempt: (modelInfo) => {
+          extractFieldAnswerSpan?.setAttributes({
+            ai_provider: modelInfo.provider,
+            ai_model: modelInfo.model,
+            ai_model_source: modelInfo.modelSource,
+          });
+          params.onModelAttempt?.(modelInfo);
+        },
+      },
+      ({ model }, limits) =>
+        generateObject({
+          model: params.model || model,
+          temperature: 0.1,
+          system: getExtractFieldAnswerSystemPrompt(params.formOverview),
+          prompt: buildExtractFieldAnswerPrompt(params),
+          schema: extractFieldAnswerOutputSchema,
+          maxOutputTokens: 1000,
+          maxRetries: 3,
+          ...limits,
+        }),
+    );
 
     extractFieldAnswerSpan?.setAttribute("answer", result.object.answer ?? "");
     extractFieldAnswerSpan?.setAttribute("is_valid", result.object.isValid);

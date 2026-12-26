@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import {
+  aiFallbackUsage,
   aiProviderCredential,
   organizationAiSettings,
 } from "@convoform/db/src/schema";
@@ -25,7 +26,11 @@ describe("deleteOrganizationAiCredentials", () => {
     });
 
     expect(transaction).toHaveBeenCalledTimes(1);
-    expect(deleted).toEqual([organizationAiSettings, aiProviderCredential]);
+    expect(deleted).toEqual([
+      organizationAiSettings,
+      aiProviderCredential,
+      aiFallbackUsage,
+    ]);
   });
 
   it("runs before an organization is deleted", () => {

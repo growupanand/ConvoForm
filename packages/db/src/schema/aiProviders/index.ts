@@ -1,3 +1,4 @@
+export * from "./aiFallbackUsage";
 export * from "./aiProviderCredential";
 export * from "./aiProviderAudit";
 export * from "./organizationAiSettings";

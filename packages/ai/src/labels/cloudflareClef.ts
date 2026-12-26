@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { buildCloudflareRunUrl } from "../decision/cloudflareClef";
 import {
   DEFAULT_CLOUDFLARE_CLEF_MODEL,
   firstNonEmpty,
@@ -13,8 +14,6 @@ import type {
   LabelProviderInput,
   LabelProviderResult,
 } from "./types";
-
-const CLOUDFLARE_API_BASE = "https://api.cloudflare.com/client/v4/accounts";
 
 const clefResponseSchema = z.union([
   z.object({
@@ -55,7 +54,7 @@ export function createCloudflareClefLabelProvider(
       }
 
       const response = await fetchImpl(
-        `${CLOUDFLARE_API_BASE}/${credentials.accountId}/ai/run/${model}`,
+        buildCloudflareRunUrl(credentials.accountId, model),
         {
           method: "POST",
           headers: {

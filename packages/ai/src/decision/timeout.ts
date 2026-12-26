@@ -1,13 +1,14 @@
 import { DecisionTimeoutError } from "./errors";
 
 /**
- * Runs a decision call with a hard timeout. The signal cancels the underlying
+ * Runs an AI call with a hard timeout. The signal cancels the underlying
  * request when supported; the race guarantees the caller never waits longer
  * than `timeoutMs` even if the provider ignores the signal.
  */
 export async function withTimeout<T>(
   run: (signal: AbortSignal) => Promise<T>,
   timeoutMs: number,
+  createError: () => Error = () => new DecisionTimeoutError(timeoutMs),
 ): Promise<T> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -15,7 +16,7 @@ export async function withTimeout<T>(
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       controller.abort();
-      reject(new DecisionTimeoutError(timeoutMs));
+      reject(createError());
     }, timeoutMs);
   });
 

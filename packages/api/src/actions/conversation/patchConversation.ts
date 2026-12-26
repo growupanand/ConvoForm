@@ -1,3 +1,4 @@
+import type { ByokSession } from "@convoform/ai/src/byok/session";
 import { analytics } from "@convoform/analytics";
 import { eq, sql } from "@convoform/db";
 import {
@@ -33,6 +34,11 @@ export type PatchConversationOptions = {
    * respondent can safely see the end screen while these follow-ups finish.
    */
   deferCompletionSideEffects?: (task: () => Promise<void>) => void;
+  /**
+   * The organization's own AI keys, when the request already loaded them.
+   * Labels and insights then don't read them again.
+   */
+  byok?: ByokSession | null;
 };
 
 export async function patchConversation(
@@ -218,6 +224,7 @@ export async function patchConversation(
             isOwnerPreview,
           },
           ctx,
+          { byok: options.byok },
         );
       }
 
@@ -284,6 +291,7 @@ export async function patchConversation(
             trigger: "completed",
             isPartial: false,
             completionStatus: "completed",
+            byok: options.byok,
           },
         );
       } catch (error) {
