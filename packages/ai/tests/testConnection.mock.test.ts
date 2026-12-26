@@ -11,12 +11,19 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-function openAiChatResponse(content = "OK"): Response {
+const structuredAnswer = JSON.stringify({
+  answer: "Ada Lovelace",
+  confidence: 1,
+  reasoning: "The user stated their name.",
+  isValid: true,
+});
+
+function openAiChatResponse(content = structuredAnswer): Response {
   return jsonResponse({
     id: "chatcmpl-test",
     object: "chat.completion",
     created: 1,
-    model: "gpt-4o-mini",
+    model: "gpt-6-luna",
     choices: [
       {
         index: 0,
@@ -54,22 +61,78 @@ describe("testAiProviderConnection", () => {
     expect(result).toEqual({
       ok: true,
       provider: "openai",
-      model: "gpt-4o-mini",
+      model: "gpt-6-luna",
     });
     expect(requestedUrl).toContain("/chat/completions");
     expect(authorization).toBe(`Bearer ${secret}`);
     expect(body).not.toContain(secret);
+
+    // Reasoning models reject `temperature` and `max_tokens`, and need room to
+    // think before the answer.
+    const request = JSON.parse(body);
+    expect(request.response_format.type).toBe("json_schema");
+    expect(request).not.toHaveProperty("temperature");
+    expect(request).not.toHaveProperty("max_tokens");
+    expect(request.max_completion_tokens).toBeGreaterThanOrEqual(1000);
+  });
+
+  it("fails a model that ignores the requested structure", async () => {
+    const result = await testAiProviderConnection({
+      provider: "openai",
+      secret,
+      fetch: stubFetch(async () => openAiChatResponse("OK")),
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      errorCode: "structured_output_unsupported",
+    });
+  });
+
+  it("fails a model that rejects structured output but accepts text", async () => {
+    const result = await testAiProviderConnection({
+      provider: "groq",
+      secret,
+      model: "text-only-model",
+      fetch: stubFetch(async (_input, init) =>
+        JSON.parse(String(init?.body)).response_format
+          ? jsonResponse({ error: { message: "json_schema unsupported" } }, 400)
+          : openAiChatResponse("OK"),
+      ),
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      errorCode: "structured_output_unsupported",
+    });
+  });
+
+  it("sends the schema to a custom provider", async () => {
+    let responseFormat: { type?: string } = {};
+    const result = await testAiProviderConnection({
+      provider: "custom",
+      secret,
+      baseUrl: "https://llm.example.com/v1",
+      model: "my-model",
+      fetch: stubFetch(async (_input, init) => {
+        responseFormat = JSON.parse(String(init?.body)).response_format;
+        return openAiChatResponse();
+      }),
+    });
+
+    expect(result).toMatchObject({ ok: true, model: "my-model" });
+    expect(responseFormat.type).toBe("json_schema");
   });
 
   it("honours a model override", async () => {
     const result = await testAiProviderConnection({
       provider: "openai",
       secret,
-      model: "gpt-4.1-nano",
+      model: "gpt-6-sol",
       fetch: stubFetch(async () => openAiChatResponse()),
     });
 
-    expect(result).toMatchObject({ ok: true, model: "gpt-4.1-nano" });
+    expect(result).toMatchObject({ ok: true, model: "gpt-6-sol" });
   });
 
   it("maps 401 to invalid_credentials without echoing the secret", async () => {

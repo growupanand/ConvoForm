@@ -9,7 +9,11 @@
 
 import { createGroq } from "@ai-sdk/groq";
 import { createOpenAI } from "@ai-sdk/openai";
-import type { LanguageModel } from "ai";
+import {
+  type LanguageModel,
+  defaultSettingsMiddleware,
+  wrapLanguageModel,
+} from "ai";
 import { createOllama } from "ai-sdk-ollama";
 import { type LLMProviderName, PROVIDER_CONFIG } from "./providers-config";
 
@@ -18,13 +22,32 @@ type LanguageModelInstance = Exclude<LanguageModel, string>;
 
 export { type LLMProviderName } from "./providers-config";
 
+/**
+ * gpt-6-luna reasons at "medium" by default. That slows down every question and
+ * can use up our small output limits before any visible text is written.
+ */
+function withoutReasoning(
+  model: ReturnType<ReturnType<typeof createOpenAI>>,
+): LanguageModelInstance {
+  return wrapLanguageModel({
+    model,
+    middleware: defaultSettingsMiddleware({
+      settings: { providerOptions: { openai: { reasoningEffort: "none" } } },
+    }),
+  });
+}
+
 export const LLM_PROVIDERS = {
   openai: {
     ...PROVIDER_CONFIG.openai,
     // Priority: AI_API_KEY > OPENAI_API_KEY > SDK default
     createModel: (model: string): LanguageModelInstance => {
       const apiKey = process.env.AI_API_KEY || process.env.OPENAI_API_KEY;
-      return apiKey ? createOpenAI({ apiKey })(model) : createOpenAI()(model);
+      const baseModel = apiKey
+        ? createOpenAI({ apiKey })(model)
+        : createOpenAI()(model);
+
+      return model === "gpt-6-luna" ? withoutReasoning(baseModel) : baseModel;
     },
   },
   groq: {

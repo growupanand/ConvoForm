@@ -49,6 +49,11 @@ Default port: `4001` (configurable via `CHANNELS_SERVER_PORT` env var).
 |----------|----------|-------------|
 | `CHANNELS_SERVER_PORT` | No | Server port (default: `4001`) |
 | `ENCRYPTION_KEY` | Yes | Key for decrypting stored bot tokens |
+| `AI_API_KEY` | Yes | API key for the default AI model |
+| `CONVERSATION_MODEL` | Yes | Default AI model as `provider:model`, same as the web app |
+| `AI_CREDENTIALS_MASTER_KEY` | No | Decrypts organization AI keys (BYOK). Must match the web app |
+| `AI_CREDENTIALS_MASTER_KEY_VERSION` | No | Current master key version (default: `1`) |
+| `AI_CREDENTIALS_MASTER_KEY_V<n>` | No | Older master keys, kept until every record is re-wrapped |
 | `DATABASE_URL` | Yes | PostgreSQL connection string (inherited from `@convoform/db`) |
 
 ## Deploying on Other Runtimes

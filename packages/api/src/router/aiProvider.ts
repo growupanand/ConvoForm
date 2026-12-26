@@ -1,3 +1,4 @@
+import { getByokProvider, supportsAiUseCase } from "@convoform/ai";
 import {
   decryptAiCredentialSecret,
   encryptAiCredentialSecret,
@@ -6,6 +7,7 @@ import {
 import { and, eq, ne } from "@convoform/db";
 import {
   type AiProviderCredential,
+  type AiUseCase,
   type OrganizationAiSettings,
   aiProviderCredential,
   aiProviderIdSchema,
@@ -33,6 +35,7 @@ import {
   type AiProviderConnectionTestResult,
   testAiProviderConnection,
 } from "../lib/aiCredentials/testProviderConnection";
+import { orgAdminProcedure } from "../procedures/orgAdminProcedure";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { createTRPCRouter } from "../trpc";
 import type { ActionContext } from "../types/actionContextType";
@@ -215,6 +218,82 @@ async function getCredentialForOrg(
   }
 
   return row;
+}
+
+/** Throws when the stored secret or its master key cannot be used. */
+async function decryptCredentialSecret(
+  credential: AiProviderCredential,
+): Promise<string> {
+  return decryptAiCredentialSecret({
+    ciphertext: {
+      encryptedSecret: credential.encryptedSecret,
+      iv: credential.iv,
+      wrappedDataKey: credential.wrappedDataKey,
+      keyVersion: credential.keyVersion,
+    },
+    organizationId: credential.organizationId,
+    provider: credential.provider,
+    masterKey: getAiCredentialMasterKey(credential.keyVersion),
+  });
+}
+
+function assertCredentialIsActive(credential: AiProviderCredential) {
+  if (credential.status !== "active") {
+    throw badRequestError("Test this credential successfully before using it");
+  }
+}
+
+/**
+ * Makes sure a credential can run the chosen model for a use case, so a
+ * mistyped or unsuitable model is never saved.
+ */
+async function assertModelWorksForUseCase(
+  ctx: { db: AiProviderRouterContext["db"]; orgId: string; userId: string },
+  credential: AiProviderCredential,
+  useCase: AiUseCase,
+  model: string,
+): Promise<void> {
+  assertCredentialIsActive(credential);
+
+  if (!supportsAiUseCase(credential.provider, useCase)) {
+    throw badRequestError(
+      `${getByokProvider(credential.provider).name} can only be used for decisions`,
+    );
+  }
+
+  await enforceRateLimit.AI_CREDENTIAL_TEST(
+    aiCredentialRateLimitIdentifier(ctx),
+  );
+
+  let secret: string;
+  try {
+    secret = await decryptCredentialSecret(credential);
+  } catch {
+    throw badRequestError(
+      "The saved credential could not be read. Replace the key.",
+    );
+  }
+
+  const result = await withRedactedSecret(secret, () =>
+    testAiProviderConnection({
+      provider: credential.provider,
+      secret,
+      model,
+      accountId: credential.accountId ?? undefined,
+      baseUrl: credential.baseUrl ?? undefined,
+    }),
+  );
+
+  if (!result.ok) {
+    await recordAiProviderAudit(auditContext(ctx, ctx.db), {
+      action: "set_use_case_model",
+      result: "failure",
+      provider: credential.provider,
+      credentialId: credential.id,
+      errorCode: result.errorCode,
+    });
+    throw badRequestError(result.message);
+  }
 }
 
 async function withRedactedSecret<T>(
@@ -432,7 +511,7 @@ export const aiProviderRouter = createTRPCRouter({
    * Stores a new credential. It starts as `untested` and only becomes `active`
    * after a successful `test`.
    */
-  create: orgProtectedProcedure
+  create: orgAdminProcedure
     .input(createInputSchema)
     .mutation(async ({ ctx, input }) => {
       await enforceRateLimit.CORE_CREATE(aiCredentialRateLimitIdentifier(ctx));
@@ -498,7 +577,7 @@ export const aiProviderRouter = createTRPCRouter({
    * Replaces the secret and/or label. The credential goes back to `untested`
    * because the new secret has not been verified yet.
    */
-  replace: orgProtectedProcedure
+  replace: orgAdminProcedure
     .input(replaceInputSchema)
     .mutation(async ({ ctx, input }) => {
       await enforceRateLimit.CORE_CREATE(aiCredentialRateLimitIdentifier(ctx));
@@ -573,7 +652,7 @@ export const aiProviderRouter = createTRPCRouter({
    * Deletes a credential and clears every use-case selection that pointed at
    * it. The audit rows are intentionally kept.
    */
-  delete: orgProtectedProcedure
+  delete: orgAdminProcedure
     .input(credentialIdInput)
     .mutation(async ({ ctx, input }) => {
       return ctx.db.transaction(async (tx) => {
@@ -630,32 +709,47 @@ export const aiProviderRouter = createTRPCRouter({
     }),
 
   /**
-   * Selects a provider credential and model for one use case. `null` restores
+   * Selects a provider credential and model for one use case, after testing
+   * that the credential can run that model. `null` restores
    * the ConvoForm default for that use case.
    */
-  setUseCaseModel: orgProtectedProcedure
+  setUseCaseModel: orgAdminProcedure
     .input(setUseCaseModelInputSchema)
     .mutation(async ({ ctx, input }) => {
+      let testedCredential: AiProviderCredential | undefined;
+
+      if (input.credentialId) {
+        if (!input.model) {
+          throw badRequestError("A model is required for this credential");
+        }
+
+        testedCredential = await getCredentialForOrg(ctx, input.credentialId);
+        // Called before the transaction so a slow provider cannot hold it open.
+        await assertModelWorksForUseCase(
+          ctx,
+          testedCredential,
+          input.useCase,
+          input.model,
+        );
+      } else if (input.model) {
+        throw badRequestError("Choose a credential when selecting a model");
+      }
+
       return ctx.db.transaction(async (tx) => {
         let credential: AiProviderCredential | undefined;
 
-        if (input.credentialId) {
-          if (!input.model) {
-            throw badRequestError("A model is required for this credential");
-          }
-
+        if (testedCredential) {
           credential = await getCredentialForOrg(
             { db: tx, orgId: ctx.orgId },
-            input.credentialId,
+            testedCredential.id,
           );
+          assertCredentialIsActive(credential);
 
-          if (credential.status !== "active") {
+          if (credential.wrappedDataKey !== testedCredential.wrappedDataKey) {
             throw badRequestError(
-              "Test this credential successfully before using it",
+              "This key was replaced while the model was being tested. Try again.",
             );
           }
-        } else if (input.model) {
-          throw badRequestError("Choose a credential when selecting a model");
         }
 
         const patch = useCasePatch(
@@ -691,7 +785,7 @@ export const aiProviderRouter = createTRPCRouter({
    * Activates or deactivates a credential. Inactive credentials are ignored
    * by BYOK resolution and do not count towards the beta-limit exemption.
    */
-  setEnabled: orgProtectedProcedure
+  setEnabled: orgAdminProcedure
     .input(setEnabledInputSchema)
     .mutation(async ({ ctx, input }) => {
       return ctx.db.transaction(async (tx) => {
@@ -737,7 +831,7 @@ export const aiProviderRouter = createTRPCRouter({
    *
    * A successful test is the only way a credential becomes `active`.
    */
-  test: orgProtectedProcedure
+  test: orgAdminProcedure
     .input(testInputSchema)
     .mutation(async ({ ctx, input }) => {
       await enforceRateLimit.AI_CREDENTIAL_TEST(
@@ -753,17 +847,7 @@ export const aiProviderRouter = createTRPCRouter({
 
         let secret: string;
         try {
-          secret = await decryptAiCredentialSecret({
-            ciphertext: {
-              encryptedSecret: existing.encryptedSecret,
-              iv: existing.iv,
-              wrappedDataKey: existing.wrappedDataKey,
-              keyVersion: existing.keyVersion,
-            },
-            organizationId: existing.organizationId,
-            provider: existing.provider,
-            masterKey: getAiCredentialMasterKey(existing.keyVersion),
-          });
+          secret = await decryptCredentialSecret(existing);
         } catch {
           const result = {
             ok: false,
@@ -803,14 +887,24 @@ export const aiProviderRouter = createTRPCRouter({
           }),
         );
 
+        // Testing a specific model that is missing or unsuitable says nothing
+        // about the key, so it must not mark a working key as failing.
+        const isModelProblem =
+          input.model !== undefined &&
+          !result.ok &&
+          (result.errorCode === "not_found" ||
+            result.errorCode === "structured_output_unsupported");
+
         await ctx.db.transaction(async (tx) => {
-          await updateCredentialTestState(tx, {
-            orgId: ctx.orgId,
-            id: existing.id,
-            wrappedDataKey: testedWrappedDataKey,
-            status: result.ok ? "active" : "failing",
-            lastTestResult: result.ok ? "success" : result.errorCode,
-          });
+          if (!isModelProblem) {
+            await updateCredentialTestState(tx, {
+              orgId: ctx.orgId,
+              id: existing.id,
+              wrappedDataKey: testedWrappedDataKey,
+              status: result.ok ? "active" : "failing",
+              lastTestResult: result.ok ? "success" : result.errorCode,
+            });
+          }
 
           await recordAiProviderAudit(auditContext(ctx, tx), {
             action: "test",

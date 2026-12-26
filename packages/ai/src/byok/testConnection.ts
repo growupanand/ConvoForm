@@ -6,11 +6,23 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createGuardedFetch } from "@convoform/common";
 import type { AiProviderId } from "@convoform/db/src/schema";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { type LanguageModel, generateText } from "ai";
+import {
+  type LanguageModel,
+  NoObjectGeneratedError,
+  generateObject,
+  generateText,
+} from "ai";
+import { extractFieldAnswerOutputSchema } from "../ai-actions/extractFieldAnswer";
 import { buildCloudflareClefRequest } from "../decision/cloudflareClef";
 import { getByokProvider } from "./providers";
 
 export const DEFAULT_PROVIDER_TEST_TIMEOUT_MS = 15_000;
+
+/**
+ * Same limit as answer extraction. Reasoning models spend part of it before
+ * they write any visible output.
+ */
+const TEST_MAX_OUTPUT_TOKENS = 1_000;
 
 export const AI_PROVIDER_TEST_ERROR_CODES = [
   "invalid_credentials",
@@ -21,6 +33,7 @@ export const AI_PROVIDER_TEST_ERROR_CODES = [
   "network_error",
   "provider_error",
   "invalid_configuration",
+  "structured_output_unsupported",
 ] as const;
 
 export type AiProviderTestErrorCode =
@@ -61,7 +74,16 @@ const ERROR_MESSAGES: Record<AiProviderTestErrorCode, string> = {
   provider_error: "The provider returned an error.",
   invalid_configuration:
     "This provider connection is not configured correctly.",
+  structured_output_unsupported:
+    "This model cannot return structured answers, which ConvoForm needs. Choose another model.",
 };
+
+class StructuredOutputUnsupportedError extends Error {
+  constructor() {
+    super("Model does not support structured output");
+    this.name = "StructuredOutputUnsupportedError";
+  }
+}
 
 class ProviderTestTimeoutError extends Error {
   constructor() {
@@ -71,7 +93,8 @@ class ProviderTestTimeoutError extends Error {
 }
 
 /**
- * Makes one small real call with the supplied credentials.
+ * Makes a small real call with the supplied credentials, using the same
+ * structured output that answer extraction depends on.
  *
  * The result is intentionally coarse: callers store the error code, never the
  * provider's raw error, because provider messages can echo request details.
@@ -174,14 +197,42 @@ async function runLanguageModelTest({
     fetchImpl,
   });
 
-  await generateText({
+  const callSettings = {
     model: languageModel,
-    prompt: "Reply with the single word OK.",
-    maxOutputTokens: 8,
-    temperature: 0,
+    maxOutputTokens: TEST_MAX_OUTPUT_TOKENS,
     maxRetries: 0,
     abortSignal: signal,
-  });
+  };
+
+  try {
+    await generateObject({
+      ...callSettings,
+      schema: extractFieldAnswerOutputSchema,
+      prompt:
+        'The form asked "What is your name?" and the user replied "Ada Lovelace". Extract the answer.',
+    });
+  } catch (error) {
+    if (NoObjectGeneratedError.isInstance(error)) {
+      throw new StructuredOutputUnsupportedError();
+    }
+
+    if (!isRejectedRequest(error)) {
+      throw error;
+    }
+
+    // The provider rejected the request itself. If a plain text call works,
+    // the key and model are fine and only structured output is missing.
+    await generateText({
+      ...callSettings,
+      prompt: "Reply with the single word OK.",
+    });
+    throw new StructuredOutputUnsupportedError();
+  }
+}
+
+function isRejectedRequest(error: unknown): boolean {
+  const statusCode = getStatusCode(error);
+  return statusCode === 400 || statusCode === 422;
 }
 
 function createLanguageModel({
@@ -219,6 +270,8 @@ function createLanguageModel({
         name: "custom",
         apiKey: secret,
         baseURL: normalizeBaseUrl(baseUrl ?? ""),
+        // Without this the schema is dropped from the request.
+        supportsStructuredOutputs: true,
         fetch: fetchImpl,
       })(model);
     case "cloudflare":
@@ -290,6 +343,10 @@ class ProviderConfigurationError extends Error {
 function mapTestError(error: unknown): AiProviderTestErrorCode {
   if (error instanceof ProviderConfigurationError) {
     return "invalid_configuration";
+  }
+
+  if (error instanceof StructuredOutputUnsupportedError) {
+    return "structured_output_unsupported";
   }
 
   if (error instanceof ProviderTestTimeoutError) {

@@ -2,13 +2,15 @@ export const PROVIDER_CONFIG = {
   openai: {
     id: "openai",
     name: "OpenAI",
-    models: ["gpt-4o-mini", "gpt-4.1-nano"] as const,
-    defaultModel: "gpt-4o-mini",
+    // gpt-4o-mini shuts down on 2027-01-14. It stays valid until then so
+    // deployments that still set it keep working.
+    models: ["gpt-6-luna", "gpt-4o-mini"] as const,
+    defaultModel: "gpt-6-luna",
   },
   groq: {
     id: "groq",
     name: "Groq",
-    models: ["openai/gpt-oss-120b", "qwen/qwen3.6-27b"] as const,
+    models: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"] as const,
     defaultModel: "openai/gpt-oss-120b",
   },
   ollama: {

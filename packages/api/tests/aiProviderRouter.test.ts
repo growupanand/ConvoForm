@@ -12,7 +12,7 @@ const testAiProviderConnectionMock = mock(
   async (): Promise<AiProviderConnectionTestResult> => ({
     ok: true,
     provider: "openai",
-    model: "gpt-4o-mini",
+    model: "gpt-6-luna",
   }),
 );
 const captureExceptionMock = mock(async () => undefined);
@@ -104,6 +104,7 @@ async function createEncryptedCredential(
 function createDbMock() {
   const state = {
     credential: null as Record<string, unknown> | null,
+    memberRole: "owner" as string | null,
     credentials: [] as Record<string, unknown>[],
     settings: null as Record<string, unknown> | null,
     returningRow: undefined as Record<string, unknown> | undefined,
@@ -124,6 +125,9 @@ function createDbMock() {
     return state.credentials;
   });
   const settingsFindFirst = mock(async () => state.settings);
+  const memberFindFirst = mock(async () =>
+    state.memberRole ? { role: state.memberRole } : undefined,
+  );
 
   const insert = mock((table: unknown) => ({
     values: (values: unknown) => {
@@ -181,6 +185,9 @@ function createDbMock() {
       },
       organizationAiSettings: {
         findFirst: settingsFindFirst,
+      },
+      organizationMember: {
+        findFirst: memberFindFirst,
       },
     },
     insert,
@@ -290,6 +297,82 @@ function credentialUpdates(dbMock: ReturnType<typeof createDbMock>) {
 }
 
 describe("aiProviderRouter", () => {
+  describe("access", () => {
+    const writes: Array<
+      [string, (caller: ReturnType<typeof createCaller>) => Promise<unknown>]
+    > = [
+      [
+        "create",
+        (caller) => caller.create({ provider: "openai", label: "Key", secret }),
+      ],
+      ["replace", (caller) => caller.replace({ id: "credential_1", secret })],
+      ["delete", (caller) => caller.delete({ id: "credential_1" })],
+      [
+        "setUseCaseModel",
+        (caller) =>
+          caller.setUseCaseModel({
+            useCase: "chat",
+            credentialId: null,
+            model: null,
+          }),
+      ],
+      [
+        "setEnabled",
+        (caller) => caller.setEnabled({ id: "credential_1", enabled: false }),
+      ],
+      ["test", (caller) => caller.test({ id: "credential_1" })],
+    ];
+
+    function createCaller(dbMock: ReturnType<typeof createDbMock>) {
+      return aiProviderRouter.createCaller(createCtx(dbMock.db));
+    }
+
+    for (const [name, call] of writes) {
+      it(`forbids a member from calling ${name}`, async () => {
+        const dbMock = createDbMock();
+        dbMock.state.memberRole = "member";
+        dbMock.state.credential = createCredential();
+
+        await expect(call(createCaller(dbMock))).rejects.toMatchObject({
+          code: "FORBIDDEN",
+        });
+        expect(dbMock.insert).not.toHaveBeenCalled();
+        expect(dbMock.update).not.toHaveBeenCalled();
+        expect(dbMock.deleteMock).not.toHaveBeenCalled();
+        expect(testAiProviderConnectionMock).not.toHaveBeenCalled();
+      });
+    }
+
+    it("forbids a user without a membership", async () => {
+      const dbMock = createDbMock();
+      dbMock.state.memberRole = null;
+
+      await expect(
+        createCaller(dbMock).delete({ id: "credential_1" }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    });
+
+    it("lets a member list credentials", async () => {
+      const dbMock = createDbMock();
+      dbMock.state.memberRole = "member";
+      dbMock.state.credentials = [createCredential()];
+
+      const result = await createCaller(dbMock).list();
+
+      expect(result.credentials).toHaveLength(1);
+    });
+
+    it("lets an admin manage credentials", async () => {
+      const dbMock = createDbMock();
+      dbMock.state.memberRole = "admin";
+      dbMock.state.credential = createCredential();
+
+      await expect(
+        createCaller(dbMock).delete({ id: "credential_1" }),
+      ).resolves.toEqual({ success: true });
+    });
+  });
+
   describe("list", () => {
     it("returns masked credentials without ciphertext or secret fields", async () => {
       const dbMock = createDbMock();
@@ -298,7 +381,7 @@ describe("aiProviderRouter", () => {
         id: "settings_1",
         organizationId,
         chatCredentialId: "credential_1",
-        chatModel: "gpt-4o-mini",
+        chatModel: "gpt-6-luna",
         decisionsCredentialId: null,
         decisionsModel: null,
         backgroundCredentialId: null,
@@ -320,7 +403,7 @@ describe("aiProviderRouter", () => {
       expect(result.credentials[0]?.last4).toBe("7890");
       expect(result.settings.chat).toEqual({
         credentialId: "credential_1",
-        model: "gpt-4o-mini",
+        model: "gpt-6-luna",
       });
       expect(dbMock.credentialFindMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -528,7 +611,7 @@ describe("aiProviderRouter", () => {
         id: "settings_1",
         organizationId,
         chatCredentialId: "credential_1",
-        chatModel: "gpt-4o-mini",
+        chatModel: "gpt-6-luna",
         decisionsCredentialId: null,
         decisionsModel: null,
         backgroundCredentialId: null,
@@ -588,11 +671,11 @@ describe("aiProviderRouter", () => {
         id: "settings_1",
         organizationId,
         chatCredentialId: "credential_1",
-        chatModel: "gpt-4o-mini",
+        chatModel: "gpt-6-luna",
         decisionsCredentialId: "other_credential",
-        decisionsModel: "gpt-4o-mini",
+        decisionsModel: "gpt-6-luna",
         backgroundCredentialId: "credential_1",
-        backgroundModel: "gpt-4.1-nano",
+        backgroundModel: "gpt-6-sol",
         createdAt: now,
         updatedAt: now,
       };
@@ -638,25 +721,27 @@ describe("aiProviderRouter", () => {
   describe("setUseCaseModel", () => {
     it("stores the selected credential and model after a successful test", async () => {
       const dbMock = createDbMock();
-      dbMock.state.credential = createCredential({ status: "active" });
+      dbMock.state.credential = await createEncryptedCredential({
+        status: "active",
+      });
       dbMock.state.settings = null;
       dbMock.state.returningRow = {
         id: "settings_1",
         organizationId,
         chatCredentialId: "credential_1",
-        chatModel: "gpt-4o-mini",
+        chatModel: "gpt-6-luna",
       };
 
       const caller = aiProviderRouter.createCaller(createCtx(dbMock.db));
       const result = await caller.setUseCaseModel({
         useCase: "chat",
         credentialId: "credential_1",
-        model: "gpt-4o-mini",
+        model: "gpt-6-luna",
       });
 
       expect(result.chat).toEqual({
         credentialId: "credential_1",
-        model: "gpt-4o-mini",
+        model: "gpt-6-luna",
       });
       const inserted = dbMock.state.inserted.find(
         (entry) => entry.table === organizationAiSettings,
@@ -664,7 +749,7 @@ describe("aiProviderRouter", () => {
       expect(inserted?.values).toMatchObject({
         organizationId,
         chatCredentialId: "credential_1",
-        chatModel: "gpt-4o-mini",
+        chatModel: "gpt-6-luna",
       });
       expect(dbMock.state.conflicts).toEqual([
         expect.objectContaining({
@@ -692,9 +777,95 @@ describe("aiProviderRouter", () => {
         caller.setUseCaseModel({
           useCase: "chat",
           credentialId: "credential_1",
-          model: "gpt-4o-mini",
+          model: "gpt-6-luna",
         }),
       ).rejects.toThrow("Test this credential successfully");
+      expect(dbMock.insert).not.toHaveBeenCalled();
+    });
+
+    it("does not save a model that the provider cannot find", async () => {
+      const dbMock = createDbMock();
+      dbMock.state.credential = await createEncryptedCredential();
+      testAiProviderConnectionMock.mockImplementationOnce(async () => ({
+        ok: false,
+        provider: "openai",
+        errorCode: "not_found",
+        message: "The provider could not find the requested model.",
+      }));
+
+      const caller = aiProviderRouter.createCaller(createCtx(dbMock.db));
+
+      await expect(
+        caller.setUseCaseModel({
+          useCase: "chat",
+          credentialId: "credential_1",
+          model: "gpt-6-lunaa",
+        }),
+      ).rejects.toThrow("could not find the requested model");
+      expect(testAiProviderConnectionMock).toHaveBeenCalledWith(
+        expect.objectContaining({ model: "gpt-6-lunaa", secret }),
+      );
+      expect(dbMock.transaction).not.toHaveBeenCalled();
+      expect(credentialUpdates(dbMock)).toHaveLength(0);
+      expect(dbMock.state.auditRows).toEqual([
+        expect.objectContaining({
+          action: "set_use_case_model",
+          result: "failure",
+          errorCode: "not_found",
+        }),
+      ]);
+    });
+
+    it("only allows a Cloudflare credential for decisions", async () => {
+      const dbMock = createDbMock();
+      dbMock.state.credential = createCredential({
+        ...(await encryptAiCredentialSecret({
+          secret,
+          organizationId,
+          provider: "cloudflare",
+          masterKey,
+          keyVersion: 1,
+        })),
+        provider: "cloudflare",
+        accountId: "0123456789abcdef0123456789abcdef",
+      });
+      const caller = aiProviderRouter.createCaller(createCtx(dbMock.db));
+      const selection = {
+        credentialId: "credential_1",
+        model: "@cf/cloudflare/clef-flash",
+      };
+
+      for (const useCase of ["chat", "background"] as const) {
+        await expect(
+          caller.setUseCaseModel({ useCase, ...selection }),
+        ).rejects.toThrow("can only be used for decisions");
+      }
+      expect(testAiProviderConnectionMock).not.toHaveBeenCalled();
+
+      dbMock.state.returningRow = { decisionsCredentialId: "credential_1" };
+      await caller.setUseCaseModel({ useCase: "decisions", ...selection });
+      expect(testAiProviderConnectionMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not save a key that was replaced during the model test", async () => {
+      const dbMock = createDbMock();
+      dbMock.state.credential = await createEncryptedCredential();
+      testAiProviderConnectionMock.mockImplementationOnce(async () => {
+        dbMock.state.credential = createCredential({
+          wrappedDataKey: "1.new.key",
+        });
+        return { ok: true, provider: "openai", model: "gpt-6-luna" };
+      });
+
+      const caller = aiProviderRouter.createCaller(createCtx(dbMock.db));
+
+      await expect(
+        caller.setUseCaseModel({
+          useCase: "chat",
+          credentialId: "credential_1",
+          model: "gpt-6-luna",
+        }),
+      ).rejects.toThrow("replaced while the model was being tested");
       expect(dbMock.insert).not.toHaveBeenCalled();
     });
 
@@ -706,7 +877,7 @@ describe("aiProviderRouter", () => {
         caller.setUseCaseModel({
           useCase: "chat",
           credentialId: null,
-          model: "gpt-4o-mini",
+          model: "gpt-6-luna",
         }),
       ).rejects.toThrow("Choose a credential");
     });
@@ -723,7 +894,7 @@ describe("aiProviderRouter", () => {
         caller.setUseCaseModel({
           useCase: "chat",
           credentialId: "credential_1",
-          model: "gpt-4o-mini",
+          model: "gpt-6-luna",
         }),
       ).rejects.toThrow("not found");
     });
@@ -823,6 +994,29 @@ describe("aiProviderRouter", () => {
       );
     });
 
+    it("keeps a working key active when a specific model is unsuitable", async () => {
+      const dbMock = createDbMock();
+      dbMock.state.credential = await createEncryptedCredential();
+      testAiProviderConnectionMock.mockImplementationOnce(async () => ({
+        ok: false,
+        provider: "openai",
+        errorCode: "structured_output_unsupported",
+        message: "Choose another model.",
+      }));
+
+      const caller = aiProviderRouter.createCaller(createCtx(dbMock.db));
+      const result = await caller.test({
+        id: "credential_1",
+        model: "text-only-model",
+      });
+
+      expect(result.ok).toBe(false);
+      expect(credentialUpdates(dbMock)).toHaveLength(0);
+      expect(dbMock.state.auditRows).toEqual([
+        expect.objectContaining({ action: "test", result: "failure" }),
+      ]);
+    });
+
     it("records the result but keeps a disabled credential disabled", async () => {
       const dbMock = createDbMock();
       const disabled = await createEncryptedCredential({ status: "disabled" });
@@ -883,7 +1077,7 @@ describe("aiProviderRouter", () => {
 
       testAiProviderConnectionMock.mockImplementationOnce(async () => {
         dbMock.state.credential = replacement;
-        return { ok: true, provider: "openai", model: "gpt-4o-mini" };
+        return { ok: true, provider: "openai", model: "gpt-6-luna" };
       });
 
       const caller = aiProviderRouter.createCaller(createCtx(dbMock.db));
