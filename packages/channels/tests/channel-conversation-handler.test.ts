@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 
+const initializeError: { current: Error | null } = { current: null };
+
 mock.module("@convoform/ai", () => ({
   CoreService: class CoreService {
     async initialize() {
+      if (initializeError.current) throw initializeError.current;
       return (async function* () {
         yield { type: "text-delta", delta: "What is your name?" };
       })();
@@ -108,6 +111,33 @@ describe("ChannelConversationHandler", () => {
   });
 
   describe("handleMessage — new conversation", () => {
+    it("tracks a failed turn and waits for the event before rethrowing", async () => {
+      const error = new Error("AI unavailable");
+      const trackFailure = mock();
+      const settle = mock(async () => undefined);
+      const operations: ConversationOperations = {
+        createConversation: mock(async () => createMockConversation()),
+        getConversation: mock(async () => createMockConversation()),
+        updateConversation: mock(async () => undefined),
+        createEventTracker: () => ({ track: mock(), trackFailure, settle }),
+      };
+
+      initializeError.current = error;
+      try {
+        await expect(
+          handler.handleMessage(createMockMessage(), {
+            formId: "form_test_abc",
+            operations,
+          }),
+        ).rejects.toThrow("AI unavailable");
+      } finally {
+        initializeError.current = null;
+      }
+
+      expect(trackFailure).toHaveBeenCalledWith("start", error);
+      expect(settle).toHaveBeenCalledTimes(1);
+    });
+
     it("should initialize a new conversation when no session exists", async () => {
       const mockConversation = createMockConversation();
       const updatedConversation = createMockConversation({

@@ -49,6 +49,8 @@ export type ResolveNewConversationInput = {
   trackingParams?: Record<string, string>;
   language?: string;
   userId?: string | null;
+  /** Marks test responses from ConvoForm employees for analytics. */
+  isUserEmployee?: boolean;
   userAgent?: RespondentMetadata["userAgent"];
   geoDetails?: RespondentMetadata["geoDetails"];
 };
@@ -100,6 +102,7 @@ export async function resolveNewConversation(
     // Only explicit draft previews are marked as owner previews. Never
     // trust a browser-sent flag for public submissions.
     isOwnerPreview,
+    ...(input.isUserEmployee ? { isUserEmployee: true } : {}),
     language:
       resolveEnabledLanguage(input.language, formWithFormFields) ??
       formWithFormFields.defaultLanguage ??

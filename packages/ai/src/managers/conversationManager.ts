@@ -262,6 +262,20 @@ export class ConversationManager {
   }
 
   /**
+   * Marks the most recent user message as not accepted. It does not trigger an
+   * update: the follow-up question added next persists the same transcript.
+   */
+  public markLastUserMessageNeedsFollowUp() {
+    const lastUserMessage = this.conversation.transcript.findLast(
+      (message) => message.role === "user",
+    );
+
+    if (lastUserMessage) {
+      lastUserMessage.needsFollowUp = true;
+    }
+  }
+
+  /**
    * Gets the next empty field in the conversation object.
    * @returns {CoreConversation["formFieldResponses"][number] | undefined} The next empty field or undefined if there is no empty field.
    */

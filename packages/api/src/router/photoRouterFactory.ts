@@ -19,6 +19,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 
 import type { assertConversationToken } from "../lib/conversationToken";
+import { trackUploadFailure } from "../lib/uploadFailureTracking";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { publicProcedure } from "../procedures/publicProcedure";
 import { type TRPCContext, createTRPCRouter } from "../trpc";
@@ -167,6 +168,7 @@ export function createPhotoRouter(deps: PhotoRouterDeps) {
      */
     createUpload: publicProcedure
       .input(createUploadInputSchema)
+      .use(trackUploadFailure(deps.analytics, "photo", "create_upload"))
       .mutation(async ({ input, ctx }) => {
         await deps.assertConversationToken(ctx.headers, input.conversationId);
 
@@ -260,6 +262,7 @@ export function createPhotoRouter(deps: PhotoRouterDeps) {
      */
     completeUpload: publicProcedure
       .input(completeUploadInputSchema)
+      .use(trackUploadFailure(deps.analytics, "photo", "complete_upload"))
       .mutation(async ({ input, ctx }) => {
         await deps.assertConversationToken(ctx.headers, input.conversationId);
 

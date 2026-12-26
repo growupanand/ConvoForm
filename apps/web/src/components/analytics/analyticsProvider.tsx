@@ -1,5 +1,6 @@
 // app/providers.js
 "use client";
+import { removeHiddenFieldValues } from "@/lib/analytics/viewerEvents";
 import { usePathname } from "next/navigation";
 import posthog from "posthog-js";
 import { PostHogProvider } from "posthog-js/react";
@@ -32,6 +33,7 @@ if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_POSTHOG_KEY) {
     capture_pageview: false, // Disable automatic pageview capture, as we capture manually
     capture_pageleave: true, // Enable automatic pageleave capture
     autocapture: false,
+    before_send: removeHiddenFieldValues,
     // The recorder and surveys are large optional bundles. Marketing pages are
     // the first touch for ad and social traffic, so keep them off that load.
     disable_session_recording: marketingRoute,

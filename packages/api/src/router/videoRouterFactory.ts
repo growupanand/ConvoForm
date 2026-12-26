@@ -22,6 +22,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 
 import type { assertConversationToken } from "../lib/conversationToken";
+import { trackUploadFailure } from "../lib/uploadFailureTracking";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { publicProcedure } from "../procedures/publicProcedure";
 import { type TRPCContext, createTRPCRouter } from "../trpc";
@@ -187,6 +188,7 @@ export function createVideoRouter(deps: VideoRouterDeps) {
      */
     createUpload: publicProcedure
       .input(createUploadInputSchema)
+      .use(trackUploadFailure(deps.analytics, "video", "create_upload"))
       .mutation(async ({ input, ctx }) => {
         await deps.assertConversationToken(ctx.headers, input.conversationId);
 
@@ -312,6 +314,7 @@ export function createVideoRouter(deps: VideoRouterDeps) {
      */
     completeUpload: publicProcedure
       .input(completeUploadInputSchema)
+      .use(trackUploadFailure(deps.analytics, "video", "complete_upload"))
       .mutation(async ({ input, ctx }) => {
         await deps.assertConversationToken(ctx.headers, input.conversationId);
 

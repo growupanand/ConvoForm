@@ -32,5 +32,12 @@ export function mergeConversationMetaDataForPatch(
     merged.isOwnerPreview = existing.isOwnerPreview;
   }
 
+  if (
+    incoming.isUserEmployee === undefined &&
+    existing?.isUserEmployee !== undefined
+  ) {
+    merged.isUserEmployee = existing.isUserEmployee;
+  }
+
   return merged;
 }

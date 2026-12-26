@@ -11,6 +11,7 @@ import {
   createErrorStreamResponse,
   createStreamResponseWithWriter,
 } from "@convoform/ai";
+import { isUserEmployee } from "@convoform/analytics";
 import { auth } from "@convoform/api";
 import {
   ConversationAccessError,
@@ -21,6 +22,11 @@ import {
   validateVideoAnswer,
 } from "@convoform/api/src/actions/conversation";
 import { isFormOrganizationMember } from "@convoform/api/src/actions/conversation/isFormOrganizationMember";
+import {
+  type ConversationFailureStage,
+  type RespondentEventTracker,
+  createRespondentEventTracker,
+} from "@convoform/api/src/actions/conversation/respondentEvents";
 import {
   getOneFormWithFields,
   getPublishedFormWithFields,
@@ -105,6 +111,11 @@ export async function POST(request: NextRequest) {
   // Initialize tracer for this request
   const tracer = createEdgeTracer("convoform-server");
 
+  // Known once the form or the conversation is verified. Errors thrown before
+  // that cannot be attributed to a form and are not tracked.
+  let eventTracker: RespondentEventTracker | undefined;
+  let failureStage: ConversationFailureStage = "start";
+
   // Note: We'll set the trace ID from conversationId below, after we have it
 
   try {
@@ -146,6 +157,7 @@ export async function POST(request: NextRequest) {
             trackingParams: parsedRequestBody.trackingParams,
             language: parsedRequestBody.language,
             userId,
+            isUserEmployee: isUserEmployee(session?.user.email ?? ""),
             userAgent: userAgentInformation,
             geoDetails: geoInformation,
           },
@@ -156,6 +168,14 @@ export async function POST(request: NextRequest) {
             getPublishedFormWithFields,
           },
         );
+
+      eventTracker = createRespondentEventTracker({
+        id: null,
+        formId: formWithFormFields.id,
+        formVersionId: formWithFormFields.formVersionId,
+        organizationId: formWithFormFields.organizationId,
+        metaData,
+      });
 
       // Owner previews do not count as responses, so an organization at its
       // limit can still test its forms from the editor.
@@ -197,6 +217,10 @@ export async function POST(request: NextRequest) {
         form: formWithFormFields,
       });
 
+      const conversationTracker = createRespondentEventTracker(newConversation);
+      eventTracker = conversationTracker;
+      const finishTracking = keepAliveForEvents(conversationTracker);
+
       let onUpdateConversation:
         | ReturnType<typeof getOnUpdateConversationHandler>
         | undefined;
@@ -210,6 +234,7 @@ export async function POST(request: NextRequest) {
             });
 
             const coreService = new CoreService({
+              trackEvent: conversationTracker.track,
               conversation: newConversation,
               onUpdateConversation,
               tracer,
@@ -219,11 +244,23 @@ export async function POST(request: NextRequest) {
                 validatePhotoAnswer(input, { db }),
             });
 
-            const initialConversationStream = await coreService.initialize();
-            writer.merge(initialConversationStream);
+            try {
+              const initialConversationStream = await coreService.initialize();
+              writer.merge(initialConversationStream);
+            } catch (error) {
+              conversationTracker.trackFailure("start", error);
+              throw error;
+            }
           },
           async () => {
-            await onUpdateConversation?.flush();
+            try {
+              await onUpdateConversation?.flush();
+            } catch (error) {
+              conversationTracker.trackFailure("save", error);
+              throw error;
+            } finally {
+              finishTracking();
+            }
           },
         );
 
@@ -238,6 +275,15 @@ export async function POST(request: NextRequest) {
     const conversationId = parsedRequestBody.coreConversation.id;
     await assertRequestConversationToken(request, conversationId);
 
+    failureStage =
+      parsedRequestBody.type === "switchLanguage"
+        ? "switch_language"
+        : "answer";
+    eventTracker = createRespondentEventTracker({
+      id: conversationId,
+      formId: parsedRequestBody.formId,
+    });
+
     const { conversation: trustedConversation, currentFieldId } =
       await getTrustedConversationForRespondent(
         {
@@ -247,6 +293,10 @@ export async function POST(request: NextRequest) {
         },
         { db },
       );
+
+    const conversationTracker =
+      createRespondentEventTracker(trustedConversation);
+    eventTracker = conversationTracker;
 
     const logger = createNextjsLogger().withContext({
       conversationId,
@@ -302,6 +352,7 @@ export async function POST(request: NextRequest) {
       | ReturnType<typeof getOnUpdateConversationHandler>
       | undefined;
     let coreService: CoreService | undefined;
+    const finishTracking = keepAliveForEvents(conversationTracker);
     let finalSaveSucceeded = false;
 
     // Completion side effects (labels, insights, email, webhooks) are slow.
@@ -336,6 +387,7 @@ export async function POST(request: NextRequest) {
         );
 
         coreService = new CoreService({
+          trackEvent: conversationTracker.track,
           conversation: trustedConversation,
           onUpdateConversation,
           tracer,
@@ -346,22 +398,31 @@ export async function POST(request: NextRequest) {
         });
         logger.info("Server: CoreService initialized");
 
-        const conversationStream =
-          isSwitchLanguage && switchedLanguage
-            ? await coreService.switchLanguage(switchedLanguage)
-            : await coreService.process(
-                parsedRequestBody.type === "existing"
-                  ? parsedRequestBody.answerText
-                  : "",
-                currentFieldId,
-              );
-        writer.merge(conversationStream);
+        try {
+          const conversationStream =
+            isSwitchLanguage && switchedLanguage
+              ? await coreService.switchLanguage(switchedLanguage)
+              : await coreService.process(
+                  parsedRequestBody.type === "existing"
+                    ? parsedRequestBody.answerText
+                    : "",
+                  currentFieldId,
+                );
+          writer.merge(conversationStream);
+        } catch (error) {
+          conversationTracker.trackFailure(failureStage, error);
+          throw error;
+        }
       },
       async () => {
         try {
           await onUpdateConversation?.flush();
           finalSaveSucceeded = true;
+        } catch (error) {
+          conversationTracker.trackFailure("save", error);
+          throw error;
         } finally {
+          finishTracking();
           // If the save did not defer any work, release the after() task.
           resolveCompletionSideEffects();
         }
@@ -389,6 +450,7 @@ export async function POST(request: NextRequest) {
           : Promise.resolve();
 
       await Promise.allSettled([sideEffectsTask?.(), nameTask]);
+      await conversationTracker.settle();
     });
 
     return response;
@@ -400,10 +462,48 @@ export async function POST(request: NextRequest) {
       await tracer.flush();
     });
 
+    // Access errors (finished or unknown conversation) are not form failures.
+    if (eventTracker && !(error instanceof ConversationAccessError)) {
+      const failedRequestTracker = eventTracker;
+      failedRequestTracker.trackFailure(failureStage, error);
+      after(() => failedRequestTracker.settle());
+    }
+
     if (error instanceof ConversationAccessError) {
       return sendErrorMessage(error.message, error.statusCode);
     }
 
     return createErrorStreamResponse(error as Error);
   }
+}
+
+/** Slightly above the 30s limit of a streamed AI question. */
+const STREAM_END_TIMEOUT_MS = 35_000;
+
+/**
+ * Keeps the function alive until the stream has ended and its events are sent.
+ * If the browser closes, the stream never reports its end, but the AI call
+ * still runs: the timeout leaves enough time for its failure to be recorded.
+ */
+function keepAliveForEvents(tracker: RespondentEventTracker): () => void {
+  let finish = (): void => {
+    // Replaced by the Promise executor below.
+  };
+  const streamEnded = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+
+  after(async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      streamEnded,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, STREAM_END_TIMEOUT_MS);
+      }),
+    ]);
+    clearTimeout(timer);
+    await tracker.settle();
+  });
+
+  return finish;
 }

@@ -7,6 +7,7 @@ import { z } from "zod/v4";
 
 import { enforceRateLimit } from "@convoform/rate-limiter";
 import { assertConversationToken } from "../lib/conversationToken";
+import { trackUploadFailure } from "../lib/uploadFailureTracking";
 import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { publicProcedure } from "../procedures/publicProcedure";
@@ -37,6 +38,7 @@ export const fileUploadRouter = createTRPCRouter({
   // Upload a new file (authenticated)
   uploadFile: publicProcedure
     .input(uploadFileInputSchema)
+    .use(trackUploadFailure(analytics, "file", "upload"))
     .mutation(async ({ input, ctx }) => {
       const { fileName, fileType, fileSize, fileBuffer, conversationId } =
         input;
@@ -74,6 +76,7 @@ export const fileUploadRouter = createTRPCRouter({
       if (!isFileUploadEnabled) {
         throw new Error(
           "File upload feature is not available. Please contact support to enable beta access.",
+          { cause: { errorType: "feature_disabled" } },
         );
       }
 
@@ -105,6 +108,7 @@ export const fileUploadRouter = createTRPCRouter({
           BETA_LIMITS.MAX_STORAGE_PER_ORG - currentStorageUsed;
         throw new Error(
           `Storage limit exceeded. Organization has ${Math.round(remainingStorage / (1024 * 1024))}MB remaining of ${BETA_LIMITS.MAX_STORAGE_PER_ORG / (1024 * 1024)}MB limit.`,
+          { cause: { errorType: "storage_limit_exceeded" } },
         );
       }
 
@@ -126,6 +130,7 @@ export const fileUploadRouter = createTRPCRouter({
         if (fileCount >= BETA_LIMITS.MAX_FILES_PER_RESPONSE) {
           throw new Error(
             `Maximum ${BETA_LIMITS.MAX_FILES_PER_RESPONSE} file(s) per response allowed.`,
+            { cause: { errorType: "file_count_exceeded" } },
           );
         }
       }
@@ -201,6 +206,7 @@ export const fileUploadRouter = createTRPCRouter({
         console.error("File upload error:", uploadError);
         throw new Error(
           `Failed to upload file: ${uploadError instanceof Error ? uploadError.message : "Unknown error"}`,
+          { cause: { errorType: "storage_error" } },
         );
       }
     }),

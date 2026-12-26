@@ -1,5 +1,6 @@
 "use client";
 
+import { getBrowserUploadErrorType } from "@/lib/analytics/browserUploadError";
 import { cn } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import { type ViewerTranslator, formatFileSize } from "@convoform/common";
@@ -238,8 +239,14 @@ export function PhotoInput({
   currentField,
   currentQuestion,
 }: Readonly<Props>) {
-  const { convoFormHook, t, resolveField, currentFormDesign, previewMode } =
-    useFormContext();
+  const {
+    convoFormHook,
+    t,
+    resolveField,
+    currentFormDesign,
+    previewMode,
+    trackViewerEvent,
+  } = useFormContext();
   const theme = currentFormDesign.theme;
   const isInertPreview = previewMode === "design" || previewMode === "ai";
   const accentFocusClass = getAccentFocusClass(theme);
@@ -562,6 +569,18 @@ export function PhotoInput({
     } catch (error) {
       console.error("Photo upload failed:", error);
       setErrorMessage(mapUploadError(error, t));
+      const errorType = getBrowserUploadErrorType(error);
+      if (errorType) {
+        trackViewerEvent("fileUpload:failed", {
+          uploadType: "photo",
+          stage: "browser_upload",
+          errorType,
+          fieldId,
+          fieldType: "photo",
+          mimeType: capturedBlob.type,
+          fileSize: capturedBlob.size,
+        });
+      }
       setState("upload-failed");
     } finally {
       abortUploadRef.current = null;
@@ -576,6 +595,7 @@ export function PhotoInput({
     fieldId,
     submitAnswer,
     t,
+    trackViewerEvent,
   ]);
 
   const cancelUpload = () => {

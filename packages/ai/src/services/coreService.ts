@@ -57,6 +57,8 @@ export class CoreService {
      * The web route and channel server inject a database-backed validator.
      */
     validatePhotoAnswer?: ConversationServiceDeps["validatePhotoAnswer"];
+    /** Omit for previews and playgrounds, which must not send analytics. */
+    trackEvent?: ConversationServiceDeps["trackEvent"];
   }) {
     this.conversationManager = new ConversationManager({
       conversation: opts.conversation,
@@ -74,6 +76,7 @@ export class CoreService {
         includeEndMessageInStream: opts.includeEndMessageInStream,
         validateVideoAnswer: opts.validateVideoAnswer,
         validatePhotoAnswer: opts.validatePhotoAnswer,
+        trackEvent: opts.trackEvent,
       } satisfies ConversationServiceDeps,
     );
   }

@@ -15,6 +15,7 @@
 
 import { CoreService } from "@convoform/ai";
 import type { PhotoAnswerValidator, VideoAnswerValidator } from "@convoform/ai";
+import type { RespondentEventTracker } from "@convoform/api/src/actions/conversation/respondentEvents";
 import type { CoreConversation } from "@convoform/db/src/schema";
 import { getLogger } from "@convoform/logger";
 import type { ILogger } from "@convoform/logger";
@@ -70,6 +71,14 @@ export interface ConversationOperations {
    * lightweight test doubles can omit it; the engine fails closed.
    */
   validatePhotoAnswer?: PhotoAnswerValidator;
+
+  /**
+   * Create the analytics tracker for a conversation. Optional so lightweight
+   * test doubles can omit it.
+   */
+  createEventTracker?: (
+    conversation: CoreConversation,
+  ) => RespondentEventTracker;
 }
 
 /**
@@ -240,16 +249,19 @@ export class ChannelConversationHandler {
       formId,
     });
 
+    const tracker = operations.createEventTracker?.(conversation);
     const coreService = new CoreService({
       conversation,
       onUpdateConversation: operations.updateConversation,
       validateVideoAnswer: operations.validateVideoAnswer,
       validatePhotoAnswer: operations.validatePhotoAnswer,
+      trackEvent: tracker?.track,
       tracer: this.tracer,
     });
 
-    const stream = await coreService.initialize();
-    const responseText = await this.consumeStream(stream);
+    const responseText = await this.runTracked(tracker, "start", async () =>
+      this.consumeStream(await coreService.initialize()),
+    );
     timer.checkpoint("ai_stream_consumed");
 
     // Update session with the conversation context
@@ -304,16 +316,19 @@ export class ChannelConversationHandler {
       );
     }
 
+    const tracker = operations.createEventTracker?.(conversation);
     const coreService = new CoreService({
       conversation,
       onUpdateConversation: operations.updateConversation,
       validateVideoAnswer: operations.validateVideoAnswer,
       validatePhotoAnswer: operations.validatePhotoAnswer,
+      trackEvent: tracker?.track,
       tracer: this.tracer,
     });
 
-    const stream = await coreService.process(answerText, currentFieldId);
-    const responseText = await this.consumeStream(stream);
+    const responseText = await this.runTracked(tracker, "answer", async () =>
+      this.consumeStream(await coreService.process(answerText, currentFieldId)),
+    );
     timer.checkpoint("ai_stream_consumed");
 
     // Re-fetch conversation to get the updated state
@@ -350,6 +365,25 @@ export class ChannelConversationHandler {
     timer.checkpoint("session_updated");
 
     return responseText;
+  }
+
+  /**
+   * Run one conversation turn, report a failure and wait for its events: the
+   * server can be suspended as soon as the reply is sent.
+   */
+  private async runTracked(
+    tracker: RespondentEventTracker | undefined,
+    stage: "start" | "answer",
+    run: () => Promise<string>,
+  ): Promise<string> {
+    try {
+      return await run();
+    } catch (error) {
+      tracker?.trackFailure(stage, error);
+      throw error;
+    } finally {
+      await tracker?.settle();
+    }
   }
 
   /**
