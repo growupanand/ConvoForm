@@ -13,7 +13,7 @@ export function DemoResponsesShell({ children }: { children: ReactNode }) {
           Live Form Responses
         </h3>
         <span className="ml-auto text-[0.8125rem] text-marketing-text">
-          Last 20
+          Most recent
         </span>
       </div>
       <div className="min-h-0 flex-1">{children}</div>

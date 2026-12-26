@@ -7,6 +7,7 @@ import { Globe } from "@/components/marketing/scenes/globe";
 import { countryCentre } from "@/components/marketing/scenes/globeData";
 import { logTried } from "@/components/marketing/visitLog";
 import { QueryComponent } from "@/components/queryComponents/queryComponent";
+import { isConversationInProgress } from "@/lib/conversationStatus";
 import { cn, formatDuration, timeAgo } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import {
@@ -64,6 +65,16 @@ function useFormWebsocket(formId: string, refetch: () => void) {
 const answeredCount = (response: DemoFormResponse) =>
   response.formFieldResponses.filter((field) => field.fieldValue).length;
 
+/** Visits that ended before the first answer have nothing to show. */
+const hasSomethingToShow = (response: DemoFormResponse) =>
+  isConversationInProgress(response) ||
+  Boolean(response.finishedAt) ||
+  answeredCount(response) > 0;
+
+/** Until the first answers name a conversation, it carries a default title. */
+const displayName = ({ name }: DemoFormResponse) =>
+  !name || name.toLowerCase() === "new conversation" ? "A visitor" : name;
+
 function Detail({ name, value }: { name: string; value: string | null }) {
   return (
     <div className="flex items-baseline justify-between gap-4 border-b border-marketing-hair-soft py-[0.4375rem] last:border-b-0">
@@ -83,10 +94,12 @@ export function DemoResponses({
 }: { responses: DemoFormResponse[] }) {
   const sorted = useMemo(
     () =>
-      [...responses].sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      ),
+      responses
+        .filter(hasSomethingToShow)
+        .sort(
+          (a, b) =>
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        ),
     [responses],
   );
   const [picked, setPicked] = useState<string | null>(null);
@@ -106,7 +119,13 @@ export function DemoResponses({
   }, [sorted]);
 
   const selected =
-    sorted.find((response) => response.id === picked) ?? sorted[0];
+    sorted.find((response) => response.id === picked) ??
+    // Open on one the globe can point to, not on a visit with no location.
+    sorted.find(
+      (response) =>
+        answeredCount(response) > 0 && countryCentre(response.country),
+    ) ??
+    sorted[0];
   const places = useMemo(
     () =>
       sorted.flatMap((response) => {
@@ -125,8 +144,7 @@ export function DemoResponses({
           className="w-64"
         />
         <PipNote>
-          No responses yet today. Answer the form and you&apos;ll be the first
-          dot.
+          No answers here yet. Answer the form and you&apos;ll be the first dot.
         </PipNote>
       </div>
     );
@@ -257,7 +275,7 @@ export function DemoResponses({
               >
                 <span className="min-w-0">
                   <span className="block truncate font-medium text-marketing-ink">
-                    {response.name || "Anonymous"}
+                    {displayName(response)}
                   </span>
                   <span className="block truncate text-[0.8125rem] text-marketing-text">
                     {where ?? "Location not known"}
