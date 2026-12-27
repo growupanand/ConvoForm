@@ -1,4 +1,5 @@
 type ReleaseVideoProps = {
+  /** On media.convoform.com, not in the repo. See `docs/ops/release-media.md`. */
   src: string;
   poster: string;
   /** WebVTT file with the narration, for people who can't hear it. */
