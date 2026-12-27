@@ -76,10 +76,6 @@ docker compose up --build
 
 Open [http://localhost:3000](http://localhost:3000).
 
-<Callout type="warn" title="Live updates don't work in Docker yet">
-The `websocket-server` container stops right after it starts, because of a mistake in its image. The rest of ConvoForm works without it, and responses are still saved. Reload the page to see new answers.
-</Callout>
-
 ## Use your own domain
 
 `docker-compose.yml` is set up for `localhost`. To run ConvoForm on a domain:
