@@ -8,10 +8,14 @@ import {
 
 import styles from "./changelogTimeline.module.css";
 import { ReleaseImage } from "./releaseImage";
+import { ReleaseVideo } from "./releaseVideo";
+
+/** What release notes can use: markdown images and `<ReleaseVideo />`. */
+const notesComponents = { img: ReleaseImage, ReleaseVideo };
 
 const components = releaseMDXComponents as Record<
   string,
-  ComponentType<{ components?: { img?: typeof ReleaseImage } }> | undefined
+  ComponentType<{ components?: typeof notesComponents }> | undefined
 >;
 
 function releaseNotesKey(version: string) {
@@ -29,7 +33,7 @@ export function ReleaseNotes({ version }: { version: string }) {
 
   return (
     <div className={styles.notesBody}>
-      <Notes components={{ img: ReleaseImage }} />
+      <Notes components={notesComponents} />
     </div>
   );
 }

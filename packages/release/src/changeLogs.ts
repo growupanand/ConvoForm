@@ -1,5 +1,288 @@
 export const releases = [
   {
+    version: "0.21.0",
+    isoDate: "2026-12-27",
+    commits: [
+      {
+        type: "features",
+        message:
+          "feat: 🚀 add repeatable group fields with contacts preset\n\nAdd repeatable groups so admins can collect a fixed set of child fields\n1–4 times, validate each entry and review structured submissions.\n\n- add group field schema, Contacts preset and shared entry validation\n- render the quick-entry respondent UI and channel text parsing\n- add the ordered child-field editor and entry range\n- expose group answers in responses, CSV, webhooks, email and transcripts\n\n✅ Closes: #573",
+        href: "https://github.com/growupanand/ConvoForm/commit/ae14b0769c60a28d6d9d6147613a2c08691f2a1d",
+      },
+      {
+        type: "features",
+        message:
+          "feat: 🚀 add typeform comparison page and footer layout\n\nTypeform is the category default, so the page has to say when it is the\nbetter choice before it argues for ConvoForm. It also exposes the\ncomparison from the landing page and the footer.\n\n- add verified /compare/typeform page with source-linked pricing, feature table, FAQ and verification footer\n- add compare metadata, OG/Twitter images, sitemap and llms.txt entries\n- cross-link the study-abroad page and add the footer Compare link\n- rework the public footer into a brand block, three-column link index and meta row\n- extend public-page smoke tests for the route, links and footer\n\n✅ Closes: #541",
+        href: "https://github.com/growupanand/ConvoForm/commit/f7991a174df12e84e00fe8b3f37dbc11916ea768",
+      },
+      {
+        type: "features",
+        message:
+          "feat: 🚀 refine video field and responses table ui\n\nImprove the video respondent flow and simplify the responses table\ntoolbar.\n\n- show video help text only in the recording overlay and refine preview actions\n- show native camera fallback only when browser recording is unsupported\n- remove the video size hint and update docs and editor guidance\n- remove responses table filters and regroup pagination with export on the right\n- fix the 50 per page option and align table skeletons",
+        href: "https://github.com/growupanand/ConvoForm/commit/6d3868764ebed4371802b313576ecf9ef2aad736",
+      },
+      {
+        type: "features",
+        message:
+          "feat: 🚀 add daily response limit and lift limits for own ai keys",
+        href: "https://github.com/growupanand/ConvoForm/pull/642",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 add ai providers settings page",
+        href: "https://github.com/growupanand/ConvoForm/pull/640",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 run ai calls on saved organization keys",
+        href: "https://github.com/growupanand/ConvoForm/pull/638",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 rebuild form analytics page around questions",
+        href: "https://github.com/growupanand/ConvoForm/pull/636",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 redesign marketing site with live mock-ups",
+        href: "https://github.com/growupanand/ConvoForm/pull/634",
+      },
+      {
+        type: "features",
+        message:
+          "feat: 🚀 track form viewer events in posthog for form reports",
+        href: "https://github.com/growupanand/ConvoForm/pull/635",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 personalise welcome and end screen text per link",
+        href: "https://github.com/growupanand/ConvoForm/pull/633",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 add expanded group csv export and fix editor scroll",
+        href: "https://github.com/growupanand/ConvoForm/pull/631",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 add country picker to repeatable group phones",
+        href: "https://github.com/growupanand/ConvoForm/pull/629",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 add quiet autosave to form editor",
+        href: "https://github.com/growupanand/ConvoForm/pull/627",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 allow owners to rename organization",
+        href: "https://github.com/growupanand/ConvoForm/pull/623",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 add font size control to form design editor",
+        href: "https://github.com/growupanand/ConvoForm/pull/621",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 fluid motion foundation and cached loading fixes",
+        href: "https://github.com/growupanand/ConvoForm/pull/614",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 adopt transitions.dev motion tokens and recipes",
+        href: "https://github.com/growupanand/ConvoForm/pull/610",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 add number form field",
+        href: "https://github.com/growupanand/ConvoForm/pull/608",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 allow editing other choice label and placeholder",
+        href: "https://github.com/growupanand/ConvoForm/pull/606",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 add photo form field",
+        href: "https://github.com/growupanand/ConvoForm/pull/605",
+      },
+      {
+        type: "features",
+        message: "Add tone of voice setting and independent screen designs",
+        href: "https://github.com/growupanand/ConvoForm/pull/603",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 add stateless AI previews in form editor",
+        href: "https://github.com/growupanand/ConvoForm/pull/602",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 add instant design preview in form editor",
+        href: "https://github.com/growupanand/ConvoForm/pull/600",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 add form design themes and draft preview",
+        href: "https://github.com/growupanand/ConvoForm/pull/596",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 generate share links in bulk from csv and excel",
+        href: "https://github.com/growupanand/ConvoForm/pull/589",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 add english and hindi form languages",
+        href: "https://github.com/growupanand/ConvoForm/pull/587",
+      },
+      {
+        type: "features",
+        message: "chore: 🤖 upgrade web to next 16.5.1",
+        href: "https://github.com/growupanand/ConvoForm/pull/585",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 add video answer field with in-browser recording",
+        href: "https://github.com/growupanand/ConvoForm/pull/580",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 add publish-based form versioning",
+        href: "https://github.com/growupanand/ConvoForm/pull/577",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 capture hidden url params on form submissions",
+        href: "https://github.com/growupanand/ConvoForm/pull/572",
+      },
+      {
+        type: "features",
+        message:
+          "567 migrate from clerk to better auth auth orgs user migration clerk cleanup in one pr",
+        href: "https://github.com/growupanand/ConvoForm/pull/568",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 add spreadsheet section to landing page",
+        href: "https://github.com/growupanand/ConvoForm/pull/563",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 add spreadsheet form creation and sheet sync",
+        href: "https://github.com/growupanand/ConvoForm/pull/561",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 add byok credential storage and write-only api",
+        href: "https://github.com/growupanand/ConvoForm/pull/556",
+      },
+      {
+        type: "features",
+        message: "feat: 🚀 add clef response labels and lead temperature",
+        href: "https://github.com/growupanand/ConvoForm/pull/554",
+      },
+      {
+        type: "features",
+        message:
+          "feat: 🚀 add answer sufficiency check with clef decision model",
+        href: "https://github.com/growupanand/ConvoForm/pull/550",
+      },
+      {
+        type: "improvements",
+        message: "refactor: 💡 move useConvoForm hook into web app",
+        href: "https://github.com/growupanand/ConvoForm/pull/625",
+      },
+      {
+        type: "fixes",
+        message:
+          "fix: 🐛 keep group answers in one csv cell and align rows\n\nKeep repeatable group JSON values in a single CSV cell by replacing\nreact-csv with an RFC 4180 serializer that escapes embedded quotes.\n\n- add a shared CSV serializer and unit tests\n- fix group exports from responses and generic tables\n- align the entry count with the value column and simplify the row toggle",
+        href: "https://github.com/growupanand/ConvoForm/commit/cbb7c85cdcce3e807f1176f8111507e90b8a2dbf",
+      },
+      {
+        type: "fixes",
+        message:
+          "fix: 🐛 fix editor section collapse and preview language switch\n\nForm editor sections stayed expanded because forceMount keeps accordion content mounted and visible, and the preview language switcher was tied to conversation state instead of the active screen.\n\n- remove forceMount from form editor accordion sections\n- show language switcher only on welcome screens in the preview\n- reset preview conversation when returning to welcome screens",
+        href: "https://github.com/growupanand/ConvoForm/commit/4ca9188fd5027f30c737dc9c504043c0cbada16b",
+      },
+      {
+        type: "fixes",
+        message: "fix: 🐛 use raw google oauth env in integration routes",
+        href: "https://github.com/growupanand/ConvoForm/commit/575fa4452aab1e68646ab3a816f10a396ce02e85",
+      },
+      {
+        type: "fixes",
+        message: "fix: 🐛 close the open playground ai routes in production",
+        href: "https://github.com/growupanand/ConvoForm/pull/641",
+      },
+      {
+        type: "fixes",
+        message: "fix: 🐛 send new response emails that include a transcript",
+        href: "https://github.com/growupanand/ConvoForm/pull/639",
+      },
+      {
+        type: "fixes",
+        message:
+          "fix: 🐛 make byok credentials reliable before wiring ai calls",
+        href: "https://github.com/growupanand/ConvoForm/pull/637",
+      },
+      {
+        type: "fixes",
+        message: "fix: 🐛 declare docs mermaid and react type dependencies",
+        href: "https://github.com/growupanand/ConvoForm/pull/624",
+      },
+      {
+        type: "fixes",
+        message:
+          "fix: 🐛 keep public view submissions visible as real responses",
+        href: "https://github.com/growupanand/ConvoForm/pull/616",
+      },
+      {
+        type: "fixes",
+        message: "fix: 🐛 exclude owner previews from responses and stats",
+        href: "https://github.com/growupanand/ConvoForm/pull/598",
+      },
+      {
+        type: "fixes",
+        message: "fix: 🐛 allow staging origin in r2 cors rules",
+        href: "https://github.com/growupanand/ConvoForm/pull/583",
+      },
+      {
+        type: "fixes",
+        message: "fix: 🐛 render conversation skeleton from a server component",
+        href: "https://github.com/growupanand/ConvoForm/pull/581",
+      },
+      {
+        type: "fixes",
+        message: "fix: 🐛 show end screen immediately after last answer",
+        href: "https://github.com/growupanand/ConvoForm/pull/571",
+      },
+      {
+        type: "fixes",
+        message: "fix: 🐛 run channels server route on node for sheet sync",
+        href: "https://github.com/growupanand/ConvoForm/pull/565",
+      },
+      {
+        type: "fixes",
+        message: "fix: 🐛 secure conversation tokens and webhook retries",
+        href: "https://github.com/growupanand/ConvoForm/pull/559",
+      },
+      {
+        type: "fixes",
+        message:
+          "fix: 🐛 verify clerk webhooks and remove public webhook procedures",
+        href: "https://github.com/growupanand/ConvoForm/pull/558",
+      },
+      {
+        type: "fixes",
+        message: "fix: 🐛 scope form mutations to the caller organization",
+        href: "https://github.com/growupanand/ConvoForm/pull/552",
+      },
+    ],
+  },
+  {
     version: "0.20.0",
     isoDate: "2026-11-09",
     commits: [

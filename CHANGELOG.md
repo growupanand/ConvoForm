@@ -1,5 +1,69 @@
 
 
+## [0.21.0](https://github.com/growupanand/ConvoForm/compare/0.20.0...0.21.0) (2026-12-27)
+
+
+### Features
+
+* 🚀 add ai providers settings page ([#640](https://github.com/growupanand/ConvoForm/issues/640)) ([c6382b5](https://github.com/growupanand/ConvoForm/commit/c6382b557d946a22058435ebbeb03a05f4af5bdb))
+* 🚀 add answer sufficiency check with clef decision model ([#550](https://github.com/growupanand/ConvoForm/issues/550)) ([03964f6](https://github.com/growupanand/ConvoForm/commit/03964f65556cf2d7f00821ea6b1f03b97e29aa6a)), closes [#549](https://github.com/growupanand/ConvoForm/issues/549)
+* 🚀 add byok credential storage and write-only api ([#556](https://github.com/growupanand/ConvoForm/issues/556)) ([57d841d](https://github.com/growupanand/ConvoForm/commit/57d841dd2b8775b7fcc3ea9b972480b5dd1bf2f7))
+* 🚀 add clef response labels and lead temperature ([#554](https://github.com/growupanand/ConvoForm/issues/554)) ([5492cd5](https://github.com/growupanand/ConvoForm/commit/5492cd5335869cf96437d49119c620d555efa6cb)), closes [#553](https://github.com/growupanand/ConvoForm/issues/553)
+* 🚀 add country picker to repeatable group phones ([#629](https://github.com/growupanand/ConvoForm/issues/629)) ([c10b2b1](https://github.com/growupanand/ConvoForm/commit/c10b2b1baccddb1b0a3e952e3be6a1b5166d8e33)), closes [#628](https://github.com/growupanand/ConvoForm/issues/628)
+* 🚀 add daily response limit and lift limits for own ai keys ([#642](https://github.com/growupanand/ConvoForm/issues/642)) ([852292b](https://github.com/growupanand/ConvoForm/commit/852292b5b93f3a29256869660b509ed17107a26e))
+* 🚀 add english and hindi form languages ([#587](https://github.com/growupanand/ConvoForm/issues/587)) ([4e57c8c](https://github.com/growupanand/ConvoForm/commit/4e57c8cb679db1a6fc696503b9bda7691054f6ee)), closes [#586](https://github.com/growupanand/ConvoForm/issues/586)
+* 🚀 add expanded group csv export and fix editor scroll ([#631](https://github.com/growupanand/ConvoForm/issues/631)) ([7e9907a](https://github.com/growupanand/ConvoForm/commit/7e9907a45cd7fcead8d4be78b51db47703a55487)), closes [#630](https://github.com/growupanand/ConvoForm/issues/630)
+* 🚀 add font size control to form design editor ([#621](https://github.com/growupanand/ConvoForm/issues/621)) ([f32901c](https://github.com/growupanand/ConvoForm/commit/f32901ca152baebc676eeea1dd07cc894ca69cc7)), closes [#620](https://github.com/growupanand/ConvoForm/issues/620)
+* 🚀 add form design themes and draft preview ([#596](https://github.com/growupanand/ConvoForm/issues/596)) ([70b5877](https://github.com/growupanand/ConvoForm/commit/70b587730c65f10439cd8bccfedda2315970e2b9)), closes [#590](https://github.com/growupanand/ConvoForm/issues/590)
+* 🚀 add instant design preview in form editor ([#600](https://github.com/growupanand/ConvoForm/issues/600)) ([4c2dbf8](https://github.com/growupanand/ConvoForm/commit/4c2dbf87aaf7fa595be23547e8f05453866c37fa)), closes [#599](https://github.com/growupanand/ConvoForm/issues/599) [#599](https://github.com/growupanand/ConvoForm/issues/599)
+* 🚀 add number form field ([#608](https://github.com/growupanand/ConvoForm/issues/608)) ([53882f4](https://github.com/growupanand/ConvoForm/commit/53882f442c8767bffd99a19c482e0d86ae7f03e4)), closes [#607](https://github.com/growupanand/ConvoForm/issues/607)
+* 🚀 add photo form field ([#605](https://github.com/growupanand/ConvoForm/issues/605)) ([f910670](https://github.com/growupanand/ConvoForm/commit/f910670f65f44371547b80f4561b059889994f37)), closes [#604](https://github.com/growupanand/ConvoForm/issues/604) [#604](https://github.com/growupanand/ConvoForm/issues/604) [#604](https://github.com/growupanand/ConvoForm/issues/604)
+* 🚀 add publish-based form versioning ([#577](https://github.com/growupanand/ConvoForm/issues/577)) ([80ba65e](https://github.com/growupanand/ConvoForm/commit/80ba65efcef85ccaa26deb43baf61a6deb3e2cca)), closes [#574](https://github.com/growupanand/ConvoForm/issues/574)
+* 🚀 add quiet autosave to form editor ([#627](https://github.com/growupanand/ConvoForm/issues/627)) ([9a7a96b](https://github.com/growupanand/ConvoForm/commit/9a7a96b3ebf551a1da44a9ce4d6bdb20be12a3a0)), closes [#626](https://github.com/growupanand/ConvoForm/issues/626)
+* 🚀 add repeatable group fields with contacts preset ([ae14b07](https://github.com/growupanand/ConvoForm/commit/ae14b0769c60a28d6d9d6147613a2c08691f2a1d)), closes [#573](https://github.com/growupanand/ConvoForm/issues/573)
+* 🚀 add spreadsheet form creation and sheet sync ([#561](https://github.com/growupanand/ConvoForm/issues/561)) ([8a14b43](https://github.com/growupanand/ConvoForm/commit/8a14b43232d3ec57173fa2d07fd605ae1d2c04b7)), closes [#560](https://github.com/growupanand/ConvoForm/issues/560)
+* 🚀 add spreadsheet section to landing page ([#563](https://github.com/growupanand/ConvoForm/issues/563)) ([b5fd4ee](https://github.com/growupanand/ConvoForm/commit/b5fd4eefcba2f08e59fee72cc5380ee49c5c95d0)), closes [#562](https://github.com/growupanand/ConvoForm/issues/562)
+* 🚀 add stateless AI previews in form editor ([#602](https://github.com/growupanand/ConvoForm/issues/602)) ([a99d02a](https://github.com/growupanand/ConvoForm/commit/a99d02a953a8e360b6c215ca5df6157dd4446761)), closes [#601](https://github.com/growupanand/ConvoForm/issues/601) [#601](https://github.com/growupanand/ConvoForm/issues/601) [#601](https://github.com/growupanand/ConvoForm/issues/601)
+* 🚀 add typeform comparison page and footer layout ([f7991a1](https://github.com/growupanand/ConvoForm/commit/f7991a174df12e84e00fe8b3f37dbc11916ea768)), closes [#541](https://github.com/growupanand/ConvoForm/issues/541)
+* 🚀 add video answer field with in-browser recording ([#580](https://github.com/growupanand/ConvoForm/issues/580)) ([895c7eb](https://github.com/growupanand/ConvoForm/commit/895c7eb8436ca57ed6c87eab0e883030e8a8a076)), closes [#579](https://github.com/growupanand/ConvoForm/issues/579)
+* 🚀 adopt transitions.dev motion tokens and recipes ([#610](https://github.com/growupanand/ConvoForm/issues/610)) ([aedf592](https://github.com/growupanand/ConvoForm/commit/aedf59266d9930653d5bed4ae0a98d2ed3abc813)), closes [#609](https://github.com/growupanand/ConvoForm/issues/609) [#609](https://github.com/growupanand/ConvoForm/issues/609) [#609](https://github.com/growupanand/ConvoForm/issues/609)
+* 🚀 allow editing other choice label and placeholder ([#606](https://github.com/growupanand/ConvoForm/issues/606)) ([2f6458f](https://github.com/growupanand/ConvoForm/commit/2f6458f114acf5767925269ba508f0d0f4163603))
+* 🚀 allow owners to rename organization ([#623](https://github.com/growupanand/ConvoForm/issues/623)) ([8fc388a](https://github.com/growupanand/ConvoForm/commit/8fc388a2e63308a4e9101b4fe1670811c622bf5b)), closes [#622](https://github.com/growupanand/ConvoForm/issues/622) [#622](https://github.com/growupanand/ConvoForm/issues/622)
+* 🚀 capture hidden url params on form submissions ([#572](https://github.com/growupanand/ConvoForm/issues/572)) ([c7b85c5](https://github.com/growupanand/ConvoForm/commit/c7b85c510887628accc06e7b2806754818bd0ac4)), closes [#569](https://github.com/growupanand/ConvoForm/issues/569)
+* 🚀 fluid motion foundation and cached loading fixes ([#614](https://github.com/growupanand/ConvoForm/issues/614)) ([4569e71](https://github.com/growupanand/ConvoForm/commit/4569e71272c91727e2c9fe2bf2bc97a79fa8b8b8)), closes [#613](https://github.com/growupanand/ConvoForm/issues/613)
+* 🚀 generate share links in bulk from csv and excel ([#589](https://github.com/growupanand/ConvoForm/issues/589)) ([7ce8907](https://github.com/growupanand/ConvoForm/commit/7ce8907a0870e567025b7686102117545190d089)), closes [#588](https://github.com/growupanand/ConvoForm/issues/588) [#588](https://github.com/growupanand/ConvoForm/issues/588)
+* 🚀 personalise welcome and end screen text per link ([#633](https://github.com/growupanand/ConvoForm/issues/633)) ([71cf766](https://github.com/growupanand/ConvoForm/commit/71cf766df763b5b0a2d99797114671d12dbaa025)), closes [#632](https://github.com/growupanand/ConvoForm/issues/632)
+* 🚀 rebuild form analytics page around questions ([#636](https://github.com/growupanand/ConvoForm/issues/636)) ([a66f74c](https://github.com/growupanand/ConvoForm/commit/a66f74c627cafe439deaadbba18eedf2300b684a))
+* 🚀 redesign marketing site with live mock-ups ([#634](https://github.com/growupanand/ConvoForm/issues/634)) ([2826a06](https://github.com/growupanand/ConvoForm/commit/2826a061b1acffd3b0bad17ce741df9896dcf9a2))
+* 🚀 refine video field and responses table ui ([6d38687](https://github.com/growupanand/ConvoForm/commit/6d3868764ebed4371802b313576ecf9ef2aad736))
+* 🚀 run ai calls on saved organization keys ([#638](https://github.com/growupanand/ConvoForm/issues/638)) ([c8a4c2e](https://github.com/growupanand/ConvoForm/commit/c8a4c2e6a172e8fe51d309ccd7e8ec138c0e5c65))
+* 🚀 track form viewer events in posthog for form reports ([#635](https://github.com/growupanand/ConvoForm/issues/635)) ([1421126](https://github.com/growupanand/ConvoForm/commit/14211265bb7499a84684f289f0e82da8fb159bc1))
+
+
+### Bug Fixes
+
+* 🐛 allow staging origin in r2 cors rules ([#583](https://github.com/growupanand/ConvoForm/issues/583)) ([55cced7](https://github.com/growupanand/ConvoForm/commit/55cced77f9c4efa82ab1bb2d241ce228e621c95a))
+* 🐛 close the open playground ai routes in production ([#641](https://github.com/growupanand/ConvoForm/issues/641)) ([62ab253](https://github.com/growupanand/ConvoForm/commit/62ab253e46f9980194a02f598d651423866d0cc7))
+* 🐛 declare docs mermaid and react type dependencies ([#624](https://github.com/growupanand/ConvoForm/issues/624)) ([b1b10f1](https://github.com/growupanand/ConvoForm/commit/b1b10f1e2df1832ea09d93d44829166ad5ddc3c0))
+* 🐛 exclude owner previews from responses and stats ([#598](https://github.com/growupanand/ConvoForm/issues/598)) ([3f4b431](https://github.com/growupanand/ConvoForm/commit/3f4b431249df082dcc0e54bc10490fce362ff41e)), closes [#597](https://github.com/growupanand/ConvoForm/issues/597)
+* 🐛 fix editor section collapse and preview language switch ([4ca9188](https://github.com/growupanand/ConvoForm/commit/4ca9188fd5027f30c737dc9c504043c0cbada16b))
+* 🐛 keep group answers in one csv cell and align rows ([cbb7c85](https://github.com/growupanand/ConvoForm/commit/cbb7c85cdcce3e807f1176f8111507e90b8a2dbf))
+* 🐛 keep public view submissions visible as real responses ([#616](https://github.com/growupanand/ConvoForm/issues/616)) ([b2f3bb9](https://github.com/growupanand/ConvoForm/commit/b2f3bb9879ae51e0a6ebee23ce63220b3adf57ca)), closes [#615](https://github.com/growupanand/ConvoForm/issues/615)
+* 🐛 make byok credentials reliable before wiring ai calls ([#637](https://github.com/growupanand/ConvoForm/issues/637)) ([9615c29](https://github.com/growupanand/ConvoForm/commit/9615c29142bcbe97e33ae4ee72a605c932d3ecca))
+* 🐛 render conversation skeleton from a server component ([#581](https://github.com/growupanand/ConvoForm/issues/581)) ([9e22a1b](https://github.com/growupanand/ConvoForm/commit/9e22a1be0aa5554d207508a114eff7bd13931261)), closes [#130](https://github.com/growupanand/ConvoForm/issues/130)
+* 🐛 run channels server route on node for sheet sync ([#565](https://github.com/growupanand/ConvoForm/issues/565)) ([7a11268](https://github.com/growupanand/ConvoForm/commit/7a11268ffb830bec2f07aa794b0512beb509ee5f)), closes [#564](https://github.com/growupanand/ConvoForm/issues/564)
+* 🐛 scope form mutations to the caller organization ([#552](https://github.com/growupanand/ConvoForm/issues/552)) ([46c97cf](https://github.com/growupanand/ConvoForm/commit/46c97cfe89ca2ef2d2add1d1ae7be7b51f52afed)), closes [#551](https://github.com/growupanand/ConvoForm/issues/551)
+* 🐛 secure conversation tokens and webhook retries ([#559](https://github.com/growupanand/ConvoForm/issues/559)) ([72e2224](https://github.com/growupanand/ConvoForm/commit/72e2224aba310f48dc2af7286067cc6fcb85216d)), closes [#557](https://github.com/growupanand/ConvoForm/issues/557)
+* 🐛 send new response emails that include a transcript ([#639](https://github.com/growupanand/ConvoForm/issues/639)) ([3005d8f](https://github.com/growupanand/ConvoForm/commit/3005d8f5600af948530da9cc2b65c4acf0ed680e))
+* 🐛 show end screen immediately after last answer ([#571](https://github.com/growupanand/ConvoForm/issues/571)) ([ff73e63](https://github.com/growupanand/ConvoForm/commit/ff73e636b0ce50c0d0df082925758577a1e29374)), closes [#570](https://github.com/growupanand/ConvoForm/issues/570)
+* 🐛 use raw google oauth env in integration routes ([575fa44](https://github.com/growupanand/ConvoForm/commit/575fa4452aab1e68646ab3a816f10a396ce02e85))
+* 🐛 verify clerk webhooks and remove public webhook procedures ([#558](https://github.com/growupanand/ConvoForm/issues/558)) ([da63dac](https://github.com/growupanand/ConvoForm/commit/da63dac21ca74b7b40d5385709acdd0efbb45a25)), closes [#557](https://github.com/growupanand/ConvoForm/issues/557)
+
+
+### Improvements
+
+* 💡 move useConvoForm hook into web app ([#625](https://github.com/growupanand/ConvoForm/issues/625)) ([1084b85](https://github.com/growupanand/ConvoForm/commit/1084b855045b13535bd0236cf2663e99937a8242))
+
 ## [0.20.0](https://github.com/growupanand/ConvoForm/compare/0.19.0...0.20.0) (2026-11-09)
 
 
