@@ -135,7 +135,7 @@ export default function WebhookEndpointsSettings({
             <p className="text-muted-foreground text-sm">
               Read the{" "}
               <a
-                href="https://docs.convoform.com/concepts/integrations/webhooks"
+                href="https://docs.convoform.com/integrations/webhooks"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="underline"

@@ -1,0 +1,40 @@
+---
+title: Start from a spreadsheet
+description: Turn the columns of a Google Sheet or an Excel file into a form.
+---
+
+If you already track answers in columns, ConvoForm can ask for them. Each finished response becomes a new row.
+
+## Create the form
+
+1. Open **Forms** and click **From spreadsheet**.
+2. Choose a source:
+   - **Google Sheet**: connect Google Sheets under **Integrations** first, then pick the file. If you paste a link, you still confirm the file in Google's picker.
+   - **Excel**: upload an `.xlsx` file of up to 5 MB. Files in `.xls`, `.xlsm` or `.csv` format don't work.
+3. Check the tab and the header row. Change the header row if your headers aren't in the first row.
+4. Select the columns to ask about. Columns that look like internal tracking, such as status or notes, start unselected.
+5. Check the name, question instruction and input type of each field.
+6. Click **Create form**.
+
+You can edit the form afterwards. Renaming a question doesn't break the link to its column.
+
+## What gets written
+
+- One row is added for each finished response, below your existing rows.
+- Only the columns you selected are filled, plus columns named after a [hidden field](/share/links-and-hidden-fields) of the form.
+- Existing rows and the header row are never changed.
+- A response is written once. Unfinished responses and your own tests aren't written.
+
+### Google Sheets
+
+Rows are added as people finish. Before each write, ConvoForm checks that your headers are still the same. If you rename one, writing stops, and **Settings → Integrations** in the form shows which column changed. Fix the header, then click **Retry failed rows**.
+
+If ConvoForm loses access to the sheet, it records the failure there too. It never creates a new sheet in its place.
+
+### Excel
+
+The file on your computer isn't touched. Open **Settings → Integrations** in the form and click **Download filled Excel** for a copy with one row per finished response.
+
+## Limits
+
+- You can only use a spreadsheet to create a new form. To send answers from an existing form to a sheet, use [Google Sheets](/integrations/google-sheets).

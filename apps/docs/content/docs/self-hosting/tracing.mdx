@@ -1,0 +1,49 @@
+---
+title: Tracing
+description: Follow a conversation through your server with Axiom.
+---
+
+Tracing shows how long each step of a conversation took and where it failed. ConvoForm sends traces to [Axiom](https://axiom.co/) in the OpenTelemetry format. You don't need it to run ConvoForm.
+
+## Turn it on
+
+1. In Axiom, create a dataset and an API token that can ingest data.
+2. Add to `.env`:
+
+   ```bash
+   AXIOM_TRACING_ENABLED=true
+   AXIOM_OTLP_TOKEN=xaat-...
+   AXIOM_DATASET=convoform-traces
+   ```
+
+3. Restart with `docker compose up`.
+
+The dataset name must match the one in Axiom. If you leave it empty, ConvoForm uses `convoform-dev`.
+
+This covers the `web` service. To trace Telegram conversations too, add the same three variables to the `channels-server` service in `docker-compose.yml`.
+
+## Find a conversation
+
+All steps of one conversation share a trace ID, which is made from the conversation ID. The conversation ID is the last part of the address when you open a response:
+
+```text
+/forms/<formId>/conversations/<conversationId>
+```
+
+1. Turn it into the trace ID:
+
+   ```bash
+   printf '%s' "<conversationId>" | head -c 16 | xxd -p
+   ```
+
+2. Search for the result in Axiom:
+
+   ```apl
+   ['convoform-traces']
+   | where trace_id == "<traceId>"
+   | order by _time asc
+   ```
+
+## Turn it off
+
+Remove the token, or set `AXIOM_TRACING_ENABLED=false`.

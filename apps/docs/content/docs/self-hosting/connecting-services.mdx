@@ -1,0 +1,111 @@
+---
+title: Connecting services
+description: Set up Google, Telegram, file storage and webhook retries on your server.
+---
+
+All of these are optional. Set up the ones your forms need.
+
+## Google Sheets and Forms
+
+Needed for [Google Sheets](/integrations/google-sheets), [creating a form from a Google Sheet](/build/start-from-a-spreadsheet), and importing Google Forms.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), turn on the Google Sheets, Google Drive, Google Forms and Google Picker APIs.
+2. Use the same OAuth client as for [Google sign-in](/self-hosting/sign-in-and-email#google-sign-in), or create one. Add this redirect address:
+
+   ```text
+   <your address>/api/auth/google/callback
+   ```
+
+3. Create an API key for the file picker.
+4. Add to `.env`:
+
+   ```bash
+   GOOGLE_CLIENT_ID=...
+   GOOGLE_CLIENT_SECRET=...
+   GOOGLE_REDIRECT_URI=<your address>/api/auth/google/callback
+   NEXT_PUBLIC_GOOGLE_API_KEY=...
+   NEXT_PUBLIC_GOOGLE_APP_ID=<your project number>
+   ```
+
+The two `NEXT_PUBLIC_GOOGLE_` values must be present when the app is built, and Docker doesn't pass them on by default. Add them under `args` in the `web` service of `docker-compose.yml`, and as `ARG` and `ENV` lines in `docker/Dockerfile-web`, like the PostHog ones there.
+
+## Telegram
+
+Telegram sends messages to your server, so `channels-server` needs a public `https://` address.
+
+1. Point a domain or tunnel at port 4001. To try it out, you can use [ngrok](https://ngrok.com/): `ngrok http 4001`.
+2. Set `CHANNELS_SERVER_URL` to that address. With Docker, change it in the `web` service of `docker-compose.yml`. The value there wins over `.env`.
+3. Restart with `docker compose up`.
+4. [Connect a bot](/share/telegram#connect-a-bot) in the app.
+
+If you change the address later, open **Channels** and turn each bot off and on again. This tells Telegram about the new address.
+
+## File storage
+
+Needed for file, photo and video questions. ConvoForm stores files in [Cloudflare R2](https://developers.cloudflare.com/r2/).
+
+1. Create a private bucket.
+2. Create an R2 API token that can read and write objects in it.
+3. Add to `.env`:
+
+   ```bash
+   R2_ACCOUNT_ID=...
+   R2_ACCESS_KEY_ID=...
+   R2_SECRET_ACCESS_KEY=...
+   R2_BUCKET_NAME=...
+   ```
+
+4. Let browsers upload to the bucket. Save this as `cors.json`, with your own address:
+
+   ```json
+   {
+     "rules": [
+       {
+         "allowed": {
+           "origins": ["https://forms.example.com"],
+           "methods": ["PUT", "GET", "HEAD"],
+           "headers": ["content-type"]
+         },
+         "exposeHeaders": ["ETag"],
+         "maxAgeSeconds": 3600
+       }
+     ]
+   }
+   ```
+
+   Then apply it:
+
+   ```bash
+   npx wrangler r2 bucket cors set <bucket> --file cors.json
+   ```
+
+If photo or video uploads fail but file uploads work, check this rule first.
+
+Files from file upload questions can be opened for 30 days. After that they stay in the bucket, because ConvoForm doesn't delete them automatically.
+
+<Callout type="warn" title="Be careful with automatic deletion">
+If you add an R2 lifecycle rule to delete old files, limit it to the `uploads/` prefix and keep files for more than 30 days. A rule for the whole bucket, `photos/` or `videos/` would delete people's answers.
+</Callout>
+
+## Webhook retries
+
+By default, a failed [webhook](/integrations/webhooks) is tried two more times within a few seconds. With Cloudflare Workflows, it is tried for about two hours.
+
+1. Set your app's address as `NEXT_PUBLIC_APP_URL` in `apps/websocket-server/wrangler.toml`.
+2. Deploy the server, and give it the same `INTERNAL_EMAIL_API_SECRET` as your app:
+
+   ```bash
+   bun run --filter websocket-server deploy
+   cd apps/websocket-server
+   bunx wrangler secret put INTERNAL_EMAIL_API_SECRET
+   ```
+
+3. Add to `.env`:
+
+   ```bash
+   CF_ACCOUNT_ID=...
+   CF_API_TOKEN=<a token with Workers Scripts Write>
+   CF_WEBHOOK_WORKFLOW_NAME=convoform-webhook-delivery
+   ```
+
+This also gives you a hosted live update server. To use it instead of the Docker one, set `NEXT_PUBLIC_WEBSOCKET_URL` to the `wss://` address that Wrangler prints, and build the app again.

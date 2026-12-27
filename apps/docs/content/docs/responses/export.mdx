@@ -1,0 +1,35 @@
+---
+title: Export
+description: Take your responses with you as a CSV file.
+---
+
+1. Open the form and click **Responses**, then **Table View**.
+2. Click **Export CSV**.
+
+The file has every response of the form, including unfinished ones. It opens in Excel, Google Sheets and Numbers.
+
+## Columns
+
+1. `id`, `name`, `createdAt`, `channelType`, `language` and `status`
+2. `Tone`, `Sentiment` and `Lead Temperature`
+3. one column for each question
+4. one column for each hidden field
+5. one column for each auto-tag, named `Tag: ` and the tag's name
+
+## How answers appear
+
+| Answer type | In the file |
+| --- | --- |
+| Number | The plain number, without its prefix or suffix |
+| Multiple choice | The choice in the form's default language |
+| Photo and video | A link that only signed-in members of your organization can open |
+| File upload | The file's ID. Open the response to see the file. |
+| Repeatable group | All entries in one cell, as JSON |
+
+## Split groups into columns
+
+If your form has a repeatable group, open the menu next to **Export CSV** and choose **Export CSV with expanded groups**. Each detail of each entry gets its own column, such as `Guests 1 - Name` and `Guests 2 - Name`.
+
+## Send answers automatically
+
+To add each response to a sheet as it finishes, use [Google Sheets](/integrations/google-sheets). To send it to your own system, use [webhooks](/integrations/webhooks).

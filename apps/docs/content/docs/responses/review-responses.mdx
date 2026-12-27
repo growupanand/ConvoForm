@@ -1,0 +1,64 @@
+---
+title: Review responses
+description: Read answers, summaries, labels and the full conversation.
+---
+
+Open a form and click **Responses**. The menu on the left has **Analytics**, **Table View**, and a list of responses, newest first.
+
+New responses appear as they happen, including ones still in progress.
+
+## One response
+
+Click a response to open it. The page shows:
+
+- **Collected information**: the answers, one per question.
+- **A short summary** of the conversation, and any questions the person asked you.
+- **[Labels](#labels)** such as tone and lead temperature.
+- **Chat History**: the full conversation.
+- **Hidden field values** from the link, if there were any.
+- **Details** such as channel, language, device, browser and location, when known.
+- **What happened**: when the person started, how many questions they answered, whether they finished, and whether your webhooks were delivered.
+
+Check the conversation before you act on a summary or label. AI writes them, and it can be wrong.
+
+## The table
+
+**Table View** shows one row per response and one column per question. Use it to compare answers or to [export them](/responses/export).
+
+| Status | Meaning |
+| --- | --- |
+| **Finished** | The person answered every question. |
+| **In Progress** | The person is still answering. |
+| **Abandoned** | The person left before the end. You keep the answers they gave. |
+
+## Labels
+
+When someone finishes, AI adds up to three labels:
+
+| Label | Values |
+| --- | --- |
+| **Tone** | Formal, casual, enthusiastic, frustrated or neutral |
+| **Sentiment** | Positive, neutral, mixed or negative |
+| **Lead temperature** | Hot, warm or cold |
+
+Lead temperature is about how ready someone seems to go ahead. Hot means ready, warm means still exploring, and cold means little interest.
+
+If the AI isn't confident about a label, it leaves it out. A label never accepts, rejects or ranks anyone.
+
+### Your own auto-tags
+
+Auto-tags sort responses into groups you choose, such as country or budget.
+
+1. Open the form and go to **Settings → General**.
+2. Turn on auto-tags.
+3. Pick a suggested tag, or create your own.
+
+You can have up to 3 tags, with 2 to 6 choices each. Tags are added to new responses only. This feature is experimental.
+
+## Email alerts
+
+The person who created the form gets an email when someone finishes it. It has the answers, the conversation and a link to the response. Other members of your organization don't get it, and there is no setting to turn it off.
+
+## Delete answers
+
+You can delete a photo or video from the response it belongs to. You can't delete a single response. Deleting a form deletes all of its responses and files.

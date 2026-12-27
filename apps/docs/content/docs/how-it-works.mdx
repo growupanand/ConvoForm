@@ -1,0 +1,48 @@
+---
+title: How it works
+description: Forms, versions, conversations and follow-ups.
+---
+
+## The parts
+
+| Part | What it is |
+| --- | --- |
+| **Form** | Your questions, welcome screen, ending, design and settings. |
+| **Draft** | The form as you see it in the editor. Only your organization can see it. |
+| **Version** | A read-only copy of the draft, made each time you publish. People always answer the latest version. |
+| **Conversation** | One person answering your form. It keeps the version it started with. |
+| **Response** | What you read afterwards: the answers, the summary and the full conversation. |
+| **Organization** | Owns forms and responses. Everyone in it can see them. |
+
+## What happens in a conversation
+
+```mermaid
+graph TD
+    A[Person sends an answer] --> B{Usable?}
+    B -- No --> C[Ask again]
+    C --> A
+    B -- Yes --> D[Save the answer]
+    D --> E{More questions?}
+    E -- Yes --> F[Ask the next question]
+    F --> A
+    E -- No --> G[Show the end screen]
+```
+
+ConvoForm asks your questions in order, one at a time. The AI writes each question from the name and description you gave it, in the tone you chose.
+
+How an answer is checked depends on its type:
+
+- **Text** answers are read by AI. If it can't find an answer to your question, it asks again. You can turn on [smart follow-ups](/build/follow-ups-and-tone#smart-follow-ups) to also catch answers that are too vague.
+- **Numbers, ratings and groups** are checked against the limits you set.
+- **Choices, dates, files, photos and videos** use their own input, so there is little to misread.
+
+## After the last answer
+
+The person sees your end screen straight away. ConvoForm then, in the background:
+
+- names the conversation and writes a short summary
+- adds [labels](/responses/review-responses#labels) such as tone and lead temperature
+- emails the person who created the form
+- sends the answers to your connected sheet and webhooks
+
+If someone leaves early, you keep the answers they gave. The response is marked as abandoned, and it isn't sent to sheets or webhooks.

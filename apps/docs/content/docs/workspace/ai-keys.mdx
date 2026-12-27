@@ -1,0 +1,47 @@
+---
+title: Your own AI keys
+description: Run your forms on your own AI provider account.
+---
+
+ConvoForm includes an AI model for free. If you add your own key, the calls run on your account, and the [free limits](/workspace/plans-and-limits) on responses and AI drafts no longer apply.
+
+Only owners and admins can add or change keys. This feature is experimental.
+
+## Add a key
+
+1. Click **AI providers** in the main menu.
+2. Click **Add provider** and choose one.
+3. Paste your API key.
+4. Run the test. You can save the key once it passes.
+
+| Provider | You need |
+| --- | --- |
+| OpenAI, Anthropic, Google, Groq, OpenRouter | An API key |
+| Cloudflare Workers AI | An API token and your account ID. It only works for **Decisions**. |
+| Custom (OpenAI-compatible) | An API key, a base URL that starts with `https://`, and a model name |
+
+Your key is stored encrypted, and ConvoForm never shows it again. Adding a key doesn't change anything until you choose what it does.
+
+## Choose what it does
+
+Under **Which model does what**, pick a provider and model for each kind of work.
+
+| Kind of work | What it covers |
+| --- | --- |
+| **Chat** | Asks the questions and reads the answers |
+| **Decisions** | Smart follow-ups, labels and auto-tags |
+| **Background** | AI drafts, translations and summaries |
+
+To remove the free limits, both **Chat** and **Background** must run on your own working key. Storage limits always apply.
+
+You can type any model name your provider offers. The model must be able to return structured answers. Use **Test** to check.
+
+## If your key fails
+
+People can keep answering. ConvoForm uses its default model instead, for up to 30 calls a day.
+
+After 5 failures in a row, the key is marked **Not working** and isn't used until you test or replace it. While it isn't used, the free limits apply again. The **AI providers** page tells you what went wrong, such as a rejected key or no credit left.
+
+## Privacy
+
+With your own key, the conversations are sent to the provider you chose, under your agreement with them.

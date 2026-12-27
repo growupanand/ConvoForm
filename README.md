@@ -41,17 +41,18 @@ You get structured answers you can act on, along with the full conversation.
 
 The **[documentation site](https://docs.convoform.com)** has setup guides and explains how ConvoForm works.
 
-- **[Self Hosting](https://docs.convoform.com/getting-started/self-hosting)**
-- **[Supported AI Providers](https://docs.convoform.com/getting-started/supported-ai-providers)**
-- **[Conversation Flow](https://docs.convoform.com/concepts/conversation-flow)**
-- **[Answer Types](https://docs.convoform.com/concepts/supported-field-types)**
-- **[Integrations](https://docs.convoform.com/concepts/integrations)**
+- **[Quickstart](https://docs.convoform.com/quickstart)**
+- **[How it works](https://docs.convoform.com/how-it-works)**
+- **[Answer types](https://docs.convoform.com/build/answer-types)**
+- **[Google Sheets](https://docs.convoform.com/integrations/google-sheets)** and **[webhooks](https://docs.convoform.com/integrations/webhooks)**
+- **[Self-hosting](https://docs.convoform.com/self-hosting)**
+- **[AI models](https://docs.convoform.com/self-hosting/ai-models)**
 
 ## 🛠️ Quick Start (Local Development)
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) (v22+)
+- [Node.js](https://nodejs.org/) (v22.15+)
 - [Bun](https://bun.sh/) (v1.4.4+)
 - PostgreSQL (local or hosted — the app validates `DATABASE_URL` at startup)
 - [Docker](https://www.docker.com/) (optional, for self-hosting)

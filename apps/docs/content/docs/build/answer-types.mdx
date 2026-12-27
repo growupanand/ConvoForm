@@ -1,0 +1,99 @@
+---
+title: Answer types
+description: The nine kinds of answer you can ask for, with their settings and limits.
+---
+
+Each question has one answer type. Open a question in the editor and choose it under **Answer Configuration**.
+
+| Type | Use it for |
+| --- | --- |
+| [Text](#text) | Names, descriptions, anything open |
+| [Number](#number) | Age, budget, quantity |
+| [Multiple choice](#multiple-choice) | A fixed list of options |
+| [Date](#date) | A day, with or without a time |
+| [Rating](#rating) | A score out of 3 to 10 |
+| [File upload](#file-upload) | A PDF or JPG document |
+| [Photo](#photo) | A picture taken or uploaded on the spot |
+| [Video](#video) | A short recorded answer |
+| [Repeatable group](#repeatable-group) | Several people or items with the same details |
+
+## Text
+
+The only type where AI reads the answer and decides if it fits your question.
+
+- **Placeholder**: a hint inside the box.
+- **Paragraph Mode**: a larger box for longer answers.
+
+## Number
+
+- **Min and max**: the lowest and highest answer you accept.
+- **Step**: how much the − and + buttons change the number. The default is 1.
+- **Allow decimals**: off by default, so only whole numbers are accepted.
+- **Show slider**: needs both a min and a max.
+- **Prefix and suffix**: shown next to the number, such as `₹` or `%`. They aren't saved with the answer.
+
+Answers are saved as plain numbers. `₹1,250` becomes `1250`, and `007` becomes `7`.
+
+## Multiple choice
+
+- At least 2 choices, each up to 100 characters.
+- **Allow multiple selections**: people can pick more than one.
+- **Allow 'Other' option**: adds a choice with a text box. You can change its label and placeholder.
+
+## Date
+
+People pick a day from a calendar, or type something like "next week".
+
+- **Minimum and maximum date**: the earliest and latest day people can pick.
+- **Include time**: ask for a time too.
+
+## Rating
+
+- **Maximum Rating**: 3 to 10. The default is 5.
+- **Icon Type**: stars, hearts or thumbs up.
+- **Low and High Rating Label**: words for each end, such as "Poor" and "Excellent".
+- **Require Confirmation**: people confirm their rating before it is sent.
+
+## File upload
+
+- PDF, JPG and JPEG files, up to 5 MB.
+- One file per response, so use one file question per form.
+- You can open a file for 30 days after it was uploaded. Download the ones you need before then. Files that no longer open aren't deleted automatically.
+
+## Photo
+
+People take a photo or upload one, check it, and send it.
+
+- **Photo source**: camera or upload, camera only, or upload only.
+- **Camera**: front, back, or let the person choose.
+- Accepts JPEG, PNG, WebP and HEIC images up to 30 MB. The browser makes them smaller before sending.
+- Location and other hidden details are removed when the browser processes the photo. A HEIC photo that the browser can't read is sent as it is.
+- Photos are kept until you delete them. A form can have several photo questions.
+
+ConvoForm doesn't look at what is in a photo.
+
+## Video
+
+People record a short video in the browser. If their browser can't record, they can use the phone's camera app.
+
+- **Maximum length**: 15 to 180 seconds. The default is 60. Recording stops by itself.
+- **Camera**: front, back, or let the person choose.
+- **Quality**: standard (480p) or HD (720p).
+- **Allow gallery upload**: people can pick an existing video. Off by default.
+- Each video can be up to 50 MB. A form can have one video question.
+- Videos are kept until you delete them.
+
+## Repeatable group
+
+Asks for the same details several times, for example the name, phone and email of each guest.
+
+- Up to 5 child fields per entry. Each one is text, phone or email.
+- 1 to 10 entries. You set the lowest and highest number.
+- Every child field is required.
+- **Require country code**: for phone numbers. People pick their country, and the number is saved with its code.
+- The **Contacts** preset adds name, phone and email for you.
+
+## Where types are limited
+
+- **Telegram** can't receive files, photos or videos. See [Telegram](/share/telegram).
+- Storage for files, photos and videos is counted separately. See [Plans and limits](/workspace/plans-and-limits).

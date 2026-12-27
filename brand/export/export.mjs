@@ -22,8 +22,9 @@ const socialDir = join(brandDir, "social");
 const exportDir = join(brandDir, "export");
 const webAppDir = join(repoDir, "apps", "web", "src", "app");
 const webPublicDir = join(repoDir, "apps", "web", "public");
+const docsAppDir = join(repoDir, "apps", "docs", "app");
 
-for (const dir of [exportDir, webAppDir, webPublicDir]) {
+for (const dir of [exportDir, webAppDir, webPublicDir, docsAppDir]) {
   mkdirSync(dir, { recursive: true });
 }
 
@@ -157,6 +158,19 @@ await copy(
   join(webPublicDir, "apple-touch-icon.png"),
 );
 
+console.log("Syncing generated copies into apps/docs…");
+
+await copy(join(iconDir, "favicon.svg"), join(docsAppDir, "icon.svg"));
+await copy(join(exportDir, "favicon.ico"), join(docsAppDir, "favicon.ico"));
+await copy(
+  join(exportDir, "apple-icon-180.png"),
+  join(docsAppDir, "apple-icon.png"),
+);
+await copy(
+  join(exportDir, "og-1200x630.png"),
+  join(docsAppDir, "opengraph-image.png"),
+);
+
 console.log("Done. Generated files:");
 console.log("  brand/export/*.png, brand/export/favicon.ico");
 console.log(
@@ -165,4 +179,7 @@ console.log(
 console.log("  apps/web/src/app/{icon.svg,favicon.ico,apple-icon.png}");
 console.log(
   "  apps/web/public/{logo.png,apple-touch-icon.png,icon-192.png,icon-512.png,maskable-512.png}",
+);
+console.log(
+  "  apps/docs/app/{icon.svg,favicon.ico,apple-icon.png,opengraph-image.png}",
 );

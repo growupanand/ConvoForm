@@ -1,0 +1,47 @@
+---
+title: Follow-ups and tone
+description: Choose how the AI speaks and when it asks again.
+---
+
+## When the form asks again
+
+ConvoForm asks the same question again when an answer can't be used:
+
+- a **text** answer that doesn't answer the question
+- a **number** or **rating** outside your limits
+- a **repeatable group** with missing details, or an invalid phone number or email
+
+A clear **Field description** helps most. The AI judges a text answer against it, so "Budget per year in rupees" gets better answers than "Budget".
+
+## Smart follow-ups
+
+By default, ConvoForm accepts a text answer that fits the question, even if it is vague. Smart follow-ups add a second check that asks for more when an answer is too vague to use.
+
+1. Open the form and go to **Settings → General**.
+2. Turn on **Smart follow-ups**.
+3. Keep **Cloudflare Clef (recommended)**, a small model made for this check, or choose **LLM**.
+4. Click **Publish changes** in the editor.
+
+Good to know:
+
+- It only checks text answers.
+- It asks for more at most two times in a row for one question. After that, the usual check decides.
+- If the check is slow or fails, the conversation goes on without it.
+- Answers are sent to the AI provider you select.
+- It is experimental and off by default.
+
+## Tone of voice
+
+Open the editor and choose a **Tone of voice**. It changes how questions and follow-ups are worded. It never changes which questions are asked or which answers are accepted.
+
+| Tone | Sounds like |
+| --- | --- |
+| **Default** | Matches the topic of your form |
+| **Friendly** | "Hey! What's your name?" |
+| **Professional** | "Could you please share your full name?" |
+| **Concise** | "Your full name?" |
+| **Playful** | "What should we call you? Let's get started!" |
+| **Empathetic** | "Whenever you're ready, what's your full name?" |
+| **Custom** | Your own description, up to 100 characters |
+
+The AI writes each question fresh, so the exact words differ from person to person. Use **Test with AI** in the editor to hear your tone before you publish.

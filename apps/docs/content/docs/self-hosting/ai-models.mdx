@@ -1,0 +1,60 @@
+---
+title: AI models
+description: Choose the AI provider and model your server uses.
+---
+
+Set two variables in `.env`:
+
+```bash
+AI_API_KEY=your_api_key
+CONVERSATION_MODEL=openai:gpt-6-luna
+```
+
+`CONVERSATION_MODEL` is the provider, a colon, and the model. This model asks the questions, reads the answers, drafts forms, translates and writes summaries.
+
+## Providers
+
+| Provider | Models |
+| --- | --- |
+| `openai` | `gpt-6-luna` (recommended), `gpt-4o-mini` |
+| `groq` | `openai/gpt-oss-120b` (recommended), `qwen/qwen3.8-27b` |
+| `ollama` | Models that start with `smollm` or `qwen2.5` |
+
+Other models are rejected when the app starts.
+
+<Callout type="warn">
+OpenAI turns off `gpt-4o-mini` on January 14, 2027. Move to `gpt-6-luna` before then.
+</Callout>
+
+You can also put the key in `OPENAI_API_KEY` or `GROQ_API_KEY`, but `AI_API_KEY` must always have a value, and it is used first when both are set.
+
+## Ollama
+
+[Ollama](https://ollama.com/) runs models on your own machine, so conversations don't leave it.
+
+```bash
+AI_API_KEY=unused
+CONVERSATION_MODEL=ollama:qwen2.5:1.5b
+OLLAMA_BASE_URL=http://host.docker.internal:11434
+```
+
+Download the model first with `ollama pull qwen2.5:1.5b`. Small models make more mistakes, so test your forms well.
+
+Telegram runs in a separate container. If you use both, add `OLLAMA_BASE_URL` to the `channels-server` service in `docker-compose.yml`.
+
+## Labels and smart follow-ups
+
+Tone, sentiment, lead temperature, auto-tags and the recommended [smart follow-ups](/build/follow-ups-and-tone#smart-follow-ups) use Clef, a small model on Cloudflare Workers AI. To use them, add:
+
+```bash
+CLOUDFLARE_AI_ACCOUNT_ID=your_account_id
+CLOUDFLARE_AI_API_TOKEN=your_token
+```
+
+Without these, forms work as usual. Responses have no labels, and smart follow-ups are skipped.
+
+If you set smart follow-ups to **LLM** in a form, they use `DECISION_LLM_MODEL`, which is a Groq model by default. Set it to a model your `AI_API_KEY` works with.
+
+## Other providers
+
+Anthropic, Google, OpenRouter and custom servers can't be set as the server's own model. An organization can still add them as [its own keys](/workspace/ai-keys). For that, set `AI_CREDENTIALS_MASTER_KEY`.

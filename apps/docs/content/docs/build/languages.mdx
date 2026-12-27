@@ -1,0 +1,57 @@
+---
+title: Languages
+description: Offer one form in English and Hindi.
+---
+
+A form can run in English and Hindi. People choose their language on the welcome screen. To change it later, they start the form again.
+
+## Add a language
+
+1. Open the form and go to **Settings → Languages**.
+2. Set the **default language**: the one you wrote the form in.
+3. Turn on the other language.
+4. Click **Translate missing**. AI translates everything that has no translation yet.
+5. Read the translations and correct them. Edits save when you click outside the box.
+6. Click **Publish changes** in the editor.
+
+You can only change the default language while every other language is off.
+
+<Callout type="warn">
+Translating everything again from the menu replaces the edits you made by hand.
+</Callout>
+
+## Which language people see
+
+ConvoForm uses the first of these that your form offers:
+
+1. `?lang=hi` or `?lang=en` in the link
+2. the language of the person's browser
+3. the default language
+
+So this link opens the form in Hindi:
+
+```text
+https://www.convoform.com/view/<formId>?lang=hi
+```
+
+## What is translated
+
+- **Your text**: the welcome screen, questions, choices, labels and the ending.
+- **The form itself**: buttons, hints and error messages. These are built in.
+- **The AI's questions and follow-ups**: written in the person's language.
+
+## How answers are saved
+
+- **Choices** are saved in the default language, whatever language the person used. One option always has one value in your table, exports and webhooks.
+- **Text answers** are saved as the person wrote them. They aren't translated.
+- Each response records the language it was answered in.
+
+## If you change your text later
+
+The editor marks its translation as **Outdated**, and people still see the old translation until you update it. Text without a translation is shown in the default language.
+
+## Limits
+
+- Typed dates like "next week" are only understood in English. People can always use the calendar.
+- [Telegram](/share/telegram) conversations use the default language.
+- `lang` is a reserved name. If you also add a hidden field called `lang`, it saves the value and still sets the language.

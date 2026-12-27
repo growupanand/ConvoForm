@@ -1,0 +1,35 @@
+---
+title: Bulk links
+description: Make one personal link for each row of a spreadsheet.
+---
+
+Use this when each person, advisor or campaign needs its own link. You upload a list and get it back with a link in every row.
+
+You need at least one [hidden field](/share/links-and-hidden-fields#hidden-fields) first.
+
+## Make the links
+
+1. Open the form and go to **Settings → Bulk links**.
+2. Download the template, or use your own `.csv`, `.tsv` or `.xlsx` file. The first row must have one column for each hidden field.
+3. Upload the file.
+4. Check the preview, then download the CSV.
+
+Column names are matched without looking at capitals or spaces, so `Advisor Code` fills `advisor_code`.
+
+## What you get
+
+Your file, as a CSV, with every column kept and a new `form_link` column at the end. For example:
+
+| name | city | form_link |
+| --- | --- | --- |
+| Asha | Pune | `https://www.convoform.com/view/<formId>?city=Pune` |
+| Ravi | Kochi | `https://www.convoform.com/view/<formId>?city=Kochi` |
+
+Only columns that match a hidden field go into the link. Here `name` stays in your file and isn't sent to ConvoForm.
+
+## Good to know
+
+- Up to 5,000 rows per file. For Excel, only the first sheet is used.
+- Your file is read in your browser. It isn't uploaded.
+- A row with no hidden field values gets an empty `form_link`.
+- Values longer than 200 characters are cut when the response is saved.

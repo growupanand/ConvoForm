@@ -1,0 +1,62 @@
+---
+title: Links and hidden fields
+description: Share your form, and save details from the link with each response.
+---
+
+## Share your form
+
+Click **Share** in the form header and copy the link. It looks like this:
+
+```text
+https://www.convoform.com/view/<formId>
+```
+
+People answer in their browser. They don't need an account.
+
+## Hidden fields
+
+A hidden field saves a detail from the link without asking about it. Use one when you share the same form in several places and want to know where each response came from.
+
+1. Open the form and go to **Settings → General**.
+2. Under **Hidden fields**, add a name such as `advisor_code`.
+3. Click **Publish changes** in the editor.
+4. Click **Share**, type a value, and copy the link.
+
+The link now carries the value:
+
+```text
+https://www.convoform.com/view/<formId>?advisor_code=RAVI01
+```
+
+Need many links? See [Bulk links](/share/bulk-links).
+
+### Rules
+
+- Up to 20 hidden fields per form.
+- Names use lowercase letters, numbers and underscores, up to 50 characters.
+- Values are saved as text, up to 200 characters.
+- Details in the link that you haven't added as a hidden field are ignored.
+
+## Where you see the values
+
+- on the response page and in the responses table
+- in the [CSV export](/responses/export)
+- in [Google Sheets](/integrations/google-sheets), in a column with the same name
+- in [webhooks](/integrations/webhooks), under `data.metadata.trackingParams`
+
+## Personal welcome and end screens
+
+You can also show a value in your text. Write the hidden field's name in double braces:
+
+| You write | With `?city=Pune` | Without a city |
+| --- | --- | --- |
+| `Welcome to {{city}}` | Welcome to Pune | Welcome to |
+| `Welcome to {{city\|our office}}` | Welcome to Pune | Welcome to our office |
+
+The word after `|` is used when the link has no value. Add one whenever the sentence needs it.
+
+This works in the welcome screen's title, message and button, and in the end screen's message and button text. It doesn't work in questions or in the button's address. In the editor, click **+** in a text box, or type `{{`, to pick a field.
+
+<Callout type="warn" title="Don't use hidden fields as proof">
+Anyone can change a link. Use the values to see where a response came from, not to check who someone is.
+</Callout>

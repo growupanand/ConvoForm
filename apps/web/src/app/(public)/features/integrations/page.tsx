@@ -132,7 +132,7 @@ export default function IntegrationsPage() {
           <>
             <RegisterButton variant="primary" />
             <ButtonLink
-              href={`${docsUrl}/concepts/integrations`}
+              href={`${docsUrl}/integrations/google-sheets`}
               variant="outline"
               external
             >
@@ -200,7 +200,7 @@ export default function IntegrationsPage() {
               ]}
             />
             <ButtonLink
-              href={`${docsUrl}/concepts/integrations/webhooks`}
+              href={`${docsUrl}/integrations/webhooks`}
               variant="outlineDark"
               external
               className="mt-8"

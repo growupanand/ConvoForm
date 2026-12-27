@@ -39,8 +39,7 @@ export const demoPath = "/view/demo";
 export const registerPath = "/auth/register";
 
 export const docsUrl = "https://docs.convoform.com";
-export const selfHostingDocsUrl =
-  "https://docs.convoform.com/getting-started/self-hosting";
+export const selfHostingDocsUrl = `${docsUrl}/self-hosting`;
 export const repositoryUrl = "https://github.com/growupanand/ConvoForm";
 
 /** The feature pages, in the order the header and footer list them. */

@@ -1,0 +1,41 @@
+---
+title: Google Sheets
+description: Add a row to a sheet for each finished response.
+---
+
+<Callout>
+If you made your form [from a spreadsheet](/build/start-from-a-spreadsheet), it already writes to that sheet. You don't need this page.
+</Callout>
+
+## Connect your Google account
+
+You do this once for your organization.
+
+1. Click **Integrations** in the main menu.
+2. Connect Google Sheets and allow access.
+
+ConvoForm can only open sheets it created or that you picked. It can't see the rest of your Drive.
+
+## Turn it on for a form
+
+1. Open the form and go to **Settings → Integrations**.
+2. Turn on Google Sheets.
+3. Choose where the rows go:
+   - Pick a sheet with the file picker.
+   - Or leave **Spreadsheet ID** empty. ConvoForm creates a new sheet with the first response.
+
+## What gets written
+
+One row is added to the first tab when someone finishes the form. Unfinished responses and your own tests aren't written.
+
+- Each question goes into the column with the same name.
+- If a column is missing, ConvoForm adds it to the end of the first row. This also happens for hidden fields and for details such as `id`, `createdAt`, and ones that start with `meta_`.
+- Photos and videos are saved as links that only members of your organization can open.
+- Changing a question's name creates a new column. The old column stays.
+
+Use an empty sheet, or one whose first row has your headers.
+
+## If something goes wrong
+
+- **Rows appear in a new sheet.** ConvoForm couldn't open the sheet you chose, so it created another one in the connected account's Drive. Pick your sheet again with the file picker, because pasting an ID doesn't give ConvoForm access.
+- **Nothing is written.** Check that Google Sheets is still connected under **Integrations** in the main menu, and that it is turned on for this form.

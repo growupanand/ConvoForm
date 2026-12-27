@@ -46,6 +46,9 @@ yarn-error.log*
 build/**
 dist/**
 .next/**
+
+# The "Build" section of the docs is content, not build output
+!apps/docs/content/docs/build/
 dist
 
 

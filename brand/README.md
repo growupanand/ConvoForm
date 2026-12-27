@@ -7,7 +7,8 @@ points at the generated icons.
 
 **Before changing the logo, favicon, app icons, OG mark or social avatar, read
 this file.** Edit the SVG masters, then run `bun run brand:export`. Do not hand-edit
-anything under `apps/web/src/app/` or `apps/web/public/` that this kit generates.
+anything under `apps/web/src/app/`, `apps/web/public/` or `apps/docs/app/` that
+this kit generates.
 
 ## The mark
 
@@ -128,6 +129,7 @@ geometry inline with no tile background.
 | Place | Variant |
 | --- | --- |
 | Marketing header and footer | `lockup` |
+| Docs site header (`apps/docs/components/brandLogo.tsx`, same geometry) | `lockup` |
 | App sidebar (expanded) | `lockup` |
 | Collapsed sidebar or narrow mobile | `mark` |
 | Published-form "Powered by" badge | `lockup` at 16px |
@@ -201,6 +203,8 @@ that points at the generated icons.
 | `apps/web/public/icon-512.png` | `brand/export/app-icon-512.png` |
 | `apps/web/public/maskable-512.png` | `brand/export/maskable-512.png` |
 | `apps/web/src/app/manifest.ts` | serves the three icons above |
+| `apps/docs/app/icon.svg`, `favicon.ico`, `apple-icon.png` | same sources as the `apps/web` files above |
+| `apps/docs/app/opengraph-image.png` | `brand/export/og-1200x630.png` |
 
 Favicons and app icons cache aggressively. Test in a private window or
 hard-refresh after deploying.

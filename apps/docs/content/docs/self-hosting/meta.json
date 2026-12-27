@@ -1,0 +1,12 @@
+{
+  "title": "Self-hosting",
+  "pages": [
+    "index",
+    "environment-variables",
+    "ai-models",
+    "sign-in-and-email",
+    "connecting-services",
+    "upgrading",
+    "tracing"
+  ]
+}

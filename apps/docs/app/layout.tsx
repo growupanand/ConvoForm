@@ -1,49 +1,28 @@
-import { Footer, Layout, Navbar } from "nextra-theme-docs";
-import { Head } from "nextra/components";
-import "nextra-theme-docs/style.css";
+import { appName, siteUrl } from "@/lib/shared";
+import { RootProvider } from "fumadocs-ui/provider/next";
+import { GeistSans } from "geist/font/sans";
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { bricolageGrotesque, jetBrainsMono } from "./fonts";
+import "./global.css";
 
-export const metadata = {
-  metadataBase: new URL("https://docs.convoform.com"),
-  title: "ConvoForm Docs",
-  description: "Turn Forms into Conversations with AI",
+export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+  title: { default: appName, template: `%s | ${appName}` },
+  description: "How to build, share and self-host forms with ConvoForm.",
 };
 
-const _banner = {
-  key: "2.0-release",
-  text: (
-    <a href="https://nextra.site" target="_blank" rel="noreferrer">
-      🎉 Nextra 4.0 is released. Read more →
-    </a>
-  ),
-};
-
-const navbar = (
-  <Navbar
-    logo={<span style={{ fontWeight: 800 }}>ConvoForm</span>}
-    projectLink="https://github.com/growupanand/ConvoForm"
-  />
-);
-
-const footer = <Footer>ConvoForm Documentation</Footer>;
-
-import { getPageMap } from "nextra/page-map";
-
-export default async function RootLayout({ children }) {
-  const pageMap = await getPageMap();
+export default function RootLayout({
+  children,
+}: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <Head />
-      <body>
-        <Layout
-          navbar={navbar}
-          footer={footer}
-          editLink="Edit this page on GitHub"
-          docsRepositoryBase="https://github.com/growupanand/ConvoForm/tree/main/apps/docs"
-          sidebar={{ defaultMenuCollapseLevel: 1 }}
-          pageMap={pageMap}
-        >
-          {children}
-        </Layout>
+    <html
+      lang="en"
+      className={`${GeistSans.variable} ${jetBrainsMono.variable} ${bricolageGrotesque.variable}`}
+      suppressHydrationWarning
+    >
+      <body className="flex min-h-screen flex-col font-sans">
+        <RootProvider theme={{ hotKey: false }}>{children}</RootProvider>
       </body>
     </html>
   );

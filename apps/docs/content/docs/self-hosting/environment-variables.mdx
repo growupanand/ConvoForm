@@ -1,0 +1,102 @@
+---
+title: Environment variables
+description: Every setting, what it does and when you need it.
+---
+
+Set these in the `.env` file in the project's main folder. `.env.example` has a copy of each one with a comment.
+
+<Callout title="Docker Compose doesn't pass everything on">
+The `web` service reads all of `.env`. The other two services only get the variables listed for them in `docker-compose.yml`. Values set there also win over `.env`.
+</Callout>
+
+## Required
+
+| Variable | What it is |
+| --- | --- |
+| `DATABASE_URL` | Your Postgres database. See [which ones work](/self-hosting#what-you-need). |
+| `BETTER_AUTH_SECRET` | Signs people's sessions. Make one with `openssl rand -base64 32`. |
+| `ENCRYPTION_KEY` | Encrypts Google tokens, bot tokens and webhook secrets. Make one with `openssl rand -hex 32`. |
+| `INTERNAL_EMAIL_API_SECRET` | Shared password between ConvoForm's own servers. Any long random text. |
+| `AI_API_KEY` | The key of your AI provider. |
+| `CONVERSATION_MODEL` | The provider and model, such as `openai:gpt-6-luna`. |
+
+## Addresses
+
+| Variable | What it is |
+| --- | --- |
+| `NEXT_PUBLIC_APP_URL` | The public address of the app |
+| `NEXT_PUBLIC_WEBSOCKET_URL` | The address of the live update server, starting with `ws://` or `wss://` |
+| `BETTER_AUTH_URL` | The address used for sign-in. Uses `NEXT_PUBLIC_APP_URL` if empty. |
+| `BETTER_AUTH_TRUSTED_ORIGINS` | Other addresses that may use sign-in, separated by commas |
+| `CHANNELS_SERVER_URL` | The public address of the Telegram server |
+
+Variables that start with `NEXT_PUBLIC_` are built into the app. Build again after you change one.
+
+## Sign-in and email
+
+| Variable | What it is |
+| --- | --- |
+| `RESEND_API_KEY` | Sends sign-in links, invitations and alerts |
+| `EMAIL_FROM` | The sender: only an email address, without a name |
+| `RESEND_WEBHOOK_SECRET` | Checks bounce reports from Resend. Optional. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in, Sheets and Forms |
+| `CONVERSATION_TOKEN_SECRET` | Signs the token that lets a person continue their own conversation. Uses `INTERNAL_EMAIL_API_SECRET` if empty. |
+
+See [Sign-in and email](/self-hosting/sign-in-and-email).
+
+## AI
+
+| Variable | Default | What it is |
+| --- | --- | --- |
+| `OLLAMA_BASE_URL` | `http://localhost:11434` | Where Ollama runs |
+| `AI_DAILY_CONVERSATION_LIMIT` | `20` | New responses per organization per day. `-1` removes the limit. |
+| `CLOUDFLARE_AI_ACCOUNT_ID`, `CLOUDFLARE_AI_API_TOKEN` | – | Needed for labels, auto-tags and the recommended smart follow-ups |
+| `DECISION_MODEL` | `@cf/cloudflare/clef-flash` | The Cloudflare model for smart follow-ups |
+| `DECISION_LLM_MODEL` | `groq:openai/gpt-oss-120b` | The model for smart follow-ups set to **LLM** |
+| `DECISION_THRESHOLD` | `0.7` | How sure the check must be to accept an answer, from 0 to 1 |
+| `DECISION_TIMEOUT_MS` | `1500` | How long the check may take |
+| `LABEL_MODEL` | `@cf/cloudflare/clef-flash` | The model for labels |
+| `LABEL_TIMEOUT_MS` | `1500` | How long one label may take |
+
+The total of 500 responses per organization is part of the code and has no variable. Organizations that use their own AI keys don't have it.
+
+### Organization AI keys
+
+These let organizations add [their own AI keys](/workspace/ai-keys).
+
+| Variable | Default | What it is |
+| --- | --- | --- |
+| `AI_CREDENTIALS_MASTER_KEY` | – | Encrypts the keys. Needed for this feature. Make one with `openssl rand -base64 32`. |
+| `AI_CREDENTIALS_MASTER_KEY_VERSION` | `1` | Raise it when you replace the master key. Keep the old one as `AI_CREDENTIALS_MASTER_KEY_V1`. |
+| `BYOK_CHAT_TIMEOUT_MS` | `10000` | How long a chat call may take before the default model steps in |
+| `BYOK_BACKGROUND_TIMEOUT_MS` | `30000` | The same for summaries, translations and drafts |
+| `BYOK_FALLBACK_DAILY_LIMIT` | `30` | Calls per day on the default model when a key fails. `0` turns this off. |
+| `BYOK_FAILURE_LIMIT` | `5` | Failures in a row before a key is no longer used |
+
+## Google Sheets and Forms
+
+| Variable | What it is |
+| --- | --- |
+| `GOOGLE_REDIRECT_URI` | `<your address>/api/auth/google/callback` |
+| `NEXT_PUBLIC_GOOGLE_API_KEY` | Key for Google's file picker |
+| `NEXT_PUBLIC_GOOGLE_APP_ID` | Your Google Cloud project number, for the file picker |
+
+## File storage
+
+Needed for file, photo and video questions.
+
+| Variable | What it is |
+| --- | --- |
+| `R2_ACCOUNT_ID` | Your Cloudflare account ID |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 API credentials |
+| `R2_BUCKET_NAME` | The bucket |
+| `R2_PUBLIC_DOMAIN` | A custom domain for the bucket. Optional. |
+
+## Optional services
+
+| Variable | What it is |
+| --- | --- |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Limits how fast people can send requests. Without them, there is no such limit. |
+| `CF_ACCOUNT_ID`, `CF_API_TOKEN`, `CF_WEBHOOK_WORKFLOW_NAME` | [Longer webhook retries](/self-hosting/connecting-services#webhook-retries) |
+| `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` | Product analytics with PostHog |
+| `AXIOM_OTLP_TOKEN`, `AXIOM_DATASET`, `AXIOM_TRACING_ENABLED` | [Tracing](/self-hosting/tracing) |

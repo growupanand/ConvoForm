@@ -1,0 +1,97 @@
+---
+title: Docker setup
+description: Run ConvoForm on your own server with Docker.
+---
+
+This page gets ConvoForm running on one machine with Docker Compose.
+
+## What you need
+
+- [Docker](https://www.docker.com/) and [Git](https://git-scm.com/)
+- [Node.js](https://nodejs.org/) 22.15 or newer and [Bun](https://bun.sh/) 1.4.4 or newer, to set up the database
+- a Postgres database (see below)
+- an API key from OpenAI or Groq, or a server running [Ollama](/self-hosting/ai-models#ollama)
+- a [Resend](https://resend.com/) account for email, or a Google OAuth client. People can't sign in without one of them.
+
+<Callout type="warn" title="Which Postgres works">
+ConvoForm connects to [Neon](https://neon.tech/) databases, or to a Postgres on the same machine through `localhost` or `host.docker.internal`. Other remote Postgres servers don't work, because the app reaches every other address through Neon's driver.
+</Callout>
+
+## 1. Get the code
+
+```bash
+git clone https://github.com/growupanand/ConvoForm.git
+cd ConvoForm
+bun install
+cp .env.example .env
+```
+
+## 2. Fill in `.env`
+
+These are required:
+
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | Your Neon connection string, or `postgresql://user:password@host.docker.internal:5432/convoform` for a Postgres on this machine |
+| `BETTER_AUTH_SECRET` | Output of `openssl rand -base64 32` |
+| `ENCRYPTION_KEY` | Output of `openssl rand -hex 32` |
+| `INTERNAL_EMAIL_API_SECRET` | Any long random text |
+| `AI_API_KEY` | Your AI provider's key |
+| `CONVERSATION_MODEL` | For example `openai:gpt-6-luna`. See [AI models](/self-hosting/ai-models). |
+
+On Linux, containers don't know `host.docker.internal`. If you use it, add this to the `web` and `channels-server` services in `docker-compose.yml`:
+
+```yaml
+extra_hosts:
+  - "host.docker.internal:host-gateway"
+```
+
+Then set up [sign-in and email](/self-hosting/sign-in-and-email). All other settings are listed in [Environment variables](/self-hosting/environment-variables).
+
+Keep `ENCRYPTION_KEY` safe and don't change it. Saved Google, Telegram and webhook connections can't be read without it.
+
+## 3. Create the tables
+
+```bash
+bun run drizzle:apply-migration
+```
+
+If this can't reach `host.docker.internal`, run it with `localhost` in the address instead:
+
+```bash
+DATABASE_URL="postgresql://user:password@localhost:5432/convoform" bun run drizzle:apply-migration
+```
+
+## 4. Start it
+
+```bash
+docker compose up --build
+```
+
+| Service | Port | What it does |
+| --- | --- | --- |
+| `web` | 3000 | The app and your forms |
+| `websocket-server` | 8787 | Live updates while people answer |
+| `channels-server` | 4001 | Telegram |
+
+Open [http://localhost:3000](http://localhost:3000).
+
+<Callout type="warn" title="Live updates don't work in Docker yet">
+The `websocket-server` container stops right after it starts, because of a mistake in its image. The rest of ConvoForm works without it, and responses are still saved. Reload the page to see new answers.
+</Callout>
+
+## Use your own domain
+
+`docker-compose.yml` is set up for `localhost`. To run ConvoForm on a domain:
+
+1. In `docker-compose.yml`, replace `http://localhost:3000` and `ws://localhost:8787` in the `web` service. They appear twice: under `args` and under `environment`. Use your `https://` and `wss://` addresses.
+2. In `.env`, set `BETTER_AUTH_URL` to the same `https://` address.
+3. Point your reverse proxy at ports 3000 and 8787. The second one must allow WebSockets.
+4. Run `docker compose up --build` again. The addresses are built into the app, so a restart isn't enough.
+
+Use HTTPS. Browsers only allow camera access on secure pages, so photo and video questions need it.
+
+## Next steps
+
+- [Connect Google, Telegram and file storage](/self-hosting/connecting-services)
+- [Upgrade to a newer version](/self-hosting/upgrading)

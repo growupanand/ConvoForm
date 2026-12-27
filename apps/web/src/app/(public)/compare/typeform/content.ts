@@ -91,7 +91,7 @@ export const convoformSources = {
   },
   selfHosting: {
     label: "Self-hosting guide",
-    url: "https://docs.convoform.com/getting-started/self-hosting",
+    url: "https://docs.convoform.com/self-hosting",
   },
   changelog: {
     label: "Changelog",

@@ -1,0 +1,21 @@
+{
+  "title": "ConvoForm Docs",
+  "pages": [
+    "---Get started---",
+    "index",
+    "quickstart",
+    "how-it-works",
+    "---Build---",
+    "...build",
+    "---Share---",
+    "...share",
+    "---Responses---",
+    "...responses",
+    "---Integrations---",
+    "...integrations",
+    "---Workspace---",
+    "...workspace",
+    "---Self-hosting---",
+    "...self-hosting"
+  ]
+}

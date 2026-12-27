@@ -1,0 +1,23 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-jetbrains-mono);
+  --font-wordmark: var(--font-bricolage);
+}
+
+/* Colours come from DESIGN.md. */
+/* White page on light grey panels, with blue as the only accent. */
+:root {
+  --color-fd-background: #ffffff;
+  --color-fd-card: #f7f8fa;
+  --color-fd-primary: #1d4ed8;
+  --color-fd-ring: #2563eb;
+}
+
+.dark {
+  --color-fd-primary: #60a5fa;
+  --color-fd-ring: #60a5fa;
+}

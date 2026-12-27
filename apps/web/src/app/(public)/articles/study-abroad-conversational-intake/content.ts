@@ -38,7 +38,7 @@ export const article = {
   links: {
     useCase: studyAbroadUseCasePath,
     docs: "https://docs.convoform.com",
-    formCreationDocs: "https://docs.convoform.com/concepts/form-creation",
+    formCreationDocs: "https://docs.convoform.com/build/create-a-form",
   },
 } as const;
 

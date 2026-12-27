@@ -1,0 +1,35 @@
+---
+title: Telegram
+description: Let people answer your form in a Telegram chat.
+---
+
+You can connect a Telegram bot to a form. People chat with the bot, and their answers land next to your other responses.
+
+## Connect a bot
+
+1. In Telegram, open [@BotFather](https://t.me/BotFather), send `/newbot` and follow the steps. It gives you a bot token.
+2. Open your form and go to **Settings → Channels**.
+3. Click **Create New Bot**, paste the token and click **Create & Assign**.
+
+Share your bot's link, such as `https://t.me/your_bot`. The first message a person sends starts the form.
+
+Each form can have one Telegram bot, and each bot works for one form at a time. Open **Channels** in the main menu to see all your bots, move one to another form, switch it off or delete it.
+
+<Callout>
+Keep the token private. Anyone who has it can control your bot. ConvoForm stores it encrypted.
+</Callout>
+
+## How it differs from the web form
+
+- People type every answer. There are no buttons, calendars or sliders.
+- The bot reads text only. It ignores stickers, photos, voice messages and files.
+- **Photo and video** questions can't be answered in the chat. The bot sends a link to the web form, and answers already given in the chat don't move with the person.
+- **File upload** questions don't work. Leave them out of forms you use on Telegram.
+- Questions are asked in the form's default language.
+- Your welcome screen and design aren't used. Your end message is sent as a normal chat message.
+
+After someone finishes, their next message starts the form again.
+
+## On your own server
+
+Telegram must be able to reach your server. See [Connecting services](/self-hosting/connecting-services#telegram).

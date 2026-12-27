@@ -1,0 +1,57 @@
+---
+title: Sign-in and email
+description: Set up sign-in links, Google sign-in and outgoing email.
+---
+
+ConvoForm has its own sign-in, without passwords. People use a link sent by email, or Google. You need at least one of them.
+
+## Email
+
+ConvoForm sends email through [Resend](https://resend.com/). It is used for sign-in links, invitations and response alerts.
+
+```bash
+RESEND_API_KEY=re_...
+EMAIL_FROM=forms@example.com
+```
+
+`EMAIL_FROM` must be only an email address, on a domain you have verified in Resend.
+
+<Callout type="warn" title="Docker always needs a working email or Google setup">
+Docker Compose runs ConvoForm in production mode. Without email settings, asking for a sign-in link fails, and the link isn't written to the logs. This is on purpose, because anyone with the link could sign in.
+</Callout>
+
+To try ConvoForm on your computer without email, run it with `bun run dev` instead. It prints sign-in and invitation links in the terminal.
+
+## Google sign-in
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create an OAuth client for a web application.
+2. Add this redirect address:
+
+   ```text
+   <your address>/api/auth/callback/google
+   ```
+
+3. Add the client to `.env`:
+
+   ```bash
+   GOOGLE_CLIENT_ID=...
+   GOOGLE_CLIENT_SECRET=...
+   ```
+
+**Continue with Google** then appears on the sign-in page. The same client is used for [Google Sheets and Forms](/self-hosting/connecting-services#google-sheets-and-forms), which needs a second redirect address.
+
+## Vercel preview deployments
+
+Skip this unless you deploy ConvoForm on Vercel and want Google sign-in to work on previews.
+
+Google only accepts addresses you have registered, and each preview has a new one. ConvoForm can send preview sign-ins through your production address. Set the same values in production, preview and local development:
+
+```bash
+OAUTH_PROXY_PRODUCTION_URL="https://your-production-domain.com"
+OAUTH_PROXY_SECRET="<the same long random text everywhere>"
+BETTER_AUTH_TRUSTED_ORIGINS="https://your-project-*.vercel.app"
+```
+
+Only the production address needs to be registered with Google.
+
+Don't give `OAUTH_PROXY_SECRET` to preview deployments you don't trust. Anyone who has it can sign in as someone else.

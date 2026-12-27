@@ -1,0 +1,51 @@
+---
+title: Upgrading
+description: Move your server to a newer version.
+---
+
+Read the [changelog](https://github.com/growupanand/ConvoForm/blob/main/CHANGELOG.md) first, and compare your `.env` with the new `.env.example`.
+
+1. Back up your database.
+2. Get the new version:
+
+   ```bash
+   git pull
+   bun install
+   ```
+
+3. Update the database:
+
+   ```bash
+   bun run drizzle:apply-migration
+   ```
+
+4. Build and start again:
+
+   ```bash
+   docker compose up --build
+   ```
+
+If you changed `docker-compose.yml` or a Dockerfile, `git pull` may ask you to merge your changes.
+
+## From a version that used Clerk
+
+Older versions used Clerk for sign-in. If yours did, there are extra steps. Plan a short time offline, because the old app stops working once the database is updated.
+
+Back up your database first. Then run:
+
+```bash
+bun run auth:migrate             # shows what will change, changes nothing
+bun run drizzle:apply-migration  # updates the database
+bun run auth:migrate             # check again
+bun run auth:migrate -- --apply  # fixes roles and creates missing organizations
+```
+
+You can run the last step more than once. It stops if two people have the same email address or if someone has an unknown role.
+
+If some forms belong to a person or organization that no longer exists, you can remove them:
+
+```bash
+psql "$DATABASE_URL" -f packages/db/scripts/delete-orphaned-forms.sql
+```
+
+The script shows what it will delete before it does. To only look, change `COMMIT` to `ROLLBACK` in the file.
