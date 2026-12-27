@@ -39,7 +39,7 @@ Current beta limits for file uploads:
 | Max file size | 5 MB |
 | Max files per response | 1 |
 | Max storage per organization | 100 MB |
-| File retention period | 30 days |
+| Time a file can be opened | 30 days |
 | Max bandwidth per month | 1 GB |
 | Allowed file types | JPEG, JPG, PDF |
 | Allowed extensions | `.jpg`, `.jpeg`, `.pdf` |
@@ -227,7 +227,7 @@ try {
 
 ## Cleanup
 
-The package includes automatic cleanup functionality to manage file retention and storage limits. Files are automatically deleted after the retention period (30 days).
+Expired files are not deleted automatically. After 30 days the app refuses to open a document, but the object stays in R2 and the row stays in the database. `FileCleanupService` in `src/cleanup.ts` is not scheduled or called anywhere; review it before using it.
 
 ## Development
 

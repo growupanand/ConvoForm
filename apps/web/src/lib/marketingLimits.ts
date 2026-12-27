@@ -12,4 +12,4 @@ export const betaLimits = {
   retentionDays: BETA_LIMITS.RETENTION_DAYS,
 } as const;
 
-export const betaLimitsSentence = `The beta limits are ${betaLimits.responses} responses per organization and ${betaLimits.fileStorage} of file storage (files up to ${betaLimits.maxFileSize} each, kept for ${betaLimits.retentionDays} days).`;
+export const betaLimitsSentence = `The beta limits are ${betaLimits.responses} responses per organization and ${betaLimits.fileStorage} of file storage (files up to ${betaLimits.maxFileSize} each, which you can open for ${betaLimits.retentionDays} days).`;

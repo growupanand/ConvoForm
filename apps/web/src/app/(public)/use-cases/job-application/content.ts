@@ -89,7 +89,7 @@ export const jobApplicationContent: UseCaseContent = {
         example: "LinkedIn and GitHub",
       },
     ],
-    note: "Need a CV? Add a file upload. Candidates can attach one PDF or JPG up to 5 MB, and files are kept for 30 days in the beta. Add name, phone and email fields too.",
+    note: "Need a CV? Add a file upload. Candidates can attach one PDF or JPG up to 5 MB, and you can open files for 30 days in the beta. Add name, phone and email fields too.",
   },
   steps: {
     title: "Keep your screening questions. Change how you ask.",
@@ -161,7 +161,7 @@ export const jobApplicationContent: UseCaseContent = {
     {
       question: "Can candidates upload a CV?",
       answer:
-        "Yes. Add a file upload field. In the beta, candidates can attach one PDF or JPG up to 5 MB per response, and files are kept for 30 days. Word files aren't supported, and ConvoForm doesn't read or parse CVs.",
+        "Yes. Add a file upload field. In the beta, candidates can attach one PDF or JPG up to 5 MB per response, and you can open files for 30 days. Word files aren't supported, and ConvoForm doesn't read or parse CVs.",
     },
     {
       question: "Can I share it on WhatsApp or LinkedIn?",

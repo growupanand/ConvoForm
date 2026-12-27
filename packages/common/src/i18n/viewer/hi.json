@@ -80,7 +80,7 @@
   "ask.upload.dropHere": "अपनी फ़ाइल यहाँ छोड़ें या ब्राउज़ करने के लिए क्लिक करें",
   "ask.upload.support": "5MB तक की JPG, JPEG और PDF फ़ाइलें समर्थित हैं",
   "ask.upload.maxSize": "अधिकतम फ़ाइल आकार: 5MB",
-  "ask.upload.deleted": "फ़ाइलें 30 दिन बाद अपने आप हट जाती हैं",
+  "ask.upload.deleted": "फ़ाइलें 30 दिन तक खोली जा सकती हैं",
   "ask.upload.oneFile": "बीटा में प्रति जवाब केवल 1 फ़ाइल की अनुमति है",
   "ask.upload.uploading": "अपलोड हो रहा है...",
   "ask.upload.uploadFile": "फ़ाइल अपलोड करें",

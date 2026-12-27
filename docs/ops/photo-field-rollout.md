@@ -42,8 +42,9 @@ is no cron in this repository, so R2 lifecycle is the cleanup mechanism.
 
 A completed upload that is never submitted as an answer gets a 24-hour
 `FileUpload.expiresAt` value. `validatePhotoAnswer` clears it once the answer is
-saved, so answered photos remain permanent. The existing expired-file cleanup
-job removes the abandoned row and its R2 objects (including any thumbnail).
+saved, so answered photos remain permanent. No job deletes expired files during
+the beta, so an abandoned row and its R2 objects stay until the form is deleted.
+Do not add an age-based lifecycle rule on `photos/`: it would delete answers.
 Deleting a form already removes its files and thumbnails.
 
 ## 4. R2 credentials and quota

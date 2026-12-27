@@ -62,7 +62,7 @@ export function FileUploadInputConfiguration({ formHook }: Readonly<Props>) {
           <span className="font-medium"> 100MB per organization</span>
         </div>
         <div>
-          <span>File retention:</span>
+          <span>Files can be opened for:</span>
           <span className="font-medium"> 30 days</span>
         </div>
       </div>

@@ -478,7 +478,7 @@ export const convoformPlan = {
   forms: `${PLAN_LIMITS.FREE_FORMS} forms`,
   storage: formatFileSize(PLAN_LIMITS.FREE_STORAGE_BYTES),
   ai: `${PLAN_LIMITS.FREE_AI_GENERATIONS_PER_MONTH} AI form generations/month, ${PLAN_LIMITS.FREE_AI_FIELDS_PER_GENERATION} fields each`,
-  files: `Files up to ${formatFileSize(BETA_LIMITS.MAX_FILE_SIZE)}, kept ${BETA_LIMITS.RETENTION_DAYS} days`,
+  files: `Files up to ${formatFileSize(BETA_LIMITS.MAX_FILE_SIZE)}, which you can open for ${BETA_LIMITS.RETENTION_DAYS} days`,
   note: "No paid tiers yet. Beta limits may change when the beta ends.",
 } as const;
 

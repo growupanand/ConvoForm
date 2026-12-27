@@ -208,12 +208,12 @@ function SummaryContent({ formId, question }: Props) {
             )}
           />
           <Note>
-            Files are deleted after 30 days.
+            Files can be opened for 30 days.
             {summary.expiringSoonCount > 0 && (
               <strong className="font-medium text-foreground">
                 {" "}
-                {pluralize(summary.expiringSoonCount, "file")} will be deleted
-                in the next 7 days.
+                {pluralize(summary.expiringSoonCount, "file")} will expire in
+                the next 7 days.
               </strong>
             )}
             {summary.unavailableCount > 0 &&

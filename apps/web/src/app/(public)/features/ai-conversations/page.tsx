@@ -47,7 +47,8 @@ const answerTypes = [
   { term: "Rating", detail: "Stars, hearts or thumbs." },
   {
     term: "File upload",
-    detail: "One PDF or JPG up to 5 MB in each response, kept for 30 days.",
+    detail:
+      "One PDF or JPG up to 5 MB in each response. You can open it for 30 days.",
   },
   {
     term: "Video",

@@ -80,7 +80,7 @@
   "ask.upload.dropHere": "Drop your file here, or click to browse",
   "ask.upload.support": "Support for JPG, JPEG, and PDF files up to 5MB",
   "ask.upload.maxSize": "Maximum file size: 5MB",
-  "ask.upload.deleted": "Files are automatically deleted after 30 days",
+  "ask.upload.deleted": "Files can be opened for 30 days",
   "ask.upload.oneFile": "Only 1 file per response allowed during beta",
   "ask.upload.uploading": "Uploading...",
   "ask.upload.uploadFile": "Upload File",

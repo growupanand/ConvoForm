@@ -87,8 +87,9 @@ is no cron in this repository, so R2 lifecycle is the cleanup mechanism.
 
 A completed upload that is never submitted as an answer gets a 24-hour
 `FileUpload.expiresAt` value. `validateVideoAnswer` clears it once the answer is
-saved, so answered videos remain permanent. The existing expired-file cleanup
-job removes the abandoned row and both R2 objects.
+saved, so answered videos remain permanent. No job deletes expired files during
+the beta, so an abandoned row and its R2 objects stay until the form is deleted.
+Do not add an age-based lifecycle rule on `videos/`: it would delete answers.
 
 ## 4. R2 credentials
 

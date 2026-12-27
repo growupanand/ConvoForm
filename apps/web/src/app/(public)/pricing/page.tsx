@@ -74,7 +74,7 @@ const faqs = [
   },
   {
     question: "How long are uploads kept?",
-    answer: `Uploaded files can be up to ${betaLimits.maxFileSize} each and are kept for ${betaLimits.retentionDays} days. Photos and recorded videos have their own storage allowance of 1 GB each and stay until you delete them.`,
+    answer: `Uploaded files can be up to ${betaLimits.maxFileSize} each, and you can open them for ${betaLimits.retentionDays} days. After that they no longer open, but we don't delete them automatically during the beta. Photos and recorded videos have their own storage allowance of 1 GB each and stay until you delete them.`,
   },
   {
     question: "What does self-hosting cost?",
@@ -229,7 +229,7 @@ export default function PricingPage() {
               },
               {
                 term: "File uploads",
-                detail: `PDF and JPG, up to ${betaLimits.maxFileSize} each, one per response. ${betaLimits.fileStorage} in total, kept for ${betaLimits.retentionDays} days.`,
+                detail: `PDF and JPG, up to ${betaLimits.maxFileSize} each, one per response. ${betaLimits.fileStorage} in total. You can open files for ${betaLimits.retentionDays} days.`,
               },
               {
                 term: "Video",
