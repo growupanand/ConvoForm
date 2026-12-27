@@ -8,6 +8,8 @@ node_modules/
 out/
 build/
 dist/
+# The "Build" section of the docs is content, not build output
+!apps/docs/content/docs/build/
 
 # Environment files
 .env*
