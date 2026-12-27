@@ -2,33 +2,50 @@
 
 <div align="center">
 
-**Turn Forms into Conversations with AI**
+**Forms that talk back.**
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Discord](https://img.shields.io/discord/1250384369118347376?logo=discord&label=Discord)](https://discord.gg/aeYtKyn2E2)
 
-[Documentation](https://docs.convoform.com)
+[Website](https://www.convoform.com) · [Try a live form](https://www.convoform.com/view/demo) · [Documentation](https://docs.convoform.com) · [Changelog](https://www.convoform.com/changelog)
+
+<img src="apps/web/public/images/changelog/v0-21-0-answers.webp" alt="Four phones showing a number question, a photo answer, a video being recorded and a list of contacts" width="800">
+
+[Watch the one-minute tour](https://media.convoform.com/changelog/v0-21-0.mp4)
 
 </div>
 
 ## 🚀 About
 
-ConvoForm transforms traditional, static forms into interactive, AI-powered conversational experiences. It makes data collection engaging and intuitive—like talking to a human, but scalable.
+ConvoForm turns a static form into a short conversation. It asks one question at a time and follows up when an answer is unclear, before the answer is saved. An illustrative example:
+
+> **ConvoForm:** What's your budget?<br>
+> **Priya:** around 20<br>
+> **ConvoForm:** Is that ₹20 lakh a year, or in total?
+
+You get structured answers you can act on, along with the full conversation.
 
 ### Key Features
 
-- **AI-Powered Generation**: Describe your needs, and let AI build the form for you.
-- **Conversational Interface**: Users answer questions in a chat format rather than filling out input fields.
-- **Smart Validation**: AI validates responses in real-time and asks follow-up questions if needed.
-- **Real-Time Editor**: See changes instantly as you edit your form.
-- **Customizable**: Brand your submission pages to match your identity.
+- **AI drafts the form**: Describe what you need, or start from a Google Form, a Google Sheet or an Excel file. Then edit the draft and publish it.
+- **Follow-up questions**: When an answer doesn't fit the question, the form asks again, up to two times in a row.
+- **Nine answer types**: Text, number, multiple choice, date, rating, file, photo, recorded video and repeating groups.
+- **English and Hindi**: Offer one form in both languages.
+- **Your look and tone**: Pick a theme, change colors and text size, and choose how the AI speaks.
+- **Personal links**: Add hidden details to a link, or create links in bulk from a CSV or Excel file.
+- **Analytics**: See how many people finish and which question loses the most people.
+- **Answers where you need them**: Google Sheets, Excel, CSV export and signed webhooks. Forms also run on Telegram.
+- **Self-hostable**: Run it on your own server with Docker.
 
 ## 📚 Documentation
 
-Visit our **[Documentation Site](https://docs.convoform.com)** for detailed guides, concepts, and API references.
+The **[documentation site](https://docs.convoform.com)** has setup guides and explains how ConvoForm works.
 
-- **[Getting Started / Self Hosting](https://docs.convoform.com/getting-started/self-hosting)**
-- **[Conversation Flow Concepts](https://docs.convoform.com/concepts/conversation-flow)**
+- **[Self Hosting](https://docs.convoform.com/getting-started/self-hosting)**
+- **[Supported AI Providers](https://docs.convoform.com/getting-started/supported-ai-providers)**
+- **[Conversation Flow](https://docs.convoform.com/concepts/conversation-flow)**
+- **[Answer Types](https://docs.convoform.com/concepts/supported-field-types)**
+- **[Integrations](https://docs.convoform.com/concepts/integrations)**
 
 ## 🛠️ Quick Start (Local Development)
 

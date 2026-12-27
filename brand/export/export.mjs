@@ -121,6 +121,13 @@ const og = await renderFile(join(socialDir, "og-1200x630.svg"), 1200, 630);
 writeFileSync(join(exportDir, "og-1200x630.png"), og);
 writeFileSync(join(socialDir, "og-1200x630.png"), og);
 
+const xHeader = await renderFile(
+  join(socialDir, "x-header-1500x500.svg"),
+  1500,
+  500,
+);
+writeFileSync(join(socialDir, "x-header-1500x500.png"), xHeader);
+
 console.log("Syncing generated copies into apps/web…");
 
 // Next.js special files. Edit the SVG masters, then re-run this script.
@@ -152,7 +159,9 @@ await copy(
 
 console.log("Done. Generated files:");
 console.log("  brand/export/*.png, brand/export/favicon.ico");
-console.log("  brand/social/avatar-400.png, brand/social/og-1200x630.png");
+console.log(
+  "  brand/social/{avatar-400.png,og-1200x630.png,x-header-1500x500.png}",
+);
 console.log("  apps/web/src/app/{icon.svg,favicon.ico,apple-icon.png}");
 console.log(
   "  apps/web/public/{logo.png,apple-touch-icon.png,icon-192.png,icon-512.png,maskable-512.png}",

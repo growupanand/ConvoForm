@@ -35,6 +35,8 @@ brand/
     avatar-400.png                ← generated export for upload
     og-1200x630.svg               ← social share artwork with mark + wordmark
     og-1200x630.png               ← generated export for upload
+    x-header-1500x500.svg         ← X profile header, text outlined
+    x-header-1500x500.png         ← generated export for upload
   export/
     export.mjs                    ← regenerates every PNG / ICO
     *.png, favicon.ico            ← generated only, never edit
@@ -84,6 +86,9 @@ inside the Android safe zone.
 - `avatar-400.svg`: 512 viewBox, circle-safe, bars scaled `0.90`
 - `og-1200x630.svg`: paper `#fafbfc`, mark, `Convo` blue-600 / `Form` ink
   wordmark, hairline, tagline `Forms that talk back.`
+- `x-header-1500x500.svg`: night `#0b0d12`, tagline and a three-line exchange,
+  no logo because the avatar sits on top. X shows the header at 2.5:1, so keep
+  content inside x 167-1333 and clear of the bottom-left corner
 
 ## Clear space
 
@@ -105,6 +110,7 @@ Do not use the mark below **16px**. Prefer **32px or larger** in UI. At 16px use
 | PWA manifest 192 / 512 | `icon/app-icon.svg` (paper) |
 | Android / maskable home screen | `icon/maskable-512.svg` |
 | X / LinkedIn / GitHub avatar | `social/avatar-400.png` (or the SVG) |
+| X profile header | `social/x-header-1500x500.png` |
 | OG / WhatsApp / X / LinkedIn link preview | `social/og-1200x630.png`; the live `/api/og` route draws the same mark |
 | Light background | `icon/master.svg`, `icon/app-icon.svg` or `icon/mono-black.svg` |
 | Dark background | dark favicon colours or `icon/mono-white.svg` |

@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes are applied on the latest released version of ConvoForm (`0.19.x` and current `main`). Older releases are not patched.
+Security fixes are applied to the [latest release](https://github.com/growupanand/ConvoForm/releases/latest) of ConvoForm and to `main`. Older releases are not patched.
 
 ## Reporting a vulnerability
 
