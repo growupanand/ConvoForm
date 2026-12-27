@@ -9,8 +9,8 @@ type ReleaseVideoProps = {
 };
 
 // Release videos have narration and music, so they need a captions file.
-// Nothing but the poster is downloaded until someone presses play, so the page
-// stays light and silent.
+// Only the poster and the captions are downloaded until someone presses play, so
+// the page stays light and silent.
 export function ReleaseVideo({
   src,
   poster,
@@ -28,7 +28,13 @@ export function ReleaseVideo({
       preload="none"
       aria-label={label}
     >
-      <track kind="captions" src={captions} srcLang="en" label="English" />
+      <track
+        default
+        kind="captions"
+        src={captions}
+        srcLang="en"
+        label="English"
+      />
     </video>
   );
 }
