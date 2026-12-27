@@ -151,6 +151,24 @@ const questionItemSchema = z.object({
 
 const googleFormItemSchema = questionItemSchema;
 
+const NO_VALID_INPUT_FIELD_MESSAGE =
+  "The Google Form must contain at least one valid input field";
+
+const hasQuestion = (item: unknown) =>
+  (item as Partial<GoogleFormQuestionItem> | null)?.questionItem?.question !==
+  undefined;
+
+// Google also returns section breaks, images, videos, text blocks and grids as
+// items. They have no single question, so drop them before validating the rest.
+const googleFormItemsSchema = z
+  .array(z.unknown())
+  .transform((items) => items.filter(hasQuestion))
+  .pipe(
+    z
+      .array(googleFormItemSchema)
+      .min(1, { message: NO_VALID_INPUT_FIELD_MESSAGE, abort: true }),
+  );
+
 // Publish settings schema
 export const googleFormPublishSettingsSchema = z.object({
   publishState: z.object({
@@ -164,7 +182,7 @@ export const googleFormSchema = z.object({
   formId: z.string(),
   info: googleFormInfoSchema,
   // settings: googleFormSettingsSchema.optional(),
-  items: z.array(questionItemSchema).min(1),
+  items: googleFormItemsSchema,
   // revisionId: z.string().optional(),
   // responderUri: z.string().optional(),
   // linkedSheetId: z.string().optional(),
@@ -185,7 +203,7 @@ export const importGoogleFormSchema = googleFormSchema
       );
     },
     {
-      message: "The Google Form must contain at least one valid input field",
+      message: NO_VALID_INPUT_FIELD_MESSAGE,
     },
   );
 

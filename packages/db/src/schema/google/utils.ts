@@ -95,18 +95,19 @@ export const convertGoogleFormToNewForm = (googleForm: GoogleForm): NewForm => {
 
   // Process each item from the Google Form
   googleForm.items.forEach((item) => {
+    // Skip non-question items like page breaks, text, images, videos and grids,
+    // as they don't directly map to form fields
+    if (!("questionItem" in item)) {
+      return;
+    }
+
     const isTitleSet = item.title && item.title.trim().length > 0;
     const isDescriptionSet =
       item.description && item.description.trim().length > 0;
     const questionItemType = getQuestionItemType(item);
 
-    // Process only question items as form fields
-    if (
-      "questionItem" in item &&
-      questionItemType !== "unkown" &&
-      item.title &&
-      isTitleSet
-    ) {
+    // Process only supported question types as form fields
+    if (questionItemType !== "unkown" && item.title && isTitleSet) {
       // Create a form field based on the question type
       const formField = {
         fieldName: item.title,
@@ -117,8 +118,6 @@ export const convertGoogleFormToNewForm = (googleForm: GoogleForm): NewForm => {
 
       newFormFields.push(formField);
     }
-    // Note: We're skipping non-question items like pageBreak, text, image, video
-    // as they don't directly map to form fields
   });
 
   // Add a default name field if no fields were processed
