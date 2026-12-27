@@ -1,15 +1,15 @@
 type ReleaseVideoProps = {
   src: string;
   poster: string;
-  /** WebVTT file that names the sounds, for people who can't hear them. */
+  /** WebVTT file with the narration, for people who can't hear it. */
   captions: string;
   /** Says what the video shows, for people who can't see it. */
   label: string;
 };
 
-// Release videos have sound effects but no speech, and carry their words on
-// screen. Nothing but the poster is downloaded until someone presses play, so
-// the page stays light.
+// Release videos have narration and music, so they need a captions file.
+// Nothing but the poster is downloaded until someone presses play, so the page
+// stays light and silent.
 export function ReleaseVideo({
   src,
   poster,
