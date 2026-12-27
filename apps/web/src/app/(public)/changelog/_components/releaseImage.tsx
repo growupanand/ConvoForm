@@ -17,7 +17,7 @@ const DIMENSIONS: Record<string, Dimensions> = {
   "v0-21-0-answers.webp": { width: 1900, height: 1120 },
   "v0-21-0-design.webp": { width: 1888, height: 1280 },
   "v0-21-0-links.webp": { width: 1900, height: 1388 },
-  "v0-21-0-spreadsheet.webp": { width: 1536, height: 1470 },
+  "v0-21-0-spreadsheet.webp": { width: 1536, height: 1500 },
   "2176728a-27e8-4b52-8b92-29b0bf74e7da": { width: 2636, height: 1576 },
   "2f71af1a-6016-43f2-b930-0aacce98ffc7": { width: 490, height: 666 },
   "6261cbdb-b6d3-4c70-b28e-ae92a96b7e2f": { width: 2074, height: 668 },
