@@ -9,8 +9,9 @@
 }
 
 /* Colours come from DESIGN.md. */
-/* White page on light grey panels, with blue as the only accent. */
-:root {
+/* White page on light grey panels, with blue as the only accent. The
+   `:not(.dark)` matters: a plain `:root` here also overrides dark mode. */
+:root:not(.dark) {
   --color-fd-background: #ffffff;
   --color-fd-card: #f7f8fa;
   --color-fd-primary: #1d4ed8;
