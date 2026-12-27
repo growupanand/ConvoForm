@@ -587,7 +587,7 @@ test.describe("Public pages", () => {
       .locator("#v0-21-0, #v0-20-0")
       .evaluateAll((releases) =>
         releases.flatMap((release) =>
-          [...release.querySelectorAll("video, img")].flatMap((media) =>
+          [...release.querySelectorAll("video, track, img")].flatMap((media) =>
             [media.getAttribute("src"), media.getAttribute("poster")].filter(
               (file) => file !== null,
             ),
