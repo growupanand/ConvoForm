@@ -175,13 +175,18 @@
   color: var(--marketing-blue-600);
 }
 
-.notesBody img {
+.notesBody img,
+.notesBody video {
   display: block;
   width: 100%;
   height: auto;
   margin: 20px 0;
   border: 1px solid var(--marketing-hair);
   border-radius: 16px;
+}
+
+.notesBody video {
+  background: var(--color-marketing-mist);
 }
 
 .commitGroups {

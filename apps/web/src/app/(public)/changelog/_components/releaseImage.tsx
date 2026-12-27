@@ -5,11 +5,19 @@ type ReleaseImageProps = {
 
 type Dimensions = { width: number; height: number };
 
-// Intrinsic sizes for the screenshots in the release notes. They are kept here,
-// not in the MDX, because markdown images cannot carry width/height attributes.
-// An unknown attachment falls back to a lazy image without dimensions, so a
-// future release still renders without a code change.
+// Intrinsic sizes for the screenshots in the release notes, by file name or
+// GitHub attachment id. They are kept here, not in the MDX, because markdown
+// images cannot carry width/height attributes. An unknown image falls back to
+// one without dimensions, so a future release still renders without a code
+// change.
 const DIMENSIONS: Record<string, Dimensions> = {
+  "v0-20-0-conversation-journey.webp": { width: 1888, height: 920 },
+  "v0-20-0-webhook-delivery.webp": { width: 1916, height: 860 },
+  "v0-21-0-analytics.webp": { width: 1900, height: 1300 },
+  "v0-21-0-answers.webp": { width: 1900, height: 1120 },
+  "v0-21-0-design.webp": { width: 1888, height: 1280 },
+  "v0-21-0-links.webp": { width: 1900, height: 1388 },
+  "v0-21-0-spreadsheet.webp": { width: 1536, height: 1470 },
   "2176728a-27e8-4b52-8b92-29b0bf74e7da": { width: 2636, height: 1576 },
   "2f71af1a-6016-43f2-b930-0aacce98ffc7": { width: 490, height: 666 },
   "6261cbdb-b6d3-4c70-b28e-ae92a96b7e2f": { width: 2074, height: 668 },
@@ -28,9 +36,7 @@ const DIMENSIONS: Record<string, Dimensions> = {
   "f5afde25-a2b1-4c54-ad7a-6777e023da8b": { width: 2856, height: 1580 },
 };
 
-// The first screenshot in the first visible release is the page's LCP element.
-// Serve it from this site as a small WebP so it is one short, cacheable,
-// high-priority request.
+// Smaller WebP copies of GitHub attachments, served from this site.
 const LOCAL_IMAGES: Record<string, string> = {
   "66d90c32-2d6a-4fcb-9bdd-88e58f3300a0":
     "/images/changelog/response-insights.webp",
@@ -38,18 +44,17 @@ const LOCAL_IMAGES: Record<string, string> = {
 
 const attachmentId = (src: string) => src.split("/").filter(Boolean).at(-1);
 
-// Release-note screenshots arrive from GitHub's user-attachment CDN. Render
-// them directly from the server so the alt text and the JS-off view are
-// complete without a client boundary. The first screenshot is eager and
-// high-priority; the rest keep native lazy loading so the 3 MB GIF and the
-// other offscreen files stay out of the first paint.
+// Older screenshots come from GitHub's user-attachment CDN. Newer ones live in
+// `public/images/changelog`, so they can't disappear with a branch. Render them
+// directly from the server so the alt text and the JS-off view are complete
+// without a client boundary. They all load lazily, because the latest release
+// opens with its video poster and every screenshot sits below it.
 export function ReleaseImage({ src, alt = "" }: ReleaseImageProps) {
   if (!src) return null;
 
   const id = attachmentId(src);
   const dimensions = id ? DIMENSIONS[id] : undefined;
   const resolvedSrc = id ? LOCAL_IMAGES[id] ?? src : src;
-  const eager = id ? id in LOCAL_IMAGES : false;
 
   return (
     <img
@@ -57,9 +62,8 @@ export function ReleaseImage({ src, alt = "" }: ReleaseImageProps) {
       width={dimensions?.width}
       height={dimensions?.height}
       alt={alt}
-      loading={eager ? "eager" : "lazy"}
+      loading="lazy"
       decoding="async"
-      fetchPriority={eager ? "high" : undefined}
     />
   );
 }

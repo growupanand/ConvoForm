@@ -576,6 +576,32 @@ test.describe("Public pages", () => {
     await expect(release.getByRole("link", { name: "v0.18.0" })).toBeVisible();
   });
 
+  test("changelog release video and images load", async ({ page }) => {
+    await page.goto("/changelog");
+
+    const video = page.locator("#v0-21-0 video");
+    await expect(video).toBeVisible();
+    await expect(video).toHaveAttribute("preload", "none");
+
+    const files = await page
+      .locator("#v0-21-0, #v0-20-0")
+      .evaluateAll((releases) =>
+        releases.flatMap((release) =>
+          [...release.querySelectorAll("video, img")].flatMap((media) =>
+            [media.getAttribute("src"), media.getAttribute("poster")].filter(
+              (file) => file !== null,
+            ),
+          ),
+        ),
+      );
+    expect(files.length).toBeGreaterThan(5);
+
+    for (const file of files) {
+      const response = await page.request.head(file);
+      expect(response.status(), file).toBe(200);
+    }
+  });
+
   test("changelog 'Load older releases' reveals the older entries", async ({
     page,
   }) => {
