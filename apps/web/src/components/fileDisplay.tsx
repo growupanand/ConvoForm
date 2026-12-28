@@ -1,5 +1,6 @@
 "use client";
 
+import { usePermission } from "@/contexts/OrganizationRoleContext";
 import { cn } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import { formatFileSize } from "@convoform/common";
@@ -447,6 +448,7 @@ function VideoFileDisplay({
     },
   });
 
+  const canDelete = usePermission({ response: ["delete"] });
   const deleteMutation = api.video.delete.useMutation({
     onSuccess: () => {
       toast.success("Video deleted");
@@ -660,44 +662,46 @@ function VideoFileDisplay({
               Download
             </Button>
 
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button
-                  variant="ghost"
-                  className="gap-2 text-destructive-strong hover:text-destructive-strong"
-                  disabled={deleteMutation.isPending}
-                >
-                  <Trash2 className="size-4" />
-                  Delete
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Delete this video?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    The response keeps the answer, but the video can no longer
-                    be played or downloaded. This frees the organization's video
-                    storage.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction
-                    onClick={(event) => {
-                      event.preventDefault();
-                      deleteMutation.mutate({ fileId });
-                    }}
+            {canDelete && (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    className="gap-2 text-destructive-strong hover:text-destructive-strong"
                     disabled={deleteMutation.isPending}
                   >
-                    {deleteMutation.isPending ? (
-                      <Spinner size="sm" label="Deleting" />
-                    ) : (
-                      "Delete video"
-                    )}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+                    <Trash2 className="size-4" />
+                    Delete
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Delete this video?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      The response keeps the answer, but the video can no longer
+                      be played or downloaded. This frees the organization's
+                      video storage.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={(event) => {
+                        event.preventDefault();
+                        deleteMutation.mutate({ fileId });
+                      }}
+                      disabled={deleteMutation.isPending}
+                    >
+                      {deleteMutation.isPending ? (
+                        <Spinner size="sm" label="Deleting" />
+                      ) : (
+                        "Delete video"
+                      )}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
           </div>
         </PopoverContent>
       </Popover>
@@ -933,6 +937,7 @@ function PhotoFileDisplay({
   const [isOpen, setIsOpen] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
 
+  const canDelete = usePermission({ response: ["delete"] });
   const deleteMutation = api.photo.delete.useMutation({
     onSuccess: () => {
       toast.success("Photo deleted");
@@ -1157,44 +1162,46 @@ function PhotoFileDisplay({
               Download
             </Button>
 
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button
-                  variant="ghost"
-                  className="gap-2 text-destructive-strong hover:text-destructive-strong"
-                  disabled={deleteMutation.isPending}
-                >
-                  <Trash2 className="size-4" />
-                  Delete
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Delete this photo?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    The response keeps the answer, but the photo can no longer
-                    be viewed or downloaded. This frees the organization's photo
-                    storage.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction
-                    onClick={(event) => {
-                      event.preventDefault();
-                      deleteMutation.mutate({ fileId });
-                    }}
+            {canDelete && (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    className="gap-2 text-destructive-strong hover:text-destructive-strong"
                     disabled={deleteMutation.isPending}
                   >
-                    {deleteMutation.isPending ? (
-                      <Spinner size="sm" label="Deleting" />
-                    ) : (
-                      "Delete photo"
-                    )}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+                    <Trash2 className="size-4" />
+                    Delete
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Delete this photo?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      The response keeps the answer, but the photo can no longer
+                      be viewed or downloaded. This frees the organization's
+                      photo storage.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={(event) => {
+                        event.preventDefault();
+                        deleteMutation.mutate({ fileId });
+                      }}
+                      disabled={deleteMutation.isPending}
+                    >
+                      {deleteMutation.isPending ? (
+                        <Spinner size="sm" label="Deleting" />
+                      ) : (
+                        "Delete photo"
+                      )}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
           </div>
         </div>
       </DialogContent>

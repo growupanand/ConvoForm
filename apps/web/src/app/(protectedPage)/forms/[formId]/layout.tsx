@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 
 import { FormAutosaveProvider } from "@/app/(protectedPage)/forms/[formId]/_components/formEditor/quietAutosave";
 import { FormEditorPageHeader } from "@/app/(protectedPage)/forms/[formId]/_components/formPageHeader";
-import { getOrgIdOrRedirect } from "@/lib/getOrganizationId";
+import { OrganizationRoleProvider } from "@/contexts/OrganizationRoleContext";
+import { getMembershipOrRedirect } from "@/lib/getOrganizationId";
 import { api } from "@/trpc/server";
 import NotFound from "./not-found";
 
@@ -22,7 +23,7 @@ export default async function Layout(props: Readonly<Props>) {
 
   const { children } = props;
 
-  const orgId = await getOrgIdOrRedirect();
+  const { orgId, orgRole } = await getMembershipOrRedirect();
 
   const form = await api.form.getOne({ id: formId });
 
@@ -30,13 +31,15 @@ export default async function Layout(props: Readonly<Props>) {
     return <NotFound />;
   }
   return (
-    <FormAutosaveProvider>
-      <div className="absolute inset-0  h-screen overflow-y-auto flex flex-col items-stretch gap-y-4 pb-6">
-        <div className="my-4 mx-6 ">
-          <FormEditorPageHeader formId={formId} />
+    <OrganizationRoleProvider role={orgRole}>
+      <FormAutosaveProvider>
+        <div className="absolute inset-0  h-screen overflow-y-auto flex flex-col items-stretch gap-y-4 pb-6">
+          <div className="my-4 mx-6 ">
+            <FormEditorPageHeader formId={formId} />
+          </div>
+          <div className="grow relative">{children}</div>
         </div>
-        <div className="grow relative">{children}</div>
-      </div>
-    </FormAutosaveProvider>
+      </FormAutosaveProvider>
+    </OrganizationRoleProvider>
   );
 }

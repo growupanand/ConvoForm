@@ -88,7 +88,7 @@ function makeForm() {
 function createDeps(overrides: Record<string, unknown> = {}) {
   return {
     getSession: mock(async () => ({ user: { id: "user_1" } })),
-    isFormOrganizationMember: mock(async () => true),
+    canEditForms: mock(async () => true),
     getForm: mock(async () => ({ form: makeForm(), byok: null })),
     enforceRateLimit: mock(async () => undefined),
     ...overrides,
@@ -131,9 +131,9 @@ describe("preview conversation route auth", () => {
     expect(deps.enforceRateLimit).not.toHaveBeenCalled();
   });
 
-  it("returns 403 for a non-member and does not consume rate limit", async () => {
+  it("returns 403 without edit access and does not consume rate limit", async () => {
     const deps = createDeps({
-      isFormOrganizationMember: mock(async () => false),
+      canEditForms: mock(async () => false),
     });
 
     const response = await handlePreviewConversationRequest(
@@ -142,10 +142,7 @@ describe("preview conversation route auth", () => {
     );
 
     expect(response.status).toBe(403);
-    expect(deps.isFormOrganizationMember).toHaveBeenCalledWith(
-      "org_1",
-      "user_1",
-    );
+    expect(deps.canEditForms).toHaveBeenCalledWith("org_1", "user_1");
     expect(deps.enforceRateLimit).not.toHaveBeenCalled();
   });
 

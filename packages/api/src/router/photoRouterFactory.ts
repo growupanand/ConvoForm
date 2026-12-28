@@ -20,6 +20,7 @@ import { z } from "zod/v4";
 
 import type { assertConversationToken } from "../lib/conversationToken";
 import { trackUploadFailure } from "../lib/uploadFailureTracking";
+import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { publicProcedure } from "../procedures/publicProcedure";
 import { type TRPCContext, createTRPCRouter } from "../trpc";
@@ -562,7 +563,7 @@ export function createPhotoRouter(deps: PhotoRouterDeps) {
       }),
 
     /** Soft-delete a photo and free its organization quota. */
-    delete: orgProtectedProcedure
+    delete: orgPermissionProcedure({ response: ["delete"] })
       .input(fileIdInputSchema)
       .mutation(async ({ input, ctx }) => {
         const fileRecord = await ctx.db.query.fileUpload.findFirst({

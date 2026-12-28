@@ -41,7 +41,7 @@ import {
   type AiProviderConnectionTestResult,
   testAiProviderConnection,
 } from "../lib/aiCredentials/testProviderConnection";
-import { orgAdminProcedure } from "../procedures/orgAdminProcedure";
+import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { createTRPCRouter } from "../trpc";
 import type { ActionContext } from "../types/actionContextType";
@@ -564,7 +564,7 @@ export const aiProviderRouter = createTRPCRouter({
    * Stores a new credential. It starts as `untested` and only becomes `active`
    * after a successful `test`.
    */
-  create: orgAdminProcedure
+  create: orgPermissionProcedure({ aiProvider: ["manage"] })
     .input(createInputSchema)
     .mutation(async ({ ctx, input }) => {
       await enforceRateLimit.CORE_CREATE(aiCredentialRateLimitIdentifier(ctx));
@@ -630,7 +630,7 @@ export const aiProviderRouter = createTRPCRouter({
    * Replaces the secret and/or label. The credential goes back to `untested`
    * because the new secret has not been verified yet.
    */
-  replace: orgAdminProcedure
+  replace: orgPermissionProcedure({ aiProvider: ["manage"] })
     .input(replaceInputSchema)
     .mutation(async ({ ctx, input }) => {
       await enforceRateLimit.CORE_CREATE(aiCredentialRateLimitIdentifier(ctx));
@@ -708,7 +708,7 @@ export const aiProviderRouter = createTRPCRouter({
    * Deletes a credential and clears every use-case selection that pointed at
    * it. The audit rows are intentionally kept.
    */
-  delete: orgAdminProcedure
+  delete: orgPermissionProcedure({ aiProvider: ["manage"] })
     .input(credentialIdInput)
     .mutation(async ({ ctx, input }) => {
       return ctx.db.transaction(async (tx) => {
@@ -769,7 +769,7 @@ export const aiProviderRouter = createTRPCRouter({
    * that the credential can run that model. `null` restores
    * the ConvoForm default for that use case.
    */
-  setUseCaseModel: orgAdminProcedure
+  setUseCaseModel: orgPermissionProcedure({ aiProvider: ["manage"] })
     .input(setUseCaseModelInputSchema)
     .mutation(async ({ ctx, input }) => {
       let testedCredential: AiProviderCredential | undefined;
@@ -841,7 +841,7 @@ export const aiProviderRouter = createTRPCRouter({
    * Activates or deactivates a credential. Inactive credentials are ignored
    * by BYOK resolution and do not count towards the beta-limit exemption.
    */
-  setEnabled: orgAdminProcedure
+  setEnabled: orgPermissionProcedure({ aiProvider: ["manage"] })
     .input(setEnabledInputSchema)
     .mutation(async ({ ctx, input }) => {
       return ctx.db.transaction(async (tx) => {
@@ -885,7 +885,7 @@ export const aiProviderRouter = createTRPCRouter({
    *
    * A successful test is the only way a credential becomes `active`.
    */
-  test: orgAdminProcedure
+  test: orgPermissionProcedure({ aiProvider: ["manage"] })
     .input(testInputSchema)
     .mutation(async ({ ctx, input }) => {
       await enforceRateLimit.AI_CREDENTIAL_TEST(

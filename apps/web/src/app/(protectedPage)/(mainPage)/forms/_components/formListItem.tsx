@@ -26,6 +26,7 @@ import { ConfirmAction } from "@/components/common/confirmAction";
 import { LinkN } from "@/components/common/linkN";
 import { ListItem } from "@/components/common/listItem";
 import { NotificationBadge } from "@/components/common/notificationBadge";
+import { usePermission } from "@/contexts/OrganizationRoleContext";
 import { copyFormShareLink } from "@/lib/analytics/copyFormShareLink";
 import { getFormSubmissionLink } from "@/lib/url";
 import { api } from "@/trpc/react";
@@ -41,6 +42,7 @@ export function FormListItem({
   conversationsCount,
   index,
 }: Readonly<Props>) {
+  const canDelete = usePermission({ form: ["delete"] });
   const formSubmissionLink = getFormSubmissionLink(form.id);
   const handleCopyLinkToClipboard = async () => {
     const copied = await copyFormShareLink(formSubmissionLink, form.id);
@@ -147,20 +149,22 @@ export function FormListItem({
                 </DropdownMenuLabel>
               )}
 
-              <ConfirmAction
-                title="Are you sure you want to delete this form?"
-                description="This action will delete all data related to this form. This action cannot be undone."
-                onConfirm={handleDeleteForm}
-                confirmText="Yes, delete form"
-              >
-                <DropdownMenuItem
-                  className="text-destructive focus:text-destructive cursor-pointer"
-                  onSelect={(e) => e.preventDefault()}
+              {canDelete && (
+                <ConfirmAction
+                  title="Are you sure you want to delete this form?"
+                  description="This action will delete all data related to this form. This action cannot be undone."
+                  onConfirm={handleDeleteForm}
+                  confirmText="Yes, delete form"
                 >
-                  <Trash className="mr-2 h-4 w-4" />
-                  Delete form
-                </DropdownMenuItem>
-              </ConfirmAction>
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive cursor-pointer"
+                    onSelect={(e) => e.preventDefault()}
+                  >
+                    <Trash className="mr-2 h-4 w-4" />
+                    Delete form
+                  </DropdownMenuItem>
+                </ConfirmAction>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

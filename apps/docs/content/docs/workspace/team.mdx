@@ -18,17 +18,22 @@ They need to sign in with the same email address to accept. You can send an invi
 
 | | Owner | Admin | Member |
 | --- | --- | --- | --- |
-| Build forms and read responses | Yes | Yes | Yes |
-| Change form settings, sheets, webhooks and bots | Yes | Yes | Yes |
+| View forms, settings and responses | Yes | Yes | Yes |
+| Export responses | Yes | Yes | Yes |
+| Create, edit, publish and delete forms | Yes | Yes | No |
+| Change form settings, sheets, webhooks and bots | Yes | Yes | No |
+| Delete photos and videos from responses | Yes | Yes | No |
 | Invite and manage members | Yes | Yes | No |
 | Add or change [AI keys](/workspace/ai-keys) | Yes | Yes | No |
 | Rename the organization | Yes | No | No |
 | Make someone an owner | Yes | No | No |
 
+Members have view-only access. To let someone build forms, make them an admin.
+
 Every member can see all forms and responses in the organization. To keep a client's data separate, create another organization for them.
 
 ## Remove someone
 
-Open **Members** and remove them. They lose access at once. The forms they created stay, along with the responses.
+Open **Members** and remove them. They lose access at once. The forms they created stay, along with the responses. If they connected Google Sheets to a form, new responses stop going to that sheet. Another owner or admin can connect their own.
 
 [Email alerts](/responses/review-responses#email-alerts) for those forms still go to the person who created them. If that person has left, the alerts keep going to their address.

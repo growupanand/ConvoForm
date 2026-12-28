@@ -3,7 +3,7 @@
 import { Button, Skeleton } from "@convoform/ui";
 import { TriangleAlert } from "lucide-react";
 
-import { authClient } from "@/lib/auth-client";
+import { usePermission } from "@/contexts/OrganizationRoleContext";
 import { api } from "@/trpc/react";
 import {
   type AiProviderList,
@@ -14,10 +14,7 @@ import { ConnectedProviders } from "./connectedProviders";
 import { ModelChoices } from "./modelChoices";
 
 export function AiProvidersManager() {
-  const { data: session, isPending: isSessionPending } =
-    authClient.useSession();
-  const { data: organization, isPending: isOrganizationPending } =
-    authClient.useActiveOrganization();
+  const canManage = usePermission({ aiProvider: ["manage"] });
   const { data, isPending, isError, refetch, isRefetching } =
     api.aiProvider.list.useQuery();
 
@@ -38,21 +35,11 @@ export function AiProvidersManager() {
     );
   }
 
-  if (isPending || isSessionPending || isOrganizationPending) {
+  if (isPending) {
     return <AiProvidersSkeleton />;
   }
 
-  // Only decides what is shown. The server checks the role on every change.
-  const role = organization?.members.find(
-    ({ userId }) => userId === session?.user.id,
-  )?.role;
-
-  return (
-    <AiProvidersContent
-      list={data}
-      canManage={role === "owner" || role === "admin"}
-    />
-  );
+  return <AiProvidersContent list={data} canManage={canManage} />;
 }
 
 function AiProvidersContent({

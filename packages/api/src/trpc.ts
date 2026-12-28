@@ -9,7 +9,7 @@ import { TRPC_ERROR_CODES_BY_KEY } from "@trpc/server/unstable-core-do-not-impor
 import superjson from "superjson";
 import { ZodError } from "zod/v4";
 
-import { isOrganizationMember } from "./actions/organization/isOrganizationMember";
+import { getOrganizationRole } from "./actions/organization/getOrganizationRole";
 import { auth } from "./auth";
 
 export type QueryClientMeta = {
@@ -25,6 +25,7 @@ export type AuthSession = NonNullable<
 export function mapSessionToContext(
   session: AuthSession | null,
   verifiedOrgId?: string | null,
+  orgRole: string | null = null,
 ) {
   const sessionData = session?.session ?? null;
   const orgId =
@@ -36,6 +37,7 @@ export function mapSessionToContext(
     auth: {
       userId: session?.user.id ?? null,
       orgId,
+      orgRole,
       session: sessionData
         ? { ...sessionData, activeOrganizationId: orgId }
         : null,
@@ -46,26 +48,27 @@ export function mapSessionToContext(
 
 /**
  * Resolve the session's active organization to an organization the user still
- * belongs to. A missing membership becomes null, so org-scoped procedures
- * cannot serve data from an organization the user was removed from.
+ * belongs to, with their current role. A missing membership becomes null, so
+ * org-scoped procedures cannot serve data from an organization the user was
+ * removed from.
  */
-export async function resolveContextOrgId(
+export async function resolveContextMembership(
   session: AuthSession | null,
   database: typeof db,
-): Promise<string | null> {
+): Promise<{ orgId: string | null; orgRole: string | null }> {
   const activeOrganizationId = session?.session.activeOrganizationId ?? null;
 
   if (!activeOrganizationId || !session?.user.id) {
-    return activeOrganizationId;
+    return { orgId: null, orgRole: null };
   }
 
-  const hasMembership = await isOrganizationMember(
+  const orgRole = await getOrganizationRole(
     activeOrganizationId,
     session.user.id,
     { db: database },
   );
 
-  return hasMembership ? activeOrganizationId : null;
+  return { orgId: orgRole === null ? null : activeOrganizationId, orgRole };
 }
 
 /**
@@ -87,14 +90,14 @@ export const createTRPCContext = async (opts?: {
 }) => {
   const headers = opts?.headers ?? opts?.req?.headers ?? new Headers();
   const session = await auth.api.getSession({ headers });
-  const orgId = await resolveContextOrgId(session, db);
+  const { orgId, orgRole } = await resolveContextMembership(session, db);
 
   return {
     db,
     req: opts?.req,
     headers,
     rawBody: opts?.rawBody,
-    ...mapSessionToContext(session, orgId),
+    ...mapSessionToContext(session, orgId, orgRole),
   };
 };
 

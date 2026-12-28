@@ -12,9 +12,14 @@ import { z } from "zod/v4";
 
 import type { CreateFormInput } from "../actions/form/createForm";
 import { createForm } from "../actions/form/createForm";
+import { isOrganizationMember } from "../actions/organization/isOrganizationMember";
 import { syncConversationToSpreadsheet } from "../actions/spreadsheet/syncConversation";
 import { assertFormInOrg } from "../lib/formAccess";
-import { getUserGoogleConnection, withGoogleSheetsClient } from "../lib/google";
+import {
+  getGoogleConnectionById,
+  getUserGoogleConnection,
+  withGoogleSheetsClient,
+} from "../lib/google";
 import { assertSpreadsheetHeaderMatches } from "../lib/spreadsheet/columns";
 import { parseExcelForPreview } from "../lib/spreadsheet/excel";
 import {
@@ -24,6 +29,7 @@ import {
 } from "../lib/spreadsheet/form";
 import { parseGoogleSheetForPreview } from "../lib/spreadsheet/google";
 import { SpreadsheetValidationError } from "../lib/spreadsheet/types";
+import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { createTRPCRouter } from "../trpc";
 
@@ -80,7 +86,7 @@ const createFromExcelInputSchema = z.object({
 const formIdInputSchema = z.object({ formId: z.string().min(1) });
 
 export const spreadsheetRouter = createTRPCRouter({
-  previewGoogleSheet: orgProtectedProcedure
+  previewGoogleSheet: orgPermissionProcedure({ form: ["create"] })
     .input(previewInputSchema)
     .mutation(async ({ ctx, input }) => {
       await enforceRateLimit.COMMON(ctx.userId);
@@ -99,7 +105,7 @@ export const spreadsheetRouter = createTRPCRouter({
       }
     }),
 
-  previewExcel: orgProtectedProcedure
+  previewExcel: orgPermissionProcedure({ form: ["create"] })
     .input(excelPreviewInputSchema)
     .mutation(async ({ ctx, input }) => {
       await enforceRateLimit.COMMON(ctx.userId);
@@ -115,7 +121,7 @@ export const spreadsheetRouter = createTRPCRouter({
       }
     }),
 
-  createFromGoogleSheet: orgProtectedProcedure
+  createFromGoogleSheet: orgPermissionProcedure({ form: ["create"] })
     .input(createFromGoogleSheetInputSchema)
     .mutation(async ({ ctx, input }) => {
       try {
@@ -214,7 +220,7 @@ export const spreadsheetRouter = createTRPCRouter({
       }
     }),
 
-  createFromExcel: orgProtectedProcedure
+  createFromExcel: orgPermissionProcedure({ form: ["create"] })
     .input(createFromExcelInputSchema)
     .mutation(async ({ ctx, input }) => {
       let storedPath: string | undefined;
@@ -338,6 +344,10 @@ export const spreadsheetRouter = createTRPCRouter({
         limit: 20,
       });
 
+      const connection = source.integrationId
+        ? await getGoogleConnectionById(ctx, source.integrationId)
+        : undefined;
+
       return {
         id: source.id,
         sourceType: source.sourceType,
@@ -346,7 +356,12 @@ export const spreadsheetRouter = createTRPCRouter({
         tabTitle: source.tabTitle,
         headerRow: source.headerRow,
         excelFileName: source.excelFileName,
-        hasGoogleConnection: Boolean(source.integrationId),
+        // A connection stops working once its owner leaves the organization.
+        hasGoogleConnection: await isOrganizationMember(
+          ctx.orgId,
+          connection?.userId,
+          ctx,
+        ),
         selectedColumnCount: source.columnMapping.filter(
           (column) => column.selected,
         ).length,
@@ -362,7 +377,7 @@ export const spreadsheetRouter = createTRPCRouter({
       };
     }),
 
-  retryFailedSyncs: orgProtectedProcedure
+  retryFailedSyncs: orgPermissionProcedure({ integration: ["manage"] })
     .input(formIdInputSchema)
     .mutation(async ({ ctx, input }) => {
       await enforceRateLimit.CORE_EDIT(ctx.userId);
@@ -401,7 +416,9 @@ export const spreadsheetRouter = createTRPCRouter({
           continue;
         }
 
-        const result = await syncConversationToSpreadsheet(conversation, ctx);
+        const result = await syncConversationToSpreadsheet(conversation, ctx, {
+          retriedBy: ctx.userId,
+        });
 
         if (result.status === "success") succeeded++;
         if (result.status === "failed") failed++;

@@ -8,7 +8,7 @@ import { z } from "zod/v4";
 import { enforceRateLimit } from "@convoform/rate-limiter";
 import { assertConversationToken } from "../lib/conversationToken";
 import { trackUploadFailure } from "../lib/uploadFailureTracking";
-import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
+import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { publicProcedure } from "../procedures/publicProcedure";
 import { createTRPCRouter } from "../trpc";
@@ -27,7 +27,6 @@ const getDownloadUrlInputSchema = z.object({
 
 const deleteFileInputSchema = z.object({
   fileId: z.string().min(1),
-  organizationId: z.string().min(1),
 });
 
 const getFileMetadataInputSchema = z.object({
@@ -320,7 +319,7 @@ export const fileUploadRouter = createTRPCRouter({
     }),
 
   // Get file metadata for display
-  getFileMetadata: authProtectedProcedure
+  getFileMetadata: orgProtectedProcedure
     .input(getFileMetadataInputSchema)
     .query(async ({ input, ctx }) => {
       const { fileId } = input;
@@ -328,7 +327,11 @@ export const fileUploadRouter = createTRPCRouter({
       // Find file and verify ownership
       const fileRecord = await ctx.db.query.fileUpload.findFirst({
         where: (file, { eq, and }) =>
-          and(eq(file.id, fileId), eq(file.isDeleted, false)),
+          and(
+            eq(file.id, fileId),
+            eq(file.organizationId, ctx.orgId),
+            eq(file.isDeleted, false),
+          ),
         columns: {
           id: true,
           originalName: true,
@@ -356,10 +359,11 @@ export const fileUploadRouter = createTRPCRouter({
     }),
 
   // Delete a file
-  deleteFile: authProtectedProcedure
+  deleteFile: orgPermissionProcedure({ response: ["delete"] })
     .input(deleteFileInputSchema)
     .mutation(async ({ input, ctx }) => {
-      const { fileId, organizationId } = input;
+      const { fileId } = input;
+      const organizationId = ctx.orgId;
 
       // Find file and verify ownership
       const fileRecord = await ctx.db.query.fileUpload.findFirst({
@@ -421,87 +425,75 @@ export const fileUploadRouter = createTRPCRouter({
     }),
 
   // Get organization file upload statistics
-  getOrganizationStats: authProtectedProcedure
-    .input(z.object({ organizationId: z.string().min(1) }))
-    .query(async ({ input, ctx }) => {
-      const { organizationId } = input;
+  getOrganizationStats: orgProtectedProcedure.query(async ({ ctx }) => {
+    const organizationId = ctx.orgId;
 
-      // Verify organization ownership
-      const userOrg = await ctx.db.query.organization.findFirst({
-        where: (org, { eq }) => eq(org.id, organizationId),
-        columns: { id: true },
-      });
+    const currentMonth = new Date();
+    currentMonth.setDate(1);
+    currentMonth.setHours(0, 0, 0, 0);
 
-      if (!userOrg) {
-        throw new Error("Organization not found or access denied");
-      }
+    // Get storage usage
+    const storageStats = await ctx.db
+      .select({
+        totalFiles: sql<number>`count(*)`,
+        totalSize: sum(fileUpload.fileSize),
+      })
+      .from(fileUpload)
+      .where(
+        and(
+          eq(fileUpload.organizationId, organizationId),
+          eq(fileUpload.isDeleted, false),
+          notLike(fileUpload.mimeType, "video/%"),
+          notLike(fileUpload.storedPath, "photos/%"),
+        ),
+      );
 
-      const currentMonth = new Date();
-      currentMonth.setDate(1);
-      currentMonth.setHours(0, 0, 0, 0);
+    // Get bandwidth usage for current month
+    const bandwidthStats = await ctx.db
+      .select({
+        totalDownloads: sum(fileUpload.downloadCount),
+        totalBandwidth: sum(
+          sql<number>`${fileUpload.fileSize} * ${fileUpload.downloadCount}`,
+        ),
+      })
+      .from(fileUpload)
+      .where(
+        and(
+          eq(fileUpload.organizationId, organizationId),
+          gte(fileUpload.lastDownloadedAt, currentMonth),
+          notLike(fileUpload.mimeType, "video/%"),
+          notLike(fileUpload.storedPath, "photos/%"),
+        ),
+      );
 
-      // Get storage usage
-      const storageStats = await ctx.db
-        .select({
-          totalFiles: sql<number>`count(*)`,
-          totalSize: sum(fileUpload.fileSize),
-        })
-        .from(fileUpload)
-        .where(
-          and(
-            eq(fileUpload.organizationId, organizationId),
-            eq(fileUpload.isDeleted, false),
-            notLike(fileUpload.mimeType, "video/%"),
-            notLike(fileUpload.storedPath, "photos/%"),
-          ),
-        );
+    const totalFiles = Number(storageStats[0]?.totalFiles || 0);
+    const totalStorageUsed = Number(storageStats[0]?.totalSize || 0);
+    const totalDownloads = Number(bandwidthStats[0]?.totalDownloads || 0);
+    const totalBandwidthUsed = Number(bandwidthStats[0]?.totalBandwidth || 0);
 
-      // Get bandwidth usage for current month
-      const bandwidthStats = await ctx.db
-        .select({
-          totalDownloads: sum(fileUpload.downloadCount),
-          totalBandwidth: sum(
-            sql<number>`${fileUpload.fileSize} * ${fileUpload.downloadCount}`,
-          ),
-        })
-        .from(fileUpload)
-        .where(
-          and(
-            eq(fileUpload.organizationId, organizationId),
-            gte(fileUpload.lastDownloadedAt, currentMonth),
-            notLike(fileUpload.mimeType, "video/%"),
-            notLike(fileUpload.storedPath, "photos/%"),
-          ),
-        );
-
-      const totalFiles = Number(storageStats[0]?.totalFiles || 0);
-      const totalStorageUsed = Number(storageStats[0]?.totalSize || 0);
-      const totalDownloads = Number(bandwidthStats[0]?.totalDownloads || 0);
-      const totalBandwidthUsed = Number(bandwidthStats[0]?.totalBandwidth || 0);
-
-      return {
-        storage: {
-          used: totalStorageUsed,
-          limit: BETA_LIMITS.MAX_STORAGE_PER_ORG,
-          usagePercent: Math.round(
-            (totalStorageUsed / BETA_LIMITS.MAX_STORAGE_PER_ORG) * 100,
-          ),
-          fileCount: totalFiles,
-        },
-        bandwidth: {
-          used: totalBandwidthUsed,
-          limit: BETA_LIMITS.MAX_BANDWIDTH_PER_MONTH,
-          usagePercent: Math.round(
-            (totalBandwidthUsed / BETA_LIMITS.MAX_BANDWIDTH_PER_MONTH) * 100,
-          ),
-          downloadCount: totalDownloads,
-        },
-        limits: {
-          maxFileSize: BETA_LIMITS.MAX_FILE_SIZE,
-          maxFilesPerResponse: BETA_LIMITS.MAX_FILES_PER_RESPONSE,
-          retentionDays: BETA_LIMITS.RETENTION_DAYS,
-          allowedTypes: BETA_LIMITS.ALLOWED_MIME_TYPES,
-        },
-      };
-    }),
+    return {
+      storage: {
+        used: totalStorageUsed,
+        limit: BETA_LIMITS.MAX_STORAGE_PER_ORG,
+        usagePercent: Math.round(
+          (totalStorageUsed / BETA_LIMITS.MAX_STORAGE_PER_ORG) * 100,
+        ),
+        fileCount: totalFiles,
+      },
+      bandwidth: {
+        used: totalBandwidthUsed,
+        limit: BETA_LIMITS.MAX_BANDWIDTH_PER_MONTH,
+        usagePercent: Math.round(
+          (totalBandwidthUsed / BETA_LIMITS.MAX_BANDWIDTH_PER_MONTH) * 100,
+        ),
+        downloadCount: totalDownloads,
+      },
+      limits: {
+        maxFileSize: BETA_LIMITS.MAX_FILE_SIZE,
+        maxFilesPerResponse: BETA_LIMITS.MAX_FILES_PER_RESPONSE,
+        retentionDays: BETA_LIMITS.RETENTION_DAYS,
+        allowedTypes: BETA_LIMITS.ALLOWED_MIME_TYPES,
+      },
+    };
+  }),
 });

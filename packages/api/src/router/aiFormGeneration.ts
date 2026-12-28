@@ -33,7 +33,7 @@ import {
 } from "../lib/aiCredentials/organizationAi";
 import { getClientIp } from "../lib/clientIp";
 import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
-import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
+import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
 import { publicProcedure } from "../procedures/publicProcedure";
 import { createTRPCRouter } from "../trpc";
 
@@ -125,7 +125,7 @@ export const aiFormGenerationRouter = createTRPCRouter({
   /**
    * Generate form fields with user-specific limits (Protected endpoint)
    */
-  generateFieldsProtected: authProtectedProcedure
+  generateFieldsProtected: orgPermissionProcedure({ form: ["create"] })
     .input(generateFieldsInputSchema)
     .output(generateFormFieldsOutputSchema)
     .mutation(async ({ input, ctx }) => {
@@ -166,7 +166,7 @@ export const aiFormGenerationRouter = createTRPCRouter({
   /**
    * Generate form metadata based on selected fields
    */
-  generateMetadata: authProtectedProcedure
+  generateMetadata: orgPermissionProcedure({ form: ["create"] })
     .input(
       z.object({
         formContext: z.string().min(1).max(500),
@@ -200,7 +200,7 @@ export const aiFormGenerationRouter = createTRPCRouter({
   /**
    * Create a complete form from generated fields and metadata
    */
-  createFormFromFields: orgProtectedProcedure
+  createFormFromFields: orgPermissionProcedure({ form: ["create"] })
     .input(createFormFromFieldsInputSchema)
     .mutation(async ({ input, ctx }) => {
       const byok = await getOrganizationAiSession(ctx.orgId, ctx);

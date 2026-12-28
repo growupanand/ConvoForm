@@ -1,3 +1,4 @@
+import { ReadOnlyNotice } from "@/components/common/readOnlyAccess";
 import { Languages } from "lucide-react";
 import { LanguageSettings } from "../_components/languageSettings";
 
@@ -19,6 +20,7 @@ export default async function LanguagesSettingsPage(props: Props) {
           Translate your form once, review it, then publish.
         </p>
       </div>
+      <ReadOnlyNotice permissions={{ form: ["update"] }} />
       <LanguageSettings formId={params.formId} />
     </div>
   );

@@ -260,22 +260,24 @@ export default function FormPreviewBrowser({
                     respondent.
                   </TooltipContent>
                 </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      className={previewSegmentClass}
-                      onClick={() => onPreviewModeChange?.("ai")}
-                    >
-                      <Sparkles className="size-4" aria-hidden="true" />
-                      Test with AI
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom" className="max-w-xs">
-                    Preview the real AI questions for this form. The wording can
-                    differ for each respondent.
-                  </TooltipContent>
-                </Tooltip>
+                {onPreviewModeChange && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        className={previewSegmentClass}
+                        onClick={() => onPreviewModeChange("ai")}
+                      >
+                        <Sparkles className="size-4" aria-hidden="true" />
+                        Test with AI
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom" className="max-w-xs">
+                      Preview the real AI questions for this form. The wording
+                      can differ for each respondent.
+                    </TooltipContent>
+                  </Tooltip>
+                )}
               </>
             ) : (
               <>

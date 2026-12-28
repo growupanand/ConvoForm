@@ -31,13 +31,14 @@ import {
 import { publishFormVersion } from "../actions/form/publishFormVersion";
 import { updateFormInputSchema } from "../actions/form/updateForm";
 import { formNotFoundError, formOrgWhere } from "../lib/formAccess";
+import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { publicProcedure } from "../procedures/publicProcedure";
 import { createTRPCRouter } from "../trpc";
 
 export const formRouter = createTRPCRouter({
   // Create form
-  create: orgProtectedProcedure
+  create: orgPermissionProcedure({ form: ["create"] })
     .input(newFormSchema)
     .mutation(async ({ input, ctx }) => {
       // The organization always comes from the session, never from the client.
@@ -187,7 +188,7 @@ export const formRouter = createTRPCRouter({
       }));
     }),
 
-  publish: orgProtectedProcedure
+  publish: orgPermissionProcedure({ form: ["publish"] })
     .input(
       z.object({
         formId: z.string().min(1),
@@ -199,7 +200,7 @@ export const formRouter = createTRPCRouter({
     }),
 
   // Patch partial form
-  patch: orgProtectedProcedure
+  patch: orgPermissionProcedure({ form: ["update"] })
     .input(patchFormSchema)
     .mutation(async ({ input, ctx }) => {
       await enforceRateLimit.CORE_EDIT(ctx.userId);
@@ -229,13 +230,13 @@ export const formRouter = createTRPCRouter({
     }),
 
   // Update the whole form
-  updateForm: orgProtectedProcedure
+  updateForm: orgPermissionProcedure({ form: ["update"] })
     .input(updateFormInputSchema)
     .mutation(async ({ input, ctx }) => {
       return await updateForm(ctx, input);
     }),
 
-  delete: orgProtectedProcedure
+  delete: orgPermissionProcedure({ form: ["delete"] })
     .input(
       z.object({
         id: z.string().min(1),
@@ -363,7 +364,7 @@ export const formRouter = createTRPCRouter({
       return deletedForm;
     }),
 
-  updateShowOrganizationName: orgProtectedProcedure
+  updateShowOrganizationName: orgPermissionProcedure({ form: ["update"] })
     .input(
       z.object({
         formId: z.string().min(1),
@@ -394,7 +395,7 @@ export const formRouter = createTRPCRouter({
       return updatedForm;
     }),
 
-  updateShowOrganizationLogo: orgProtectedProcedure
+  updateShowOrganizationLogo: orgPermissionProcedure({ form: ["update"] })
     .input(
       z.object({
         formId: z.string().min(1),
@@ -425,7 +426,7 @@ export const formRouter = createTRPCRouter({
       return updatedForm;
     }),
 
-  updateShowCustomEndScreenMessage: orgProtectedProcedure
+  updateShowCustomEndScreenMessage: orgPermissionProcedure({ form: ["update"] })
     .input(
       z.object({
         formId: z.string().min(1),
@@ -453,7 +454,7 @@ export const formRouter = createTRPCRouter({
       return updatedForm;
     }),
 
-  updateAnswerCheckProvider: orgProtectedProcedure
+  updateAnswerCheckProvider: orgPermissionProcedure({ form: ["update"] })
     .input(
       z.object({
         formId: z.string().min(1),
@@ -485,7 +486,7 @@ export const formRouter = createTRPCRouter({
       return updatedForm;
     }),
 
-  updateLabelSettings: orgProtectedProcedure
+  updateLabelSettings: orgPermissionProcedure({ form: ["update"] })
     .input(
       z.object({
         formId: z.string().min(1),
@@ -518,7 +519,7 @@ export const formRouter = createTRPCRouter({
       return updatedForm;
     }),
 
-  updateLanguageSettings: orgProtectedProcedure
+  updateLanguageSettings: orgPermissionProcedure({ form: ["update"] })
     .input(
       z.object({
         formId: z.string().min(1),
@@ -531,7 +532,7 @@ export const formRouter = createTRPCRouter({
       return await updateLanguageSettings(ctx, input);
     }),
 
-  updateTranslations: orgProtectedProcedure
+  updateTranslations: orgPermissionProcedure({ form: ["update"] })
     .input(
       z.object({
         formId: z.string().min(1),
@@ -547,7 +548,7 @@ export const formRouter = createTRPCRouter({
       return await updateTranslations(ctx, input);
     }),
 
-  translateWithAI: orgProtectedProcedure
+  translateWithAI: orgPermissionProcedure({ form: ["update"] })
     .input(
       z.object({
         formId: z.string().min(1),
@@ -561,7 +562,7 @@ export const formRouter = createTRPCRouter({
       return await translateWithAI(ctx, input);
     }),
 
-  updateIsPublished: orgProtectedProcedure
+  updateIsPublished: orgPermissionProcedure({ form: ["publish"] })
     .input(
       z.object({
         formId: z.string().min(1),

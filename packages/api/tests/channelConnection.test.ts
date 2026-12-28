@@ -49,6 +49,7 @@ describe("channelConnectionRouter", () => {
       auth: {
         userId: mockUserId,
         orgId: mockOrganizationId,
+        orgRole: "owner",
       },
       orgId: mockOrganizationId,
       userId: mockUserId,
@@ -68,7 +69,11 @@ describe("channelConnectionRouter", () => {
           formId: mockFormId,
           channelType: "telegram",
           enabled: true,
-          channelConfig: { botToken: "encrypted", secretToken: "secret" },
+          channelConfig: {
+            botToken: "encrypted",
+            secretToken: "secret",
+            webhookUrl: "https://channels.example.com/webhook",
+          },
           organizationId: mockOrganizationId,
           channelIdentifier: mockBotId,
         },
@@ -82,9 +87,12 @@ describe("channelConnectionRouter", () => {
       const caller = channelConnectionRouter.createCaller(mockCtx);
       const result = await caller.listForForm({ formId: mockFormId });
 
-      expect(result).toEqual(mockConnections);
-      expect(result).toHaveLength(1);
-      expect(result[0].channelType).toBe("telegram");
+      expect(result).toEqual([
+        {
+          ...mockConnections[0],
+          channelConfig: { webhookUrl: "https://channels.example.com/webhook" },
+        },
+      ]);
     });
 
     it("should throw NOT_FOUND if form does not exist", async () => {
@@ -425,6 +433,43 @@ describe("channelConnectionRouter", () => {
         "Channel connection not found",
       );
     });
+  });
+
+  it("never returns the bot token or webhook secret", async () => {
+    const connection = {
+      id: "conn_1",
+      formId: mockFormId,
+      channelType: "telegram",
+      enabled: true,
+      channelConfig: {
+        botToken: "encrypted-token",
+        secretToken: "secret-token",
+      },
+      organizationId: mockOrganizationId,
+      channelIdentifier: mockBotId,
+    };
+    mockDb.query.form.findFirst.mockResolvedValue({ id: mockFormId });
+    mockDb.query.channelConnection.findFirst.mockResolvedValue(connection);
+    mockDb.query.channelConnection.findMany.mockResolvedValue([connection]);
+    mockDb.returning.mockResolvedValue([connection]);
+    const caller = channelConnectionRouter.createCaller(mockCtx);
+
+    const results = [
+      await caller.getOne({ id: "conn_1" }),
+      await caller.listForForm({ formId: mockFormId }),
+      await caller.listForOrg(),
+      await caller.listAvailableForForm({ formId: mockFormId }),
+      await caller.assignForm({ id: "conn_1", formId: mockFormId }),
+      await caller.unassignForm({ id: "conn_1" }),
+      await caller.update({ id: "conn_1", enabled: true }),
+    ];
+
+    for (const result of results) {
+      expect(JSON.stringify(result)).toContain("conn_1");
+      expect(JSON.stringify(result)).not.toMatch(
+        /encrypted-token|secret-token/,
+      );
+    }
   });
 
   describe("channelServerHealth", () => {

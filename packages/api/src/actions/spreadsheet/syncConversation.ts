@@ -8,6 +8,7 @@ import {
 } from "@convoform/db/src/schema";
 
 import {
+  type GoogleConnection,
   findUserGoogleConnection,
   getGoogleConnectionById,
   withGoogleSheetsClient,
@@ -16,6 +17,7 @@ import { appendGoogleSheetRow } from "../../lib/spreadsheet/google";
 import { resolveTrackingColumns } from "../../lib/spreadsheet/tracking";
 import { formatFieldValueForExport } from "../../lib/videoAnswer";
 import type { ActionContext } from "../../types/actionContextType";
+import { isOrganizationMember } from "../organization/isOrganizationMember";
 
 const MAX_STORED_ERROR_LENGTH = 2000;
 
@@ -29,10 +31,14 @@ export type SpreadsheetSyncResult =
  * Writes one finished, non-preview conversation to the form's spreadsheet
  * source. Excel sources are read-only copies and are skipped here; their
  * download is rebuilt from the stored upload and conversation rows.
+ *
+ * `retriedBy` is the owner or admin retrying a failed row. Their Google account
+ * is used when nobody else's can be.
  */
 export async function syncConversationToSpreadsheet(
   conversation: Conversation,
   ctx: ActionContext,
+  { retriedBy }: { retriedBy?: string } = {},
 ): Promise<SpreadsheetSyncResult> {
   if (!conversation.finishedAt) return { status: "skipped" };
   if (conversation.metaData?.isOwnerPreview) return { status: "skipped" };
@@ -108,10 +114,6 @@ export async function syncConversationToSpreadsheet(
       );
     }
 
-    let connection = source.integrationId
-      ? await getGoogleConnectionById(ctx, source.integrationId)
-      : undefined;
-
     // The form owner is also needed for the tracking/hidden-field columns.
     const formOwner = await ctx.db.query.form.findFirst({
       where: eq(form.id, conversation.formId),
@@ -129,26 +131,45 @@ export async function syncConversationToSpreadsheet(
       hiddenFields = version?.snapshot.form.hiddenFields ?? hiddenFields;
     }
 
-    // The connected account may have been disconnected and reconnected. Fall
-    // back to the form creator's current connection so retry works without
-    // rebuilding the form.
-    if (!connection) {
-      if (formOwner?.userId) {
-        connection = await findUserGoogleConnection(ctx, formOwner.userId);
-      }
+    // A connection belongs to a person. Never write through one whose owner has
+    // left the form's organization.
+    let hasOwnerLeft = false;
+    const ifOwnerInOrganization = async (
+      candidate: GoogleConnection | undefined,
+    ) => {
+      if (!candidate) return undefined;
+      const isMember = await isOrganizationMember(
+        source.organizationId,
+        candidate.userId,
+        ctx,
+      );
+      if (!isMember) hasOwnerLeft = true;
+      return isMember ? candidate : undefined;
+    };
+
+    let connection = source.integrationId
+      ? await ifOwnerInOrganization(
+          await getGoogleConnectionById(ctx, source.integrationId),
+        )
+      : undefined;
+
+    // The connected account may have been disconnected and reconnected, or its
+    // owner may have left. Fall back to the form creator, then to the person
+    // retrying, so retry works without rebuilding the form.
+    for (const userId of [formOwner?.userId, retriedBy]) {
+      if (connection) break;
+      if (!userId) continue;
+      connection = await ifOwnerInOrganization(
+        await findUserGoogleConnection(ctx, userId),
+      );
     }
 
     if (!connection) {
       throw new Error(
-        "The Google account used to create this form is no longer connected. Reconnect Google Sheets in Settings → Integrations, then retry.",
+        hasOwnerLeft
+          ? "The person who connected this Google Sheet is no longer in the organization. An owner or admin needs to connect Google Sheets in Settings → Integrations, select this sheet, then retry."
+          : "The Google account used to create this form is no longer connected. Reconnect Google Sheets in Settings → Integrations, then retry.",
       );
-    }
-
-    if (connection.id !== source.integrationId) {
-      await ctx.db
-        .update(formSpreadsheet)
-        .set({ integrationId: connection.id, updatedAt: new Date() })
-        .where(eq(formSpreadsheet.id, source.id));
     }
 
     const answerByFieldId = Object.fromEntries(
@@ -197,6 +218,8 @@ export async function syncConversationToSpreadsheet(
     await ctx.db
       .update(formSpreadsheet)
       .set({
+        // Remember the connection only once it has written to this sheet.
+        integrationId: connection.id,
         lastSyncError: null,
         lastSyncErrorAt: null,
         updatedAt: new Date(),

@@ -25,6 +25,7 @@ import { resolveActiveOrganizationForUser } from "@convoform/db/src/authMigratio
 
 import { deleteOrganizationAiCredentials } from "./actions/organization/deleteOrganizationAiCredentials";
 import { env } from "./env";
+import { accessControl, organizationRoles } from "./lib/permissions";
 
 const previewUrl =
   env.VERCEL_ENV === "preview" && env.VERCEL_URL
@@ -181,18 +182,10 @@ export const authOptions = {
     }),
     organizationPlugin({
       allowUserToCreateOrganization: true,
+      ac: accessControl,
+      roles: organizationRoles,
       organizationHooks: {
-        async beforeUpdateOrganization({
-          organization: updatedOrganization,
-          member,
-        }) {
-          if (member.role !== "owner") {
-            throw APIError.from("FORBIDDEN", {
-              code: "YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION",
-              message: "Only organization owners can rename the organization",
-            });
-          }
-
+        async beforeUpdateOrganization({ organization: updatedOrganization }) {
           if (typeof updatedOrganization.name === "string") {
             const name = updatedOrganization.name.trim();
             if (!name) {

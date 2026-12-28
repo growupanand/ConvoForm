@@ -1,6 +1,7 @@
 import { auth } from "@convoform/api";
-import { isOrganizationMember } from "@convoform/api/src/actions/organization/isOrganizationMember";
+import { getOrganizationRole } from "@convoform/api/src/actions/organization/getOrganizationRole";
 import { buildFilledExcelDownload } from "@convoform/api/src/actions/spreadsheet/downloadFilledExcel";
+import { roleHasPermission } from "@convoform/api/src/lib/permissions";
 import { db } from "@convoform/db";
 import { TRPCError } from "@trpc/server";
 import type { NextRequest } from "next/server";
@@ -24,10 +25,8 @@ export async function GET(
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const hasOrganizationAccess = await isOrganizationMember(orgId, userId, {
-      db,
-    });
-    if (!hasOrganizationAccess) {
+    const role = await getOrganizationRole(orgId, userId, { db });
+    if (!roleHasPermission(role, { response: ["export"] })) {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
 

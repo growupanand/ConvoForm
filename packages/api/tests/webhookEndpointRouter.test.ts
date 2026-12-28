@@ -157,6 +157,7 @@ function createCtx(db: ReturnType<typeof createDbMock>["db"]) {
     auth: {
       userId: mockUserId,
       orgId: mockOrganizationId,
+      orgRole: "owner",
     },
     user: {
       primaryEmailAddress: {

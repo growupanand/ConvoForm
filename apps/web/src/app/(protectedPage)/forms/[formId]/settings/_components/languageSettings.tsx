@@ -44,6 +44,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { PermissionFieldset } from "@/components/common/readOnlyAccess";
 import { api } from "@/trpc/react";
 import { TranslationsEditor } from "./translationsEditor";
 
@@ -285,25 +286,27 @@ export function LanguageSettings({ formId }: { formId: string }) {
             </TooltipContent>
           </Tooltip>
         ) : (
-          <Select
-            value={defaultLanguage}
-            onValueChange={(value) => void handleDefaultLanguageChange(value)}
-            disabled={updateLanguageSettings.isPending}
-          >
-            <SelectTrigger
-              className="h-8 w-36 text-xs"
-              aria-label="Default language"
+          <PermissionFieldset permissions={{ form: ["update"] }}>
+            <Select
+              value={defaultLanguage}
+              onValueChange={(value) => void handleDefaultLanguageChange(value)}
+              disabled={updateLanguageSettings.isPending}
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SUPPORTED_LANGUAGES.map((language) => (
-                <SelectItem key={language.code} value={language.code}>
-                  {language.nativeName}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              <SelectTrigger
+                className="h-8 w-36 text-xs"
+                aria-label="Default language"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SUPPORTED_LANGUAGES.map((language) => (
+                  <SelectItem key={language.code} value={language.code}>
+                    {language.nativeName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </PermissionFieldset>
         )}
       </div>
 
@@ -343,15 +346,17 @@ export function LanguageSettings({ formId }: { formId: string }) {
               </div>
 
               <div className="flex shrink-0 items-center gap-1.5">
-                <Switch
-                  id={`language-${language.code}`}
-                  checked={isEnabled}
-                  disabled={updateLanguageSettings.isPending}
-                  onCheckedChange={(checked) =>
-                    void handleToggleLanguage(language.code, checked)
-                  }
-                  aria-label={`Enable ${language.name}`}
-                />
+                <PermissionFieldset permissions={{ form: ["update"] }}>
+                  <Switch
+                    id={`language-${language.code}`}
+                    checked={isEnabled}
+                    disabled={updateLanguageSettings.isPending}
+                    onCheckedChange={(checked) =>
+                      void handleToggleLanguage(language.code, checked)
+                    }
+                    aria-label={`Enable ${language.name}`}
+                  />
+                </PermissionFieldset>
                 {isEnabled && (
                   <Button
                     type="button"
@@ -379,49 +384,51 @@ export function LanguageSettings({ formId }: { formId: string }) {
 
             {isEnabled && isOpen && (
               <div id={`translations-${language.code}`} className="border-t">
-                <div className="flex items-center justify-end gap-1 border-b bg-muted/20 px-4 py-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="h-8"
-                    onClick={() =>
-                      handleTranslate(language.code, "missingAndOutdated")
-                    }
-                    disabled={isTranslating || translateWithAI.isPending}
-                  >
-                    <Sparkles className="mr-1.5 size-3.5" />
-                    {isTranslating ? "Translating…" : "Translate missing"}
-                  </Button>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="size-8"
-                        aria-label="More translation actions"
-                        disabled={isTranslating}
-                      >
-                        <MoreHorizontal className="size-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        className="cursor-pointer"
-                        disabled={isTranslating}
-                        onSelect={() => setConfirmLanguage(language.code)}
-                      >
-                        Re-translate all
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
+                <PermissionFieldset permissions={{ form: ["update"] }}>
+                  <div className="flex items-center justify-end gap-1 border-b bg-muted/20 px-4 py-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-8"
+                      onClick={() =>
+                        handleTranslate(language.code, "missingAndOutdated")
+                      }
+                      disabled={isTranslating || translateWithAI.isPending}
+                    >
+                      <Sparkles className="mr-1.5 size-3.5" />
+                      {isTranslating ? "Translating…" : "Translate missing"}
+                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-8"
+                          aria-label="More translation actions"
+                          disabled={isTranslating}
+                        >
+                          <MoreHorizontal className="size-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          className="cursor-pointer"
+                          disabled={isTranslating}
+                          onSelect={() => setConfirmLanguage(language.code)}
+                        >
+                          Re-translate all
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
 
-                <TranslationsEditor
-                  formId={formId}
-                  form={formWithFields}
-                  language={language.code}
-                />
+                  <TranslationsEditor
+                    formId={formId}
+                    form={formWithFields}
+                    language={language.code}
+                  />
+                </PermissionFieldset>
               </div>
             )}
 

@@ -14,9 +14,11 @@ import {
   FormContextProvider,
   type PreviewMode,
 } from "@/components/formViewer/formContext";
+import { usePermission } from "@/contexts/OrganizationRoleContext";
 import { authClient } from "@/lib/auth-client";
 import { api } from "@/trpc/react";
 import { FormDesignEditor } from "./_components/formDesignEditor";
+import { FormFieldsReadOnly } from "./_components/formFieldsReadOnly";
 import NotFound from "./not-found";
 
 type Props = {
@@ -36,6 +38,7 @@ export default function FormPage(props: Props) {
 
 function FormPageContent({ formId }: { formId: string }) {
   const [previewMode, setPreviewMode] = useState<PreviewMode>("design");
+  const canEdit = usePermission({ form: ["update"] });
   const { data: organization, isPending: isOrganizationPending } =
     authClient.useActiveOrganization();
   const [data] = api.form.getDraftWithFields.useSuspenseQuery(
@@ -63,19 +66,28 @@ function FormPageContent({ formId }: { formId: string }) {
             <MainNavTab formId={formId} />
             <div className="relative min-h-0 grow overflow-auto">
               <Card className="  border-0 bg-transparent shadow-none">
-                <FormEditorCard form={data} />
+                {canEdit ? (
+                  <FormEditorCard form={data} />
+                ) : (
+                  <FormFieldsReadOnly form={data} />
+                )}
               </Card>
             </div>
           </div>
         }
         rightSidebar={
-          <FormDesignEditor organizationId={organization.id} formId={formId} />
+          canEdit ? (
+            <FormDesignEditor
+              organizationId={organization.id}
+              formId={formId}
+            />
+          ) : undefined
         }
       >
         <FormPreviewBrowser
           formId={formId}
           previewMode={previewMode}
-          onPreviewModeChange={setPreviewMode}
+          onPreviewModeChange={canEdit ? setPreviewMode : undefined}
         />
       </FormEditPageLayout>
     </FormContextProvider>

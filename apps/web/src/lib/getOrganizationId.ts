@@ -1,5 +1,5 @@
 import { auth } from "@convoform/api";
-import { isOrganizationMember } from "@convoform/api/src/actions/organization/isOrganizationMember";
+import { getOrganizationRole } from "@convoform/api/src/actions/organization/getOrganizationRole";
 import { db } from "@convoform/db";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -8,7 +8,8 @@ export const getSession = async () => {
   return auth.api.getSession({ headers: await headers() });
 };
 
-export const getOrgIdOrRedirect = async () => {
+/** The active organization and the user's role in it. */
+export const getMembershipOrRedirect = async () => {
   const session = await getSession();
   if (!session) {
     redirect("/auth/sign-in");
@@ -19,16 +20,12 @@ export const getOrgIdOrRedirect = async () => {
     redirect("/organizations");
   }
 
-  const hasOrganizationAccess = await isOrganizationMember(
-    orgId,
-    session.user.id,
-    { db },
-  );
-  if (!hasOrganizationAccess) {
+  const orgRole = await getOrganizationRole(orgId, session.user.id, { db });
+  if (orgRole === null) {
     redirect("/organizations");
   }
 
-  return orgId;
+  return { orgId, orgRole };
 };
 
 export const getOrgId = async () => {

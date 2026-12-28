@@ -85,7 +85,7 @@ function createContext({ settings }: { settings?: Record<string, unknown> }) {
   };
   return {
     db,
-    auth: { userId: "user_1", orgId: "org_1" },
+    auth: { userId: "user_1", orgId: "org_1", orgRole: "owner" },
     user: {},
     headers: new Headers(),
   } as never;

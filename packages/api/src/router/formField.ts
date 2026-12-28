@@ -13,7 +13,7 @@ import {
 import { enforceRateLimit } from "@convoform/rate-limiter";
 import { TRPCError } from "@trpc/server";
 import { formNotFoundError, formOrgWhere } from "../lib/formAccess";
-import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
+import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
 import { type TRPCContext, createTRPCRouter } from "../trpc";
 
 type FormFieldAccessContext = {
@@ -144,7 +144,7 @@ async function pruneFormTranslations(
 
 export const formFieldRouter = createTRPCRouter({
   // Create form field
-  createFormField: orgProtectedProcedure
+  createFormField: orgPermissionProcedure({ form: ["update"] })
     .input(insertFormFieldSchema)
     .mutation(async ({ input, ctx }) => {
       await enforceRateLimit.CORE_CREATE(ctx.userId);
@@ -208,7 +208,7 @@ export const formFieldRouter = createTRPCRouter({
     }),
 
   // Patch partial form field
-  patchFormField: orgProtectedProcedure
+  patchFormField: orgPermissionProcedure({ form: ["update"] })
     .input(patchFormFieldSchema)
     .mutation(async ({ input, ctx }) => {
       await enforceRateLimit.CORE_EDIT(ctx.userId);
@@ -245,7 +245,7 @@ export const formFieldRouter = createTRPCRouter({
     }),
 
   // Update the whole form field
-  updateFormField: orgProtectedProcedure
+  updateFormField: orgPermissionProcedure({ form: ["update"] })
     .input(updateFormFieldSchema)
     .mutation(async ({ input, ctx }) => {
       await enforceRateLimit.CORE_EDIT(ctx.userId);
@@ -281,7 +281,7 @@ export const formFieldRouter = createTRPCRouter({
     }),
 
   // Delete form field
-  deleteFormField: orgProtectedProcedure
+  deleteFormField: orgPermissionProcedure({ form: ["update"] })
     .input(updateFormFieldSchema.pick({ id: true }))
     .mutation(async ({ input, ctx }) => {
       const { id } = input;

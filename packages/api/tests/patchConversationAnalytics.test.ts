@@ -50,7 +50,13 @@ const generateAndSaveInsightsMock = mock(() =>
 
 const createWebhookDeliveriesMock = mock(() => Promise.resolve([]));
 
+// Bun keeps module mocks for the test files that run after this one, so keep
+// the exports they need.
+const actualInsights = await import(
+  "../src/actions/conversation/generateAndSaveInsights"
+);
 mock.module("../src/actions/conversation/generateAndSaveInsights", () => ({
+  ...actualInsights,
   generateAndSaveInsights: generateAndSaveInsightsMock,
 }));
 

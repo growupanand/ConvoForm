@@ -8,6 +8,7 @@ import {
   IllustrationImageEnum,
 } from "@/components/common/emptyCard";
 import { FluidHoverList } from "@/components/common/fluidHoverList";
+import { usePermission } from "@/contexts/OrganizationRoleContext";
 import { api } from "@/trpc/react";
 import { Button } from "@convoform/ui";
 import CreateFormButton from "./createFormButton";
@@ -16,6 +17,7 @@ import FormListLoading from "./formListLoading";
 
 export function FormList() {
   const shouldReduceMotion = useReducedMotion();
+  const canCreate = usePermission({ form: ["create"] });
   const {
     data,
     isLoading: isFormsLoading,
@@ -61,9 +63,13 @@ export function FormList() {
       {emptyForms && (
         <EmptyCard
           title="No Forms Yet"
-          description="Get started by creating your first form. Click the button below to get started."
+          description={
+            canCreate
+              ? "Get started by creating your first form. Click the button below to get started."
+              : "Forms created by your organization's owners and admins will show up here."
+          }
           illustration={IllustrationImageEnum.UnboxingDoodle}
-          actionButton={<CreateFormButton />}
+          actionButton={canCreate ? <CreateFormButton /> : undefined}
         />
       )}
       {!emptyForms && (

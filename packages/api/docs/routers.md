@@ -23,6 +23,12 @@ Auth webhooks are not exposed. Users, organizations and memberships are
 written directly by better-auth through the Drizzle adapter, so there is no
 mirroring webhook to keep in sync.
 
+Organization roles are defined once, in `src/lib/permissions.ts`: owners and
+admins can change everything (only owners can rename the organization), members
+can view everything and export responses. Every mutation on organization data
+uses `orgPermissionProcedure`; `tests/permissions.test.ts` fails when a new one
+does not.
+
 Form content uses publish-based versioning: the editor writes to the live
 `Form` + `FormField` draft, publishing freezes it into an immutable
 `FormVersion` snapshot, and public reads serve the latest published version.
@@ -35,10 +41,10 @@ Handles the core Form entity operations.
 
 ### Procedures
 
-- **`create`** (`mutation`, `authProtectedProcedure`)
+- **`create`** (`mutation`, `orgPermissionProcedure({ form: ["create"] })`)
     - **Input**: `CreateFormInput` (name, overview, etc.)
     - **Output**: Created form object with default fields and design.
-- **`getAll`** (`query`, `authProtectedProcedure`)
+- **`getAll`** (`query`, `orgProtectedProcedure`)
     - **Input**: `{ organizationId: string }`
     - **Output**: Array of forms for the organization.
 - **`getOne`** (`query`, `orgProtectedProcedure`)
@@ -59,25 +65,25 @@ Handles the core Form entity operations.
 - **`getVersions`** (`query`, `orgProtectedProcedure`)
     - **Input**: `{ formId: string }`
     - **Output**: Read-only version history (number, publishedAt, publisher).
-- **`publish`** (`mutation`, `orgProtectedProcedure`)
+- **`publish`** (`mutation`, `orgPermissionProcedure({ form: ["publish"] })`)
     - **Input**: `{ formId: string }`
     - **Output**: The newly created immutable version.
-- **`patch`** (`mutation`, `authProtectedProcedure`)
+- **`patch`** (`mutation`, `orgPermissionProcedure({ form: ["update"] })`)
     - **Input**: `patchFormSchema` (partial update)
     - **Output**: Updated form.
-- **`updateForm`** (`mutation`, `authProtectedProcedure`)
+- **`updateForm`** (`mutation`, `orgPermissionProcedure({ form: ["update"] })`)
     - **Input**: `updateFormInputSchema` (full update excluding fields)
     - **Output**: Updated form.
-- **`delete`** (`mutation`, `authProtectedProcedure`)
+- **`delete`** (`mutation`, `orgPermissionProcedure({ form: ["delete"] })`)
     - **Input**: `{ id: string }`
     - **Output**: Deleted form object.
-- **`updateShowOrganizationName`** (`mutation`, `authProtectedProcedure`)
+- **`updateShowOrganizationName`** (`mutation`, `orgPermissionProcedure({ form: ["update"] })`)
     - **Input**: `{ formId: string, showOrganizationName: boolean, organizationName?: string }`
-- **`updateShowOrganizationLogo`** (`mutation`, `authProtectedProcedure`)
+- **`updateShowOrganizationLogo`** (`mutation`, `orgPermissionProcedure({ form: ["update"] })`)
     - **Input**: `{ formId: string, showOrganizationLogo: boolean, organizationLogoUrl?: string }`
-- **`updateShowCustomEndScreenMessage`** (`mutation`, `authProtectedProcedure`)
+- **`updateShowCustomEndScreenMessage`** (`mutation`, `orgPermissionProcedure({ form: ["update"] })`)
     - **Input**: `{ formId: string, showCustomEndScreenMessage: boolean, customEndScreenMessage?: string }`
-- **`updateIsPublished`** (`mutation`, `authProtectedProcedure`)
+- **`updateIsPublished`** (`mutation`, `orgPermissionProcedure({ form: ["publish"] })`)
     - **Input**: `{ formId: string, isPublished: boolean }`
 
 ---
@@ -122,14 +128,14 @@ Manage individual fields (questions) within a form.
 
 ### Procedures
 
-- **`createFormField`** (`mutation`, `authProtectedProcedure`)
+- **`createFormField`** (`mutation`, `orgPermissionProcedure({ form: ["update"] })`)
     - **Input**: `insertFormFieldSchema`
     - **Output**: void (creates field and updates order).
-- **`patchFormField`** (`mutation`, `authProtectedProcedure`)
+- **`patchFormField`** (`mutation`, `orgPermissionProcedure({ form: ["update"] })`)
     - **Input**: `patchFormFieldSchema`
-- **`updateFormField`** (`mutation`, `authProtectedProcedure`)
+- **`updateFormField`** (`mutation`, `orgPermissionProcedure({ form: ["update"] })`)
     - **Input**: `updateFormFieldSchema`
-- **`deleteFormField`** (`mutation`, `authProtectedProcedure`)
+- **`deleteFormField`** (`mutation`, `orgPermissionProcedure({ form: ["update"] })`)
     - **Input**: `{ id: string }`
 
 ---
@@ -143,10 +149,10 @@ AI-powered features for generating forms.
 - **`generateFields`** (`mutation`, `publicProcedure`)
     - **Input**: `{ formContext: string, maxFields?: number, templateType?: string }`
     - **Output**: Array of suggested form fields.
-- **`generateMetadata`** (`mutation`, `authProtectedProcedure`)
+- **`generateMetadata`** (`mutation`, `orgPermissionProcedure({ form: ["create"] })`)
     - **Input**: `{ formContext: string, selectedFields: ... }`
     - **Output**: Generated form title, description, and messages.
-- **`createFormFromFields`** (`mutation`, `authProtectedProcedure`)
+- **`createFormFromFields`** (`mutation`, `orgPermissionProcedure({ form: ["create"] })`)
     - **Input**: `{ formName, formDescription, selectedFields, organizationId, ... }`
     - **Output**: Result object with created form details.
 - **`getTemplates`** (`query`, `publicProcedure`)
@@ -166,10 +172,9 @@ Handles file storage operations.
 - **`getDownloadUrl`** (`mutation`, `orgProtectedProcedure`)
     - **Input**: `{ fileId: string }`
     - **Output**: Signed download URL.
-- **`deleteFile`** (`mutation`, `authProtectedProcedure`)
-    - **Input**: `{ fileId: string, organizationId: string }`
-- **`getOrganizationStats`** (`query`, `authProtectedProcedure`)
-    - **Input**: `{ organizationId: string }`
+- **`deleteFile`** (`mutation`, `orgPermissionProcedure({ response: ["delete"] })`)
+    - **Input**: `{ fileId: string }`
+- **`getOrganizationStats`** (`query`, `orgProtectedProcedure`)
     - **Output**: Storage and bandwidth usage statistics.
 
 ---
@@ -180,7 +185,7 @@ Dashboard metrics.
 
 ### Procedures
 
-- **`getFormMetrics`** (`query`, `authProtectedProcedure`)
+- **`getFormMetrics`** (`query`, `orgProtectedProcedure`)
     - **Input**: `{ organizationId: string }`
     - **Output**: Form creation trends and totals.
 

@@ -15,6 +15,7 @@ import { z } from "zod/v4";
 import { deliverWebhook } from "../actions/webhook/deliverWebhook";
 import { env } from "../env";
 import { assertFormInOrg } from "../lib/formAccess";
+import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { createTRPCRouter } from "../trpc";
 import type { ActionContext } from "../types/actionContextType";
@@ -57,7 +58,7 @@ export const webhookEndpointRouter = createTRPCRouter({
    * Create an endpoint and return the plaintext signing secret exactly once.
    * Only the encrypted secret is stored.
    */
-  create: orgProtectedProcedure
+  create: orgPermissionProcedure({ webhook: ["manage"] })
     .input(
       formIdInput.extend({
         url: z.string().trim().min(1).max(2048),
@@ -143,7 +144,7 @@ export const webhookEndpointRouter = createTRPCRouter({
    * Rotate the signing secret. The new secret is shown once; old signatures
    * stop verifying immediately.
    */
-  rotateSecret: orgProtectedProcedure
+  rotateSecret: orgPermissionProcedure({ webhook: ["manage"] })
     .input(endpointIdInput)
     .mutation(async ({ ctx, input }) => {
       await getEndpointForOrg(ctx, input.id);
@@ -163,7 +164,7 @@ export const webhookEndpointRouter = createTRPCRouter({
    * Toggle an endpoint. Re-enabling clears the auto-disable state and the
    * consecutive failure counter, as promised in the settings UI.
    */
-  setEnabled: orgProtectedProcedure
+  setEnabled: orgPermissionProcedure({ webhook: ["manage"] })
     .input(
       endpointIdInput.extend({
         enabled: z.boolean(),
@@ -190,7 +191,7 @@ export const webhookEndpointRouter = createTRPCRouter({
       return { success: true };
     }),
 
-  delete: orgProtectedProcedure
+  delete: orgPermissionProcedure({ webhook: ["manage"] })
     .input(endpointIdInput)
     .mutation(async ({ ctx, input }) => {
       await getEndpointForOrg(ctx, input.id);
@@ -206,7 +207,7 @@ export const webhookEndpointRouter = createTRPCRouter({
    * Queue a test delivery with a sample payload. It shows up in the delivery
    * log but never counts toward the endpoint failure counter.
    */
-  sendTest: orgProtectedProcedure
+  sendTest: orgPermissionProcedure({ webhook: ["manage"] })
     .input(endpointIdInput)
     .mutation(async ({ ctx, input }) => {
       const endpoint = await getEndpointForOrg(ctx, input.id);

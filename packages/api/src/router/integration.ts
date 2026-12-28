@@ -4,11 +4,18 @@ import { z } from "zod";
 import { decrypt, encrypt } from "@convoform/common";
 import { Schema } from "@convoform/db";
 import { GoogleSheetsProvider } from "@convoform/integration";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
+import { canDisconnectIntegration } from "../actions/integration/canDisconnectIntegration";
+import { getOrganizationRole } from "../actions/organization/getOrganizationRole";
+import { isOrganizationMember } from "../actions/organization/isOrganizationMember";
 import { env } from "../env";
+import { assertFormInOrg } from "../lib/formAccess";
+import { roleHasPermission } from "../lib/permissions";
 import { formatFieldValueForExport } from "../lib/videoAnswer";
 import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
 import { internalProcedure } from "../procedures/internalProcedure";
+import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
+import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { createTRPCRouter } from "../trpc";
 
 const getGoogleCredentials = () => {
@@ -43,12 +50,22 @@ export const integrationRouter = createTRPCRouter({
       where: eq(Schema.integration.userId, ctx.userId),
     });
 
+    const googleSheets = userIntegrations.find(
+      (i) => i.provider === "google_sheets",
+    );
+
     const available = [
       {
         id: "google_sheets",
         name: "Google Sheets",
         icon: "google-sheets", // For UI
-        connected: userIntegrations.some((i) => i.provider === "google_sheets"),
+        connected: googleSheets !== undefined,
+        canDisconnect:
+          googleSheets !== undefined &&
+          (await canDisconnectIntegration(
+            { integrationId: googleSheets.id, userId: ctx.userId },
+            ctx,
+          )),
       },
     ];
 
@@ -56,7 +73,7 @@ export const integrationRouter = createTRPCRouter({
   }),
 
   // 2. Connect (Start OAuth)
-  connect: authProtectedProcedure
+  connect: orgPermissionProcedure({ integration: ["manage"] })
     .input(z.object({ provider: z.string() }))
     .mutation(async ({ input }) => {
       const provider = getProvider(input.provider);
@@ -65,7 +82,7 @@ export const integrationRouter = createTRPCRouter({
     }),
 
   // 3. Callback (Exchange code for tokens)
-  callback: authProtectedProcedure
+  callback: orgPermissionProcedure({ integration: ["manage"] })
     .input(
       z.object({
         provider: z.string(),
@@ -121,19 +138,41 @@ export const integrationRouter = createTRPCRouter({
     }),
 
   // 4. List Integrations for a specific Form
-  listForForm: authProtectedProcedure
+  listForForm: orgProtectedProcedure
     .input(z.object({ formId: z.string() }))
     .query(async ({ ctx, input }) => {
-      return await ctx.db.query.formIntegration.findMany({
+      await assertFormInOrg(ctx, input.formId);
+
+      const formIntegrations = await ctx.db.query.formIntegration.findMany({
         where: eq(Schema.formIntegration.formId, input.formId),
         with: {
-          integration: true,
+          integration: { columns: { provider: true, userId: true } },
         },
       });
+
+      // Never send provider tokens to the browser. `config` can also hold a
+      // temporary access token from the Google picker.
+      return await Promise.all(
+        formIntegrations.map(async ({ id, enabled, config, integration }) => ({
+          id,
+          enabled,
+          config: {
+            spreadsheetId: config?.spreadsheetId as string | undefined,
+          },
+          integration: { provider: integration.provider },
+          // False once the person who connected it left. `sync` skips it then,
+          // so the settings page can say that responses stopped.
+          isOwnerInOrganization: await isOrganizationMember(
+            ctx.orgId,
+            integration.userId,
+            ctx,
+          ),
+        })),
+      );
     }),
 
   // 5. Manage (Enable/Disable/Configure for a form)
-  manage: authProtectedProcedure
+  manage: orgPermissionProcedure({ integration: ["manage"] })
     .input(
       z.object({
         formId: z.string(),
@@ -143,6 +182,8 @@ export const integrationRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      await assertFormInOrg(ctx, input.formId);
+
       // First find the user's integration record
       const userIntegration = await ctx.db.query.integration.findFirst({
         where: and(
@@ -185,6 +226,34 @@ export const integrationRouter = createTRPCRouter({
         });
       }
 
+      // The caller's connection takes over from people who can no longer manage
+      // integrations here. Otherwise nobody could turn those links off.
+      const otherLinks = await ctx.db.query.formIntegration.findMany({
+        where: and(
+          eq(Schema.formIntegration.formId, input.formId),
+          ne(Schema.formIntegration.integrationId, userIntegration.id),
+        ),
+        with: { integration: { columns: { provider: true, userId: true } } },
+      });
+      const replacedIds: string[] = [];
+      for (const link of otherLinks) {
+        if (link.integration.provider !== input.provider) continue;
+
+        const role = await getOrganizationRole(
+          ctx.orgId,
+          link.integration.userId,
+          ctx,
+        );
+        if (!roleHasPermission(role, { integration: ["manage"] })) {
+          replacedIds.push(link.id);
+        }
+      }
+      if (replacedIds.length > 0) {
+        await ctx.db
+          .delete(Schema.formIntegration)
+          .where(inArray(Schema.formIntegration.id, replacedIds));
+      }
+
       return { success: true };
     }),
 
@@ -192,14 +261,34 @@ export const integrationRouter = createTRPCRouter({
   disconnect: authProtectedProcedure
     .input(z.object({ provider: z.string() }))
     .mutation(async ({ ctx, input }) => {
+      const userIntegration = await ctx.db.query.integration.findFirst({
+        where: and(
+          eq(Schema.integration.userId, ctx.userId),
+          eq(Schema.integration.provider, input.provider),
+        ),
+        columns: { id: true },
+      });
+
+      if (!userIntegration) {
+        return { success: true };
+      }
+
+      if (
+        !(await canDisconnectIntegration(
+          { integrationId: userIntegration.id, userId: ctx.userId },
+          ctx,
+        ))
+      ) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message:
+            "This connection is used by a form, so only owners and admins can disconnect it",
+        });
+      }
+
       await ctx.db
         .delete(Schema.integration)
-        .where(
-          and(
-            eq(Schema.integration.userId, ctx.userId),
-            eq(Schema.integration.provider, input.provider),
-          ),
-        );
+        .where(eq(Schema.integration.id, userIntegration.id));
       return { success: true };
     }),
 
@@ -284,6 +373,7 @@ export const integrationRouter = createTRPCRouter({
         columns: {
           id: true,
           name: true,
+          organizationId: true,
         },
       });
 
@@ -292,6 +382,22 @@ export const integrationRouter = createTRPCRouter({
       for (const fi of formIntegrations) {
         try {
           const integration = fi.integration;
+
+          // The connection belongs to a person. Stop sending responses to it
+          // once they are no longer in the form's organization.
+          if (
+            !(await isOrganizationMember(
+              form.organizationId,
+              integration.userId,
+              ctx,
+            ))
+          ) {
+            console.warn(
+              `Skipped integration ${fi.id}: its owner is not in the form's organization`,
+            );
+            continue;
+          }
+
           if (integration.provider === "google_sheets") {
             const accessToken = await decrypt(
               integration.encryptedAccessToken,

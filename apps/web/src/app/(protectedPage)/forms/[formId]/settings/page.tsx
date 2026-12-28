@@ -1,3 +1,7 @@
+import {
+  PermissionFieldset,
+  ReadOnlyNotice,
+} from "@/components/common/readOnlyAccess";
 import { api } from "@/trpc/server";
 import {
   Card,
@@ -28,7 +32,11 @@ export default async function GeneralSettingsPage(props: Props) {
         <SlidersHorizontal className="mr-2 inline size-6 text-slate-600" />
         <span>General</span>
       </h2>
-      <div className="space-y-4">
+      <ReadOnlyNotice permissions={{ form: ["update"] }} />
+      <PermissionFieldset
+        permissions={{ form: ["update"] }}
+        className="space-y-4"
+      >
         {form && (
           <>
             <Card>
@@ -53,7 +61,7 @@ export default async function GeneralSettingsPage(props: Props) {
         </div>
         <SmartFollowUpsSettings formId={formId} />
         <ResponseLabelsSettings formId={formId} />
-      </div>
+      </PermissionFieldset>
     </div>
   );
 }

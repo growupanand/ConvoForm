@@ -1,5 +1,7 @@
 "use client";
 
+import { GoogleSheetPicker } from "@/components/googleSheetPicker";
+import { usePermission } from "@/contexts/OrganizationRoleContext";
 import { api } from "@/trpc/react";
 import {
   Alert,
@@ -26,6 +28,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 export function SpreadsheetSourceSettings({ formId }: { formId: string }) {
+  const canManage = usePermission({ integration: ["manage"] });
   const { data, isLoading, refetch } = api.spreadsheet.getForForm.useQuery(
     { formId },
     { refetchOnWindowFocus: true },
@@ -173,14 +176,17 @@ export function SpreadsheetSourceSettings({ formId }: { formId: string }) {
                 <AlertDescription className="space-y-2">
                   <p>
                     The Google account used to create this form is no longer
-                    connected, so new rows cannot be written.
+                    connected, or its owner left the organization, so new rows
+                    cannot be written.
                   </p>
-                  <Link
-                    href="/settings/integrations"
-                    className="text-sm font-medium underline"
-                  >
-                    Reconnect Google Sheets
-                  </Link>
+                  {canManage && (
+                    <Link
+                      href="/settings/integrations"
+                      className="text-sm font-medium underline"
+                    >
+                      Reconnect Google Sheets
+                    </Link>
+                  )}
                 </AlertDescription>
               </Alert>
             )}
@@ -203,12 +209,28 @@ export function SpreadsheetSourceSettings({ formId }: { formId: string }) {
                       </li>
                     ))}
                   </ul>
+                  {canManage && !data.hasGoogleConnection && (
+                    // ConvoForm can only open sheets that a person has picked,
+                    // so someone new has to pick this one before a retry works.
+                    <GoogleSheetPicker
+                      label="Select this sheet"
+                      onSelect={(id) => {
+                        if (id === data.spreadsheetId) {
+                          retryMutation.mutate({ formId });
+                        } else {
+                          toast.error(
+                            "Select the sheet this form was made from.",
+                          );
+                        }
+                      }}
+                    />
+                  )}
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
                     onClick={() => retryMutation.mutate({ formId })}
-                    disabled={retryMutation.isPending}
+                    disabled={retryMutation.isPending || !canManage}
                   >
                     {retryMutation.isPending ? (
                       <Loader2 className="mr-2 size-4 animate-spin" />

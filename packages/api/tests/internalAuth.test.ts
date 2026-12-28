@@ -27,6 +27,8 @@ mock.module("../src/env", () => ({
 mock.module("@convoform/email", () => ({
   sendFormResponseEmail: sendFormResponseEmailMock,
   sendContinueOnDesktopEmail: mock(() => Promise.resolve()),
+  sendMagicLinkEmail: mock(() => Promise.resolve()),
+  sendOrganizationInvitationEmail: mock(() => Promise.resolve()),
 }));
 
 mock.module("@convoform/integration", () => ({
@@ -110,6 +112,7 @@ function createEmailDbMock(
 function createIntegrationDbMock({
   conversation = finishedConversation,
   formIntegrations = [] as unknown[],
+  isMember = true,
 } = {}) {
   return {
     query: {
@@ -121,7 +124,16 @@ function createIntegrationDbMock({
       },
       form: {
         findFirst: mock(() =>
-          Promise.resolve({ id: conversation.formId, name: "Contact form" }),
+          Promise.resolve({
+            id: conversation.formId,
+            name: "Contact form",
+            organizationId: "org_1",
+          }),
+        ),
+      },
+      organizationMember: {
+        findFirst: mock(() =>
+          Promise.resolve(isMember ? { role: "admin" } : undefined),
         ),
       },
     },
@@ -325,6 +337,7 @@ describe("internalProcedure authentication", () => {
             config: { spreadsheetId: "sheet_1" },
             integration: {
               provider: "google_sheets",
+              userId: "user_1",
               encryptedAccessToken,
               encryptedRefreshToken: null,
             },
@@ -350,6 +363,28 @@ describe("internalProcedure authentication", () => {
         { accessToken: "google-access-token", refreshToken: undefined },
         { formId: "form_1", formName: "Contact form" },
       );
+    });
+
+    it("skips a connection whose owner is not in the form's organization", async () => {
+      const db = createIntegrationDbMock({
+        isMember: false,
+        formIntegrations: [
+          {
+            id: "form_integration_1",
+            config: { spreadsheetId: "sheet_1" },
+            integration: { provider: "google_sheets", userId: "outsider" },
+          },
+        ],
+      });
+      const signature = await signPayload(rawBody, secret);
+      const caller = integrationRouter.createCaller(
+        buildContext({ db, rawBody, signature }),
+      );
+
+      const result = await caller.sync({ responseId: "conv_1" });
+
+      expect(result).toEqual({ success: true, processed: 0 });
+      expect(onResponseMock).not.toHaveBeenCalled();
     });
   });
 });

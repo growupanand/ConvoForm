@@ -1,3 +1,7 @@
+import {
+  PermissionFieldset,
+  ReadOnlyNotice,
+} from "@/components/common/readOnlyAccess";
 import { MessageSquare } from "lucide-react";
 import ChannelConnectionsSettings from "../../channels/_components/channelConnectionsSettings";
 
@@ -15,7 +19,10 @@ export default async function ChannelsSettingsPage(props: Props) {
         <MessageSquare className="h-6 w-6 text-blue-600 inline mr-2" />
         <span>Channels</span>
       </h2>
-      <ChannelConnectionsSettings formId={formId} />
+      <ReadOnlyNotice permissions={{ channel: ["manage"] }} />
+      <PermissionFieldset permissions={{ channel: ["manage"] }}>
+        <ChannelConnectionsSettings formId={formId} />
+      </PermissionFieldset>
     </div>
   );
 }

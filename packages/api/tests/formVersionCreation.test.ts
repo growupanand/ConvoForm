@@ -247,6 +247,7 @@ describe("form version creation", () => {
           },
         } as any,
         orgId: savedForm.organizationId,
+        orgRole: "owner",
       },
       savedForm.id,
     );
@@ -264,6 +265,7 @@ describe("form version creation", () => {
       auth: {
         userId: savedForm.userId,
         orgId: savedForm.organizationId,
+        orgRole: "owner",
       },
       user: {},
       analytics: { track: mock(async () => undefined) },

@@ -5,6 +5,7 @@ import { encrypt } from "@convoform/common";
 import { Schema } from "@convoform/db";
 import { and, eq, isNull, or } from "drizzle-orm";
 import { env } from "../env";
+import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { createTRPCRouter } from "../trpc";
 
@@ -42,6 +43,20 @@ function extractBotId(botToken: string): string {
     return botToken; // Fallback: use whole token if format unexpected
   }
   return botToken.substring(0, colonIndex);
+}
+
+/**
+ * `channelConfig` also holds the encrypted bot token and the plain webhook
+ * secret. Only the server needs those, so the browser gets the webhook URL.
+ */
+function toPublicConnection<T extends { channelConfig: unknown }>(
+  connection: T,
+) {
+  const { webhookUrl } = (connection.channelConfig ?? {}) as {
+    webhookUrl?: string;
+  };
+
+  return { ...connection, channelConfig: { webhookUrl } };
 }
 
 const telegramConfigSchema = z.object({
@@ -106,9 +121,11 @@ export const channelConnectionRouter = createTRPCRouter({
         });
       }
 
-      return await ctx.db.query.channelConnection.findMany({
+      const connections = await ctx.db.query.channelConnection.findMany({
         where: eq(Schema.channelConnection.formId, input.formId),
       });
+
+      return connections.map(toPublicConnection);
     }),
 
   /**
@@ -122,7 +139,7 @@ export const channelConnectionRouter = createTRPCRouter({
    * ```
    */
   listForOrg: orgProtectedProcedure.query(async ({ ctx }) => {
-    return await ctx.db.query.channelConnection.findMany({
+    const connections = await ctx.db.query.channelConnection.findMany({
       where: eq(Schema.channelConnection.organizationId, ctx.orgId),
       with: {
         form: {
@@ -130,6 +147,8 @@ export const channelConnectionRouter = createTRPCRouter({
         },
       },
     });
+
+    return connections.map(toPublicConnection);
   }),
 
   /**
@@ -144,7 +163,7 @@ export const channelConnectionRouter = createTRPCRouter({
   listAvailableForForm: orgProtectedProcedure
     .input(z.object({ formId: z.string().min(1) }))
     .query(async ({ ctx, input }) => {
-      return await ctx.db.query.channelConnection.findMany({
+      const connections = await ctx.db.query.channelConnection.findMany({
         where: and(
           eq(Schema.channelConnection.organizationId, ctx.orgId),
           or(
@@ -153,6 +172,8 @@ export const channelConnectionRouter = createTRPCRouter({
           ),
         ),
       });
+
+      return connections.map(toPublicConnection);
     }),
 
   /**
@@ -197,7 +218,7 @@ export const channelConnectionRouter = createTRPCRouter({
         });
       }
 
-      return connection;
+      return toPublicConnection(connection);
     }),
 
   /**
@@ -224,7 +245,7 @@ export const channelConnectionRouter = createTRPCRouter({
    * });
    * ```
    */
-  create: orgProtectedProcedure
+  create: orgPermissionProcedure({ channel: ["manage"] })
     .input(
       z.object({
         formId: z.string().min(1).optional(),
@@ -328,7 +349,7 @@ export const channelConnectionRouter = createTRPCRouter({
         console.error("[channelConnection] Webhook auto-setup error:", err);
       }
 
-      return connection;
+      return toPublicConnection(connection);
     }),
 
   /**
@@ -344,7 +365,7 @@ export const channelConnectionRouter = createTRPCRouter({
    * });
    * ```
    */
-  assignForm: orgProtectedProcedure
+  assignForm: orgPermissionProcedure({ channel: ["manage"] })
     .input(
       z.object({
         id: z.string().min(1),
@@ -404,7 +425,7 @@ export const channelConnectionRouter = createTRPCRouter({
         .where(eq(Schema.channelConnection.id, input.id))
         .returning();
 
-      return updated;
+      return updated && toPublicConnection(updated);
     }),
 
   /**
@@ -417,7 +438,7 @@ export const channelConnectionRouter = createTRPCRouter({
    * await trpc.channelConnection.unassignForm.mutate({ id: "conn_1" });
    * ```
    */
-  unassignForm: orgProtectedProcedure
+  unassignForm: orgPermissionProcedure({ channel: ["manage"] })
     .input(z.object({ id: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
       const bot = await ctx.db.query.channelConnection.findFirst({
@@ -440,7 +461,7 @@ export const channelConnectionRouter = createTRPCRouter({
         .where(eq(Schema.channelConnection.id, input.id))
         .returning();
 
-      return updated;
+      return updated && toPublicConnection(updated);
     }),
 
   /**
@@ -454,7 +475,7 @@ export const channelConnectionRouter = createTRPCRouter({
    * });
    * ```
    */
-  update: orgProtectedProcedure
+  update: orgPermissionProcedure({ channel: ["manage"] })
     .input(
       z.object({
         id: z.string().min(1),
@@ -539,7 +560,7 @@ export const channelConnectionRouter = createTRPCRouter({
         }
       }
 
-      return updated;
+      return updated && toPublicConnection(updated);
     }),
 
   /**
@@ -553,7 +574,7 @@ export const channelConnectionRouter = createTRPCRouter({
    * await trpc.channelConnection.delete.mutate({ id: "conn_1" });
    * ```
    */
-  delete: orgProtectedProcedure
+  delete: orgPermissionProcedure({ channel: ["manage"] })
     .input(z.object({ id: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
       // Verify connection belongs to org
