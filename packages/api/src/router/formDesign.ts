@@ -13,21 +13,24 @@ import { z } from "zod/v4";
 
 import { enforceRateLimit } from "@convoform/rate-limiter";
 import { isFormOrganizationMember } from "../actions/conversation/isFormOrganizationMember";
-import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
+import { assertFormInOrg } from "../lib/formAccess";
+import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
 import { publicProcedure } from "../procedures/publicProcedure";
 import { createTRPCRouter } from "../trpc";
 import type { ActionContext } from "../types/actionContextType";
 
 export const formDesignRouter = createTRPCRouter({
-  create: authProtectedProcedure
+  create: orgPermissionProcedure({ form: ["update"] })
     .input(insertFormDesignSchema)
     .mutation(async ({ input, ctx }) => {
       await enforceRateLimit.CORE_CREATE(ctx.userId);
+      await assertFormInOrg(ctx, input.formId);
+
       const [result] = await ctx.db
         .insert(formDesign)
         .values({
           formId: input.formId,
-          organizationId: input.organizationId,
+          organizationId: ctx.orgId,
           screenType: input.screenType,
           backgroundColor: input.backgroundColor,
           fontColor: input.fontColor,
@@ -36,7 +39,7 @@ export const formDesignRouter = createTRPCRouter({
         .onConflictDoUpdate({
           target: [formDesign.formId, formDesign.screenType],
           set: {
-            organizationId: input.organizationId,
+            organizationId: ctx.orgId,
             backgroundColor: input.backgroundColor,
             fontColor: input.fontColor,
             theme: input.theme ?? null,
@@ -121,7 +124,7 @@ export const formDesignRouter = createTRPCRouter({
       });
     }),
 
-  delete: authProtectedProcedure
+  delete: orgPermissionProcedure({ form: ["update"] })
     .input(
       z.object({
         id: z.string().min(1),
@@ -130,34 +133,41 @@ export const formDesignRouter = createTRPCRouter({
     .mutation(async ({ input, ctx }) => {
       const existingDesign = await ctx.db.query.formDesign.findFirst({
         where: eq(formDesign.id, input.id),
-        columns: { id: true, organizationId: true },
+        columns: { id: true, formId: true },
       });
 
       if (!existingDesign) {
         throw formDesignNotFoundError();
       }
 
-      await assertFormDesignWritable(existingDesign.organizationId, ctx);
+      await assertFormInOrg(ctx, existingDesign.formId);
 
       return await ctx.db.delete(formDesign).where(eq(formDesign.id, input.id));
     }),
 
-  patch: authProtectedProcedure
+  patch: orgPermissionProcedure({ form: ["update"] })
     .input(patchFormDesignSchema)
     .mutation(async ({ input, ctx }) => {
       await enforceRateLimit.CORE_EDIT(ctx.userId);
 
-      const { id, theme, ...updatedData } = input;
+      // A design never moves to another form or organization.
+      const {
+        id,
+        theme,
+        formId: _formId,
+        organizationId: _organizationId,
+        ...updatedData
+      } = input;
       const existingDesign = await ctx.db.query.formDesign.findFirst({
         where: eq(formDesign.id, id),
-        columns: { id: true, organizationId: true, theme: true },
+        columns: { id: true, formId: true, theme: true },
       });
 
       if (!existingDesign) {
         throw formDesignNotFoundError();
       }
 
-      await assertFormDesignWritable(existingDesign.organizationId, ctx);
+      await assertFormInOrg(ctx, existingDesign.formId);
 
       // Theme patches are merged into the stored theme so a client can send
       // only the setting it changed. Unknown keys and invalid hex values are
@@ -193,24 +203,6 @@ export const formDesignRouter = createTRPCRouter({
       return updatedForm;
     }),
 });
-
-async function assertFormDesignWritable(
-  organizationId: string,
-  ctx: ActionContext & {
-    auth: { userId?: string | null };
-    userId: string;
-  },
-) {
-  const isMember = await isFormOrganizationMember(
-    organizationId,
-    ctx.userId,
-    ctx,
-  );
-
-  if (!isMember) {
-    throw formDesignNotFoundError();
-  }
-}
 
 async function assertFormDesignReadable(
   ctx: ActionContext & {

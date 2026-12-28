@@ -9,6 +9,11 @@ const { BETA_LIMITS } = await import("@convoform/file-storage/constants");
 mock.module("@convoform/file-storage", () => ({
   BETA_LIMITS,
   fileStorageService: {},
+  // Module mocks are shared by the whole test process, so other suites that
+  // import the photo and video routers need these exports to exist.
+  isValidImageMagicBytes: mock(),
+  isValidPhotoMagicBytes: mock(),
+  isValidVideoMagicBytes: mock(),
 }));
 
 const { getConversationTokenCookieName } = await import(

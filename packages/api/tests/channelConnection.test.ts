@@ -49,6 +49,7 @@ describe("channelConnectionRouter", () => {
       auth: {
         userId: mockUserId,
         orgId: mockOrganizationId,
+        orgRole: "owner",
       },
       orgId: mockOrganizationId,
       userId: mockUserId,

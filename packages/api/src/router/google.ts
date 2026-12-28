@@ -7,7 +7,7 @@ import {
   importGoogleFormSchema,
 } from "@convoform/db/src/schema";
 import {} from "@trpc/server/unstable-core-do-not-import";
-import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
+import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
 import { createTRPCRouter } from "../trpc";
 
 const googleRouteInputSchema = z.object({
@@ -15,7 +15,7 @@ const googleRouteInputSchema = z.object({
 });
 
 export const googleRouter = createTRPCRouter({
-  getGoogleForms: authProtectedProcedure
+  getGoogleForms: orgPermissionProcedure({ form: ["create"] })
     .input(googleRouteInputSchema)
     .mutation(async ({ input }) => {
       // Fetch Google Forms from Drive API
@@ -38,7 +38,7 @@ export const googleRouter = createTRPCRouter({
       const data = await response.json();
       return googleDriveFormMetaSchema.array().parseAsync(data.files);
     }),
-  getGoogleForm: authProtectedProcedure
+  getGoogleForm: orgPermissionProcedure({ form: ["create"] })
     .input(
       googleRouteInputSchema.extend({
         formId: z.string().min(1),

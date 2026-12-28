@@ -1,5 +1,6 @@
 "use client";
 
+import { usePermission } from "@/contexts/OrganizationRoleContext";
 import { api } from "@/trpc/react";
 import {
   Button,
@@ -25,6 +26,7 @@ import IntegrationListLoading from "./integrationListLoading";
 export function IntegrationList() {
   const router = useRouter();
   const utils = api.useUtils();
+  const canConnect = usePermission({ integration: ["manage"] });
   const {
     data: integrations,
     isLoading,
@@ -106,6 +108,10 @@ export function IntegrationList() {
               >
                 Disconnect
               </Button>
+            ) : !canConnect ? (
+              <p className="text-sm text-muted-foreground">
+                Only owners and admins can connect integrations.
+              </p>
             ) : (
               <Button
                 onClick={() => handleConnect(integration.id)}

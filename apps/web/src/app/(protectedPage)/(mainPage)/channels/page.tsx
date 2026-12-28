@@ -1,3 +1,7 @@
+import {
+  PermissionFieldset,
+  ReadOnlyNotice,
+} from "@/components/common/readOnlyAccess";
 import type { Metadata } from "next";
 import { PageShell } from "../_components/pageShell";
 import { ChannelConnectionsList } from "./_components/channelConnectionsList";
@@ -18,7 +22,10 @@ export const metadata: Metadata = {
 export default function ChannelsPage() {
   return (
     <PageShell title="Channels">
-      <ChannelConnectionsList />
+      <ReadOnlyNotice permissions={{ channel: ["manage"] }} />
+      <PermissionFieldset permissions={{ channel: ["manage"] }}>
+        <ChannelConnectionsList />
+      </PermissionFieldset>
     </PageShell>
   );
 }

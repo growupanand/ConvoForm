@@ -45,10 +45,8 @@ type PreviewByok = ConstructorParameters<typeof CoreService>[0]["byok"];
 
 export type PreviewConversationDeps = {
   getSession: (headers: Headers) => Promise<PreviewConversationSession>;
-  isFormOrganizationMember: (
-    organizationId: string,
-    userId: string,
-  ) => Promise<boolean>;
+  /** Test runs spend AI usage, so they need edit access to the form. */
+  canEditForms: (organizationId: string, userId: string) => Promise<boolean>;
   getForm: (
     formId: string,
   ) => Promise<{ form: PreviewFormWithFields; byok: PreviewByok } | undefined>;
@@ -94,11 +92,11 @@ export async function handlePreviewConversationRequest(
     }
     const { form: savedForm, byok } = loaded;
 
-    const isMember = await deps.isFormOrganizationMember(
+    const canEditForms = await deps.canEditForms(
       savedForm.organizationId,
       userId,
     );
-    if (!isMember) {
+    if (!canEditForms) {
       return sendErrorMessage("Forbidden", 403);
     }
 

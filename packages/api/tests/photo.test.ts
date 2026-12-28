@@ -177,11 +177,11 @@ function createDbMock(options: DbOptions = {}) {
   };
 }
 
-function createCtx(db: unknown, orgId = "org_1") {
+function createCtx(db: unknown, orgId = "org_1", orgRole = "owner") {
   return {
     db,
     headers: new Headers({ "x-conversation-token": "token" }),
-    auth: { userId: "user_1", orgId },
+    auth: { userId: "user_1", orgId, orgRole },
     user: { id: "user_1" },
     analytics: { track: analyticsTrackMock },
   } as any;

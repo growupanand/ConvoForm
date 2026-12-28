@@ -5,6 +5,7 @@ import { encrypt } from "@convoform/common";
 import { Schema } from "@convoform/db";
 import { and, eq, isNull, or } from "drizzle-orm";
 import { env } from "../env";
+import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { createTRPCRouter } from "../trpc";
 
@@ -224,7 +225,7 @@ export const channelConnectionRouter = createTRPCRouter({
    * });
    * ```
    */
-  create: orgProtectedProcedure
+  create: orgPermissionProcedure({ channel: ["manage"] })
     .input(
       z.object({
         formId: z.string().min(1).optional(),
@@ -344,7 +345,7 @@ export const channelConnectionRouter = createTRPCRouter({
    * });
    * ```
    */
-  assignForm: orgProtectedProcedure
+  assignForm: orgPermissionProcedure({ channel: ["manage"] })
     .input(
       z.object({
         id: z.string().min(1),
@@ -417,7 +418,7 @@ export const channelConnectionRouter = createTRPCRouter({
    * await trpc.channelConnection.unassignForm.mutate({ id: "conn_1" });
    * ```
    */
-  unassignForm: orgProtectedProcedure
+  unassignForm: orgPermissionProcedure({ channel: ["manage"] })
     .input(z.object({ id: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
       const bot = await ctx.db.query.channelConnection.findFirst({
@@ -454,7 +455,7 @@ export const channelConnectionRouter = createTRPCRouter({
    * });
    * ```
    */
-  update: orgProtectedProcedure
+  update: orgPermissionProcedure({ channel: ["manage"] })
     .input(
       z.object({
         id: z.string().min(1),
@@ -553,7 +554,7 @@ export const channelConnectionRouter = createTRPCRouter({
    * await trpc.channelConnection.delete.mutate({ id: "conn_1" });
    * ```
    */
-  delete: orgProtectedProcedure
+  delete: orgPermissionProcedure({ channel: ["manage"] })
     .input(z.object({ id: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
       // Verify connection belongs to org

@@ -15,6 +15,7 @@ import { AlertCircle, Check, History, Loader2, Upload } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 
+import { usePermission } from "@/contexts/OrganizationRoleContext";
 import { EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import {
@@ -59,6 +60,7 @@ export function FormPublishControls({
   appearance = "default",
 }: Readonly<Props>) {
   const queryClient = useQueryClient();
+  const canPublish = usePermission({ form: ["publish"] });
   const flushAutosave = useFormAutosaveFlush();
   const getBlockingAutosaveStatus = useFormAutosaveBlockingStatus();
   const isAutoSaving = useFormAutosaveSaving();
@@ -204,7 +206,7 @@ export function FormPublishControls({
     </Popover>
   );
 
-  const publishButton = (
+  const publishButton = canPublish ? (
     <Button
       type="button"
       size="sm"
@@ -297,7 +299,7 @@ export function FormPublishControls({
         </AnimatePresence>
       </span>
     </Button>
-  );
+  ) : null;
 
   return (
     <div className="flex items-center gap-2">

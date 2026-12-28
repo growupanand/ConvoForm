@@ -1,6 +1,7 @@
 "use client";
 
 import { GoogleSheetPicker } from "@/components/googleSheetPicker";
+import { usePermission } from "@/contexts/OrganizationRoleContext";
 import { api } from "@/trpc/react";
 import {
   Card,
@@ -21,6 +22,8 @@ import { SpreadsheetSourceSettings } from "./spreadsheetSourceSettings";
 export default function FormIntegrationsSettings({
   formId,
 }: { formId: string }) {
+  const canManage = usePermission({ integration: ["manage"] });
+
   // 1. Get user's connected integrations (to know what is available)
   const { data: userIntegrations, isLoading: isLoadingUserIntegrations } =
     api.integration.list.useQuery(undefined, {
@@ -169,7 +172,7 @@ export default function FormIntegrationsSettings({
             </div>
           </CardContent>
         )}
-        {!isConnected && (
+        {canManage && !isConnected && (
           <CardContent>
             <p className="text-sm text-yellow-600 bg-yellow-50 p-3 rounded">
               You need to connect Google Drive in your{" "}

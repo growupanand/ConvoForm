@@ -1,8 +1,11 @@
 import { expect, test } from "@playwright/test";
 
+import { createBlankForm } from "../agent/helpers/formUi";
 import {
   deleteInvitationsForEmail,
   deleteTestUser,
+  getTestUserSession,
+  signInAsNewMember,
   signInWithTestUtils,
 } from "../utils/auth";
 
@@ -85,5 +88,59 @@ test("owner can invite, accept, change role and remove a member", async ({
   } finally {
     await deleteInvitationsForEmail(inviteeEmail);
     await deleteTestUser(inviteeEmail);
+  }
+});
+
+test("a member can view forms and settings but not change them", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+
+  const email = `e2e_viewer_${Date.now()}@example.com`;
+  const { organizationId } = await getTestUserSession();
+  const formId = await createBlankForm(page);
+  // Without this, the context would start with the owner's cookies.
+  const context = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+  });
+
+  try {
+    await signInAsNewMember(context, { email, organizationId });
+    const memberPage = await context.newPage();
+    const notice = memberPage.getByText("View only.");
+
+    await memberPage.goto("/forms");
+    await expect(memberPage.locator(`a[href="/forms/${formId}"]`)).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(
+      memberPage.getByRole("button", { name: "New Form", exact: true }),
+    ).toHaveCount(0);
+
+    await memberPage.goto(`/forms/${formId}`);
+    await expect(notice).toBeVisible({ timeout: 30_000 });
+    await expect(
+      memberPage.getByRole("heading", { name: "Questions" }),
+    ).toBeVisible();
+    await expect(
+      memberPage.getByRole("button", { name: /Publish|Test with AI/ }),
+    ).toHaveCount(0);
+
+    await memberPage.goto(`/forms/${formId}/settings`);
+    await expect(notice).toBeVisible({ timeout: 30_000 });
+    await expect(memberPage.locator("#isFormPublished")).toBeDisabled();
+
+    // The API refuses too, whatever the page shows.
+    const response = await memberPage.request.post("/api/trpc/form.delete", {
+      data: { json: { id: formId } },
+    });
+    expect(response.status()).toBe(403);
+  } finally {
+    await context.close();
+    await deleteTestUser(email);
+    await page.request.post("/api/trpc/form.delete", {
+      data: { json: { id: formId } },
+    });
   }
 });

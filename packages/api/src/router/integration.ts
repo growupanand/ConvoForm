@@ -5,10 +5,14 @@ import { decrypt, encrypt } from "@convoform/common";
 import { Schema } from "@convoform/db";
 import { GoogleSheetsProvider } from "@convoform/integration";
 import { and, eq } from "drizzle-orm";
+import { isOrganizationMember } from "../actions/organization/isOrganizationMember";
 import { env } from "../env";
+import { assertFormInOrg } from "../lib/formAccess";
 import { formatFieldValueForExport } from "../lib/videoAnswer";
 import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
 import { internalProcedure } from "../procedures/internalProcedure";
+import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
+import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { createTRPCRouter } from "../trpc";
 
 const getGoogleCredentials = () => {
@@ -56,7 +60,7 @@ export const integrationRouter = createTRPCRouter({
   }),
 
   // 2. Connect (Start OAuth)
-  connect: authProtectedProcedure
+  connect: orgPermissionProcedure({ integration: ["manage"] })
     .input(z.object({ provider: z.string() }))
     .mutation(async ({ input }) => {
       const provider = getProvider(input.provider);
@@ -65,7 +69,7 @@ export const integrationRouter = createTRPCRouter({
     }),
 
   // 3. Callback (Exchange code for tokens)
-  callback: authProtectedProcedure
+  callback: orgPermissionProcedure({ integration: ["manage"] })
     .input(
       z.object({
         provider: z.string(),
@@ -121,19 +125,32 @@ export const integrationRouter = createTRPCRouter({
     }),
 
   // 4. List Integrations for a specific Form
-  listForForm: authProtectedProcedure
+  listForForm: orgProtectedProcedure
     .input(z.object({ formId: z.string() }))
     .query(async ({ ctx, input }) => {
-      return await ctx.db.query.formIntegration.findMany({
+      await assertFormInOrg(ctx, input.formId);
+
+      const formIntegrations = await ctx.db.query.formIntegration.findMany({
         where: eq(Schema.formIntegration.formId, input.formId),
         with: {
-          integration: true,
+          integration: { columns: { provider: true } },
         },
       });
+
+      // Never send provider tokens to the browser. `config` can also hold a
+      // temporary access token from the Google picker.
+      return formIntegrations.map(({ id, enabled, config, integration }) => ({
+        id,
+        enabled,
+        config: {
+          spreadsheetId: config?.spreadsheetId as string | undefined,
+        },
+        integration,
+      }));
     }),
 
   // 5. Manage (Enable/Disable/Configure for a form)
-  manage: authProtectedProcedure
+  manage: orgPermissionProcedure({ integration: ["manage"] })
     .input(
       z.object({
         formId: z.string(),
@@ -143,6 +160,8 @@ export const integrationRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      await assertFormInOrg(ctx, input.formId);
+
       // First find the user's integration record
       const userIntegration = await ctx.db.query.integration.findFirst({
         where: and(
@@ -284,6 +303,7 @@ export const integrationRouter = createTRPCRouter({
         columns: {
           id: true,
           name: true,
+          organizationId: true,
         },
       });
 
@@ -292,6 +312,22 @@ export const integrationRouter = createTRPCRouter({
       for (const fi of formIntegrations) {
         try {
           const integration = fi.integration;
+
+          // The connection belongs to a person. Stop sending responses to it
+          // once they are no longer in the form's organization.
+          if (
+            !(await isOrganizationMember(
+              form.organizationId,
+              integration.userId,
+              ctx,
+            ))
+          ) {
+            console.warn(
+              `Skipped integration ${fi.id}: its owner is not in the form's organization`,
+            );
+            continue;
+          }
+
           if (integration.provider === "google_sheets") {
             const accessToken = await decrypt(
               integration.encryptedAccessToken,

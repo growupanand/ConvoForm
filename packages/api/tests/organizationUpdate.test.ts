@@ -6,7 +6,7 @@ import { testAuth } from "../src/auth.test-utils";
 
 const cleanups: Array<() => Promise<void>> = [];
 
-type OrganizationRole = "owner" | "admin";
+type OrganizationRole = "owner" | "admin" | "member";
 
 async function createOrganizationFixture(role: OrganizationRole) {
   const test = (await testAuth.$context).test;
@@ -80,31 +80,33 @@ afterEach(async () => {
 });
 
 describe("organization update authorization", () => {
-  it("forbids an organization admin from renaming the organization", async () => {
-    const { organizationId, slug, headers } =
-      await createOrganizationFixture("admin");
+  for (const role of ["admin", "member"] as const) {
+    it(`forbids an organization ${role} from renaming the organization`, async () => {
+      const { organizationId, slug, headers } =
+        await createOrganizationFixture(role);
 
-    await expect(
-      testAuth.api.updateOrganization({
+      await expect(
+        testAuth.api.updateOrganization({
+          body: {
+            organizationId,
+            data: { name: "Renamed By Admin" },
+          },
+          headers,
+        }),
+      ).rejects.toMatchObject({
+        status: "FORBIDDEN",
+        statusCode: 403,
         body: {
-          organizationId,
-          data: { name: "Renamed By Admin" },
+          code: "YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION",
+          message: "You are not allowed to update this organization",
         },
-        headers,
-      }),
-    ).rejects.toMatchObject({
-      status: "FORBIDDEN",
-      statusCode: 403,
-      body: {
-        code: "YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION",
-        message: "Only organization owners can rename the organization",
-      },
-    });
+      });
 
-    const storedOrganization = await readOrganization(organizationId);
-    expect(storedOrganization.name).toBe("Original Organization");
-    expect(storedOrganization.slug).toBe(slug);
-  });
+      const storedOrganization = await readOrganization(organizationId);
+      expect(storedOrganization.name).toBe("Original Organization");
+      expect(storedOrganization.slug).toBe(slug);
+    });
+  }
 
   it("persists a trimmed name for an owner and leaves the slug unchanged", async () => {
     const { organizationId, slug, headers } =

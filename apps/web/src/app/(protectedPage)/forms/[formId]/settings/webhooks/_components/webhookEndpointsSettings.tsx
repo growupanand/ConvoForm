@@ -1,5 +1,6 @@
 "use client";
 
+import { usePermission } from "@/contexts/OrganizationRoleContext";
 import { api } from "@/trpc/react";
 import {
   Card,
@@ -25,6 +26,7 @@ type RevealedSecret = {
 export default function WebhookEndpointsSettings({
   formId,
 }: { formId: string }) {
+  const canManage = usePermission({ webhook: ["manage"] });
   const {
     data: endpoints,
     isLoading,
@@ -88,11 +90,13 @@ export default function WebhookEndpointsSettings({
             used on this form.
           </p>
         </div>
-        <AddWebhookEndpointDialog
-          formId={formId}
-          onCreated={handleCreated}
-          disabled={enabledCount >= MAX_ENABLED_ENDPOINTS_PER_FORM}
-        />
+        {canManage && (
+          <AddWebhookEndpointDialog
+            formId={formId}
+            onCreated={handleCreated}
+            disabled={enabledCount >= MAX_ENABLED_ENDPOINTS_PER_FORM}
+          />
+        )}
       </div>
 
       {enabledCount >= MAX_ENABLED_ENDPOINTS_PER_FORM && (

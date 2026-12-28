@@ -225,10 +225,11 @@ function createDbMock() {
 function createCtx(
   db: ReturnType<typeof createDbMock>["db"],
   orgId = organizationId,
+  orgRole: string | null = "owner",
 ) {
   return {
     db,
-    auth: { userId, orgId },
+    auth: { userId, orgId, orgRole },
     orgId,
     userId,
     user: { primaryEmailAddress: { emailAddress: "owner@example.com" } },
@@ -332,7 +333,9 @@ describe("aiProviderRouter", () => {
     ];
 
     function createCaller(dbMock: ReturnType<typeof createDbMock>) {
-      return aiProviderRouter.createCaller(createCtx(dbMock.db));
+      return aiProviderRouter.createCaller(
+        createCtx(dbMock.db, organizationId, dbMock.state.memberRole),
+      );
     }
 
     for (const [name, call] of writes) {

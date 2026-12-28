@@ -28,7 +28,7 @@ const videoConfiguration = {
 function createCtx(db: unknown) {
   return {
     db,
-    auth: { userId: mockUserId, orgId: mockOrgId },
+    auth: { userId: mockUserId, orgId: mockOrgId, orgRole: "owner" },
     user: {},
     analytics: { track: mock(async () => undefined) },
   } as any;

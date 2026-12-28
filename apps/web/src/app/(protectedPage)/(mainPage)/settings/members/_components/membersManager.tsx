@@ -44,6 +44,7 @@ import {
 import { Mail, RefreshCw, Trash2, UserPlus, X } from "lucide-react";
 import { useState } from "react";
 
+import { usePermission } from "@/contexts/OrganizationRoleContext";
 import { authClient } from "@/lib/auth-client";
 import { initials } from "@/lib/initials";
 
@@ -69,12 +70,12 @@ function roleArticle(role: string) {
 
 function roleDescription(role: string) {
   if (role === "owner") {
-    return "They will be able to manage members, roles, and other owners.";
+    return "They will be able to do everything, including renaming the organization and managing other owners.";
   }
   if (role === "admin") {
-    return "They will be able to invite and manage members, but not owners.";
+    return "They will be able to build forms, change settings and manage members, but not owners.";
   }
-  return "They will be able to build forms and view responses, but not manage members.";
+  return "They will be able to view forms and view or export responses, but not change anything.";
 }
 
 function formatDate(value: string | Date) {
@@ -120,8 +121,7 @@ export function MembersManager() {
   const currentMember = members.find(
     (member) => member.userId === session?.user.id,
   );
-  const canManage =
-    currentMember?.role === "owner" || currentMember?.role === "admin";
+  const canManage = usePermission({ member: ["update"] });
   const canManageOwners = currentMember?.role === "owner";
 
   const handleInvite = async (event: React.FormEvent) => {
@@ -317,8 +317,8 @@ export function MembersManager() {
             People with access to {organization.name}.
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Owners manage roles and members. Admins invite and manage members.
-            Members build forms and view responses.
+            Owners and admins build forms and manage members. Members can view
+            forms and view or export responses.
           </p>
         </div>
         {canManage ? (
@@ -578,8 +578,8 @@ export function MembersManager() {
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  Admins can invite and manage members. Members can build forms
-                  and view responses.
+                  Admins can build forms, change settings and manage members.
+                  Members can view forms and view or export responses.
                 </p>
               </div>
             </div>

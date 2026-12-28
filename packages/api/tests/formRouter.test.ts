@@ -30,6 +30,7 @@ function createCtx(db: unknown) {
     auth: {
       userId: mockUserId,
       orgId: mockOrgId,
+      orgRole: "owner",
     },
     user: {},
     analytics: {

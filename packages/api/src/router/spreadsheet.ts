@@ -24,6 +24,7 @@ import {
 } from "../lib/spreadsheet/form";
 import { parseGoogleSheetForPreview } from "../lib/spreadsheet/google";
 import { SpreadsheetValidationError } from "../lib/spreadsheet/types";
+import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { createTRPCRouter } from "../trpc";
 
@@ -80,7 +81,7 @@ const createFromExcelInputSchema = z.object({
 const formIdInputSchema = z.object({ formId: z.string().min(1) });
 
 export const spreadsheetRouter = createTRPCRouter({
-  previewGoogleSheet: orgProtectedProcedure
+  previewGoogleSheet: orgPermissionProcedure({ form: ["create"] })
     .input(previewInputSchema)
     .mutation(async ({ ctx, input }) => {
       await enforceRateLimit.COMMON(ctx.userId);
@@ -99,7 +100,7 @@ export const spreadsheetRouter = createTRPCRouter({
       }
     }),
 
-  previewExcel: orgProtectedProcedure
+  previewExcel: orgPermissionProcedure({ form: ["create"] })
     .input(excelPreviewInputSchema)
     .mutation(async ({ ctx, input }) => {
       await enforceRateLimit.COMMON(ctx.userId);
@@ -115,7 +116,7 @@ export const spreadsheetRouter = createTRPCRouter({
       }
     }),
 
-  createFromGoogleSheet: orgProtectedProcedure
+  createFromGoogleSheet: orgPermissionProcedure({ form: ["create"] })
     .input(createFromGoogleSheetInputSchema)
     .mutation(async ({ ctx, input }) => {
       try {
@@ -214,7 +215,7 @@ export const spreadsheetRouter = createTRPCRouter({
       }
     }),
 
-  createFromExcel: orgProtectedProcedure
+  createFromExcel: orgPermissionProcedure({ form: ["create"] })
     .input(createFromExcelInputSchema)
     .mutation(async ({ ctx, input }) => {
       let storedPath: string | undefined;
@@ -362,7 +363,7 @@ export const spreadsheetRouter = createTRPCRouter({
       };
     }),
 
-  retryFailedSyncs: orgProtectedProcedure
+  retryFailedSyncs: orgPermissionProcedure({ integration: ["manage"] })
     .input(formIdInputSchema)
     .mutation(async ({ ctx, input }) => {
       await enforceRateLimit.CORE_EDIT(ctx.userId);

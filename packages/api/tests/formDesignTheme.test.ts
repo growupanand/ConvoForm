@@ -36,10 +36,10 @@ const existingDesign = {
 
 function createDb({
   existing = existingDesign,
-  isMember = true,
+  isFormInOrg = true,
 }: {
   existing?: typeof existingDesign | null;
-  isMember?: boolean;
+  isFormInOrg?: boolean;
 } = {}) {
   const updateSet = mock(() => ({
     where: mock(() => ({
@@ -87,9 +87,9 @@ function createDb({
         formDesign: {
           findFirst: mock(async () => existing ?? undefined),
         },
-        organizationMember: {
+        form: {
           findFirst: mock(async () =>
-            isMember ? { id: "member_1" } : undefined,
+            isFormInOrg ? { id: "form_1" } : undefined,
           ),
         },
       },
@@ -110,7 +110,7 @@ function createDb({
 function createCtx(db: unknown, userId: string | null = "user_1") {
   return {
     db,
-    auth: { userId, orgId: "org_1" },
+    auth: { userId, orgId: "org_1", orgRole: "owner" },
     user: userId ? { id: userId } : null,
     headers: new Headers(),
   } as any;
@@ -144,6 +144,37 @@ describe("formDesignRouter.create", () => {
       theme: null,
     });
     expect(result.screenType).toBe("questions-screen");
+  });
+
+  it("rejects a form outside the caller's organization", async () => {
+    const { db, insert } = createDb({ isFormInOrg: false });
+    const caller = formDesignRouter.createCaller(createCtx(db));
+
+    await expect(
+      caller.create({
+        formId: "form_other",
+        organizationId: "org_other",
+        screenType: "questions-screen",
+        backgroundColor: "#FFFFFF",
+        fontColor: "#111111",
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it("saves the caller's organization, not the one the client sent", async () => {
+    const { db, insertedRows } = createDb();
+    const caller = formDesignRouter.createCaller(createCtx(db));
+
+    await caller.create({
+      formId: "form_1",
+      organizationId: "org_other",
+      screenType: "questions-screen",
+      backgroundColor: "#FFFFFF",
+      fontColor: "#111111",
+    });
+
+    expect(insertedRows[0]).toMatchObject({ organizationId: "org_1" });
   });
 });
 
@@ -228,7 +259,7 @@ describe("formDesignRouter.patch", () => {
   });
 
   it("rejects a caller outside the design's organization", async () => {
-    const { db, update } = createDb({ isMember: false });
+    const { db, update } = createDb({ isFormInOrg: false });
     const caller = formDesignRouter.createCaller(createCtx(db));
 
     await expect(
@@ -238,9 +269,25 @@ describe("formDesignRouter.patch", () => {
   });
 });
 
+describe("formDesignRouter.patch ownership", () => {
+  it("never moves a design to another form or organization", async () => {
+    const { db, updateSet } = createDb();
+    const caller = formDesignRouter.createCaller(createCtx(db));
+
+    await caller.patch({
+      id: "design_1",
+      formId: "form_other",
+      organizationId: "org_other",
+      fontColor: "#111111",
+    });
+
+    expect(updateSet.mock.calls[0]?.[0]).toEqual({ fontColor: "#111111" });
+  });
+});
+
 describe("formDesignRouter.delete", () => {
   it("rejects a caller outside the design's organization", async () => {
-    const { db, deleteMock } = createDb({ isMember: false });
+    const { db, deleteMock } = createDb({ isFormInOrg: false });
     const caller = formDesignRouter.createCaller(createCtx(db));
 
     await expect(caller.delete({ id: "design_1" })).rejects.toMatchObject({

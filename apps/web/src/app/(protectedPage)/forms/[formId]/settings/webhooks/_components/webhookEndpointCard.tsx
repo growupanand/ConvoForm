@@ -1,6 +1,7 @@
 "use client";
 
 import { ConfirmAction } from "@/components/common/confirmAction";
+import { usePermission } from "@/contexts/OrganizationRoleContext";
 import { api } from "@/trpc/react";
 import {
   Badge,
@@ -41,6 +42,7 @@ export function WebhookEndpointCard({
   onRefetch,
   onSecretRevealed,
 }: Props) {
+  const canManage = usePermission({ webhook: ["manage"] });
   const [logOpen, setLogOpen] = useState(false);
   const isAutoDisabled = endpoint.disabledAt != null;
   const isActive = endpoint.enabled && !isAutoDisabled;
@@ -122,7 +124,7 @@ export function WebhookEndpointCard({
             onCheckedChange={(checked) =>
               setEnabledMutation.mutate({ id: endpoint.id, enabled: checked })
             }
-            disabled={isPending}
+            disabled={isPending || !canManage}
             aria-label={isActive ? "Disable endpoint" : "Enable endpoint"}
           />
         </div>
@@ -148,16 +150,18 @@ export function WebhookEndpointCard({
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => sendTestMutation.mutate({ id: endpoint.id })}
-            disabled={!isActive || isPending}
-          >
-            <Send className="mr-2 size-4" />
-            Send test
-          </Button>
+          {canManage && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => sendTestMutation.mutate({ id: endpoint.id })}
+              disabled={!isActive || isPending}
+            >
+              <Send className="mr-2 size-4" />
+              Send test
+            </Button>
+          )}
           <Button
             type="button"
             size="sm"
@@ -167,39 +171,45 @@ export function WebhookEndpointCard({
             <ScrollText className="mr-2 size-4" />
             Delivery log
           </Button>
-          <ConfirmAction
-            title="Rotate signing secret?"
-            description="The current secret stops working immediately. Update every consumer with the new secret after rotating."
-            confirmText="Rotate secret"
-            onConfirm={() => rotateSecretMutation.mutate({ id: endpoint.id })}
-          >
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={isPending}
-            >
-              <RefreshCw className="mr-2 size-4" />
-              Rotate secret
-            </Button>
-          </ConfirmAction>
-          <ConfirmAction
-            title="Delete webhook endpoint?"
-            description="This removes the endpoint and its delivery history. Consumers will stop receiving events immediately."
-            confirmText="Delete endpoint"
-            onConfirm={() => deleteMutation.mutate({ id: endpoint.id })}
-          >
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="text-destructive hover:text-destructive"
-              disabled={isPending}
-            >
-              <Trash2 className="mr-2 size-4" />
-              Delete
-            </Button>
-          </ConfirmAction>
+          {canManage && (
+            <>
+              <ConfirmAction
+                title="Rotate signing secret?"
+                description="The current secret stops working immediately. Update every consumer with the new secret after rotating."
+                confirmText="Rotate secret"
+                onConfirm={() =>
+                  rotateSecretMutation.mutate({ id: endpoint.id })
+                }
+              >
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={isPending}
+                >
+                  <RefreshCw className="mr-2 size-4" />
+                  Rotate secret
+                </Button>
+              </ConfirmAction>
+              <ConfirmAction
+                title="Delete webhook endpoint?"
+                description="This removes the endpoint and its delivery history. Consumers will stop receiving events immediately."
+                confirmText="Delete endpoint"
+                onConfirm={() => deleteMutation.mutate({ id: endpoint.id })}
+              >
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="text-destructive hover:text-destructive"
+                  disabled={isPending}
+                >
+                  <Trash2 className="mr-2 size-4" />
+                  Delete
+                </Button>
+              </ConfirmAction>
+            </>
+          )}
         </div>
       </CardContent>
 
