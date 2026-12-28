@@ -1,5 +1,5 @@
-import { afterAll, describe, expect, it, mock } from "bun:test";
-import { formSpreadsheetSync } from "@convoform/db/src/schema";
+import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
+import { formSpreadsheet, formSpreadsheetSync } from "@convoform/db/src/schema";
 import { PgDialect } from "drizzle-orm/pg-core";
 
 type SyncStatus = "pending" | "success" | "failed";
@@ -16,13 +16,21 @@ interface SyncRow {
 
 const dialect = new PgDialect();
 let appendCalls = 0;
+let appendError: Error | undefined;
+/** Google connections by the user who owns them. */
+let connections: Record<string, { id: string; userId: string }> = {};
+
+// Bun keeps module mocks for the test files that run after this one, so keep
+// the exports they need.
+const actualGoogle = await import("../src/lib/google");
+const actualSpreadsheetGoogle = await import("../src/lib/spreadsheet/google");
 
 mock.module("../src/lib/google", () => ({
-  getGoogleConnectionById: async () => ({
-    id: "integration-1",
-    provider: "google_sheets",
-  }),
-  findUserGoogleConnection: async () => undefined,
+  ...actualGoogle,
+  getGoogleConnectionById: async (_ctx: unknown, id: string) =>
+    Object.values(connections).find((connection) => connection.id === id),
+  findUserGoogleConnection: async (_ctx: unknown, userId: string) =>
+    connections[userId],
   withGoogleSheetsClient: async (
     _ctx: unknown,
     _connection: unknown,
@@ -31,7 +39,9 @@ mock.module("../src/lib/google", () => ({
 }));
 
 mock.module("../src/lib/spreadsheet/google", () => ({
+  ...actualSpreadsheetGoogle,
   appendGoogleSheetRow: async () => {
+    if (appendError) throw appendError;
     appendCalls += 1;
   },
 }));
@@ -47,6 +57,7 @@ afterAll(() => {
 const source = {
   id: "source-1",
   formId: "form-1",
+  organizationId: "org-1",
   sourceType: "google_sheet" as const,
   spreadsheetId: "spreadsheet-1",
   tabTitle: "Leads",
@@ -185,6 +196,9 @@ function createHarness() {
         formSpreadsheetSync: {
           findFirst: findSync,
         },
+        organizationMember: {
+          findFirst: async () => ({ role: "owner" }),
+        },
       },
       insert: () => {
         throw new Error("the failed row already exists");
@@ -202,6 +216,7 @@ function createHarness() {
 describe("spreadsheet sync concurrency", () => {
   it("appends once when two retries claim the same failed conversation", async () => {
     appendCalls = 0;
+    connections = { "user-1": { id: "integration-1", userId: "user-1" } };
     const { ctx, row } = createHarness();
 
     const results = await Promise.all([
@@ -215,5 +230,121 @@ describe("spreadsheet sync concurrency", () => {
       "success",
     ]);
     expect(row.status).toBe("success");
+  });
+});
+
+describe("spreadsheet sync connection owner", () => {
+  /** Syncs a new response, where only `members` are in the organization. */
+  async function sync({
+    members,
+    retriedBy,
+  }: { members: string[]; retriedBy?: string }) {
+    appendCalls = 0;
+    const row: Partial<SyncRow> = {};
+    const updatedSource: { integrationId?: string; lastSyncError?: string } =
+      {};
+
+    const ctx = {
+      db: {
+        query: {
+          form: {
+            findFirst: async () => ({ userId: "creator", hiddenFields: [] }),
+          },
+          formSpreadsheet: { findFirst: async () => source },
+          formSpreadsheetSync: { findFirst: async () => undefined },
+          organizationMember: {
+            findFirst: async ({ where }: { where: unknown }) =>
+              conditionPairs(where).some(
+                ({ column, value }) =>
+                  column === "userId" && members.includes(value as string),
+              )
+                ? { role: "admin" }
+                : undefined,
+          },
+        },
+        insert: () => ({
+          values: () => ({
+            onConflictDoNothing: () => ({
+              returning: async () => [{ id: "sync-1" }],
+            }),
+          }),
+        }),
+        update: (table: unknown) => ({
+          set: (values: object) => ({
+            where: async () => {
+              if (table === formSpreadsheetSync) Object.assign(row, values);
+              if (table === formSpreadsheet) {
+                Object.assign(updatedSource, values);
+              }
+            },
+          }),
+        }),
+      },
+    } as never;
+
+    const result = await syncConversationToSpreadsheet(
+      conversation as never,
+      ctx,
+      { retriedBy },
+    );
+
+    return { result, row, updatedSource };
+  }
+
+  beforeEach(() => {
+    appendError = undefined;
+    connections = {
+      connector: { id: "integration-1", userId: "connector" },
+      creator: { id: "integration-creator", userId: "creator" },
+      admin: { id: "integration-admin", userId: "admin" },
+    };
+  });
+
+  it("writes while the person who connected the sheet is a member", async () => {
+    const { result, updatedSource } = await sync({ members: ["connector"] });
+
+    expect(result.status).toBe("success");
+    expect(updatedSource.integrationId).toBe("integration-1");
+  });
+
+  it("records a failed row when nobody left can write it", async () => {
+    const { result, row, updatedSource } = await sync({ members: ["admin"] });
+
+    expect(result.status).toBe("failed");
+    expect(appendCalls).toBe(0);
+    expect(row.status).toBe("failed");
+    expect(row.error).toContain("no longer in the organization");
+    expect(updatedSource.lastSyncError).toBe(row.error as string);
+    expect(updatedSource.integrationId).toBeUndefined();
+  });
+
+  it("falls back to the form creator only while they are a member", async () => {
+    const { result, updatedSource } = await sync({ members: ["creator"] });
+
+    expect(result.status).toBe("success");
+    expect(updatedSource.integrationId).toBe("integration-creator");
+  });
+
+  it("uses the account of the admin who retries, and remembers it", async () => {
+    const { result, updatedSource } = await sync({
+      members: ["admin"],
+      retriedBy: "admin",
+    });
+
+    expect(result.status).toBe("success");
+    expect(appendCalls).toBe(1);
+    expect(updatedSource.integrationId).toBe("integration-admin");
+  });
+
+  it("does not switch the form to an account that cannot write", async () => {
+    appendError = new Error("Google denied access");
+
+    const { result, updatedSource } = await sync({
+      members: ["admin"],
+      retriedBy: "admin",
+    });
+
+    expect(result).toEqual({ status: "failed", error: "Google denied access" });
+    expect(updatedSource.integrationId).toBeUndefined();
   });
 });

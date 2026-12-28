@@ -1,7 +1,4 @@
-import {
-  PermissionFieldset,
-  ReadOnlyNotice,
-} from "@/components/common/readOnlyAccess";
+import { ReadOnlyNotice } from "@/components/common/readOnlyAccess";
 import { Zap } from "lucide-react";
 import FormIntegrationsSettings from "../../integrations/_components/formIntegrationsSettings";
 
@@ -20,9 +17,7 @@ export default async function IntegrationsSettingsPage(props: Props) {
         <span>Integrations</span>
       </h2>
       <ReadOnlyNotice permissions={{ integration: ["manage"] }} />
-      <PermissionFieldset permissions={{ integration: ["manage"] }}>
-        <FormIntegrationsSettings formId={formId} />
-      </PermissionFieldset>
+      <FormIntegrationsSettings formId={formId} />
     </div>
   );
 }

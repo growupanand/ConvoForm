@@ -100,7 +100,12 @@ export function IntegrationList() {
             </div>
           </CardHeader>
           <CardContent>
-            {integration.connected ? (
+            {integration.connected && !integration.canDisconnect ? (
+              <p className="text-sm text-muted-foreground">
+                This connection is used by a form, so only owners and admins can
+                disconnect it.
+              </p>
+            ) : integration.connected ? (
               <Button
                 variant="destructive"
                 onClick={() => handleDisconnect(integration.id)}

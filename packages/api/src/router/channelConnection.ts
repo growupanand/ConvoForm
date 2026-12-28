@@ -45,6 +45,20 @@ function extractBotId(botToken: string): string {
   return botToken.substring(0, colonIndex);
 }
 
+/**
+ * `channelConfig` also holds the encrypted bot token and the plain webhook
+ * secret. Only the server needs those, so the browser gets the webhook URL.
+ */
+function toPublicConnection<T extends { channelConfig: unknown }>(
+  connection: T,
+) {
+  const { webhookUrl } = (connection.channelConfig ?? {}) as {
+    webhookUrl?: string;
+  };
+
+  return { ...connection, channelConfig: { webhookUrl } };
+}
+
 const telegramConfigSchema = z.object({
   botToken: z.string().min(1, "Bot token is required"),
 });
@@ -107,9 +121,11 @@ export const channelConnectionRouter = createTRPCRouter({
         });
       }
 
-      return await ctx.db.query.channelConnection.findMany({
+      const connections = await ctx.db.query.channelConnection.findMany({
         where: eq(Schema.channelConnection.formId, input.formId),
       });
+
+      return connections.map(toPublicConnection);
     }),
 
   /**
@@ -123,7 +139,7 @@ export const channelConnectionRouter = createTRPCRouter({
    * ```
    */
   listForOrg: orgProtectedProcedure.query(async ({ ctx }) => {
-    return await ctx.db.query.channelConnection.findMany({
+    const connections = await ctx.db.query.channelConnection.findMany({
       where: eq(Schema.channelConnection.organizationId, ctx.orgId),
       with: {
         form: {
@@ -131,6 +147,8 @@ export const channelConnectionRouter = createTRPCRouter({
         },
       },
     });
+
+    return connections.map(toPublicConnection);
   }),
 
   /**
@@ -145,7 +163,7 @@ export const channelConnectionRouter = createTRPCRouter({
   listAvailableForForm: orgProtectedProcedure
     .input(z.object({ formId: z.string().min(1) }))
     .query(async ({ ctx, input }) => {
-      return await ctx.db.query.channelConnection.findMany({
+      const connections = await ctx.db.query.channelConnection.findMany({
         where: and(
           eq(Schema.channelConnection.organizationId, ctx.orgId),
           or(
@@ -154,6 +172,8 @@ export const channelConnectionRouter = createTRPCRouter({
           ),
         ),
       });
+
+      return connections.map(toPublicConnection);
     }),
 
   /**
@@ -198,7 +218,7 @@ export const channelConnectionRouter = createTRPCRouter({
         });
       }
 
-      return connection;
+      return toPublicConnection(connection);
     }),
 
   /**
@@ -329,7 +349,7 @@ export const channelConnectionRouter = createTRPCRouter({
         console.error("[channelConnection] Webhook auto-setup error:", err);
       }
 
-      return connection;
+      return toPublicConnection(connection);
     }),
 
   /**
@@ -405,7 +425,7 @@ export const channelConnectionRouter = createTRPCRouter({
         .where(eq(Schema.channelConnection.id, input.id))
         .returning();
 
-      return updated;
+      return updated && toPublicConnection(updated);
     }),
 
   /**
@@ -441,7 +461,7 @@ export const channelConnectionRouter = createTRPCRouter({
         .where(eq(Schema.channelConnection.id, input.id))
         .returning();
 
-      return updated;
+      return updated && toPublicConnection(updated);
     }),
 
   /**
@@ -540,7 +560,7 @@ export const channelConnectionRouter = createTRPCRouter({
         }
       }
 
-      return updated;
+      return updated && toPublicConnection(updated);
     }),
 
   /**

@@ -12,9 +12,14 @@ import { z } from "zod/v4";
 
 import type { CreateFormInput } from "../actions/form/createForm";
 import { createForm } from "../actions/form/createForm";
+import { isOrganizationMember } from "../actions/organization/isOrganizationMember";
 import { syncConversationToSpreadsheet } from "../actions/spreadsheet/syncConversation";
 import { assertFormInOrg } from "../lib/formAccess";
-import { getUserGoogleConnection, withGoogleSheetsClient } from "../lib/google";
+import {
+  getGoogleConnectionById,
+  getUserGoogleConnection,
+  withGoogleSheetsClient,
+} from "../lib/google";
 import { assertSpreadsheetHeaderMatches } from "../lib/spreadsheet/columns";
 import { parseExcelForPreview } from "../lib/spreadsheet/excel";
 import {
@@ -339,6 +344,10 @@ export const spreadsheetRouter = createTRPCRouter({
         limit: 20,
       });
 
+      const connection = source.integrationId
+        ? await getGoogleConnectionById(ctx, source.integrationId)
+        : undefined;
+
       return {
         id: source.id,
         sourceType: source.sourceType,
@@ -347,7 +356,12 @@ export const spreadsheetRouter = createTRPCRouter({
         tabTitle: source.tabTitle,
         headerRow: source.headerRow,
         excelFileName: source.excelFileName,
-        hasGoogleConnection: Boolean(source.integrationId),
+        // A connection stops working once its owner leaves the organization.
+        hasGoogleConnection: await isOrganizationMember(
+          ctx.orgId,
+          connection?.userId,
+          ctx,
+        ),
         selectedColumnCount: source.columnMapping.filter(
           (column) => column.selected,
         ).length,
@@ -402,7 +416,9 @@ export const spreadsheetRouter = createTRPCRouter({
           continue;
         }
 
-        const result = await syncConversationToSpreadsheet(conversation, ctx);
+        const result = await syncConversationToSpreadsheet(conversation, ctx, {
+          retriedBy: ctx.userId,
+        });
 
         if (result.status === "success") succeeded++;
         if (result.status === "failed") failed++;
