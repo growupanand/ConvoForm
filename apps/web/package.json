@@ -64,6 +64,8 @@
     "react-csv": "2.2.2",
     "react-dom": "catalog:",
     "react-hook-form": "catalog:",
+    "react-is": "19.3.1",
+    "recharts": "3.11.3",
     "remark-gfm": "^4.0.0",
     "server-only": "0.0.1",
     "superjson": "^2.2.1",

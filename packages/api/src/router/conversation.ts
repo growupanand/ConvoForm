@@ -1,4 +1,4 @@
-import { ACTIVE_CONVERSATION_WINDOW_MS, DEMO_FORM_ID } from "@convoform/common";
+import { DEMO_FORM_ID } from "@convoform/common";
 import { and, count, eq, inArray, sql } from "@convoform/db";
 import {
   conversation,
@@ -226,6 +226,10 @@ export const conversationRouter = createTRPCRouter({
           createdAt: true,
           name: true,
           formId: true,
+          updatedAt: true,
+          finishedAt: true,
+          isInProgress: true,
+          channelType: true,
         },
         with: {
           form: {
@@ -292,72 +296,6 @@ export const conversationRouter = createTRPCRouter({
         id: row.id,
         conversationCount: Number(row.conversationCount),
       }));
-    }),
-  stats: orgProtectedProcedure
-    .input(
-      z.object({
-        formId: z.string().min(1).optional(),
-      }),
-    )
-    .query(async ({ input, ctx }) => {
-      const formId = input.formId;
-
-      const filters = [
-        eq(conversation.organizationId, ctx.orgId),
-        notOwnerPreview(conversation),
-      ];
-
-      if (formId) {
-        filters.push(eq(conversation.formId, formId));
-      }
-
-      const activeChannelWindowStart = new Date(
-        Date.now() - ACTIVE_CONVERSATION_WINDOW_MS,
-      );
-      const isLiveConversation = sql`(
-        ${conversation.finishedAt} is null
-        and (
-          ${conversation.isInProgress} = true
-          or (
-            ${conversation.channelType} is not null
-            and ${conversation.channelType} <> ''
-            and ${conversation.channelType} <> 'web'
-            and ${conversation.updatedAt} > ${activeChannelWindowStart}
-          )
-        )
-      )`;
-
-      const [statsResult] = await ctx.db
-        .select({
-          totalCount: count(),
-          finishedTotalCount: count(conversation.finishedAt),
-          liveTotalCount:
-            sql<number>`count(*) filter (where ${isLiveConversation})`.mapWith(
-              Number,
-            ),
-          partialTotalCount:
-            sql<number>`count(*) filter (where ${conversation.finishedAt} is null and not ${isLiveConversation})`.mapWith(
-              Number,
-            ),
-        })
-        .from(conversation)
-        .where(and(...filters));
-
-      if (!statsResult) {
-        return {
-          totalCount: 0,
-          finishedTotalCount: 0,
-          partialTotalCount: 0,
-          liveTotalCount: 0,
-        };
-      }
-
-      return {
-        totalCount: Number(statsResult.totalCount),
-        finishedTotalCount: Number(statsResult.finishedTotalCount),
-        partialTotalCount: Number(statsResult.partialTotalCount),
-        liveTotalCount: Number(statsResult.liveTotalCount),
-      };
     }),
   /** Totals, drop-off and answers per question for one form's analytics page. */
   formAnalytics: orgProtectedProcedure

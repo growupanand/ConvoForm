@@ -9,6 +9,7 @@ import { Card, Skeleton } from "@convoform/ui";
 import { pluralize } from "./analytics.utils";
 import { AnalyticsSection } from "./analyticsSection";
 import { AnalyticsSummary } from "./analyticsSummary";
+import { BarList } from "./chartParts";
 import { DropOffTable } from "./dropOffTable";
 import { PeopleProgress } from "./peopleProgress";
 import { QuestionCard } from "./questionCard";
@@ -33,6 +34,7 @@ export function FormAnalytics({ formId }: { formId: string }) {
           </div>
           {analytics.respondentCount > 0 && (
             <>
+              <StepsReached analytics={analytics} />
               {analytics.people ? (
                 <PeopleProgress
                   formId={formId}
@@ -64,6 +66,28 @@ function LiveNow({ count }: { count: number }) {
         ? "1 person is filling it in now"
         : `${count} people are filling it in now`}
     </p>
+  );
+}
+
+function StepsReached({ analytics }: { analytics: FormAnalyticsData }) {
+  const { respondentCount, leftWithoutAnswerCount, finishedCount } = analytics;
+
+  return (
+    <AnalyticsSection title="How far people get">
+      <Card noShadow className="p-4 sm:px-5">
+        <BarList
+          fullCount={respondentCount}
+          rows={[
+            { label: "Started", count: respondentCount },
+            {
+              label: "Answered at least one question",
+              count: respondentCount - leftWithoutAnswerCount,
+            },
+            { label: "Finished", count: finishedCount },
+          ]}
+        />
+      </Card>
+    </AnalyticsSection>
   );
 }
 

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 
-import { PageShell } from "../_components/pageShell";
 import { DashboardContent } from "./_components/dashboardContent";
 
 export const metadata: Metadata = {
@@ -8,9 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function DashboardPage() {
-  return (
-    <PageShell title="Dashboard">
-      <DashboardContent />
-    </PageShell>
-  );
+  return <DashboardContent />;
 }

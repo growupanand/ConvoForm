@@ -15,5 +15,14 @@ export type {
   QuestionAnalytics,
   QuestionSummary,
 } from "./src/lib/formAnalytics";
+export type {
+  Dashboard,
+  DashboardBucket,
+  DashboardForm,
+  DashboardFormTotals,
+  DashboardRange,
+  DashboardSetup,
+  DashboardTotals,
+} from "./src/lib/dashboard";
 export { createTRPCContext, appRouter, createCaller };
 export * from "./src/env";

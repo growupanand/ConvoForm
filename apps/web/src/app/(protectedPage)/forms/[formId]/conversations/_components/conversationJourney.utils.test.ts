@@ -177,6 +177,7 @@ describe("buildConversationJourney", () => {
   it("shows an in-progress conversation without a finished node", () => {
     const journey = buildConversationJourney({
       conversation: createConversation({
+        updatedAt: new Date(),
         finishedAt: null,
         isInProgress: true,
         currentFieldId: "field_2",

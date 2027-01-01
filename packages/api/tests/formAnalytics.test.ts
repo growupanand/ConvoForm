@@ -89,7 +89,10 @@ function analyze(
 describe("buildFormAnalytics totals", () => {
   it("does not count people who are still filling in the form", () => {
     const result = analyze([
-      conversation([null, null, null], { isInProgress: true }),
+      conversation([null, null, null], {
+        isInProgress: true,
+        updatedAt: new Date(NOW),
+      }),
       conversation([null, null, null]),
       conversation(["Asha", null, null]),
     ]);
