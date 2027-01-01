@@ -18,7 +18,7 @@
  */
 
 import { DailyResponseLimitError } from "@convoform/api/src/actions/conversation";
-import { decrypt } from "@convoform/common";
+import { constantTimeEqual, decrypt } from "@convoform/common";
 import type { ILogger } from "@convoform/logger";
 import { type EdgeTracer, createEdgeTracer } from "@convoform/tracing";
 import { TelegramAdapter } from "../adapters/telegram-adapter";
@@ -39,6 +39,7 @@ import type {
  *   sessionManager: new InMemorySessionManager(),
  *   encryptionKey: process.env.ENCRYPTION_KEY ?? "",
  *   operations: buildChannelServerOperations(),
+ *   controlSecret: process.env.INTERNAL_EMAIL_API_SECRET,
  * };
  * ```
  */
@@ -49,6 +50,11 @@ export interface ChannelServerConfig {
   encryptionKey: string;
   /** Database operations for conversations and channel connections */
   operations: ChannelServerOperations;
+  /**
+   * Shared secret the web app sends as `Authorization: Bearer <secret>` to set
+   * up or tear down a bot. Without it every setup and teardown is refused.
+   */
+  controlSecret?: string;
   /** Optional logger instance (defaults to singleton via getLogger()) */
   logger?: ILogger;
   /** Optional EdgeTracer instance (defaults to createEdgeTracer("channel-server")) */
@@ -69,6 +75,7 @@ export interface ChannelServerConfig {
  *   sessionManager: new InMemorySessionManager(),
  *   encryptionKey: process.env.ENCRYPTION_KEY ?? "",
  *   operations: buildChannelServerOperations(),
+ *   controlSecret: process.env.INTERNAL_EMAIL_API_SECRET,
  * });
  * Bun.serve({ port: 4001, fetch: (req) => server.handleRequest(req) });
  *
@@ -82,6 +89,7 @@ export class ChannelServer {
   private sessionManager: SessionManager;
   private encryptionKey: string;
   private operations: ChannelServerOperations;
+  private controlSecret: string | undefined;
   private conversationHandler: ChannelConversationHandler;
   private analytics: ChannelAnalytics;
   private tracer: EdgeTracer;
@@ -93,6 +101,7 @@ export class ChannelServer {
     this.sessionManager = config.sessionManager;
     this.encryptionKey = config.encryptionKey;
     this.operations = config.operations;
+    this.controlSecret = config.controlSecret;
     this.tracer = config.tracer ?? createEdgeTracer("channel-server");
     this.analytics = new ChannelAnalytics(config.logger);
     this.conversationHandler = new ChannelConversationHandler(
@@ -127,8 +136,8 @@ export class ChannelServer {
    * Routes:
    * - `GET  /healthcheck`              → Health check
    * - `POST /webhook/telegram/:botId`  → Telegram webhook
-   * - `POST /setup/telegram`           → Register Telegram webhook
-   * - `POST /teardown/telegram`        → Deregister Telegram webhook
+   * - `POST /setup/telegram`           → Register Telegram webhook (web app only)
+   * - `POST /teardown/telegram`        → Deregister Telegram webhook (web app only)
    *
    * @param req - The incoming HTTP request (standard Web API)
    * @returns The HTTP response
@@ -157,18 +166,50 @@ export class ChannelServer {
 
     // Telegram setup: POST /setup/telegram
     if (req.method === "POST" && pathname === "/setup/telegram") {
-      return this.handleTelegramSetup(req);
+      return (
+        this.rejectUnauthorizedControlRequest(req) ??
+        this.handleTelegramSetup(req)
+      );
     }
 
     // Telegram teardown: POST /teardown/telegram
     if (req.method === "POST" && pathname === "/teardown/telegram") {
-      return this.handleTelegramTeardown(req);
+      return (
+        this.rejectUnauthorizedControlRequest(req) ??
+        this.handleTelegramTeardown(req)
+      );
     }
 
     return new Response("Not Found", { status: 404 });
   }
 
   // ── Private Handlers ──────────────────────────────────────
+
+  /**
+   * Setup and teardown change where Telegram sends a bot's messages, so only
+   * the web app may call them. Telegram itself never does.
+   *
+   * @returns A 401 response to send back, or null when the caller is allowed
+   */
+  private rejectUnauthorizedControlRequest(req: Request): Response | null {
+    const authorization = req.headers.get("authorization") ?? "";
+
+    if (
+      this.controlSecret &&
+      constantTimeEqual(authorization, `Bearer ${this.controlSecret}`)
+    ) {
+      return null;
+    }
+
+    this.analytics.trackError(
+      "control_request",
+      this.controlSecret
+        ? "Unauthorized control request"
+        : "Control requests are refused because INTERNAL_EMAIL_API_SECRET is not set",
+      { channelType: "telegram" },
+    );
+    return new Response("Unauthorized", { status: 401 });
+  }
 
   private handleHealthCheck(): Response {
     return new Response(

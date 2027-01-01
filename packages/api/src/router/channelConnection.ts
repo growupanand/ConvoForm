@@ -45,6 +45,37 @@ function extractBotId(botToken: string): string {
   return botToken.substring(0, colonIndex);
 }
 
+function getChannelsServerUrl(): string {
+  return env.CHANNELS_SERVER_URL ?? "http://localhost:4001";
+}
+
+/**
+ * Ask channels-server to register or remove a bot's Telegram webhook.
+ * It refuses these calls unless they carry the secret both servers share.
+ *
+ * @throws When channels-server can't be reached. Refusals are only logged.
+ */
+async function callChannelsServer(
+  path: "/setup/telegram" | "/teardown/telegram",
+  body: { channelIdentifier: string; webhookBaseUrl?: string },
+): Promise<void> {
+  const response = await fetch(`${getChannelsServerUrl()}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${env.INTERNAL_EMAIL_API_SECRET}`,
+    },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    console.error(
+      `[channelConnection] ${path} failed with status ${response.status}:`,
+      await response.text(),
+    );
+  }
+}
+
 /**
  * `channelConfig` also holds the encrypted bot token and the plain webhook
  * secret. Only the server needs those, so the browser gets the webhook URL.
@@ -82,7 +113,7 @@ export const channelConnectionRouter = createTRPCRouter({
    * ```
    */
   channelServerHealth: orgProtectedProcedure.query(async () => {
-    const url = env.CHANNELS_SERVER_URL ?? "http://localhost:4001";
+    const url = getChannelsServerUrl();
     try {
       const res = await fetch(`${url}/healthcheck`, {
         signal: AbortSignal.timeout(3000),
@@ -299,8 +330,7 @@ export const channelConnectionRouter = createTRPCRouter({
       );
 
       // Build webhook URL using bot ID (stable across form switches)
-      const channelsServerUrl =
-        env.CHANNELS_SERVER_URL ?? "http://localhost:4001";
+      const channelsServerUrl = getChannelsServerUrl();
       const webhookUrl = `${channelsServerUrl}/webhook/telegram/${botId}`;
 
       const [connection] = await ctx.db
@@ -328,21 +358,10 @@ export const channelConnectionRouter = createTRPCRouter({
 
       // Auto-register webhook with Telegram via channels-server
       try {
-        const response = await fetch(`${channelsServerUrl}/setup/telegram`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            channelIdentifier: botId,
-            webhookBaseUrl: channelsServerUrl,
-          }),
+        await callChannelsServer("/setup/telegram", {
+          channelIdentifier: botId,
+          webhookBaseUrl: channelsServerUrl,
         });
-
-        if (!response.ok) {
-          console.error(
-            "[channelConnection] Webhook auto-setup failed:",
-            await response.text(),
-          );
-        }
       } catch (err) {
         // Don't fail the create if webhook setup fails — the connection
         // is saved and webhook can be re-triggered by toggling enabled.
@@ -532,27 +551,17 @@ export const channelConnectionRouter = createTRPCRouter({
         existing.channelType === "telegram" &&
         input.enabled !== existing.enabled
       ) {
-        const channelsServerUrl =
-          env.CHANNELS_SERVER_URL ?? "http://localhost:4001";
         try {
           if (input.enabled) {
             // Re-enabling → re-register webhook
-            await fetch(`${channelsServerUrl}/setup/telegram`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                channelIdentifier: existing.channelIdentifier,
-                webhookBaseUrl: channelsServerUrl,
-              }),
+            await callChannelsServer("/setup/telegram", {
+              channelIdentifier: existing.channelIdentifier,
+              webhookBaseUrl: getChannelsServerUrl(),
             });
           } else {
             // Disabling → deregister webhook
-            await fetch(`${channelsServerUrl}/teardown/telegram`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                channelIdentifier: existing.channelIdentifier,
-              }),
+            await callChannelsServer("/teardown/telegram", {
+              channelIdentifier: existing.channelIdentifier,
             });
           }
         } catch (err) {
@@ -594,15 +603,9 @@ export const channelConnectionRouter = createTRPCRouter({
 
       // Deregister webhook from Telegram and clear adapter cache
       if (existing.channelType === "telegram") {
-        const channelsServerUrl =
-          env.CHANNELS_SERVER_URL ?? "http://localhost:4001";
         try {
-          await fetch(`${channelsServerUrl}/teardown/telegram`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              channelIdentifier: existing.channelIdentifier,
-            }),
+          await callChannelsServer("/teardown/telegram", {
+            channelIdentifier: existing.channelIdentifier,
           });
         } catch (err) {
           console.error("[channelConnection] Webhook teardown error:", err);

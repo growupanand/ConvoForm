@@ -24,7 +24,8 @@ sequenceDiagram
     tRPC->>DB: INSERT channelConnection<br/>{ botToken (encrypted), secretToken, webhookUrl }
     DB-->>tRPC: connection record
 
-    tRPC->>CS: POST /setup/telegram<br/>{ formId, webhookBaseUrl }
+    tRPC->>CS: POST /setup/telegram<br/>Authorization: Bearer INTERNAL_EMAIL_API_SECRET<br/>{ channelIdentifier, webhookBaseUrl }
+    Note over CS: Refuse with 401 if the secret is wrong or not set
     CS->>DB: Lookup channelConnection for form
     DB-->>CS: connection (encrypted botToken)
     Note over CS: Decrypt botToken using ENCRYPTION_KEY

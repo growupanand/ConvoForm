@@ -47,6 +47,7 @@ const server = new ChannelServer({
   sessionManager,
   encryptionKey: process.env.ENCRYPTION_KEY ?? "",
   operations: buildChannelServerOperations(),
+  controlSecret: process.env.INTERNAL_EMAIL_API_SECRET,
 });
 
 Bun.serve({
@@ -73,6 +74,7 @@ const server = new ChannelServer({
   sessionManager: new DbSessionManager(),
   encryptionKey: process.env.ENCRYPTION_KEY ?? "",
   operations: buildChannelServerOperations(),
+  controlSecret: process.env.INTERNAL_EMAIL_API_SECRET,
 });
 
 export async function POST(req: Request) {

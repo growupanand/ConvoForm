@@ -10,8 +10,10 @@ Bun runtime wrapper for the `ChannelServer` from `@convoform/channels`. Receives
 |--------|------|-------------|
 | `GET` | `/healthcheck` | Health check |
 | `POST` | `/webhook/telegram/:botId` | Receive Telegram updates (keyed by bot ID) |
-| `POST` | `/setup/telegram` | Register webhook URL with Telegram |
-| `POST` | `/teardown/telegram` | Deregister webhook URL from Telegram |
+| `POST` | `/setup/telegram` | Register webhook URL with Telegram (web app only) |
+| `POST` | `/teardown/telegram` | Deregister webhook URL from Telegram (web app only) |
+
+`/setup/telegram` and `/teardown/telegram` answer `401` unless the request has an `Authorization: Bearer <INTERNAL_EMAIL_API_SECRET>` header.
 
 ## Architecture
 
@@ -49,6 +51,7 @@ Default port: `4001` (configurable via `CHANNELS_SERVER_PORT` env var).
 |----------|----------|-------------|
 | `CHANNELS_SERVER_PORT` | No | Server port (default: `4001`) |
 | `ENCRYPTION_KEY` | Yes | Key for decrypting stored bot tokens |
+| `INTERNAL_EMAIL_API_SECRET` | Yes | Lets the web app set up and tear down bots. Must match the web app, or bots can't be connected or switched |
 | `AI_API_KEY` | Yes | API key for the default AI model |
 | `CONVERSATION_MODEL` | Yes | Default AI model as `provider:model`, same as the web app |
 | `AI_CREDENTIALS_MASTER_KEY` | No | Decrypts organization AI keys (BYOK). Must match the web app |
@@ -67,6 +70,7 @@ const server = new ChannelServer({
   sessionManager: new DbSessionManager(),
   encryptionKey: process.env.ENCRYPTION_KEY ?? "",
   operations: buildChannelServerOperations(),
+  controlSecret: process.env.INTERNAL_EMAIL_API_SECRET,
 });
 
 // Vercel / Next.js API route
@@ -89,5 +93,6 @@ ngrok http 4001
 # Terminal 3: Register the webhook
 curl -X POST http://localhost:4001/setup/telegram \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $INTERNAL_EMAIL_API_SECRET" \
   -d '{"channelIdentifier": "YOUR_BOT_ID", "webhookBaseUrl": "https://xxxx.ngrok.io"}'
 ```

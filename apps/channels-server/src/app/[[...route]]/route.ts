@@ -32,6 +32,7 @@ const server = new ChannelServer({
   sessionManager,
   encryptionKey: env.ENCRYPTION_KEY,
   operations: buildChannelServerOperations(),
+  controlSecret: env.INTERNAL_EMAIL_API_SECRET,
 });
 
 // ── Next.js Route Handlers ────────────────────────────────
