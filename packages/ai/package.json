@@ -26,6 +26,7 @@
     "@t3-oss/env-core": "0.13.10",
     "ai": "catalog:",
     "ai-sdk-ollama": "catalog:",
+    "undici": "6.29.2",
     "zod": "catalog:"
   },
   "devDependencies": {

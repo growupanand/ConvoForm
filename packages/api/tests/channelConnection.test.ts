@@ -9,6 +9,7 @@ mock.module("@convoform/common", () => ({
 mock.module("../src/env", () => ({
   env: {
     ENCRYPTION_KEY: "test-encryption-key-for-unit-tests",
+    INTERNAL_EMAIL_API_SECRET: "test-internal-secret",
   },
 }));
 
@@ -470,6 +471,99 @@ describe("channelConnectionRouter", () => {
         /encrypted-token|secret-token/,
       );
     }
+  });
+
+  describe("calls to channels-server", () => {
+    const originalFetch = globalThis.fetch;
+    let fetchMock: ReturnType<typeof mock>;
+
+    beforeEach(() => {
+      fetchMock = mock(async () => Response.json({ ok: true }));
+      globalThis.fetch = fetchMock as any;
+    });
+
+    afterEach(() => {
+      globalThis.fetch = originalFetch;
+    });
+
+    const bot = {
+      id: "conn_1",
+      formId: null,
+      channelType: "telegram",
+      channelConfig: { botToken: "encrypted", secretToken: "secret" },
+      organizationId: mockOrganizationId,
+      channelIdentifier: mockBotId,
+    };
+
+    function expectOneCall(path: string, body: Record<string, unknown>) {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchMock.mock.calls[0] as unknown as [
+        string,
+        RequestInit,
+      ];
+      expect(url).toBe(`http://localhost:4001${path}`);
+      expect(init.method).toBe("POST");
+      expect(new Headers(init.headers).get("authorization")).toBe(
+        "Bearer test-internal-secret",
+      );
+      expect(JSON.parse(String(init.body))).toEqual(body);
+    }
+
+    const setupBody = {
+      channelIdentifier: mockBotId,
+      webhookBaseUrl: "http://localhost:4001",
+    };
+    const teardownBody = { channelIdentifier: mockBotId };
+
+    it("sends the shared secret when a bot is connected", async () => {
+      mockDb.returning.mockResolvedValue([{ ...bot, enabled: true }]);
+
+      const caller = channelConnectionRouter.createCaller(mockCtx);
+      await caller.create({
+        channelType: "telegram",
+        channelConfig: { botToken: `${mockBotId}:ABC-DEF` },
+      });
+
+      expectOneCall("/setup/telegram", setupBody);
+    });
+
+    it("sends the shared secret when a bot is switched on", async () => {
+      mockDb.query.channelConnection.findFirst.mockResolvedValue({
+        ...bot,
+        enabled: false,
+      });
+      mockDb.returning.mockResolvedValue([{ ...bot, enabled: true }]);
+
+      const caller = channelConnectionRouter.createCaller(mockCtx);
+      await caller.update({ id: bot.id, enabled: true });
+
+      expectOneCall("/setup/telegram", setupBody);
+    });
+
+    it("sends the shared secret when a bot is switched off", async () => {
+      mockDb.query.channelConnection.findFirst.mockResolvedValue({
+        ...bot,
+        enabled: true,
+      });
+      mockDb.returning.mockResolvedValue([{ ...bot, enabled: false }]);
+
+      const caller = channelConnectionRouter.createCaller(mockCtx);
+      await caller.update({ id: bot.id, enabled: false });
+
+      expectOneCall("/teardown/telegram", teardownBody);
+    });
+
+    it("sends the shared secret when a bot is deleted", async () => {
+      mockDb.query.channelConnection.findFirst.mockResolvedValue({
+        ...bot,
+        enabled: true,
+      });
+
+      const caller = channelConnectionRouter.createCaller(mockCtx);
+      await caller.delete({ id: bot.id });
+
+      expectOneCall("/teardown/telegram", teardownBody);
+    });
   });
 
   describe("channelServerHealth", () => {

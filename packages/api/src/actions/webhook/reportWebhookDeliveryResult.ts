@@ -1,7 +1,7 @@
 import { signPayload } from "@convoform/common";
 import type { WebhookDeliveryResult } from "@convoform/db/src/schema";
 import { env } from "../../env";
-import { getBaseUrl } from "../../utils/url";
+import { getInternalBaseUrl } from "../../utils/url";
 
 /**
  * Report a delivery outcome to the internal Next.js route. Running this over
@@ -16,7 +16,7 @@ export async function reportWebhookDeliveryResult(
   const signature = await signPayload(body, env.INTERNAL_EMAIL_API_SECRET);
 
   const response = await fetch(
-    `${getBaseUrl()}/api/internal/webhook-delivery-result`,
+    `${getInternalBaseUrl()}/api/internal/webhook-delivery-result`,
     {
       method: "POST",
       headers: {

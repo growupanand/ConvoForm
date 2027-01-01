@@ -10,6 +10,8 @@ RUN bun add -g turbo@2.11.17
 FROM base AS builder
 WORKDIR /app
 COPY . .
+# packages/ai lists undici only so that prune keeps it in bun.lock.
+# Without it the frozen install below fails.
 RUN turbo prune channels-server --docker
 
 # Install dependencies

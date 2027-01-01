@@ -35,8 +35,9 @@ Telegram sends messages to your server, so `channels-server` needs a public `htt
 
 1. Point a domain or tunnel at port 4001. To try it out, you can use [ngrok](https://ngrok.com/): `ngrok http 4001`.
 2. Set `CHANNELS_SERVER_URL` to that address. With Docker, change it in the `web` service of `docker-compose.yml`. The value there wins over `.env`.
-3. Restart with `docker compose up`.
-4. [Connect a bot](/share/telegram#connect-a-bot) in the app.
+3. Set `INTERNAL_EMAIL_API_SECRET` to the same value for `web` and `channels-server`. With Docker, both read it from `.env`. If the values differ, you can't connect a bot.
+4. Restart with `docker compose up`.
+5. [Connect a bot](/share/telegram#connect-a-bot) in the app.
 
 If you change the address later, open **Channels** and turn each bot off and on again. This tells Telegram about the new address.
 

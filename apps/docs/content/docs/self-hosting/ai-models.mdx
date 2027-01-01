@@ -40,8 +40,6 @@ OLLAMA_BASE_URL=http://host.docker.internal:11434
 
 Download the model first with `ollama pull qwen2.5:1.5b`. Small models make more mistakes, so test your forms well.
 
-Telegram runs in a separate container. If you use both, add `OLLAMA_BASE_URL` to the `channels-server` service in `docker-compose.yml`.
-
 ## Labels and smart follow-ups
 
 Tone, sentiment, lead temperature, auto-tags and the recommended [smart follow-ups](/build/follow-ups-and-tone#smart-follow-ups) use Clef, a small model on Cloudflare Workers AI. To use them, add:

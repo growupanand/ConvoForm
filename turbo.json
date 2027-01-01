@@ -3,6 +3,7 @@
   "globalEnv": [
     "NODE_ENV",
     "NEXT_PUBLIC_APP_URL",
+    "INTERNAL_APP_URL",
     "VERCEL_URL",
     "VERCEL_ENV",
     "OPEN_AI_MODEL",
