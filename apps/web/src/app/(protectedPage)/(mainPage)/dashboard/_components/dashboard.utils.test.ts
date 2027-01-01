@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
   describeBefore,
-  formatBucket,
   getFinishRate,
   getFormLabels,
 } from "./dashboard.utils";
@@ -15,15 +14,6 @@ describe("dashboard utils", () => {
   it("describes the earlier period", () => {
     expect(describeBefore("46%", 30)).toBe("46% in the 30 days before");
     expect(describeBefore(null, 90)).toBe("No earlier responses");
-  });
-
-  it("names one day or a span of days", () => {
-    expect(formatBucket({ from: "2026-12-12", to: "2026-12-12" })).toBe(
-      "Dec 12",
-    );
-    expect(formatBucket({ from: "2026-12-26", to: "2027-01-01" })).toBe(
-      "Dec 26 – Jan 1",
-    );
   });
 
   it("adds a date only to form names that repeat", () => {

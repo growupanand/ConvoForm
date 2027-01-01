@@ -9,9 +9,12 @@ export {
 } from "@convoform/db/src/authMigration";
 export type { SessionUser } from "./src/trpc";
 export type {
+  AnalyticsRange,
   FormAnalytics,
+  LeadCount,
+  PeriodTotals,
+  TimelineDay,
   QuestionAnswer,
-  PersonProgress,
   QuestionAnalytics,
   QuestionSummary,
 } from "./src/lib/formAnalytics";

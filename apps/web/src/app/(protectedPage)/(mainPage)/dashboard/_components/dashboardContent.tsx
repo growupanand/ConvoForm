@@ -6,6 +6,7 @@ import { keepPreviousData } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 
+import { PeriodPanel } from "@/components/common/periodPanel";
 import { QueryComponent } from "@/components/queryComponents/queryComponent";
 import { useOrgId } from "@/contexts/OrgIdContext";
 import { cn } from "@/lib/utils";
@@ -35,59 +36,51 @@ export function DashboardContent() {
   const isSettingUp = query.data?.setup.lastResponseAt === null;
 
   return (
-    <PageShell
-      title="Dashboard"
-      actionButton={
-        !isSettingUp && <RangeSwitch range={range} onChange={setRange} />
-      }
-    >
-      <QueryComponent
-        key={orgId}
-        query={query}
-        loadingComponent={<DashboardSkeleton />}
-      >
-        {(dashboard) =>
-          dashboard.setup.lastResponseAt ? (
-            <div
-              aria-busy={query.isPlaceholderData}
-              className={cn(
-                "transition-opacity",
-                query.isPlaceholderData && "opacity-50",
-              )}
-            >
-              <DashboardSections dashboard={dashboard} />
-            </div>
-          ) : (
-            <SetupSteps
-              setup={dashboard.setup}
-              hasForm={dashboard.forms.length > 0}
-            />
-          )
-        }
-      </QueryComponent>
-    </PageShell>
-  );
-}
-
-function RangeSwitch({
-  range,
-  onChange,
-}: {
-  range: DashboardRange;
-  onChange: (range: DashboardRange) => void;
-}) {
-  return (
     <Tabs
       value={String(range)}
-      onValueChange={(value) => onChange(Number(value) as DashboardRange)}
+      onValueChange={(value) => setRange(Number(value) as DashboardRange)}
     >
-      <TabsList aria-label="Period">
-        {RANGES.map((days) => (
-          <TabsTrigger key={days} value={String(days)}>
-            {days} days
-          </TabsTrigger>
-        ))}
-      </TabsList>
+      <PageShell
+        title="Dashboard"
+        actionButton={
+          !isSettingUp && (
+            <TabsList aria-label="Period">
+              {RANGES.map((days) => (
+                <TabsTrigger key={days} value={String(days)}>
+                  {days} days
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          )
+        }
+      >
+        <PeriodPanel value={String(range)} hasSwitch={!isSettingUp}>
+          <QueryComponent
+            key={orgId}
+            query={query}
+            loadingComponent={<DashboardSkeleton />}
+          >
+            {(dashboard) =>
+              dashboard.setup.lastResponseAt ? (
+                <div
+                  aria-busy={query.isPlaceholderData}
+                  className={cn(
+                    "transition-opacity",
+                    query.isPlaceholderData && "opacity-50",
+                  )}
+                >
+                  <DashboardSections dashboard={dashboard} />
+                </div>
+              ) : (
+                <SetupSteps
+                  setup={dashboard.setup}
+                  hasForm={dashboard.forms.length > 0}
+                />
+              )
+            }
+          </QueryComponent>
+        </PeriodPanel>
+      </PageShell>
     </Tabs>
   );
 }

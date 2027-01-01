@@ -70,6 +70,7 @@ function conversation(
     channelType: null,
     currentFieldId: null,
     replyNeededFollowUp: null,
+    leadTemperature: null,
     formFieldResponses: fields.map((question, index) => ({
       ...question,
       fieldDescription: question.fieldName,
@@ -130,7 +131,7 @@ describe("buildFormAnalytics totals", () => {
       medianFinishTimeMs: null,
       mostAnswersByOnePerson: 0,
       lastStartedAt: null,
-      people: [],
+      hasFewRespondents: true,
     });
     expect(result.questions.map(({ id }) => id)).toEqual([
       "name",
@@ -149,8 +150,6 @@ describe("buildFormAnalytics totals", () => {
     ]);
 
     expect(result.mostAnswersByOnePerson).toBe(1);
-    // The table per person still shows them.
-    expect(result.people?.[0]?.answeredQuestionIds).toHaveLength(3);
   });
 
   it("sends every answer while there are few respondents", () => {
@@ -160,11 +159,11 @@ describe("buildFormAnalytics totals", () => {
     expect(analyze(many).questions[0]?.latestAnswers).toHaveLength(10);
   });
 
-  it("lists each person only while there are few of them", () => {
+  it("has few respondents below 30", () => {
     const many = Array.from({ length: 30 }, () => conversation(["A"]));
 
-    expect(analyze(many.slice(1)).people).toHaveLength(29);
-    expect(analyze(many).people).toBeNull();
+    expect(analyze(many.slice(1)).hasFewRespondents).toBe(true);
+    expect(analyze(many).hasFewRespondents).toBe(false);
   });
 });
 
@@ -193,7 +192,9 @@ describe("buildFormAnalytics drop-off", () => {
       conversation(["A", null, null], { currentFieldId: "why" }),
     ]);
 
-    expect(result.people?.[0]?.leftAtQuestionId).toBe("why");
+    expect(result.questions.map(({ leftHereCount }) => leftHereCount)).toEqual([
+      0, 0, 1,
+    ]);
   });
 
   it("reports people who answered everything but never finished", () => {
@@ -290,20 +291,6 @@ describe("buildFormAnalytics questions", () => {
 
     expect(result.questions.map(({ followUpCount }) => followUpCount)).toEqual([
       0, 1, 1,
-    ]);
-  });
-
-  it("numbers unnamed respondents from the oldest", () => {
-    const result = analyze([
-      conversation(["A"]),
-      conversation(["B"], { name: "Asha Rao" }),
-      conversation(["C"]),
-    ]);
-
-    expect(result.people?.map(({ name }) => name)).toEqual([
-      "Response 3",
-      "Asha Rao",
-      "Response 1",
     ]);
   });
 
@@ -534,6 +521,207 @@ describe("choice answers", () => {
       { label: "Later", count: 0 },
     ]);
     expect(answers.map(getOtherAnswer)).toEqual([null, "45 days", null]);
+  });
+});
+
+describe("buildFormAnalytics period", () => {
+  // Late enough that New Delhi is already in the next month.
+  const now = new Date("2026-12-31T20:00:00.000Z").getTime();
+  const at = (date: string, overrides: Partial<AnalyticsConversation> = {}) =>
+    conversation([null, null, null], {
+      createdAt: new Date(date),
+      ...overrides,
+    });
+  const build = (
+    conversations: AnalyticsConversation[],
+    range: "30d" | "90d" | "12m" | "all",
+    timeZone = "UTC",
+  ) =>
+    buildFormAnalytics({
+      fields: FIELDS,
+      conversations,
+      period: { range, timeZone },
+      now,
+    });
+
+  it("counts only responses of the period, in the viewer's calendar", () => {
+    const conversations = [
+      at("2026-12-02T19:00:00Z"),
+      at("2026-12-01T19:00:00Z"),
+      at("2026-10-04T00:00:00Z"),
+      at("2026-01-01T00:00:00Z"),
+      at("2025-12-31T23:00:00Z"),
+    ];
+    const count = (range: "30d" | "90d" | "12m" | "all", timeZone?: string) =>
+      build(conversations, range, timeZone).respondentCount;
+
+    expect(count("30d")).toBe(1);
+    expect(count("90d")).toBe(3);
+    expect(count("12m")).toBe(4);
+    expect(count("all")).toBe(5);
+    // There it is January 1, and the first response came on December 3.
+    expect(count("30d", "Asia/Kolkata")).toBe(1);
+    expect(build(conversations, "30d", "Asia/Kolkata").since).toBe(
+      "2026-12-03",
+    );
+  });
+
+  it("compares with as many days right before the period", () => {
+    const finished = (date: string) =>
+      at(date, { finishedAt: new Date(Date.parse(date) + MINUTE) });
+    const conversations = [
+      at("2026-12-02T08:00:00Z"),
+      finished("2026-12-01T08:00:00Z"),
+      at("2026-11-15T08:00:00Z"),
+      finished("2026-11-02T08:00:00Z"),
+      at("2026-11-01T08:00:00Z"),
+    ];
+
+    expect(build(conversations, "30d").previous).toEqual({
+      respondentCount: 3,
+      finishedCount: 2,
+      leftWithoutAnswerCount: 1,
+      medianFinishTimeMs: MINUTE,
+    });
+    expect(build(conversations, "all").previous).toBeNull();
+  });
+
+  it("shows the same kind of page for every range", () => {
+    const old = Array.from({ length: 30 }, () => at("2026-01-05T08:00:00Z"));
+    const conversations = [at("2026-12-30T08:00:00Z"), ...old];
+
+    for (const range of ["30d", "90d", "12m", "all"] as const) {
+      const result = build(conversations, range);
+      expect(result.hasFewRespondents).toBe(false);
+      expect(result.allTimeRespondentCount).toBe(31);
+    }
+  });
+
+  it("has every day of the period, and they add up to the total", () => {
+    const conversations = [
+      at("2026-12-30T08:00:00Z", {
+        finishedAt: new Date("2026-12-30T08:01:00Z"),
+      }),
+      at("2026-12-30T09:00:00Z"),
+      at("2026-11-02T08:00:00Z"),
+      at("2026-02-28T08:00:00Z"),
+    ];
+    const expected = { "30d": [30, 2], "90d": [90, 3], "12m": [365, 4] };
+
+    for (const range of ["30d", "90d", "12m"] as const) {
+      const { timeline } = build(conversations, range);
+      const total = timeline.reduce((sum, d) => sum + d.respondentCount, 0);
+      expect([timeline.length, total]).toEqual(expected[range]);
+      expect(timeline.at(-1)?.day).toBe("2026-12-31");
+      expect(timeline.at(-2)).toMatchObject({
+        day: "2026-12-30",
+        respondentCount: 2,
+        finishedCount: 1,
+        leftWithoutAnswerCount: 1,
+      });
+    }
+  });
+
+  it("goes from the first to the last response for all time", () => {
+    const getEnds = (...dates: string[]) => {
+      const { timeline } = build(
+        dates.map((date) => at(date)),
+        "all",
+      );
+      return [timeline.length, timeline[0]?.day, timeline.at(-1)?.day];
+    };
+
+    expect(getEnds("2024-05-20T08:00:00Z", "2024-02-10T08:00:00Z")).toEqual([
+      101,
+      "2024-02-10",
+      "2024-05-20",
+    ]);
+    // A form that was used on one day still gets a line.
+    expect(getEnds("2024-05-20T08:00:00Z")).toEqual([
+      7,
+      "2024-05-14",
+      "2024-05-20",
+    ]);
+  });
+
+  it("puts each published version on its day and skips older ones", () => {
+    const { timeline } = buildFormAnalytics({
+      fields: FIELDS,
+      conversations: [at("2026-12-30T08:00:00Z")],
+      versions: [
+        { versionNumber: 1, publishedAt: new Date("2026-01-01T08:00:00Z") },
+        { versionNumber: 2, publishedAt: new Date("2026-12-10T08:00:00Z") },
+        { versionNumber: 3, publishedAt: new Date("2026-12-10T19:00:00Z") },
+      ],
+      period: { range: "30d", timeZone: "UTC" },
+      now,
+    });
+
+    expect(
+      timeline
+        .filter(({ publishedVersions }) => publishedVersions.length > 0)
+        .map(({ day, publishedVersions }) => [day, publishedVersions]),
+    ).toEqual([["2026-12-10", [2, 3]]]);
+  });
+
+  it("limits the full answer list of a question to the period", () => {
+    const conversations = [
+      conversation(["New", null, null], {
+        createdAt: new Date("2026-12-30T08:00:00Z"),
+      }),
+      conversation(["Old", null, null], {
+        createdAt: new Date("2026-06-01T08:00:00Z"),
+      }),
+    ];
+    const getValues = (range: "30d" | "all") =>
+      buildQuestionAnswers(
+        {
+          fields: FIELDS,
+          conversations,
+          period: { range, timeZone: "UTC" },
+          now,
+        },
+        FIELDS[0]?.id ?? "",
+      ).map(({ value }) => value);
+
+    expect(getValues("30d")).toEqual(["New"]);
+    expect(getValues("all")).toEqual(["New", "Old"]);
+  });
+});
+
+describe("buildFormAnalytics leads", () => {
+  const lead = (value: string, score = 0.9, createdAt = new Date(NOW - DAY)) =>
+    conversation(["Asha", "Java", "Because"], {
+      createdAt,
+      leadTemperature: {
+        value,
+        score,
+        provider: "test",
+        timestamp: createdAt,
+      },
+    });
+
+  it("counts leads per temperature and leaves out unreliable labels", () => {
+    expect(
+      analyze([lead("Hot"), lead("Hot"), lead("Cold"), lead("Warm", 0.4)])
+        .leads,
+    ).toEqual([
+      { temperature: "Hot", count: 2 },
+      { temperature: "Warm", count: 0 },
+      { temperature: "Cold", count: 1 },
+    ]);
+  });
+
+  it("has none only when no response was ever labelled", () => {
+    expect(analyze([conversation(["Asha", null, null])]).leads).toBeNull();
+    expect(
+      buildFormAnalytics({
+        fields: FIELDS,
+        conversations: [lead("Hot", 0.9, new Date(NOW - 50 * DAY))],
+        period: { range: "30d", timeZone: "UTC" },
+        now: NOW,
+      }).leads?.map(({ count }) => count),
+    ).toEqual([0, 0, 0]);
   });
 });
 

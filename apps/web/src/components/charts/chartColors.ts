@@ -3,6 +3,9 @@ export const CHART_COLORS = {
   axis: "hsl(var(--muted-foreground))",
   grid: "hsl(var(--border))",
   hover: "hsl(var(--emphasis) / 0.6)",
+  /** The same colors as in the other sections of form analytics. */
+  finished: "#2563eb",
+  didNotFinish: "#f47230",
   /** Everything that has no color of its own. */
   other: "#b3b3b3",
 } as const;

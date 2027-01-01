@@ -6,9 +6,10 @@ import { Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-import { timeAgo } from "@/lib/utils";
+import { cn, timeAgo } from "@/lib/utils";
 import { api } from "@/trpc/react";
-import { filterAnswers } from "./analytics.utils";
+import { filterAnswers, toSearchable } from "./analytics.utils";
+import { useAnalyticsPeriod } from "./analyticsPeriod";
 
 /** Rows added each time the end of the list comes near. */
 const PAGE_SIZE = 50;
@@ -31,6 +32,7 @@ type AnswerBrowserProps = {
    * and their previews load only once they scroll into view.
    */
   getSearchText?: (value: string) => string;
+  isCompact?: boolean;
 };
 
 /**
@@ -46,7 +48,9 @@ export function AnswerBrowser({
   totalCount,
   renderValue,
   getSearchText,
+  isCompact = false,
 }: AnswerBrowserProps) {
+  const period = useAnalyticsPeriod();
   const listRef = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState("");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -54,7 +58,7 @@ export function AnswerBrowser({
   const hasMoreThanLatest = totalCount > latestAnswers.length;
 
   const allAnswersQuery = api.conversation.questionAnswers.useQuery(
-    { formId, questionId },
+    { formId, questionId, ...period },
     { enabled: isAllWanted && hasMoreThanLatest },
   );
   const answers = allAnswersQuery.data ?? latestAnswers;
@@ -131,7 +135,10 @@ export function AnswerBrowser({
         tabIndex={0}
         role="region"
         aria-label={`Answers to ${label}`}
-        className="relative h-72 overflow-y-auto pr-3 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+        className={cn(
+          "relative overflow-y-auto pr-3 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2",
+          isCompact ? "h-40" : "h-72",
+        )}
         onScroll={({ currentTarget: list }) => {
           const distanceToEnd =
             list.scrollHeight - list.scrollTop - list.clientHeight;
@@ -248,6 +255,11 @@ function ResponseLink({
   answer: QuestionAnswer;
 }) {
   const time = timeAgo(answer.startedAt);
+  // The answer to "What is your name?" does not need the name twice.
+  const isAnswerTheName =
+    answer.personName !== null &&
+    toSearchable(answer.personName.trim()) ===
+      toSearchable(answer.value.trim());
 
   return (
     <Link
@@ -259,7 +271,7 @@ function ResponseLink({
       }
       className="block max-w-2/5 shrink-0 truncate text-muted-foreground text-sm leading-6 underline-offset-4 hover:underline"
     >
-      {answer.personName ?? time}
+      {isAnswerTheName ? time : answer.personName ?? time}
     </Link>
   );
 }

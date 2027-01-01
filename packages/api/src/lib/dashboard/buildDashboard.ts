@@ -1,4 +1,5 @@
 import { isConversationInProgress } from "@convoform/common";
+import { createDayCounter, getDaySpans, toDayString } from "../calendarDays";
 import { getQuantile } from "../formAnalytics/numberStats";
 import { DASHBOARD_RANGES } from "./types";
 import type {
@@ -12,7 +13,6 @@ import type {
   DashboardTotals,
 } from "./types";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_CHART_FORMS = 4;
 /** Long enough for the longest range, which decides who gets a color. */
 const CHART_FORMS_DAYS = Math.max(...DASHBOARD_RANGES);
@@ -76,39 +76,6 @@ export function buildDashboard({
 
 type DatedConversation = DashboardConversation & { daysAgo: number };
 
-/** Numbers calendar days in a time zone, so they can be subtracted. */
-function createDayCounter(timeZone: string) {
-  const format = createDayFormat(timeZone);
-
-  return (date: Date) => {
-    const parts = Object.fromEntries(
-      format.formatToParts(date).map(({ type, value }) => [type, value]),
-    );
-    return (
-      Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) /
-      DAY_MS
-    );
-  };
-}
-
-function createDayFormat(timeZone: string) {
-  const options = {
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-  } as const;
-  try {
-    return new Intl.DateTimeFormat("en-US", { ...options, timeZone });
-  } catch {
-    // A browser can know a time zone that this server does not.
-    return new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" });
-  }
-}
-
-function toDayString(day: number) {
-  return new Date(day * DAY_MS).toISOString().slice(0, 10);
-}
-
 function getTotals(conversations: DatedConversation[]): DashboardTotals {
   const finishTimes = conversations
     .flatMap(({ createdAt, finishedAt }) =>
@@ -124,7 +91,6 @@ function getTotals(conversations: DatedConversation[]): DashboardTotals {
   };
 }
 
-/** Counted back from today, so only the oldest one can be a day short. */
 function getBuckets(
   conversations: DatedConversation[],
   {
@@ -134,18 +100,17 @@ function getBuckets(
   }: { range: DashboardRange; today: number; chartFormIds: string[] },
 ): DashboardBucket[] {
   const size = BUCKET_DAYS[range];
-  const newestFirst = Array.from(
-    { length: Math.ceil(range / size) },
-    (_, index): DashboardBucket => ({
-      from: toDayString(today - Math.min((index + 1) * size, range) + 1),
-      to: toDayString(today - index * size),
+  const buckets = getDaySpans(today - range + 1, today, size).map(
+    ({ first, last }): DashboardBucket => ({
+      from: toDayString(first),
+      to: toDayString(last),
       startedCount: 0,
       startedByForm: {},
     }),
   );
 
   for (const { daysAgo, formId } of conversations) {
-    const bucket = newestFirst[Math.floor(daysAgo / size)];
+    const bucket = buckets[buckets.length - 1 - Math.floor(daysAgo / size)];
     if (!bucket) continue;
     bucket.startedCount += 1;
     if (chartFormIds.includes(formId)) {
@@ -153,7 +118,7 @@ function getBuckets(
     }
   }
 
-  return newestFirst.reverse();
+  return buckets;
 }
 
 /** Most started first. */

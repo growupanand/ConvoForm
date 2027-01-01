@@ -1,4 +1,8 @@
-import type { QuestionAnalytics, QuestionAnswer } from "@convoform/api";
+import type {
+  FormAnalytics,
+  QuestionAnalytics,
+  QuestionAnswer,
+} from "@convoform/api";
 
 export function pluralize(count: number, one: string, many = `${one}s`) {
   return `${count} ${count === 1 ? one : many}`;
@@ -8,13 +12,134 @@ export function getPercentage(part: number, total: number) {
   return total > 0 ? Math.round((part / total) * 100) : 0;
 }
 
+type FunnelStep = {
+  label: string;
+  count: number;
+  /** Part of everyone who started, from 0 to 1. */
+  share: number;
+  /** How many were lost since the step before. */
+  note: string;
+};
+
+/** From everyone who started to those who finished. */
+export function getFunnelSteps({
+  respondentCount,
+  leftWithoutAnswerCount,
+  finishedCount,
+  hasFewRespondents,
+}: Pick<
+  FormAnalytics,
+  | "respondentCount"
+  | "leftWithoutAnswerCount"
+  | "finishedCount"
+  | "hasFewRespondents"
+>): FunnelStep[] {
+  const answeredCount = respondentCount - leftWithoutAnswerCount;
+  const getShare = (count: number) =>
+    respondentCount > 0 ? count / respondentCount : 0;
+  // Percentages of a handful of people would only mislead.
+  const describe = (count: number, lostCount: number) =>
+    hasFewRespondents
+      ? `${lostCount} left before this`
+      : `${getPercentage(count, respondentCount)}% of all, ${lostCount} left before this`;
+
+  return [
+    {
+      label: "Started",
+      count: respondentCount,
+      share: getShare(respondentCount),
+      note: "opened the form",
+    },
+    {
+      label: "Answered a question",
+      count: answeredCount,
+      share: getShare(answeredCount),
+      note: describe(answeredCount, leftWithoutAnswerCount),
+    },
+    {
+      label: "Finished",
+      count: finishedCount,
+      share: getShare(finishedCount),
+      note: describe(finishedCount, answeredCount - finishedCount),
+    },
+  ];
+}
+
 /** Id of a question's answer card, so other sections can link to it. */
 export function getQuestionAnchor(questionId: string) {
   return `question-${encodeURIComponent(questionId)}`;
 }
 
+/** Above this a text answer is something to read, not a name or an email. */
+const MAX_SHORT_TEXT_LENGTH = 40;
+
+type ArrangedQuestion = Pick<
+  QuestionAnalytics,
+  "isRemoved" | "summary" | "latestAnswers"
+>;
+
+function isShortText({ summary, latestAnswers }: ArrangedQuestion) {
+  const isText =
+    summary.type === "text"
+      ? !summary.isParagraph
+      : // A question that became a group, with only its old text answers.
+        summary.type === "group" && summary.totalEntries === 0;
+  if (!isText) return false;
+  const totalLength = latestAnswers.reduce(
+    (sum, { value }) => sum + value.length,
+    0,
+  );
+  return totalLength <= latestAnswers.length * MAX_SHORT_TEXT_LENGTH;
+}
+
+/** Charts first, then things to read, then short texts such as names. */
+function getRank(question: ArrangedQuestion) {
+  if (question.isRemoved) return 3;
+  if (isShortText(question)) return 2;
+  return ["text", "file", "media"].includes(question.summary.type) ? 1 : 0;
+}
+
+/**
+ * Puts the answers that say the most first, and fills a grid of two columns.
+ * `hasExtraCard` keeps a place for one more card at the end.
+ */
+export function arrangeQuestions<TQuestion extends ArrangedQuestion>(
+  questions: TQuestion[],
+  hasExtraCard: boolean,
+) {
+  const cards = questions
+    .map((question) => {
+      const isCompact = isShortText(question);
+      return {
+        question,
+        isCompact,
+        isWide:
+          !isCompact &&
+          (question.summary.type === "group" ||
+            question.summary.type === "text"),
+      };
+    })
+    .sort(
+      (first, second) => getRank(first.question) - getRank(second.question),
+    );
+
+  // The card that is alone in its row, if any, until another one joins it.
+  let alone: (typeof cards)[number] | null = null;
+  for (const card of cards) {
+    if (card.isWide) {
+      if (alone) alone.isWide = true;
+      alone = null;
+    } else {
+      alone = alone ? null : card;
+    }
+  }
+  if (alone && !hasExtraCard) alone.isWide = true;
+
+  return { cards, isExtraCardWide: alone === null };
+}
+
 /** Ignores case and accents, so "jose" finds "José". */
-function toSearchable(text: string) {
+export function toSearchable(text: string) {
   return text
     .normalize("NFKD")
     .replace(/\p{Diacritic}/gu, "")

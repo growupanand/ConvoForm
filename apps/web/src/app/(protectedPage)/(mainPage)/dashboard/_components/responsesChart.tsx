@@ -13,8 +13,9 @@ import {
 } from "recharts";
 
 import { CHART_COLORS } from "@/components/charts/chartColors";
+import { formatDay, formatDaySpan } from "@/components/charts/chartDates";
 import { ChartTooltip } from "@/components/charts/chartTooltip";
-import { formatBucket, formatDay } from "./dashboard.utils";
+import { StackedBarSegment } from "@/components/charts/stackedBarSegment";
 
 export const OTHER_FORMS = "other";
 
@@ -104,7 +105,7 @@ export function ResponsesChart({ buckets, series, highlightedKey }: Props) {
                 const { counts } = bar.payload as Point;
                 const has = (other: FormSeries) => Boolean(counts[other.key]);
                 return (
-                  <Segment
+                  <StackedBarSegment
                     {...bar}
                     isTop={!series.slice(index + 1).some(has)}
                     isBottom={!series.slice(0, index).some(has)}
@@ -128,7 +129,7 @@ function toPoint(bucket: DashboardBucket): Point {
 
   return {
     label: formatDay(bucket.from),
-    title: formatBucket(bucket),
+    title: formatDaySpan(bucket),
     started: bucket.startedCount,
     counts: {
       ...bucket.startedByForm,
@@ -142,32 +143,4 @@ function describe({ counts }: Point, series: FormSeries[]) {
     .filter(({ key }) => counts[key])
     .map(({ key, label }) => `${label} ${counts[key]}`)
     .join(", ");
-}
-
-const RADIUS = 4;
-const GAP = 2;
-
-/** Recharts rounds every part of a stack. Only the top one should be round. */
-function Segment({
-  x,
-  y,
-  width,
-  height,
-  fill,
-  fillOpacity,
-  isTop,
-  isBottom,
-}: BarShapeProps & { isTop: boolean; isBottom: boolean }) {
-  if (!(height > 0)) return null;
-  const bottom = y + height - (isBottom ? 0 : Math.min(GAP, height / 2));
-  const right = x + width;
-  const radius = isTop ? Math.min(RADIUS, width / 2, bottom - y) : 0;
-
-  return (
-    <path
-      fill={fill}
-      fillOpacity={fillOpacity}
-      d={`M${x},${bottom}V${y + radius}Q${x},${y} ${x + radius},${y}H${right - radius}Q${right},${y} ${right},${y + radius}V${bottom}Z`}
-    />
-  );
 }

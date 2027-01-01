@@ -1,12 +1,15 @@
 import { and, desc, eq, inArray, sql } from "@convoform/db";
 import {
+  type ConversationLabel,
   conversation,
   fileUpload,
+  formVersion,
   notOwnerPreview,
 } from "@convoform/db/src/schema";
 
 import { assertFormInOrg, formNotFoundError } from "../../lib/formAccess";
 import {
+  type AnalyticsPeriod,
   type FormAnalytics,
   type QuestionAnswer,
   type StoredResponse,
@@ -21,10 +24,18 @@ type OrgActionContext = ActionContext & { orgId: string };
 
 /** Everything the analytics page of one form shows, from one read. */
 export async function getFormAnalytics(
-  formId: string,
+  { formId, ...period }: AnalyticsPeriod & { formId: string },
   ctx: OrgActionContext,
 ): Promise<FormAnalytics> {
   const { fields, conversations } = await loadResponses(formId, ctx);
+  const versions = await ctx.db
+    .select({
+      versionNumber: formVersion.versionNumber,
+      publishedAt: formVersion.publishedAt,
+    })
+    .from(formVersion)
+    .where(eq(formVersion.formId, formId))
+    .orderBy(formVersion.versionNumber);
 
   const fileIds = conversations.flatMap(({ formFieldResponses }) =>
     formFieldResponses.flatMap(({ fieldConfiguration, fieldValue }) =>
@@ -53,7 +64,13 @@ export async function getFormAnalytics(
           )
       : [];
 
-  return buildFormAnalytics({ fields, conversations, files });
+  return buildFormAnalytics({
+    fields,
+    conversations,
+    files,
+    versions,
+    period,
+  });
 }
 
 /**
@@ -62,13 +79,15 @@ export async function getFormAnalytics(
  * a large form stays cheap without caching anyone's answers in memory.
  */
 export async function getQuestionAnswers(
-  { formId, questionId }: { formId: string; questionId: string },
+  {
+    formId,
+    questionId,
+    ...period
+  }: AnalyticsPeriod & { formId: string; questionId: string },
   ctx: OrgActionContext,
 ): Promise<QuestionAnswer[]> {
-  return buildQuestionAnswers(
-    await loadResponses(formId, ctx, { questionId }),
-    questionId,
-  );
+  const responses = await loadResponses(formId, ctx, { questionId });
+  return buildQuestionAnswers({ ...responses, period }, questionId);
 }
 
 async function loadResponses(
@@ -96,6 +115,8 @@ async function loadResponses(
         replyNeededFollowUp: questionId
           ? sql<null>`null`
           : selectFollowUpFlags(),
+        // Only this label: the metadata also holds the IP address.
+        leadTemperature: sql<ConversationLabel | null>`${conversation.metaData}->'labels'->'temperature'`,
       })
       .from(conversation)
       .where(

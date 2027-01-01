@@ -4,22 +4,29 @@ import {
 } from "@convoform/common";
 import type { FieldConfiguration } from "@convoform/db/src/schema";
 import { getRepeatableGroupResponseEntries } from "@convoform/db/src/schema/formFields/repeatableGroup";
+import { toDayString } from "../calendarDays";
 import {
   type ChoiceAnswer,
   countChoiceOptions,
   getOtherAnswer,
 } from "./choiceAnswers";
+import { countLeads, hasLeadTemperature } from "./leads";
 import { getNumberStats, getQuantile } from "./numberStats";
+import { resolvePeriod } from "./period";
 import { type NormalizedResponse, normalizeResponse } from "./storedResponse";
+import { buildTimeline } from "./timeline";
 import type {
   AnalyticsConversation,
   AnalyticsField,
   AnalyticsFile,
+  AnalyticsPeriod,
   FormAnalytics,
-  PersonProgress,
+  PeriodTotals,
+  PublishedVersion,
   QuestionAnalytics,
   QuestionAnswer,
   QuestionSummary,
+  Respondent,
 } from "./types";
 
 /** Answers sent with the page. Forms with few respondents send all of them. */
@@ -59,41 +66,59 @@ type BuildFormAnalyticsInput = {
   /** Newest first, without owner previews. */
   conversations: AnalyticsConversation[];
   files?: AnalyticsFile[];
+  /** Every response, in UTC, unless told otherwise. */
+  period?: AnalyticsPeriod;
   now?: number;
 };
 
+const ALL_TIME: AnalyticsPeriod = { range: "all", timeZone: "UTC" };
+
 export function buildFormAnalytics({
+  fields,
+  conversations,
   files = [],
+  versions = [],
+  period = ALL_TIME,
   now = Date.now(),
-  ...input
-}: BuildFormAnalyticsInput): FormAnalytics {
+}: BuildFormAnalyticsInput & {
+  versions?: PublishedVersion[];
+}): FormAnalytics {
+  const resolvedPeriod = resolvePeriod(period, now);
+  const respondents = conversations.filter(
+    (conversation) => !isConversationInProgress(conversation, now),
+  );
+  const inPeriod = respondents.filter(resolvedPeriod.includes);
   const { questions, finishTimes, people, ...totals } = collectResponses({
-    ...input,
-    now,
+    fields,
+    respondents: inPeriod,
   });
   const filesById = new Map(files.map((file) => [file.id, file]));
   const publishedIds = new Set(
     questions.filter(({ isRemoved }) => !isRemoved).map(({ id }) => id),
   );
-  const hasFewRespondents = people.length < FEW_RESPONDENTS_LIMIT;
+  // All time, so that another period never swaps one section for another.
+  const hasFewRespondents = respondents.length < FEW_RESPONDENTS_LIMIT;
   const maxLatestAnswers = hasFewRespondents
     ? Number.POSITIVE_INFINITY
     : MAX_LATEST_ANSWERS;
 
   return {
     ...totals,
+    range: period.range,
+    since:
+      resolvedPeriod.firstDay === null
+        ? null
+        : toDayString(resolvedPeriod.firstDay),
+    allTimeRespondentCount: respondents.length,
+    liveCount: conversations.length - respondents.length,
+    timeline: buildTimeline(people, versions, resolvedPeriod),
+    leads: respondents.some(hasLeadTemperature) ? countLeads(inPeriod) : null,
+    previous:
+      resolvedPeriod.firstDay === null
+        ? null
+        : getTotals(fields, respondents.filter(resolvedPeriod.includesBefore)),
     finishedCount: finishTimes.length,
-    // The median, because one person who comes back days later would move an
-    // average by hours.
-    medianFinishTimeMs:
-      finishTimes.length > 0
-        ? Math.round(
-            getQuantile(
-              finishTimes.sort((a, b) => a - b),
-              0.5,
-            ),
-          )
-        : null,
+    medianFinishTimeMs: getMedian(finishTimes),
     mostAnswersByOnePerson: Math.max(
       0,
       ...people.map(
@@ -106,8 +131,38 @@ export function buildFormAnalytics({
     questions: questions.map((question) =>
       toQuestionAnalytics(question, { filesById, now, maxLatestAnswers }),
     ),
-    people: hasFewRespondents ? people : null,
+    hasFewRespondents,
   };
+}
+
+function getTotals(
+  fields: AnalyticsField[],
+  respondents: AnalyticsConversation[],
+): PeriodTotals {
+  const { respondentCount, leftWithoutAnswerCount, finishTimes } =
+    collectResponses({ fields, respondents });
+
+  return {
+    respondentCount,
+    leftWithoutAnswerCount,
+    finishedCount: finishTimes.length,
+    medianFinishTimeMs: getMedian(finishTimes),
+  };
+}
+
+/**
+ * The median, because one person who comes back days later would move an
+ * average by hours.
+ */
+function getMedian(times: number[]): number | null {
+  return times.length > 0
+    ? Math.round(
+        getQuantile(
+          times.toSorted((a, b) => a - b),
+          0.5,
+        ),
+      )
+    : null;
 }
 
 /**
@@ -115,10 +170,20 @@ export function buildFormAnalytics({
  * only the answers people typed themselves, because the options are counted.
  */
 export function buildQuestionAnswers(
-  input: Omit<BuildFormAnalyticsInput, "files">,
+  {
+    fields,
+    conversations,
+    period = ALL_TIME,
+    now = Date.now(),
+  }: Omit<BuildFormAnalyticsInput, "files">,
   questionId: string,
 ): QuestionAnswer[] {
-  const question = collectResponses(input).questions.find(
+  const { includes } = resolvePeriod(period, now);
+  const respondents = conversations.filter(
+    (conversation) =>
+      !isConversationInProgress(conversation, now) && includes(conversation),
+  );
+  const question = collectResponses({ fields, respondents }).questions.find(
     ({ id }) => id === questionId,
   );
   return question ? getListedAnswers(question) : [];
@@ -126,21 +191,19 @@ export function buildQuestionAnswers(
 
 function collectResponses({
   fields,
-  conversations,
-  now = Date.now(),
-}: Omit<BuildFormAnalyticsInput, "files">) {
+  respondents,
+}: {
+  fields: AnalyticsField[];
+  /** Newest first, without people who are still filling in the form. */
+  respondents: AnalyticsConversation[];
+}) {
   const questions = createQuestionList(fields);
-  const people: PersonProgress[] = [];
+  const people: Respondent[] = [];
   const finishTimes: number[] = [];
   let leftWithoutAnswerCount = 0;
   let leftAfterLastQuestionCount = 0;
 
-  const respondents = conversations.filter(
-    (conversation) => !isConversationInProgress(conversation, now),
-  );
-
-  respondents.forEach((conversation, index) => {
-    const isFinished = conversation.finishedAt !== null;
+  for (const conversation of respondents) {
     const personName = getPersonName(conversation);
     const steps = conversation.formFieldResponses
       .map(normalizeResponse)
@@ -169,7 +232,6 @@ function collectResponses({
       if (question) question.followUpCount += 1;
     }
 
-    let leftAtQuestionId: string | null = null;
     if (conversation.finishedAt) {
       finishTimes.push(
         conversation.finishedAt.getTime() - conversation.createdAt.getTime(),
@@ -187,7 +249,6 @@ function collectResponses({
 
       if (leftAt) {
         leftAt.question.leftHereCount += 1;
-        leftAtQuestionId = leftAt.question.id;
       } else if (answeredQuestionIds.size > 0) {
         leftAfterLastQuestionCount += 1;
       }
@@ -195,21 +256,17 @@ function collectResponses({
     }
 
     people.push({
-      conversationId: conversation.id,
-      name: personName ?? `Response ${respondents.length - index}`,
       startedAt: conversation.createdAt,
-      isFinished,
+      isFinished: conversation.finishedAt !== null,
       answeredQuestionIds: [...answeredQuestionIds],
-      leftAtQuestionId,
     });
-  });
+  }
 
   return {
     questions: questions.list(),
     people,
     finishTimes,
     respondentCount: respondents.length,
-    liveCount: conversations.length - respondents.length,
     leftWithoutAnswerCount,
     leftAfterLastQuestionCount,
   };

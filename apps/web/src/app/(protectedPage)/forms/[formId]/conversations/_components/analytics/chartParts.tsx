@@ -1,21 +1,23 @@
+import Link from "next/link";
+
 import { cn } from "@/lib/utils";
 
 /** The same meaning keeps the same color in every section. */
 export const CHART_COLORS = {
   answered: "bg-brand-600",
   leftHere: "bg-[#f47230]",
-  notReached: "bg-emphasis",
+  lead: "bg-[#6a4ce2]",
 } as const;
 
 type ChartColor = keyof typeof CHART_COLORS;
+type LegendColor = Exclude<ChartColor, "lead">;
 
-const LEGEND_LABELS: Record<ChartColor, string> = {
+const LEGEND_LABELS: Record<LegendColor, string> = {
   answered: "Answered",
   leftHere: "Left here",
-  notReached: "Not reached",
 };
 
-export function ChartLegend({ colors }: { colors: ChartColor[] }) {
+export function ChartLegend({ colors }: { colors: LegendColor[] }) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
       {colors.map((color) => (
@@ -37,12 +39,14 @@ type ChartRow = { label: string; count: number };
 export function BarList({
   rows,
   fullCount,
+  color = "answered",
 }: {
-  rows: ChartRow[];
+  rows: (ChartRow & { href?: string })[];
+  color?: ChartColor;
   /** The count a full-width bar stands for. Defaults to the highest count. */
   fullCount?: number;
 }) {
-  const highest = fullCount ?? Math.max(1, ...rows.map((row) => row.count));
+  const highest = Math.max(1, fullCount ?? 0, ...rows.map((row) => row.count));
 
   return (
     <ul className="grid content-start gap-2">
@@ -52,12 +56,23 @@ export function BarList({
           key={`${row.label}-${index}`}
           className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_2.5rem] items-center gap-3"
         >
-          <span className="wrap-anywhere">{row.label}</span>
+          <span className="wrap-anywhere">
+            {row.href ? (
+              <Link
+                href={row.href}
+                className="underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-current"
+              >
+                {row.label}
+              </Link>
+            ) : (
+              row.label
+            )}
+          </span>
           <span
             aria-hidden="true"
             className={cn(
               "h-3 rounded-r-sm rounded-l-[2px]",
-              CHART_COLORS.answered,
+              CHART_COLORS[color],
             )}
             style={{ width: `${(row.count / highest) * 100}%` }}
           />

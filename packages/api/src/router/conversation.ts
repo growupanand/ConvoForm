@@ -4,7 +4,6 @@ import {
   conversation,
   form,
   notOwnerPreview,
-  restoreDateFields,
   updateConversationSchema,
 } from "@convoform/db/src/schema";
 import { TRPCError } from "@trpc/server";
@@ -21,59 +20,48 @@ import {
   assertConversationToken,
   getVerifiedConversationToken,
 } from "../lib/conversationToken";
+import { ANALYTICS_RANGES } from "../lib/formAnalytics";
 import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { publicProcedure } from "../procedures/publicProcedure";
 import { createTRPCRouter } from "../trpc";
 
+const analyticsPeriodShape = {
+  range: z.enum(ANALYTICS_RANGES).default("all"),
+  timeZone: z.string().min(1).max(100).default("UTC"),
+};
+
 export const conversationRouter = createTRPCRouter({
-  getAll: authProtectedProcedure
+  /**
+   * The list beside the responses of a form. Only what a row shows: answers and
+   * chats of a busy form are megabytes.
+   */
+  getAll: orgProtectedProcedure
     .input(
       z.object({
         formId: z.string().min(1),
       }),
     )
-    .query(async ({ input, ctx }) => {
-      if (!ctx.auth.orgId) {
-        throw new Error("Organization ID is missing");
-      }
-      const existConversations = await ctx.db.query.conversation.findMany({
+    .query(({ input, ctx }) =>
+      ctx.db.query.conversation.findMany({
+        columns: {
+          id: true,
+          name: true,
+          createdAt: true,
+          updatedAt: true,
+          finishedAt: true,
+          isInProgress: true,
+          channelType: true,
+        },
         where: (conversation, { eq, and }) =>
           and(
             eq(conversation.formId, input.formId),
-            // biome-ignore lint/style/noNonNullAssertion: ignored
-            eq(conversation.organizationId, ctx.auth.orgId!),
+            eq(conversation.organizationId, ctx.orgId),
             notOwnerPreview(conversation),
           ),
         orderBy: (conversation, { desc }) => [desc(conversation.createdAt)],
-      });
-
-      const existConversationsFormatted = existConversations.map(
-        (conversation) => {
-          const formFieldResponses = conversation.formFieldResponses.map(
-            (collection) => {
-              if (collection.fieldConfiguration === undefined) {
-                return collection;
-              }
-
-              return {
-                ...collection,
-                fieldConfiguration: restoreDateFields(
-                  collection.fieldConfiguration,
-                ),
-              };
-            },
-          );
-          return {
-            ...conversation,
-            formFieldResponses,
-            transcript: conversation.transcript ?? [],
-          };
-        },
-      );
-
-      return existConversationsFormatted;
-    }),
+      }),
+    ),
 
   getOne: publicProcedure
     .input(
@@ -302,14 +290,16 @@ export const conversationRouter = createTRPCRouter({
     .input(
       z.object({
         formId: z.string().min(1),
+        ...analyticsPeriodShape,
       }),
     )
-    .query(({ input, ctx }) => getFormAnalytics(input.formId, ctx)),
+    .query(({ input, ctx }) => getFormAnalytics(input, ctx)),
   questionAnswers: orgProtectedProcedure
     .input(
       z.object({
         formId: z.string().min(1),
         questionId: z.string().min(1),
+        ...analyticsPeriodShape,
       }),
     )
     .query(({ input, ctx }) => getQuestionAnswers(input, ctx)),

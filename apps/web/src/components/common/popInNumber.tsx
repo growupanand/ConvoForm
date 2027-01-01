@@ -33,7 +33,8 @@ function buildDigits(from: string | null, to: string): ReactNode[] {
   const flushPlain = (key: string) => {
     if (!plainText) return;
     nodes.push(
-      <span className="t-digit" data-same="" key={key}>
+      // Each part is a flex item, which would drop its outer spaces.
+      <span className="t-digit whitespace-pre" data-same="" key={key}>
         {plainText}
       </span>,
     );

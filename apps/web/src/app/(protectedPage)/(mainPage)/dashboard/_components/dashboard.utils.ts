@@ -1,5 +1,4 @@
 import type {
-  DashboardBucket,
   DashboardForm,
   DashboardRange,
   DashboardTotals,
@@ -24,24 +23,6 @@ export function describeBefore(value: string | null, range: DashboardRange) {
   return value === null
     ? "No earlier responses"
     : `${value} in the ${range} days before`;
-}
-
-/** The days are calendar days already, so they must not shift again. */
-export function formatDay(day: string) {
-  return new Date(day).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-}
-
-export function formatBucket({
-  from,
-  to,
-}: Pick<DashboardBucket, "from" | "to">) {
-  return from === to
-    ? formatDay(from)
-    : `${formatDay(from)} – ${formatDay(to)}`;
 }
 
 /**
