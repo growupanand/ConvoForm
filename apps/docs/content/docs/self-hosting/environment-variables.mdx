@@ -6,7 +6,7 @@ description: Every setting, what it does and when you need it.
 Set these in the `.env` file in the project's main folder. `.env.example` has a copy of each one with a comment.
 
 <Callout title="Docker Compose doesn't pass everything on">
-The `web` service reads all of `.env`. The other two services only get the variables listed for them in `docker-compose.yml`. Values set there also win over `.env`.
+The `web` and `channels-server` services read all of `.env`. The `websocket-server` service only gets the variables listed for it in `docker-compose.yml`. Values set there also win over `.env`.
 </Callout>
 
 ## Required
@@ -25,6 +25,7 @@ The `web` service reads all of `.env`. The other two services only get the varia
 | Variable | What it is |
 | --- | --- |
 | `NEXT_PUBLIC_APP_URL` | The public address of the app |
+| `INTERNAL_APP_URL` | Where the Telegram server reaches the app, if that isn't the public address. `docker-compose.yml` sets it. |
 | `NEXT_PUBLIC_WEBSOCKET_URL` | The address of the live update server, starting with `ws://` or `wss://` |
 | `BETTER_AUTH_URL` | The address used for sign-in. Uses `NEXT_PUBLIC_APP_URL` if empty. |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | Other addresses that may use sign-in, separated by commas |

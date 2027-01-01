@@ -13,6 +13,9 @@ export const apiEnvSchema = {
       (val) => !!val || !!process.env.VERCEL_URL,
       "NEXT_PUBLIC_APP_URL or VERCEL_URL is required",
     ),
+  // Where other servers reach the web app, when that differs from
+  // NEXT_PUBLIC_APP_URL. In Docker, localhost is the calling container itself.
+  INTERNAL_APP_URL: z.string().url().optional(),
   VERCEL_URL: z.string().optional(),
   BETTER_AUTH_SECRET: z.string().min(1),
   BETTER_AUTH_URL: z.url().optional(),

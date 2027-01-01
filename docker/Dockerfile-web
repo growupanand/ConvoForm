@@ -24,6 +24,8 @@ WORKDIR /app
 ENV BUN_INSTALL_BIN=/usr/local/bin
 RUN bun add -g turbo@2.11.17
 COPY . .
+# packages/ai lists undici only so that prune keeps it in bun.lock.
+# Without it the frozen install below fails.
 RUN turbo prune web --docker
  
 # Add lockfile and package.json's of isolated subworkspace

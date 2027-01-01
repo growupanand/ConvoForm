@@ -81,9 +81,10 @@ Open [http://localhost:3000](http://localhost:3000).
 `docker-compose.yml` is set up for `localhost`. To run ConvoForm on a domain:
 
 1. In `docker-compose.yml`, replace `http://localhost:3000` and `ws://localhost:8787` in the `web` service. They appear twice: under `args` and under `environment`. Use your `https://` and `wss://` addresses.
-2. In `.env`, set `BETTER_AUTH_URL` to the same `https://` address.
-3. Point your reverse proxy at ports 3000 and 8787. The second one must allow WebSockets.
-4. Run `docker compose up --build` again. The addresses are built into the app, so a restart isn't enough.
+2. In the `channels-server` service, set `NEXT_PUBLIC_APP_URL` to the same `https://` address. Telegram uses it for links to your forms.
+3. In `.env`, set `BETTER_AUTH_URL` to the same `https://` address.
+4. Point your reverse proxy at ports 3000 and 8787. The second one must allow WebSockets.
+5. Run `docker compose up --build` again. The addresses are built into the app, so a restart isn't enough.
 
 Use HTTPS. Browsers only allow camera access on secure pages, so photo and video questions need it.
 

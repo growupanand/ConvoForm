@@ -52,6 +52,9 @@ Default port: `4001` (configurable via `CHANNELS_SERVER_PORT` env var).
 | `CHANNELS_SERVER_PORT` | No | Server port (default: `4001`) |
 | `ENCRYPTION_KEY` | Yes | Key for decrypting stored bot tokens |
 | `INTERNAL_EMAIL_API_SECRET` | Yes | Lets the web app set up and tear down bots. Must match the web app, or bots can't be connected or switched |
+| `BETTER_AUTH_SECRET` | Yes | Same value as the web app. The server doesn't start without it |
+| `NEXT_PUBLIC_APP_URL` | Yes | Public address of the web app, used in links sent to respondents |
+| `INTERNAL_APP_URL` | No | Where this server reaches the web app, if not at `NEXT_PUBLIC_APP_URL` (`http://web:3000` in Docker) |
 | `AI_API_KEY` | Yes | API key for the default AI model |
 | `CONVERSATION_MODEL` | Yes | Default AI model as `provider:model`, same as the web app |
 | `AI_CREDENTIALS_MASTER_KEY` | No | Decrypts organization AI keys (BYOK). Must match the web app |
