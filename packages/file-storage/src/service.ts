@@ -110,8 +110,15 @@ export type FileDownloadInput = z.infer<typeof fileDownloadInputSchema>;
  * File storage service for handling uploads and downloads
  */
 export class FileStorageService {
-  private client = getR2Client();
-  private config = getR2Config();
+  // Read on use, not on creation: the API router imports the shared instance,
+  // so a server without R2 would otherwise fail on every request.
+  private get client() {
+    return getR2Client();
+  }
+
+  private get config() {
+    return getR2Config();
+  }
 
   /**
    * Generate a unique file name to prevent conflicts
