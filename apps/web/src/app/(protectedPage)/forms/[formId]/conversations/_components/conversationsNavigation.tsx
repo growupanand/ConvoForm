@@ -6,12 +6,26 @@ import Spinner from "@/components/common/spinner";
 import { isConversationInProgress } from "@/lib/conversationStatus";
 import { cn, timeAgo } from "@/lib/utils";
 
+/** What a row shows, without answers and chat. */
+type ListedConversation = Pick<
+  Conversation,
+  | "id"
+  | "name"
+  | "createdAt"
+  | "updatedAt"
+  | "finishedAt"
+  | "isInProgress"
+  | "channelType"
+>;
+
 type DateGroup = {
   label: string;
-  conversations: Conversation[];
+  conversations: ListedConversation[];
 };
 
-function groupConversationsByDate(conversations: Conversation[]): DateGroup[] {
+function groupConversationsByDate(
+  conversations: ListedConversation[],
+): DateGroup[] {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const yesterday = new Date(today);
@@ -64,7 +78,7 @@ function groupConversationsByDate(conversations: Conversation[]): DateGroup[] {
 }
 
 interface ConversationsCardProps extends React.HTMLAttributes<HTMLDivElement> {
-  conversations: Conversation[];
+  conversations: ListedConversation[];
   formId: string;
 }
 
@@ -84,7 +98,7 @@ export function ConversationsNavigation({
 
   const dateGroups = groupConversationsByDate(conversations);
 
-  const createNavigationItems = (groupConversations: Conversation[]) =>
+  const createNavigationItems = (groupConversations: ListedConversation[]) =>
     groupConversations.map((conversation) => {
       const inProgress = isConversationInProgress(conversation);
 

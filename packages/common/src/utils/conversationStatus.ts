@@ -1,4 +1,7 @@
-import { ACTIVE_CONVERSATION_WINDOW_MS } from "../constants/conversation";
+import {
+  ACTIVE_CONVERSATION_WINDOW_MS,
+  STALE_IN_PROGRESS_MS,
+} from "../constants/conversation";
 
 type ConversationStatusInput = {
   finishedAt: Date | string | null;
@@ -12,6 +15,9 @@ type ConversationStatusInput = {
  * authoritative: closing the tab flips them to abandoned immediately. Channel
  * conversations (WhatsApp, Telegram, ...) have no websocket lifecycle, so a
  * recently updated row stays active while the next inbound message is handled.
+ *
+ * A flag that nothing touched for a day is ignored, because the event that
+ * clears it can get lost.
  */
 export function isConversationInProgress(
   conversation: ConversationStatusInput,
@@ -21,8 +27,12 @@ export function isConversationInProgress(
     return false;
   }
 
+  const updatedAt = new Date(conversation.updatedAt).getTime();
+  const isUpdatedWithin = (ms: number) =>
+    Number.isFinite(updatedAt) && now - updatedAt < ms;
+
   if (conversation.isInProgress) {
-    return true;
+    return isUpdatedWithin(STALE_IN_PROGRESS_MS);
   }
 
   const hasWebsocketLifecycle =
@@ -32,10 +42,5 @@ export function isConversationInProgress(
     return false;
   }
 
-  const updatedAt = new Date(conversation.updatedAt).getTime();
-
-  return (
-    Number.isFinite(updatedAt) &&
-    now - updatedAt < ACTIVE_CONVERSATION_WINDOW_MS
-  );
+  return isUpdatedWithin(ACTIVE_CONVERSATION_WINDOW_MS);
 }

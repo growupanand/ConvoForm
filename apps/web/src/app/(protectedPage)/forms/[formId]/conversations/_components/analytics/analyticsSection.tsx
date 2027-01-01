@@ -1,3 +1,5 @@
+import { Card } from "@convoform/ui";
+
 type Props = {
   title: string;
   description?: string;
@@ -25,5 +27,16 @@ export function AnalyticsSection({
       </div>
       {children}
     </section>
+  );
+}
+
+/** Stands in for a section, so that it keeps its place on the page. */
+export function NothingInPeriod({ title }: { title: string }) {
+  return (
+    <AnalyticsSection title={title}>
+      <Card noShadow className="p-4 text-muted-foreground sm:px-5">
+        No responses in this period.
+      </Card>
+    </AnalyticsSection>
   );
 }

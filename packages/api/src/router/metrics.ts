@@ -3,11 +3,22 @@ import { form } from "@convoform/db/src/schema";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 
+import { getDashboard } from "../actions/organization/getDashboard";
+import { DASHBOARD_RANGES } from "../lib/dashboard";
 import { getCurrentMonthDaysArray } from "../lib/utils";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { createTRPCRouter } from "../trpc";
 
 export const metricsRouter = createTRPCRouter({
+  /** Everything the dashboard page shows, except the latest responses. */
+  getDashboard: orgProtectedProcedure
+    .input(
+      z.object({
+        range: z.literal(DASHBOARD_RANGES),
+        timeZone: z.string().min(1).max(100),
+      }),
+    )
+    .query(({ input, ctx }) => getDashboard(input, ctx)),
   getFormMetrics: orgProtectedProcedure
     .input(
       z.object({

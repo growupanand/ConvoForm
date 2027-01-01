@@ -1,10 +1,9 @@
-import { ACTIVE_CONVERSATION_WINDOW_MS, DEMO_FORM_ID } from "@convoform/common";
+import { DEMO_FORM_ID } from "@convoform/common";
 import { and, count, eq, inArray, sql } from "@convoform/db";
 import {
   conversation,
   form,
   notOwnerPreview,
-  restoreDateFields,
   updateConversationSchema,
 } from "@convoform/db/src/schema";
 import { TRPCError } from "@trpc/server";
@@ -21,59 +20,48 @@ import {
   assertConversationToken,
   getVerifiedConversationToken,
 } from "../lib/conversationToken";
+import { ANALYTICS_RANGES } from "../lib/formAnalytics";
 import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { publicProcedure } from "../procedures/publicProcedure";
 import { createTRPCRouter } from "../trpc";
 
+const analyticsPeriodShape = {
+  range: z.enum(ANALYTICS_RANGES).default("all"),
+  timeZone: z.string().min(1).max(100).default("UTC"),
+};
+
 export const conversationRouter = createTRPCRouter({
-  getAll: authProtectedProcedure
+  /**
+   * The list beside the responses of a form. Only what a row shows: answers and
+   * chats of a busy form are megabytes.
+   */
+  getAll: orgProtectedProcedure
     .input(
       z.object({
         formId: z.string().min(1),
       }),
     )
-    .query(async ({ input, ctx }) => {
-      if (!ctx.auth.orgId) {
-        throw new Error("Organization ID is missing");
-      }
-      const existConversations = await ctx.db.query.conversation.findMany({
+    .query(({ input, ctx }) =>
+      ctx.db.query.conversation.findMany({
+        columns: {
+          id: true,
+          name: true,
+          createdAt: true,
+          updatedAt: true,
+          finishedAt: true,
+          isInProgress: true,
+          channelType: true,
+        },
         where: (conversation, { eq, and }) =>
           and(
             eq(conversation.formId, input.formId),
-            // biome-ignore lint/style/noNonNullAssertion: ignored
-            eq(conversation.organizationId, ctx.auth.orgId!),
+            eq(conversation.organizationId, ctx.orgId),
             notOwnerPreview(conversation),
           ),
         orderBy: (conversation, { desc }) => [desc(conversation.createdAt)],
-      });
-
-      const existConversationsFormatted = existConversations.map(
-        (conversation) => {
-          const formFieldResponses = conversation.formFieldResponses.map(
-            (collection) => {
-              if (collection.fieldConfiguration === undefined) {
-                return collection;
-              }
-
-              return {
-                ...collection,
-                fieldConfiguration: restoreDateFields(
-                  collection.fieldConfiguration,
-                ),
-              };
-            },
-          );
-          return {
-            ...conversation,
-            formFieldResponses,
-            transcript: conversation.transcript ?? [],
-          };
-        },
-      );
-
-      return existConversationsFormatted;
-    }),
+      }),
+    ),
 
   getOne: publicProcedure
     .input(
@@ -226,6 +214,10 @@ export const conversationRouter = createTRPCRouter({
           createdAt: true,
           name: true,
           formId: true,
+          updatedAt: true,
+          finishedAt: true,
+          isInProgress: true,
+          channelType: true,
         },
         with: {
           form: {
@@ -293,85 +285,21 @@ export const conversationRouter = createTRPCRouter({
         conversationCount: Number(row.conversationCount),
       }));
     }),
-  stats: orgProtectedProcedure
-    .input(
-      z.object({
-        formId: z.string().min(1).optional(),
-      }),
-    )
-    .query(async ({ input, ctx }) => {
-      const formId = input.formId;
-
-      const filters = [
-        eq(conversation.organizationId, ctx.orgId),
-        notOwnerPreview(conversation),
-      ];
-
-      if (formId) {
-        filters.push(eq(conversation.formId, formId));
-      }
-
-      const activeChannelWindowStart = new Date(
-        Date.now() - ACTIVE_CONVERSATION_WINDOW_MS,
-      );
-      const isLiveConversation = sql`(
-        ${conversation.finishedAt} is null
-        and (
-          ${conversation.isInProgress} = true
-          or (
-            ${conversation.channelType} is not null
-            and ${conversation.channelType} <> ''
-            and ${conversation.channelType} <> 'web'
-            and ${conversation.updatedAt} > ${activeChannelWindowStart}
-          )
-        )
-      )`;
-
-      const [statsResult] = await ctx.db
-        .select({
-          totalCount: count(),
-          finishedTotalCount: count(conversation.finishedAt),
-          liveTotalCount:
-            sql<number>`count(*) filter (where ${isLiveConversation})`.mapWith(
-              Number,
-            ),
-          partialTotalCount:
-            sql<number>`count(*) filter (where ${conversation.finishedAt} is null and not ${isLiveConversation})`.mapWith(
-              Number,
-            ),
-        })
-        .from(conversation)
-        .where(and(...filters));
-
-      if (!statsResult) {
-        return {
-          totalCount: 0,
-          finishedTotalCount: 0,
-          partialTotalCount: 0,
-          liveTotalCount: 0,
-        };
-      }
-
-      return {
-        totalCount: Number(statsResult.totalCount),
-        finishedTotalCount: Number(statsResult.finishedTotalCount),
-        partialTotalCount: Number(statsResult.partialTotalCount),
-        liveTotalCount: Number(statsResult.liveTotalCount),
-      };
-    }),
   /** Totals, drop-off and answers per question for one form's analytics page. */
   formAnalytics: orgProtectedProcedure
     .input(
       z.object({
         formId: z.string().min(1),
+        ...analyticsPeriodShape,
       }),
     )
-    .query(({ input, ctx }) => getFormAnalytics(input.formId, ctx)),
+    .query(({ input, ctx }) => getFormAnalytics(input, ctx)),
   questionAnswers: orgProtectedProcedure
     .input(
       z.object({
         formId: z.string().min(1),
         questionId: z.string().min(1),
+        ...analyticsPeriodShape,
       }),
     )
     .query(({ input, ctx }) => getQuestionAnswers(input, ctx)),

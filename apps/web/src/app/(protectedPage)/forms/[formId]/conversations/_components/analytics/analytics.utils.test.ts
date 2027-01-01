@@ -1,5 +1,12 @@
 import { describe, expect, it } from "bun:test";
-import { describeDropOff, filterAnswers, groupDates } from "./analytics.utils";
+import type { QuestionAnalytics } from "@convoform/api";
+import {
+  arrangeQuestions,
+  describeDropOff,
+  filterAnswers,
+  getFunnelSteps,
+  groupDates,
+} from "./analytics.utils";
 
 const questions = (counts: Record<string, number>) =>
   Object.entries(counts).map(([fieldName, leftHereCount]) => ({
@@ -103,5 +110,131 @@ describe("groupDates", () => {
 
   it("returns null without dates", () => {
     expect(groupDates([])).toBeNull();
+  });
+});
+
+describe("getFunnelSteps", () => {
+  const counts = {
+    respondentCount: 1646,
+    leftWithoutAnswerCount: 725,
+    finishedCount: 301,
+  };
+
+  it("counts each step and who was lost before it", () => {
+    const steps = getFunnelSteps({ ...counts, hasFewRespondents: false });
+
+    expect(steps.map(({ count, note }) => [count, note])).toEqual([
+      [1646, "opened the form"],
+      [921, "56% of all, 725 left before this"],
+      [301, "18% of all, 620 left before this"],
+    ]);
+    expect(steps.map(({ share }) => Math.round(share * 100))).toEqual([
+      100, 56, 18,
+    ]);
+  });
+
+  it("has no percentages for a handful of people", () => {
+    const steps = getFunnelSteps({
+      respondentCount: 5,
+      leftWithoutAnswerCount: 1,
+      finishedCount: 2,
+      hasFewRespondents: true,
+    });
+
+    expect(steps.map(({ note }) => note).join()).not.toContain("%");
+  });
+
+  it("is empty without people", () => {
+    const steps = getFunnelSteps({
+      respondentCount: 0,
+      leftWithoutAnswerCount: 0,
+      finishedCount: 0,
+      hasFewRespondents: false,
+    });
+
+    expect(steps.map(({ share }) => share)).toEqual([0, 0, 0]);
+  });
+});
+
+describe("arrangeQuestions", () => {
+  const ask = (
+    fieldName: string,
+    summary: QuestionAnalytics["summary"],
+    values: string[] = [],
+    isRemoved = false,
+  ) => ({
+    fieldName,
+    summary,
+    isRemoved,
+    latestAnswers: values.map((value) => ({
+      conversationId: value,
+      personName: null,
+      startedAt: new Date(0),
+      value,
+    })),
+  });
+  const text = { type: "text", isParagraph: false } as const;
+  const rating = {
+    type: "rating",
+    average: 4,
+    maxRating: 5,
+    distribution: [],
+  } as const satisfies QuestionAnalytics["summary"];
+  const arrange = (
+    questions: ReturnType<typeof ask>[],
+    hasExtraCard = false,
+  ) => {
+    const { cards, isExtraCardWide } = arrangeQuestions(
+      questions,
+      hasExtraCard,
+    );
+    return {
+      cards: cards.map(
+        ({ question, isWide, isCompact }) =>
+          `${question.fieldName}${isWide ? " wide" : ""}${isCompact ? " compact" : ""}`,
+      ),
+      isExtraCardWide,
+    };
+  };
+  const name = ask("Name", text, ["Asha Patel"]);
+  const email = ask("Email", text, ["asha@example.com"]);
+  const feedback = ask("Feedback", text, [
+    "The form is easy, but loading was slow on my phone.",
+  ]);
+
+  it("puts charts first, then long texts, short texts and removed ones", () => {
+    const old = ask("Old rating", rating, [], true);
+
+    expect(
+      arrange([name, old, email, feedback, ask("Rating", rating)]).cards,
+    ).toEqual([
+      "Rating wide",
+      "Feedback wide",
+      "Name compact",
+      "Email compact",
+      "Old rating wide",
+    ]);
+  });
+
+  it("leaves no empty place beside a card", () => {
+    expect(arrange([name], true)).toEqual({
+      cards: ["Name compact"],
+      isExtraCardWide: false,
+    });
+    expect(arrange([name, email], true).isExtraCardWide).toBe(true);
+    expect(arrange([name]).cards).toEqual(["Name wide compact"]);
+  });
+
+  it("treats a group with only old text answers as short text", () => {
+    const group = (totalEntries: number) =>
+      ask("Contacts", { type: "group", totalEntries, distribution: [] }, [
+        "Asha",
+      ]);
+
+    expect(arrange([group(0), ask("Rating", rating)]).cards).toEqual([
+      "Rating",
+      "Contacts compact",
+    ]);
+    expect(arrange([name, group(2)]).cards[0]).toBe("Contacts wide");
   });
 });

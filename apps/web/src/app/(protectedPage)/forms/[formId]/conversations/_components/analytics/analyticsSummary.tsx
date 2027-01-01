@@ -1,14 +1,16 @@
-import type { FormAnalytics } from "@convoform/api";
+import type { FormAnalytics, PeriodTotals } from "@convoform/api";
 
 import { PopInNumber } from "@/components/common/popInNumber";
-import { formatDuration, timeAgo } from "@/lib/utils";
+import { cn, formatDuration, timeAgo } from "@/lib/utils";
 import { Card } from "@convoform/ui";
 import { getPercentage, pluralize } from "./analytics.utils";
+import { RANGE_LABELS } from "./timeline.utils";
 
 type Metric = { label: string; value: string; note: string };
 
 export function AnalyticsSummary({ analytics }: { analytics: FormAnalytics }) {
-  const metrics = analytics.people
+  const { hasFewRespondents } = analytics;
+  const metrics = hasFewRespondents
     ? getFewRespondentsMetrics(analytics)
     : getMetrics(analytics);
 
@@ -21,7 +23,16 @@ export function AnalyticsSummary({ analytics }: { analytics: FormAnalytics }) {
             <dd className="my-1 font-semibold text-2xl tracking-tight sm:text-3xl">
               <PopInNumber value={metric.value} />
             </dd>
-            <dd className="text-muted-foreground text-sm">{metric.note}</dd>
+            <dd
+              className={cn(
+                "text-muted-foreground text-sm",
+                // Room for the comparison in two lines, so that no period
+                // makes the card taller.
+                !hasFewRespondents && "min-h-10",
+              )}
+            >
+              {metric.note}
+            </dd>
           </div>
         ))}
       </dl>
@@ -36,12 +47,22 @@ function getMetrics(analytics: FormAnalytics): Metric[] {
     {
       label: "Finished",
       value: String(finishedCount),
-      note: "submitted the form",
+      note:
+        compare(analytics, ({ finishedCount }) => String(finishedCount)) ??
+        "submitted the form",
     },
     {
       label: "Finish rate",
-      value: `${getPercentage(finishedCount, respondentCount)}%`,
-      note: `of ${respondentCount} people who started`,
+      value:
+        respondentCount > 0
+          ? `${getPercentage(finishedCount, respondentCount)}%`
+          : "–",
+      note:
+        compare(
+          analytics,
+          ({ finishedCount, respondentCount }) =>
+            `${getPercentage(finishedCount, respondentCount)}%`,
+        ) ?? `of ${respondentCount} people who started`,
     },
     {
       label: "Usual time to finish",
@@ -50,16 +71,46 @@ function getMetrics(analytics: FormAnalytics): Metric[] {
           ? "–"
           : formatDuration(analytics.medianFinishTimeMs, true),
       note:
-        analytics.medianFinishTimeMs === null
+        compare(analytics, ({ medianFinishTimeMs }) =>
+          medianFinishTimeMs === null
+            ? "Nobody finished"
+            : formatDuration(medianFinishTimeMs, true),
+        ) ??
+        (analytics.medianFinishTimeMs === null
           ? "Nobody has finished yet"
-          : "Half were faster, half slower",
+          : "Half were faster, half slower"),
     },
     {
       label: "Left without answering",
       value: String(leftWithoutAnswerCount),
-      note: `${getPercentage(leftWithoutAnswerCount, respondentCount)}% of people who started`,
+      note: [
+        `${getPercentage(leftWithoutAnswerCount, respondentCount)}% of people who started`,
+        compare(
+          analytics,
+          ({ leftWithoutAnswerCount, respondentCount }) =>
+            `${getPercentage(leftWithoutAnswerCount, respondentCount)}%`,
+        ),
+      ]
+        .filter(Boolean)
+        .join(", "),
     },
   ];
+}
+
+/** "19% in the 30 days before". Null for all time, which has no "before". */
+function compare(
+  { previous, range }: FormAnalytics,
+  format: (previous: PeriodTotals) => string,
+) {
+  if (!previous) return null;
+  const before = `in the ${RANGE_LABELS[range]} before`;
+  return previous.respondentCount > 0
+    ? `${format(previous)} ${before}`
+    : `No responses ${before}`;
+}
+
+function describeNobodyFinished({ range }: FormAnalytics) {
+  return range === "all" ? "Nobody has finished yet" : "Nobody finished";
 }
 
 /** Percentages of a handful of people would only mislead. */
@@ -75,14 +126,16 @@ function getFewRespondentsMetrics(analytics: FormAnalytics): Metric[] {
       value: String(respondentCount),
       note: analytics.lastStartedAt
         ? `Last one ${timeAgo(analytics.lastStartedAt)}`
-        : "Nobody yet",
+        : analytics.range === "all"
+          ? "Nobody yet"
+          : "Nobody in this period",
     },
     {
       label: "Finished",
       value: String(finishedCount),
       note:
         medianFinishTimeMs === null
-          ? "Nobody has finished yet"
+          ? describeNobodyFinished(analytics)
           : finishedCount === 1
             ? `Took ${formatDuration(medianFinishTimeMs, true)}`
             : finishedCount === 2

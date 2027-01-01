@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   ACTIVE_CONVERSATION_WINDOW_MS,
+  STALE_IN_PROGRESS_MS,
   isConversationInProgress,
 } from "./conversationStatus";
 
@@ -59,6 +60,33 @@ describe("isConversationInProgress", () => {
           isInProgress: true,
           channelType: "whatsapp",
           updatedAt: new Date(now - ACTIVE_CONVERSATION_WINDOW_MS - 1),
+        }),
+        now,
+      ),
+    ).toBe(true);
+  });
+
+  it("treats an in-progress flag that was never cleared as abandoned", () => {
+    for (const channelType of [null, "web", "whatsapp"]) {
+      expect(
+        isConversationInProgress(
+          createConversation({
+            isInProgress: true,
+            channelType,
+            updatedAt: new Date(now - STALE_IN_PROGRESS_MS - 1),
+          }),
+          now,
+        ),
+      ).toBe(false);
+    }
+  });
+
+  it("keeps a web conversation in progress while its tab stays open for hours", () => {
+    expect(
+      isConversationInProgress(
+        createConversation({
+          isInProgress: true,
+          updatedAt: new Date(now - 5 * 60 * 60 * 1000),
         }),
         now,
       ),

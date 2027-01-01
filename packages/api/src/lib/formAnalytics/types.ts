@@ -1,7 +1,9 @@
 import type {
   Conversation,
+  ConversationLabel,
   FieldConfiguration,
   FormField,
+  LeadTemperature,
 } from "@convoform/db/src/schema";
 import type { StoredResponse } from "./storedResponse";
 
@@ -28,7 +30,29 @@ export type AnalyticsConversation = Pick<
    * accepted and the question was asked again.
    */
   replyNeededFollowUp: boolean[] | null;
+  /** The stored label, including unreliable ones that must stay hidden. */
+  leadTemperature: ConversationLabel | null;
 };
+
+export const ANALYTICS_RANGES = ["30d", "90d", "12m", "all"] as const;
+export type AnalyticsRange = (typeof ANALYTICS_RANGES)[number];
+
+/** Which responses count. `timeZone` is the viewer's, as an IANA name. */
+export type AnalyticsPeriod = { range: AnalyticsRange; timeZone: string };
+
+export type PublishedVersion = { versionNumber: number; publishedAt: Date };
+
+export type TimelineDay = {
+  /** Such as "2026-12-31". */
+  day: string;
+  respondentCount: number;
+  finishedCount: number;
+  leftWithoutAnswerCount: number;
+  /** Form versions that were published on this day. */
+  publishedVersions: number[];
+};
+
+export type LeadCount = { temperature: LeadTemperature; count: number };
 
 export type AnalyticsFile = {
   id: string;
@@ -94,6 +118,7 @@ export type QuestionSummary =
   | {
       type: "group";
       totalEntries: number;
+      /** People by their number of entries. Skips answers in another format. */
       distribution: { entries: number; count: number }[];
     }
   /** For text, photo and video the latest answers are the summary. */
@@ -114,16 +139,35 @@ export type QuestionAnalytics = {
   summary: QuestionSummary;
 };
 
-export type PersonProgress = {
-  conversationId: string;
-  name: string;
+export type Respondent = {
   startedAt: Date;
   isFinished: boolean;
   answeredQuestionIds: string[];
-  leftAtQuestionId: string | null;
+};
+
+/** The main numbers of a period, to compare with. */
+export type PeriodTotals = {
+  respondentCount: number;
+  finishedCount: number;
+  leftWithoutAnswerCount: number;
+  medianFinishTimeMs: number | null;
 };
 
 export type FormAnalytics = {
+  range: AnalyticsRange;
+  /** First day that counts, such as "2026-12-31". Null for all time. */
+  since: string | null;
+  /** As many days, right before the period. Null for all time. */
+  previous: PeriodTotals | null;
+  /**
+   * Everyone who ever finished or left, whatever the range. Decides what the
+   * page shows, so that it stays the same for every range.
+   */
+  allTimeRespondentCount: number;
+  /** One entry per day, oldest first and without gaps. */
+  timeline: TimelineDay[];
+  /** Hot first. Null if no response of the form ever had this label. */
+  leads: LeadCount[] | null;
   /** Finished or left. People still filling in the form are not counted. */
   respondentCount: number;
   finishedCount: number;
@@ -136,6 +180,6 @@ export type FormAnalytics = {
   mostAnswersByOnePerson: number;
   lastStartedAt: Date | null;
   questions: QuestionAnalytics[];
-  /** Only filled while there are too few respondents for totals to mean much. */
-  people: PersonProgress[] | null;
+  /** Too few people ever, whatever the range, for percentages to mean much. */
+  hasFewRespondents: boolean;
 };

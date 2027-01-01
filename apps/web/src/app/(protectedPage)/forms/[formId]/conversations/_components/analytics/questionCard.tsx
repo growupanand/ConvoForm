@@ -2,7 +2,7 @@ import type { QuestionAnalytics, QuestionSummary } from "@convoform/api";
 import { MIN_ANSWERS_FOR_CHART } from "@convoform/common";
 import {
   formatNumberWithAffixes,
-  getRepeatableGroupResponseEntries,
+  parseRepeatableGroupStoredValue,
 } from "@convoform/db/src/schema";
 
 import { FileDisplay } from "@/components/fileDisplay";
@@ -17,20 +17,24 @@ import { QuestionTypeIcon } from "./questionTypeIcon";
 type Props = {
   formId: string;
   question: QuestionAnalytics;
+  /** A lower list, for answers that are looked up rather than read. */
+  isCompact: boolean;
 };
 
-export function QuestionCard({ formId, question }: Props) {
-  const { summary, answeredCount, followUpCount } = question;
-  const isWide =
-    summary.type === "group" ||
-    (summary.type === "text" && summary.isParagraph);
-
+export function QuestionCard({
+  isWide,
+  ...props
+}: Props & { isWide: boolean }) {
+  const { question } = props;
+  const { answeredCount, followUpCount } = question;
   return (
     <Card
       noShadow
       id={getQuestionAnchor(question.id)}
+      // Receives the focus from the table above.
+      tabIndex={-1}
       className={cn(
-        "flex min-w-0 scroll-mt-24 flex-col gap-4 p-4 sm:px-5",
+        "flex min-w-0 scroll-mt-4 flex-col gap-4 p-4 sm:px-5",
         isWide && "@3xl:col-span-2",
       )}
     >
@@ -46,12 +50,12 @@ export function QuestionCard({ formId, question }: Props) {
             `, ${followUpCount} needed a follow-up question`}
         </p>
       </div>
-      <SummaryContent formId={formId} question={question} />
+      <SummaryContent {...props} />
     </Card>
   );
 }
 
-function SummaryContent({ formId, question }: Props) {
+function SummaryContent({ formId, question, isCompact }: Props) {
   const { summary } = question;
   const isTooFewForChart = question.answeredCount < MIN_ANSWERS_FOR_CHART;
   const browserProps = {
@@ -60,6 +64,7 @@ function SummaryContent({ formId, question }: Props) {
     label: question.fieldName,
     latestAnswers: question.latestAnswers,
     totalCount: question.answeredCount,
+    isCompact,
   };
 
   switch (summary.type) {
@@ -234,20 +239,42 @@ function SummaryContent({ formId, question }: Props) {
           )}
         />
       );
-    case "group":
+    case "group": {
+      const answers = (
+        <AnswerBrowser
+          {...browserProps}
+          renderValue={(value) => (
+            <ul>
+              {getGroupEntries(value).map((entry, index) => (
+                // Entries have no id and never change order.
+                // biome-ignore lint/suspicious/noArrayIndexKey: see above
+                <li key={index}>{entry}</li>
+              ))}
+            </ul>
+          )}
+          getSearchText={(value) => getGroupEntries(value).join("\n")}
+        />
+      );
+      const peopleCount = summary.distribution.reduce(
+        (sum, { count }) => sum + count,
+        0,
+      );
+      if (peopleCount === 0) return answers;
+
+      const hasChart = peopleCount >= MIN_ANSWERS_FOR_CHART;
       return (
         <>
           <Figure
             value={String(summary.totalEntries)}
-            label={`${summary.totalEntries === 1 ? "entry" : "entries"} from ${pluralize(question.answeredCount, "person", "people")}`}
+            label={`${summary.totalEntries === 1 ? "entry" : "entries"} from ${pluralize(peopleCount, "person", "people")}`}
           />
           <div
             className={cn(
               "grid gap-x-10 gap-y-4",
-              !isTooFewForChart && "@3xl:grid-cols-2",
+              hasChart && "@3xl:grid-cols-2",
             )}
           >
-            {!isTooFewForChart && (
+            {hasChart && (
               <BarList
                 rows={summary.distribution.map(({ entries, count }) => ({
                   label: pluralize(entries, "entry", "entries"),
@@ -255,31 +282,21 @@ function SummaryContent({ formId, question }: Props) {
                 }))}
               />
             )}
-            <AnswerBrowser
-              {...browserProps}
-              renderValue={(value) => (
-                <ul>
-                  {getGroupEntries(value).map((entry, index) => (
-                    // Entries have no id and never change order.
-                    // biome-ignore lint/suspicious/noArrayIndexKey: see above
-                    <li key={index}>{entry}</li>
-                  ))}
-                </ul>
-              )}
-              getSearchText={(value) => getGroupEntries(value).join("\n")}
-            />
+            {answers}
           </div>
         </>
       );
+    }
   }
 }
 
-/** One line per entry of a repeatable group answer. */
+/**
+ * One line per entry of a repeatable group answer. Answers from before the
+ * question became a group are plain text and stay as they are.
+ */
 function getGroupEntries(value: string): string[] {
-  const entries =
-    getRepeatableGroupResponseEntries(value, {
-      inputType: "repeatableGroup",
-    }) ?? [];
+  const entries = parseRepeatableGroupStoredValue(value);
+  if (!entries) return [value];
 
   return entries.map((entry) =>
     Object.values(entry)

@@ -4,6 +4,13 @@
  */
 export const ACTIVE_CONVERSATION_WINDOW_MS = 30 * 60 * 1000;
 
+/**
+ * After this long without an update, isInProgress is no longer trusted. The
+ * event that clears it is lost when the websocket server restarts or the
+ * network drops, and the conversation would look active forever.
+ */
+export const STALE_IN_PROGRESS_MS = 24 * 60 * 60 * 1000;
+
 /** Form id of the public landing-page demo form. */
 export const DEMO_FORM_ID = "demo";
 
