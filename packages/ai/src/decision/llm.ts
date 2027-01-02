@@ -116,7 +116,6 @@ const generateDecisionObject: LlmDecisionGenerate = async ({
 }) => {
   const result = await generateObject({
     model,
-    mode: "json",
     temperature: 0,
     maxOutputTokens: 200,
     maxRetries: 1,

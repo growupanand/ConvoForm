@@ -11,7 +11,7 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@ai-sdk/provider-utils": "3.0.7",
+    "@ai-sdk/provider-utils": "3.0.49",
     "@ai-sdk/react": "catalog:",
     "@convoform/ai": "workspace:*",
     "@convoform/analytics": "workspace:*",
