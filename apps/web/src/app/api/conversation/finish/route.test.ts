@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { createConversationToken } from "@convoform/common";
+import { createConversationToken, deriveSecret } from "@convoform/common";
 import { NextRequest } from "next/server";
 
 const secret = "finish-conversation-token-test-secret";
@@ -39,7 +39,7 @@ async function createToken(forConversationId = conversationId) {
       formId: "form_1",
       organizationId: "org_1",
     },
-    { secret },
+    { secret: await deriveSecret(secret, "conversation-token") },
   );
 }
 

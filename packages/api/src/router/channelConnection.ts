@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import { encrypt } from "@convoform/common";
+import { deriveSecret, encrypt } from "@convoform/common";
 import { Schema } from "@convoform/db";
 import { and, eq, isNull, or } from "drizzle-orm";
 import { env } from "../env";
@@ -63,7 +63,7 @@ async function callChannelsServer(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${env.INTERNAL_EMAIL_API_SECRET}`,
+      Authorization: `Bearer ${await deriveSecret(env.INTERNAL_EMAIL_API_SECRET, "channel-control")}`,
     },
     body: JSON.stringify(body),
   });

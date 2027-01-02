@@ -1,4 +1,4 @@
-import { constantTimeEqual } from "@convoform/common";
+import { constantTimeEqual, deriveSecret } from "@convoform/common";
 import { RealtimeHub } from "./realtimeHub";
 import { WebhookDeliveryWorkflow } from "./webhookDeliveryWorkflow/workflow";
 
@@ -16,12 +16,15 @@ export default {
     }
 
     if (url.pathname === "/broadcast" && request.method === "POST") {
-      const expectedSecret = env.INTERNAL_EMAIL_API_SECRET;
+      const sharedSecret = env.INTERNAL_EMAIL_API_SECRET;
       const authorization = request.headers.get("authorization") ?? "";
 
       if (
-        !expectedSecret ||
-        !constantTimeEqual(authorization, `Bearer ${expectedSecret}`)
+        !sharedSecret ||
+        !constantTimeEqual(
+          authorization,
+          `Bearer ${await deriveSecret(sharedSecret, "realtime-broadcast")}`,
+        )
       ) {
         return new Response("Unauthorized", { status: 401 });
       }

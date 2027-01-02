@@ -1,8 +1,9 @@
 import { describe, expect, it, mock } from "bun:test";
-import { signPayload } from "@convoform/common";
+import { signInternalRequest } from "@convoform/common";
 import { NextRequest } from "next/server";
 
 const secret = "test-internal-secret";
+const requestUrl = "http://localhost/api/internal/test";
 
 mock.module("@convoform/api/src/env", () => ({
   env: {
@@ -11,6 +12,9 @@ mock.module("@convoform/api/src/env", () => ({
 }));
 
 const { verifyInternalRequest } = await import("./_utils");
+
+const sign = (body: string) =>
+  signInternalRequest({ method: "POST", url: requestUrl, body }, secret);
 
 function buildRequest({
   body,
@@ -24,7 +28,7 @@ function buildRequest({
     headers.set("X-ConvoForm-Signature", signature);
   }
 
-  return new NextRequest("http://localhost/api/internal/test", {
+  return new NextRequest(requestUrl, {
     method: "POST",
     headers,
     body,
@@ -47,7 +51,7 @@ describe("internal request verification", () => {
     const result = await verifyInternalRequest(
       buildRequest({
         body: JSON.stringify({ id: "1" }),
-        signature: await signPayload("different body", secret),
+        signature: await sign("different body"),
       }),
     );
 
@@ -62,7 +66,7 @@ describe("internal request verification", () => {
     const result = await verifyInternalRequest(
       buildRequest({
         body: `${body} `,
-        signature: await signPayload(body, secret),
+        signature: await sign(body),
       }),
     );
 
@@ -77,7 +81,7 @@ describe("internal request verification", () => {
     const result = await verifyInternalRequest(
       buildRequest({
         body,
-        signature: await signPayload(body, secret),
+        signature: await sign(body),
       }),
     );
 

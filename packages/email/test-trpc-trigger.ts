@@ -1,5 +1,7 @@
 /// <reference types="node" />
 
+import { signInternalRequest } from "../common/src/internalRequest";
+
 const INTERNAL_EMAIL_API_SECRET = process.env.INTERNAL_EMAIL_API_SECRET;
 const RESPONSE_ID = process.env.TEST_RESPONSE_ID;
 
@@ -28,25 +30,6 @@ const payload = {
   responseId: RESPONSE_ID,
 };
 
-async function signPayload(payload: string, secret: string) {
-  const encoder = new TextEncoder();
-  const keyData = encoder.encode(secret);
-  const data = encoder.encode(payload);
-
-  const key = await crypto.subtle.importKey(
-    "raw",
-    keyData,
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-
-  const signature = await crypto.subtle.sign("HMAC", key, data);
-  return Array.from(new Uint8Array(signature))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
 async function triggerEmail() {
   const url = "http://localhost:3000/api/trpc/email.sendFormResponse";
 
@@ -62,7 +45,11 @@ async function triggerEmail() {
     const bodyStr = JSON.stringify(bodyObj);
 
     // biome-ignore lint/style/noNonNullAssertion: checked above
-    const signature = await signPayload(bodyStr, INTERNAL_EMAIL_API_SECRET!);
+    const sharedSecret = INTERNAL_EMAIL_API_SECRET!;
+    const signature = await signInternalRequest(
+      { method: "POST", url, body: bodyStr },
+      sharedSecret,
+    );
 
     const response = await fetch(url, {
       method: "POST",

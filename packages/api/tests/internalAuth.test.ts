@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
-import { encrypt, signPayload } from "@convoform/common";
+import { encrypt, signInternalRequest } from "@convoform/common";
 
 const secret = "test-internal-secret";
 const encryptionKey = "test-encryption-key";
@@ -55,6 +55,10 @@ const { integrationRouter } = await import("../src/router/integration");
 
 const rawBody = JSON.stringify({ json: { responseId: "conv_1" } });
 
+const requestUrl = "http://localhost:3000/api/trpc/internal";
+const sign = (body: string) =>
+  signInternalRequest({ method: "POST", url: requestUrl, body }, secret);
+
 function buildContext(options: {
   db: unknown;
   rawBody?: string;
@@ -70,6 +74,7 @@ function buildContext(options: {
     auth: { userId: null, orgId: null },
     user: null,
     headers,
+    req: new Request(requestUrl, { method: "POST" }),
     rawBody: options.rawBody,
   } as any;
 }
@@ -168,7 +173,7 @@ describe("internalProcedure authentication", () => {
     });
 
     it("rejects an invalid signature", async () => {
-      const signature = await signPayload("some other body", secret);
+      const signature = await sign("some other body");
       const caller = emailRouter.createCaller(
         buildContext({ db: createEmailDbMock(), rawBody, signature }),
       );
@@ -180,7 +185,7 @@ describe("internalProcedure authentication", () => {
     });
 
     it("rejects a valid signature over a modified body", async () => {
-      const signature = await signPayload(rawBody, secret);
+      const signature = await sign(rawBody);
       const caller = emailRouter.createCaller(
         buildContext({
           db: createEmailDbMock(),
@@ -196,7 +201,7 @@ describe("internalProcedure authentication", () => {
     });
 
     it("rejects a request when the raw body is unavailable", async () => {
-      const signature = await signPayload(rawBody, secret);
+      const signature = await sign(rawBody);
       const caller = emailRouter.createCaller(
         buildContext({ db: createEmailDbMock(), signature }),
       );
@@ -208,7 +213,7 @@ describe("internalProcedure authentication", () => {
     });
 
     it("rejects an unfinished conversation", async () => {
-      const signature = await signPayload(rawBody, secret);
+      const signature = await sign(rawBody);
       const caller = emailRouter.createCaller(
         buildContext({
           db: createEmailDbMock({
@@ -230,7 +235,7 @@ describe("internalProcedure authentication", () => {
     });
 
     it("sends the email to the form creator from the stored conversation", async () => {
-      const signature = await signPayload(rawBody, secret);
+      const signature = await sign(rawBody);
       const caller = emailRouter.createCaller(
         buildContext({ db: createEmailDbMock(), rawBody, signature }),
       );
@@ -252,7 +257,7 @@ describe("internalProcedure authentication", () => {
     });
 
     it("sends the email to a current owner once the creator left", async () => {
-      const signature = await signPayload(rawBody, secret);
+      const signature = await sign(rawBody);
       const db = createEmailDbMock(undefined, [
         { userId: "user_member", role: "member", email: "member@example.com" },
         { userId: "user_owner", role: "owner", email: "owner@example.com" },
@@ -270,7 +275,7 @@ describe("internalProcedure authentication", () => {
     });
 
     it("sends nothing when the organization has nobody to tell", async () => {
-      const signature = await signPayload(rawBody, secret);
+      const signature = await sign(rawBody);
       const caller = emailRouter.createCaller(
         buildContext({
           db: createEmailDbMock(undefined, []),
@@ -285,7 +290,7 @@ describe("internalProcedure authentication", () => {
     });
 
     it("skips owner preview conversations", async () => {
-      const signature = await signPayload(rawBody, secret);
+      const signature = await sign(rawBody);
       const caller = emailRouter.createCaller(
         buildContext({
           db: createEmailDbMock({
@@ -321,7 +326,7 @@ describe("internalProcedure authentication", () => {
 
     it("rejects an invalid signature", async () => {
       const db = createIntegrationDbMock();
-      const signature = await signPayload("some other body", secret);
+      const signature = await sign("some other body");
       const caller = integrationRouter.createCaller(
         buildContext({ db, rawBody, signature }),
       );
@@ -334,7 +339,7 @@ describe("internalProcedure authentication", () => {
 
     it("rejects a valid signature over a modified body", async () => {
       const db = createIntegrationDbMock();
-      const signature = await signPayload(rawBody, secret);
+      const signature = await sign(rawBody);
       const caller = integrationRouter.createCaller(
         buildContext({ db, rawBody: `${rawBody} `, signature }),
       );
@@ -349,7 +354,7 @@ describe("internalProcedure authentication", () => {
       const db = createIntegrationDbMock({
         conversation: { ...finishedConversation, finishedAt: null },
       });
-      const signature = await signPayload(rawBody, secret);
+      const signature = await sign(rawBody);
       const caller = integrationRouter.createCaller(
         buildContext({ db, rawBody, signature }),
       );
@@ -383,7 +388,7 @@ describe("internalProcedure authentication", () => {
           },
         ],
       });
-      const signature = await signPayload(rawBody, secret);
+      const signature = await sign(rawBody);
       const caller = integrationRouter.createCaller(
         buildContext({ db, rawBody, signature }),
       );
@@ -415,7 +420,7 @@ describe("internalProcedure authentication", () => {
           },
         ],
       });
-      const signature = await signPayload(rawBody, secret);
+      const signature = await sign(rawBody);
       const caller = integrationRouter.createCaller(
         buildContext({ db, rawBody, signature }),
       );

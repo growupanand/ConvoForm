@@ -1,5 +1,6 @@
 import {
   type ConversationTokenPayload,
+  deriveSecret,
   verifyConversationToken,
 } from "@convoform/common";
 import { TRPCError } from "@trpc/server";
@@ -11,18 +12,19 @@ export function getConversationTokenCookieName(conversationId: string) {
   return `${CONVERSATION_TOKEN_COOKIE_PREFIX}${conversationId}`;
 }
 
-export function getConversationTokenSigningSecret() {
-  const secret =
-    process.env.CONVERSATION_TOKEN_SECRET ||
-    process.env.INTERNAL_EMAIL_API_SECRET;
+export async function getConversationTokenSigningSecret(): Promise<string> {
+  if (process.env.CONVERSATION_TOKEN_SECRET) {
+    return process.env.CONVERSATION_TOKEN_SECRET;
+  }
 
-  if (!secret) {
+  const sharedSecret = process.env.INTERNAL_EMAIL_API_SECRET;
+  if (!sharedSecret) {
     throw new Error(
       "CONVERSATION_TOKEN_SECRET or INTERNAL_EMAIL_API_SECRET must be set to sign conversation tokens",
     );
   }
 
-  return secret;
+  return deriveSecret(sharedSecret, "conversation-token");
 }
 
 /**
@@ -61,7 +63,7 @@ export async function getVerifiedConversationToken(
   }
 
   return await verifyConversationToken(token, {
-    secret: getConversationTokenSigningSecret(),
+    secret: await getConversationTokenSigningSecret(),
     conversationId,
   });
 }
@@ -92,7 +94,7 @@ export async function findVerifiedConversationToken(
   const explicitToken = getExplicitToken(headers);
   if (explicitToken) {
     return await verifyConversationToken(explicitToken, {
-      secret: getConversationTokenSigningSecret(),
+      secret: await getConversationTokenSigningSecret(),
     });
   }
 
@@ -103,7 +105,7 @@ export async function findVerifiedConversationToken(
     }
 
     const payload = await verifyConversationToken(token, {
-      secret: getConversationTokenSigningSecret(),
+      secret: await getConversationTokenSigningSecret(),
     });
     if (payload) {
       return payload;

@@ -13,7 +13,7 @@ Bun runtime wrapper for the `ChannelServer` from `@convoform/channels`. Receives
 | `POST` | `/setup/telegram` | Register webhook URL with Telegram (web app only) |
 | `POST` | `/teardown/telegram` | Deregister webhook URL from Telegram (web app only) |
 
-`/setup/telegram` and `/teardown/telegram` answer `401` unless the request has an `Authorization: Bearer <INTERNAL_EMAIL_API_SECRET>` header.
+`/setup/telegram` and `/teardown/telegram` answer `401` unless the request has an `Authorization: Bearer <secret>` header. The secret is derived from `INTERNAL_EMAIL_API_SECRET`, see the command below.
 
 ## Architecture
 
@@ -94,8 +94,9 @@ bun run dev
 ngrok http 4001
 
 # Terminal 3: Register the webhook
+CONTROL_SECRET=$(printf 'convoform:channel-control' | openssl dgst -sha256 -hmac "$INTERNAL_EMAIL_API_SECRET" | awk '{print $NF}')
 curl -X POST http://localhost:4001/setup/telegram \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $INTERNAL_EMAIL_API_SECRET" \
+  -H "Authorization: Bearer $CONTROL_SECRET" \
   -d '{"channelIdentifier": "YOUR_BOT_ID", "webhookBaseUrl": "https://xxxx.ngrok.io"}'
 ```

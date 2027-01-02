@@ -41,7 +41,7 @@ Variables that start with `NEXT_PUBLIC_` are built into the app. Build again aft
 | `EMAIL_FROM` | The sender: only an email address, without a name |
 | `RESEND_WEBHOOK_SECRET` | Checks bounce reports from Resend. Optional. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in, Sheets and Forms |
-| `CONVERSATION_TOKEN_SECRET` | Signs the token that lets a person continue their own conversation. Uses `INTERNAL_EMAIL_API_SECRET` if empty. |
+| `CONVERSATION_TOKEN_SECRET` | Signs the token that lets a person continue their own conversation. If empty, a separate secret is made from `INTERNAL_EMAIL_API_SECRET`. |
 
 See [Sign-in and email](/self-hosting/sign-in-and-email).
 

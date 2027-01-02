@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
-import { createConversationToken } from "@convoform/common";
+import { createConversationToken, deriveSecret } from "@convoform/common";
 
 const secret = "conversation-router-test-secret";
 process.env.INTERNAL_EMAIL_API_SECRET = secret;
@@ -45,7 +45,7 @@ async function createToken(forConversationId = conversationId) {
       organizationId,
       formId,
     },
-    { secret },
+    { secret: await deriveSecret(secret, "conversation-token") },
   );
 }
 
@@ -306,7 +306,7 @@ describe("conversation router authorization", () => {
         "../src/lib/conversationToken"
       );
 
-      expect(() => getConversationTokenSigningSecret()).toThrow(
+      await expect(getConversationTokenSigningSecret()).rejects.toThrow(
         "CONVERSATION_TOKEN_SECRET or INTERNAL_EMAIL_API_SECRET must be set",
       );
     } finally {

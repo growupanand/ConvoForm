@@ -1,4 +1,7 @@
-import { signPayload } from "@convoform/common";
+import {
+  INTERNAL_SIGNATURE_HEADER,
+  signInternalRequest,
+} from "@convoform/common";
 
 const INTERNAL_REQUEST_TIMEOUT_MS = 15_000;
 const DELIVERY_TIMEOUT_MS = 25_000;
@@ -58,20 +61,19 @@ export async function loadSignedWebhookRequest({
   fetchImpl?: typeof fetch;
 }): Promise<SignedWebhookRequest> {
   const body = JSON.stringify({ deliveryId });
-  const response = await fetchImpl(
-    `${stripTrailingSlash(baseUrl)}/api/internal/webhook-delivery/${encodeURIComponent(
-      deliveryId,
-    )}`,
-    {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "X-ConvoForm-Signature": await signPayload(body, secret),
-      },
-      body,
-      signal: AbortSignal.timeout(INTERNAL_REQUEST_TIMEOUT_MS),
+  const url = `${stripTrailingSlash(baseUrl)}/api/internal/webhook-delivery/${encodeURIComponent(deliveryId)}`;
+  const response = await fetchImpl(url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      [INTERNAL_SIGNATURE_HEADER]: await signInternalRequest(
+        { method: "POST", url, body },
+        secret,
+      ),
     },
-  );
+    body,
+    signal: AbortSignal.timeout(INTERNAL_REQUEST_TIMEOUT_MS),
+  });
 
   if (!response.ok) {
     throw new Error(
@@ -157,18 +159,19 @@ export async function reportWebhookDeliveryResult({
   fetchImpl?: typeof fetch;
 }): Promise<void> {
   const body = JSON.stringify(result);
-  const response = await fetchImpl(
-    `${stripTrailingSlash(baseUrl)}/api/internal/webhook-delivery-result`,
-    {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "X-ConvoForm-Signature": await signPayload(body, secret),
-      },
-      body,
-      signal: AbortSignal.timeout(INTERNAL_REQUEST_TIMEOUT_MS),
+  const url = `${stripTrailingSlash(baseUrl)}/api/internal/webhook-delivery-result`;
+  const response = await fetchImpl(url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      [INTERNAL_SIGNATURE_HEADER]: await signInternalRequest(
+        { method: "POST", url, body },
+        secret,
+      ),
     },
-  );
+    body,
+    signal: AbortSignal.timeout(INTERNAL_REQUEST_TIMEOUT_MS),
+  });
 
   if (!response.ok) {
     throw new Error(

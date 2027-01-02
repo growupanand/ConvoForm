@@ -21,7 +21,7 @@ import {
   ConversationAccessError,
   DailyResponseLimitError,
 } from "@convoform/api/src/actions/conversation";
-import { constantTimeEqual, decrypt } from "@convoform/common";
+import { constantTimeEqual, decrypt, deriveSecret } from "@convoform/common";
 import type { ILogger } from "@convoform/logger";
 import { enforceRateLimit, isRateLimitError } from "@convoform/rate-limiter";
 import { type EdgeTracer, createEdgeTracer } from "@convoform/tracing";
@@ -171,7 +171,7 @@ export class ChannelServer {
     // Telegram setup: POST /setup/telegram
     if (req.method === "POST" && pathname === "/setup/telegram") {
       return (
-        this.rejectUnauthorizedControlRequest(req) ??
+        (await this.rejectUnauthorizedControlRequest(req)) ??
         this.handleTelegramSetup(req)
       );
     }
@@ -179,7 +179,7 @@ export class ChannelServer {
     // Telegram teardown: POST /teardown/telegram
     if (req.method === "POST" && pathname === "/teardown/telegram") {
       return (
-        this.rejectUnauthorizedControlRequest(req) ??
+        (await this.rejectUnauthorizedControlRequest(req)) ??
         this.handleTelegramTeardown(req)
       );
     }
@@ -195,12 +195,17 @@ export class ChannelServer {
    *
    * @returns A 401 response to send back, or null when the caller is allowed
    */
-  private rejectUnauthorizedControlRequest(req: Request): Response | null {
+  private async rejectUnauthorizedControlRequest(
+    req: Request,
+  ): Promise<Response | null> {
     const authorization = req.headers.get("authorization") ?? "";
 
     if (
       this.controlSecret &&
-      constantTimeEqual(authorization, `Bearer ${this.controlSecret}`)
+      constantTimeEqual(
+        authorization,
+        `Bearer ${await deriveSecret(this.controlSecret, "channel-control")}`,
+      )
     ) {
       return null;
     }

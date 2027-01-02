@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import { deriveSecret } from "@convoform/common";
 
 const loggerInfoMock = mock(() => undefined);
 const loggerErrorMock = mock(() => undefined);
@@ -197,7 +198,7 @@ describe("broadcastConversationUpdated", () => {
       expect.objectContaining({
         method: "POST",
         headers: expect.objectContaining({
-          authorization: "Bearer super-secret-token",
+          authorization: `Bearer ${await deriveSecret("super-secret-token", "realtime-broadcast")}`,
         }),
       }),
     );

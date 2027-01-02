@@ -1,4 +1,5 @@
 import { CONVERSATION_TOKEN_TTL_SECONDS } from "./conversationToken";
+import { deriveSecret } from "./internalRequest";
 import { createSignedToken, readSignedToken } from "./signedToken";
 
 const TOKEN_VERSION = "rt1";
@@ -18,9 +19,9 @@ export type RealtimeGrant =
  * Creates the token a browser shows the realtime server. The web app checks
  * access first; the realtime server only checks the signature.
  */
-export function createRealtimeToken(
+export async function createRealtimeToken(
   grant: RealtimeGrant,
-  secret: string,
+  sharedSecret: string,
   nowSeconds = Math.floor(Date.now() / 1000),
 ): Promise<string> {
   // A viewer uses the token once, to join. A respondent keeps it until they
@@ -33,20 +34,24 @@ export function createRealtimeToken(
   return createSignedToken(
     TOKEN_VERSION,
     { ...grant, expiresAt: nowSeconds + ttl },
-    secret,
+    await deriveSecret(sharedSecret, "realtime-token"),
   );
 }
 
 export async function verifyRealtimeToken(
   token: unknown,
-  secret: string,
+  sharedSecret: string,
   nowSeconds = Math.floor(Date.now() / 1000),
 ): Promise<RealtimeGrant | null> {
-  if (typeof token !== "string" || !secret) {
+  if (typeof token !== "string" || !sharedSecret) {
     return null;
   }
 
-  const payload = await readSignedToken(TOKEN_VERSION, token, secret);
+  const payload = await readSignedToken(
+    TOKEN_VERSION,
+    token,
+    await deriveSecret(sharedSecret, "realtime-token"),
+  );
   if (!payload || typeof payload !== "object") {
     return null;
   }

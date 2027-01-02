@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
-import { signPayload } from "@convoform/common";
+import { verifyInternalRequestSignature } from "@convoform/common";
 import {
   WebhookDeliveryAttemptError,
   loadSignedWebhookRequest,
@@ -49,9 +49,13 @@ describe("webhook workflow helpers", () => {
     expect(init.method).toBe("POST");
 
     const headers = init.headers as Record<string, string>;
-    expect(headers["X-ConvoForm-Signature"]).toBe(
-      await signPayload(String(init.body), secret),
-    );
+    expect(
+      await verifyInternalRequestSignature(
+        { method: "POST", url: String(url), body: String(init.body) },
+        String(headers["X-ConvoForm-Signature"]),
+        secret,
+      ),
+    ).toBe(true);
     expect(JSON.parse(String(init.body))).toEqual({
       deliveryId: "delivery_1",
     });
@@ -159,9 +163,13 @@ describe("webhook workflow helpers", () => {
     );
 
     const headers = init.headers as Record<string, string>;
-    expect(headers["X-ConvoForm-Signature"]).toBe(
-      await signPayload(String(init.body), secret),
-    );
+    expect(
+      await verifyInternalRequestSignature(
+        { method: "POST", url: String(url), body: String(init.body) },
+        String(headers["X-ConvoForm-Signature"]),
+        secret,
+      ),
+    ).toBe(true);
   });
 
   it("parses status, latency and attempt from an exhausted step error", () => {

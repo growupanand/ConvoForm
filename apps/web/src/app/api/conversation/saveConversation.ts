@@ -2,6 +2,7 @@ import { patchConversation } from "@convoform/api/src/actions/conversation";
 import type { PatchConversationOptions } from "@convoform/api/src/actions/conversation/patchConversation";
 import { env } from "@convoform/api/src/env";
 import type { ActionContext } from "@convoform/api/src/types/actionContextType";
+import { deriveSecret } from "@convoform/common";
 import { createDb } from "@convoform/db";
 import type { Conversation, CoreConversation } from "@convoform/db/src/schema";
 import { type ILogger, createConversationLogger } from "@convoform/logger";
@@ -184,7 +185,7 @@ export async function broadcastConversationUpdated(
       method: "POST",
       headers: {
         "content-type": "application/json",
-        authorization: `Bearer ${secret}`,
+        authorization: `Bearer ${await deriveSecret(secret, "realtime-broadcast")}`,
       },
       body: JSON.stringify({
         rooms: [

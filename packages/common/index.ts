@@ -5,6 +5,7 @@ export * from "./src/aiCredentialCrypto";
 export * from "./src/conversationToken";
 export * from "./src/realtimeToken";
 export * from "./src/crypto";
+export * from "./src/internalRequest";
 export * from "./src/i18n";
 export * from "./src/i18n/formMessages";
 export * from "./src/webhooks";
