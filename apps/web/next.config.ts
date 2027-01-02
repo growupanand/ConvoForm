@@ -4,10 +4,12 @@ import type { NextConfig } from "next";
 
 // Validate environment variables
 import "./src/env";
+import { getSecurityHeaders } from "./src/lib/securityHeaders";
 
 const nextConfig = {
   output: "standalone",
   reactStrictMode: true,
+  poweredByHeader: false,
   agentRules: false,
   images: {
     remotePatterns: [
@@ -59,6 +61,13 @@ const nextConfig = {
   typescript: { ignoreBuildErrors: true },
   async headers() {
     return [
+      {
+        source: "/:path*",
+        headers: getSecurityHeaders({
+          isDevelopment: process.env.NODE_ENV === "development",
+          posthogHost: process.env.NEXT_PUBLIC_POSTHOG_HOST,
+        }),
+      },
       {
         source: "/api/:path*",
         headers: [
