@@ -213,6 +213,12 @@ describe("conversation router authorization", () => {
     });
   });
 
+  it("has no public procedure that counts an organization's responses", () => {
+    expect(Object.keys(conversationRouter._def.procedures)).not.toContain(
+      "getOrganizationFormsCountByFormId",
+    );
+  });
+
   it("allows getCountByOrganizationId only for organization members", async () => {
     const { db, select } = createCountDb(12);
     const memberCaller = conversationRouter.createCaller(

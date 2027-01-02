@@ -14,7 +14,6 @@ import {
   getFormAnalytics,
   getQuestionAnswers,
 } from "../actions/conversation/getFormAnalytics";
-import { getOrganizationFormsCountByFormId } from "../actions/conversation/getOrganizationFormsCountByFormId";
 import { handleWebsocketConversationStoppedInsights } from "../actions/conversation/handleWebsocketConversationStoppedInsights";
 import {
   assertConversationToken,
@@ -127,15 +126,6 @@ export const conversationRouter = createTRPCRouter({
         );
 
       return result?.value;
-    }),
-  getOrganizationFormsCountByFormId: publicProcedure
-    .input(
-      z.object({
-        formId: z.string().min(1),
-      }),
-    )
-    .query(async ({ input, ctx }) => {
-      return await getOrganizationFormsCountByFormId(input.formId, ctx);
     }),
   getFormResponsesData: authProtectedProcedure
     .input(
