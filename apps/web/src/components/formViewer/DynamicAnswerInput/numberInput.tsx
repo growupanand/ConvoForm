@@ -35,7 +35,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod/v4";
 
 import { useErrorShake } from "@/hooks/use-error-shake";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { BELOW_LG_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { useFormContext } from "../formContext";
 import {
@@ -119,7 +119,7 @@ export function NumberInput({
   } = useFormContext();
   const theme = currentFormDesign.theme;
   const isDesignPreview = previewMode === "design";
-  const [isMobile] = useMediaQuery("(max-width: 1024px)");
+  const [isMobile] = useMediaQuery(BELOW_LG_QUERY);
   const resolvedField = currentField ? resolveField(currentField) : undefined;
   const errorId = useId();
   const descriptionId = useId();
