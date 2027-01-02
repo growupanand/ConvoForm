@@ -1,9 +1,10 @@
 import { eq } from "@convoform/db";
-import { conversation, form, user } from "@convoform/db/src/schema";
+import { conversation, form } from "@convoform/db/src/schema";
 import { sendFormResponseEmail } from "@convoform/email";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { sendContinueOnDesktopLink } from "../actions/email/sendContinueOnDesktopLink";
+import { getFormNotificationEmail } from "../actions/form/getFormNotificationEmail";
 import { formatFieldValueForExport } from "../lib/videoAnswer";
 import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
 import { internalProcedure } from "../procedures/internalProcedure";
@@ -27,11 +28,11 @@ export const emailRouter = createTRPCRouter({
           metaData: conversation.metaData,
           finishedAt: conversation.finishedAt,
           formName: form.name,
-          ownerEmail: user.email,
+          formOwnerId: form.userId,
+          organizationId: form.organizationId,
         })
         .from(conversation)
         .innerJoin(form, eq(conversation.formId, form.id))
-        .innerJoin(user, eq(form.userId, user.id))
         .where(eq(conversation.id, input.responseId))
         .limit(1);
 
@@ -54,8 +55,17 @@ export const emailRouter = createTRPCRouter({
         return;
       }
 
+      const recipient = await getFormNotificationEmail(
+        { organizationId: result.organizationId, userId: result.formOwnerId },
+        ctx,
+      );
+      if (!recipient) {
+        console.warn(`No recipient for the response email of ${result.formId}`);
+        return;
+      }
+
       await sendFormResponseEmail({
-        to: result.ownerEmail,
+        to: recipient,
         formName: result.formName,
         responseId: result.id,
         currentFieldResponses: result.formFieldResponses.map((field) => ({

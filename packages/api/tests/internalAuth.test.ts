@@ -91,18 +91,22 @@ function createEmailDbMock(
   row: Record<string, unknown> | null = {
     ...finishedConversation,
     formName: "Contact form",
-    ownerEmail: "owner@example.com",
+    formOwnerId: "user_creator",
+    organizationId: "org_1",
   },
+  members: { userId: string; role: string; email: string }[] = [
+    { userId: "user_owner", role: "owner", email: "owner@example.com" },
+    { userId: "user_creator", role: "admin", email: "creator@example.com" },
+  ],
 ) {
   const limit = mock(() => Promise.resolve(row ? [row] : []));
+  const orderBy = mock(() => Promise.resolve(members));
 
   return {
     select: mock().mockReturnValue({
       from: mock().mockReturnValue({
         innerJoin: mock().mockReturnValue({
-          innerJoin: mock().mockReturnValue({
-            where: mock().mockReturnValue({ limit }),
-          }),
+          where: mock().mockReturnValue({ limit, orderBy }),
         }),
       }),
     }),
@@ -211,7 +215,8 @@ describe("internalProcedure authentication", () => {
             ...finishedConversation,
             finishedAt: null,
             formName: "Contact form",
-            ownerEmail: "owner@example.com",
+            formOwnerId: "user_creator",
+            organizationId: "org_1",
           }),
           rawBody,
           signature,
@@ -224,7 +229,7 @@ describe("internalProcedure authentication", () => {
       expect(sendFormResponseEmailMock).not.toHaveBeenCalled();
     });
 
-    it("sends the email to the form owner from the stored conversation", async () => {
+    it("sends the email to the form creator from the stored conversation", async () => {
       const signature = await signPayload(rawBody, secret);
       const caller = emailRouter.createCaller(
         buildContext({ db: createEmailDbMock(), rawBody, signature }),
@@ -233,7 +238,7 @@ describe("internalProcedure authentication", () => {
       await caller.sendFormResponse({ responseId: "conv_1" });
 
       expect(sendFormResponseEmailMock).toHaveBeenCalledWith({
-        to: "owner@example.com",
+        to: "creator@example.com",
         formName: "Contact form",
         responseId: "conv_1",
         currentFieldResponses: [{ fieldName: "Name", fieldValue: "Ada" }],
@@ -246,6 +251,39 @@ describe("internalProcedure authentication", () => {
       });
     });
 
+    it("sends the email to a current owner once the creator left", async () => {
+      const signature = await signPayload(rawBody, secret);
+      const db = createEmailDbMock(undefined, [
+        { userId: "user_member", role: "member", email: "member@example.com" },
+        { userId: "user_owner", role: "owner", email: "owner@example.com" },
+      ]);
+      const caller = emailRouter.createCaller(
+        buildContext({ db, rawBody, signature }),
+      );
+
+      await caller.sendFormResponse({ responseId: "conv_1" });
+
+      expect(sendFormResponseEmailMock).toHaveBeenCalledTimes(1);
+      expect(sendFormResponseEmailMock).toHaveBeenCalledWith(
+        expect.objectContaining({ to: "owner@example.com" }),
+      );
+    });
+
+    it("sends nothing when the organization has nobody to tell", async () => {
+      const signature = await signPayload(rawBody, secret);
+      const caller = emailRouter.createCaller(
+        buildContext({
+          db: createEmailDbMock(undefined, []),
+          rawBody,
+          signature,
+        }),
+      );
+
+      await caller.sendFormResponse({ responseId: "conv_1" });
+
+      expect(sendFormResponseEmailMock).not.toHaveBeenCalled();
+    });
+
     it("skips owner preview conversations", async () => {
       const signature = await signPayload(rawBody, secret);
       const caller = emailRouter.createCaller(
@@ -254,7 +292,8 @@ describe("internalProcedure authentication", () => {
             ...finishedConversation,
             metaData: { isOwnerPreview: true },
             formName: "Contact form",
-            ownerEmail: "owner@example.com",
+            formOwnerId: "user_creator",
+            organizationId: "org_1",
           }),
           rawBody,
           signature,
