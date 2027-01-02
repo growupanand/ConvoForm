@@ -31,6 +31,8 @@ const OPEN_MUTATIONS = [
   "video.createUpload",
   // Public demo on the marketing site, rate limited.
   "aiFormGeneration.generateFields",
+  // Only writes the audit log. Members may export responses.
+  "conversation.recordExport",
   // Server to server, guarded by a signature.
   "email.sendFormResponse",
   "integration.sync",

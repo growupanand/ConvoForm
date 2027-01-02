@@ -15,6 +15,7 @@ import {
   sendOrganizationInvitationEmail,
 } from "@convoform/email";
 import { APIError, type BetterAuthOptions } from "better-auth";
+import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import {
   magicLink,
   oAuthProxy,
@@ -27,6 +28,8 @@ import { closeOrganizationForms } from "./actions/organization/closeOrganization
 import { deleteOrganizationAiCredentials } from "./actions/organization/deleteOrganizationAiCredentials";
 import { hasReachedOrganizationLimit } from "./actions/organization/hasReachedOrganizationLimit";
 import { env } from "./env";
+import { recordAuditLog } from "./lib/auditLog";
+import { isAuditedAuthEndpoint, recordAuthAuditLog } from "./lib/authAuditLog";
 import { accessControl, organizationRoles } from "./lib/permissions";
 
 const previewUrl =
@@ -296,9 +299,37 @@ export const authOptions = {
       "/magic-link/verify": { window: 60, max: 10 },
     },
   },
+  hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      if (!isAuditedAuthEndpoint(ctx.path)) {
+        return;
+      }
+
+      // The endpoint's own session is not passed on to this hook.
+      const current = await getSessionFromCtx(ctx);
+      await recordAuthAuditLog(
+        {
+          path: ctx.path,
+          userId: current?.user.id ?? null,
+          activeOrganizationId:
+            (current?.session.activeOrganizationId as string | undefined) ??
+            null,
+          body: ctx.body,
+          returned: ctx.context.returned,
+        },
+        { db },
+      );
+    }),
+  },
   databaseHooks: {
     session: {
       create: {
+        after: async (createdSession) => {
+          await recordAuditLog(
+            { action: "auth.signIn", userId: createdSession.userId },
+            { db },
+          );
+        },
         before: async (newSession) => {
           if (newSession.activeOrganizationId) {
             return { data: newSession };

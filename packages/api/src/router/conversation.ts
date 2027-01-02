@@ -9,8 +9,10 @@ import {
   getFormAnalytics,
   getQuestionAnswers,
 } from "../actions/conversation/getFormAnalytics";
+import { assertFormInOrg } from "../lib/formAccess";
 import { ANALYTICS_RANGES } from "../lib/formAnalytics";
 import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
+import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { publicProcedure } from "../procedures/publicProcedure";
 import { createTRPCRouter } from "../trpc";
@@ -184,6 +186,17 @@ export const conversationRouter = createTRPCRouter({
           },
         },
       });
+    }),
+
+  /**
+   * Called when someone downloads responses as CSV. The file is made in the
+   * browser, so this only writes the audit log.
+   */
+  recordExport: orgPermissionProcedure({ response: ["export"] })
+    .input(z.object({ formId: z.string().min(1) }))
+    .mutation(async ({ input, ctx }) => {
+      await assertFormInOrg(ctx, input.formId);
+      return { success: true };
     }),
 
   getCountByFormIds: orgProtectedProcedure

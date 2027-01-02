@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { db, eq } from "@convoform/db";
 import { isLocalDatabaseUrl } from "@convoform/db/src/localDatabase";
-import { organization } from "@convoform/db/src/schema";
+import { auditLog, form, organization } from "@convoform/db/src/schema";
 
 import { testAuth } from "../src/auth.test-utils";
 
@@ -58,10 +58,25 @@ async function createOrganizationFixture(role: OrganizationRole) {
 
   cleanups.push(async () => {
     await test.deleteOrganization?.(organizationId);
+    await db.delete(form).where(eq(form.organizationId, organizationId));
+    await db
+      .delete(auditLog)
+      .where(eq(auditLog.organizationId, organizationId));
     await test.deleteUser(user.id);
   });
 
-  return { organizationId, slug, headers };
+  return { organizationId, slug, headers, userId: user.id };
+}
+
+function readAuditLog(organizationId: string) {
+  return db
+    .select({
+      action: auditLog.action,
+      userId: auditLog.userId,
+      targetId: auditLog.targetId,
+    })
+    .from(auditLog)
+    .where(eq(auditLog.organizationId, organizationId));
 }
 
 async function readOrganization(organizationId: string) {
@@ -107,6 +122,7 @@ describe.skipIf(!isLocalDatabaseUrl(process.env.DATABASE_URL))(
           },
         });
 
+        expect(await readAuditLog(organizationId)).toEqual([]);
         const storedOrganization = await readOrganization(organizationId);
         expect(storedOrganization.name).toBe("Original Organization");
         expect(storedOrganization.slug).toBe(slug);
@@ -114,7 +130,7 @@ describe.skipIf(!isLocalDatabaseUrl(process.env.DATABASE_URL))(
     }
 
     it("persists a trimmed name for an owner and leaves the slug unchanged", async () => {
-      const { organizationId, slug, headers } =
+      const { organizationId, slug, headers, userId } =
         await createOrganizationFixture("owner");
 
       const updatedOrganization = await testAuth.api.updateOrganization({
@@ -134,6 +150,46 @@ describe.skipIf(!isLocalDatabaseUrl(process.env.DATABASE_URL))(
       const storedOrganization = await readOrganization(organizationId);
       expect(storedOrganization.name).toBe("Renamed Organization");
       expect(storedOrganization.slug).toBe(slug);
+      expect(await readAuditLog(organizationId)).toEqual([
+        {
+          action: "organization.update",
+          userId,
+          targetId: organizationId,
+        },
+      ]);
+    });
+
+    it("closes the forms of an organization that is deleted", async () => {
+      const { organizationId, headers, userId } =
+        await createOrganizationFixture("owner");
+      const [openForm] = await db
+        .insert(form)
+        .values({
+          name: "Open form",
+          overview: "Open form",
+          welcomeScreenTitle: "Hello",
+          welcomeScreenMessage: "Hello",
+          welcomeScreenCTALabel: "Start",
+          formFieldsOrders: [],
+          userId,
+          organizationId,
+          isPublished: true,
+        })
+        .returning({ id: form.id });
+
+      await testAuth.api.deleteOrganization({
+        body: { organizationId },
+        headers,
+      });
+
+      const [closedForm] = await db
+        .select({ isPublished: form.isPublished })
+        .from(form)
+        .where(eq(form.id, String(openForm?.id)));
+      expect(closedForm).toEqual({ isPublished: false });
+      expect(await readAuditLog(organizationId)).toMatchObject([
+        { action: "organization.delete", userId },
+      ]);
     });
 
     it("rejects a whitespace-only name for an owner without writing", async () => {

@@ -38,8 +38,9 @@ describe("deleteOrganizationAiCredentials", () => {
   it("runs before an organization is deleted", () => {
     const plugin = authOptions.plugins.find(({ id }) => id === "organization");
 
-    expect(plugin?.options).toMatchObject({
-      organizationHooks: { beforeDeleteOrganization: expect.any(Function) },
-    });
+    // `toMatchObject` with `expect.any` would replace the real hook.
+    expect(
+      typeof plugin?.options?.organizationHooks?.beforeDeleteOrganization,
+    ).toBe("function");
   });
 });

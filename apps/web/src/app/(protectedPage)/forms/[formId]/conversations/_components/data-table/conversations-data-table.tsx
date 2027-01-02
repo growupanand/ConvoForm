@@ -29,6 +29,7 @@ export function ConversationsDataTable(props: {
 }) {
   const { formId, data } = props;
   const { data: form } = api.form.getOne.useQuery({ id: formId });
+  const recordExport = api.conversation.recordExport.useMutation();
   const categories = useMemo(
     () =>
       form?.labelSettings?.categoriesEnabled
@@ -84,6 +85,7 @@ export function ConversationsDataTable(props: {
         perPage={perPage}
         setPerPage={setPerPage}
         setPageIndex={setPageIndex}
+        onExport={() => recordExport.mutate({ formId })}
         csvData={csvData}
         csvHeaders={csvHeaders}
         expandedCsvData={expandedCsvData}

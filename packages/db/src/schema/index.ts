@@ -1,4 +1,5 @@
 export * from "./aiProviders";
+export * from "./auditLogs";
 export * from "./auth";
 export * from "./conversations";
 export * from "./fileUploads";
