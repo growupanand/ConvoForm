@@ -1,5 +1,6 @@
 import { getFrontendBaseUrl } from "@/lib/url";
 import { appRouter, createCaller, createTRPCContext } from "@convoform/api";
+import { getGoogleOAuthFlow } from "@convoform/api/src/lib/googleOAuthState";
 import { redirect } from "next/navigation";
 import { type NextRequest, NextResponse } from "next/server";
 
@@ -25,26 +26,24 @@ export async function GET(request: NextRequest) {
   }
 
   // Handle Integration Flow (Server-side)
-  if (state?.startsWith("integration_")) {
+  if (state && getGoogleOAuthFlow(state) === "integration_google_sheets") {
+    let result = "success=true";
     try {
-      const providerWithId = state.replace("integration_", "");
       const ctx = await createTRPCContext({ req: request });
       const caller = createCaller(appRouter)(ctx);
 
       await caller.integration.callback({
-        provider: providerWithId,
+        provider: "google_sheets",
         code,
+        state,
       });
-
-      return redirect(
-        `${getFrontendBaseUrl()}/settings/integrations?success=true`,
-      );
     } catch (error) {
       console.error("Integration callback error:", error);
-      return redirect(
-        `${getFrontendBaseUrl()}/settings/integrations?error=Failed to connect`,
-      );
+      result = "error=Failed to connect";
     }
+
+    // `redirect` throws, so it must stay outside the try block.
+    return redirect(`${getFrontendBaseUrl()}/settings/integrations?${result}`);
   }
 
   // Handle Form Import Flow (Client-side / Popup)

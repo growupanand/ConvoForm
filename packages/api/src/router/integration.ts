@@ -10,6 +10,10 @@ import { getOrganizationRole } from "../actions/organization/getOrganizationRole
 import { isOrganizationMember } from "../actions/organization/isOrganizationMember";
 import { env } from "../env";
 import { assertFormInOrg } from "../lib/formAccess";
+import {
+  consumeGoogleOAuthState,
+  createGoogleOAuthState,
+} from "../lib/googleOAuthState";
 import { roleHasPermission } from "../lib/permissions";
 import { formatFieldValueForExport } from "../lib/videoAnswer";
 import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
@@ -43,6 +47,13 @@ const getProvider = (providerName: string) => {
   }
 };
 
+function getSessionId(session: { id: string } | null) {
+  if (!session) {
+    throw new TRPCError({ code: "UNAUTHORIZED", message: "Session not found" });
+  }
+  return session.id;
+}
+
 export const integrationRouter = createTRPCRouter({
   // 1. List available integrations and user's connection status
   list: authProtectedProcedure.query(async ({ ctx }) => {
@@ -75,10 +86,16 @@ export const integrationRouter = createTRPCRouter({
   // 2. Connect (Start OAuth)
   connect: orgPermissionProcedure({ integration: ["manage"] })
     .input(z.object({ provider: z.string() }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
       const provider = getProvider(input.provider);
-      // We use a specific state prefix to identify this flow in the callback
-      return { url: provider.getAuthUrl("integration_google_sheets") };
+      const state = await createGoogleOAuthState(
+        {
+          flow: "integration_google_sheets",
+          sessionId: getSessionId(ctx.auth.session),
+        },
+        ctx,
+      );
+      return { url: provider.getAuthUrl(state) };
     }),
 
   // 3. Callback (Exchange code for tokens)
@@ -87,10 +104,29 @@ export const integrationRouter = createTRPCRouter({
       z.object({
         provider: z.string(),
         code: z.string(),
+        state: z.string().max(200),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       const provider = getProvider(input.provider);
+
+      // Without this, a link could attach someone else's Google account to the
+      // signed-in person's connection.
+      const isOwnFlow = await consumeGoogleOAuthState(
+        {
+          state: input.state,
+          flow: "integration_google_sheets",
+          sessionId: getSessionId(ctx.auth.session),
+        },
+        ctx,
+      );
+      if (!isOwnFlow) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "This Google connection link expired. Please try again.",
+        });
+      }
+
       const tokens = await provider.callback(input.code);
 
       // Encrypt tokens before storing
