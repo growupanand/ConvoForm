@@ -66,6 +66,12 @@ export const RATE_LIMIT_CONFIGS = {
     prefix: RateLimitPrefix.AI,
     description: "Answers from one IP address",
   },
+  [RateLimitCategory.CONVERSATION_INSIGHTS]: {
+    requests: 5,
+    window: "1h",
+    prefix: RateLimitPrefix.AI,
+    description: "Insights generated for one conversation",
+  },
   [RateLimitCategory.AI_PROTECTED_SESSION]: {
     requests: 150,
     window: "1d",

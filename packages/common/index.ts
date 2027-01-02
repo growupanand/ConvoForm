@@ -3,6 +3,7 @@ export * from "./src/constants";
 export * from "./src/utils";
 export * from "./src/aiCredentialCrypto";
 export * from "./src/conversationToken";
+export * from "./src/realtimeToken";
 export * from "./src/crypto";
 export * from "./src/i18n";
 export * from "./src/i18n/formMessages";

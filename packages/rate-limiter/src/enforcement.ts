@@ -223,6 +223,22 @@ export const enforceRateLimit = {
   },
 
   /**
+   * Insights generated for one conversation (5 per hour)
+   * @param identifier - The conversation
+   * @param customErrorMessage - Optional custom error message
+   */
+  CONVERSATION_INSIGHTS: async (
+    identifier?: string,
+    customErrorMessage?: string,
+  ): Promise<void> => {
+    return enforceRateLimitInternal(
+      identifier,
+      RateLimitCategory.CONVERSATION_INSIGHTS,
+      customErrorMessage,
+    );
+  },
+
+  /**
    * Rate limiting for AI requests from authenticated sessions (150 requests per day)
    * @param identifier - Optional unique identifier for the user/client (defaults to "anonymous")
    * @param customErrorMessage - Optional custom error message

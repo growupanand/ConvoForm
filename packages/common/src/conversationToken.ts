@@ -1,4 +1,4 @@
-import { signPayload, verifySignature } from "./crypto";
+import { createSignedToken, readSignedToken } from "./signedToken";
 
 const TOKEN_VERSION = "v1";
 
@@ -37,11 +37,8 @@ export async function createConversationToken(
     ...payload,
     expiresAt: nowSeconds + expiresInSeconds,
   };
-  const encodedPayload = encodePayload(tokenPayload);
-  const signedContent = `${TOKEN_VERSION}.${encodedPayload}`;
-  const signature = await signPayload(signedContent, secret);
 
-  return `${signedContent}.${signature}`;
+  return createSignedToken(TOKEN_VERSION, tokenPayload, secret);
 }
 
 /**
@@ -60,33 +57,8 @@ export async function verifyConversationToken(
     nowSeconds?: number;
   },
 ): Promise<ConversationTokenPayload | null> {
-  const parts = token.split(".");
-  if (parts.length !== 3) {
-    return null;
-  }
-
-  const [version, encodedPayload, signature] = parts;
-  if (version !== TOKEN_VERSION || !encodedPayload || !signature) {
-    return null;
-  }
-
-  let isValid = false;
-  try {
-    isValid = await verifySignature(
-      `${version}.${encodedPayload}`,
-      signature,
-      secret,
-    );
-  } catch {
-    return null;
-  }
-
-  if (!isValid) {
-    return null;
-  }
-
-  const payload = decodePayload(encodedPayload);
-  if (!payload) {
+  const payload = await readSignedToken(TOKEN_VERSION, token, secret);
+  if (!isConversationTokenPayload(payload)) {
     return null;
   }
 
@@ -99,42 +71,6 @@ export async function verifyConversationToken(
   }
 
   return payload;
-}
-
-function encodePayload(payload: ConversationTokenPayload): string {
-  const bytes = new TextEncoder().encode(JSON.stringify(payload));
-  let binary = "";
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-
-  return btoa(binary)
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-}
-
-function decodePayload(
-  encodedPayload: string,
-): ConversationTokenPayload | null {
-  try {
-    const normalized = encodedPayload.replace(/-/g, "+").replace(/_/g, "/");
-    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
-    const binary = atob(padded);
-    const bytes = new Uint8Array(binary.length);
-    for (let index = 0; index < binary.length; index++) {
-      bytes[index] = binary.charCodeAt(index);
-    }
-
-    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
-    if (!isConversationTokenPayload(parsed)) {
-      return null;
-    }
-
-    return parsed;
-  } catch {
-    return null;
-  }
 }
 
 function isConversationTokenPayload(

@@ -26,6 +26,8 @@ export enum RateLimitCategory {
   CONVERSATION_ANSWER = "ai:conversation-answer",
   /** A respondent answers, per IP address */
   CONVERSATION_ANSWER_PER_IP = "ai:conversation-answer-per-ip",
+  /** Insights generated when a respondent leaves, per conversation */
+  CONVERSATION_INSIGHTS = "ai:conversation-insights",
   /** AI requests from logged in sessions */
   AI_PROTECTED_SESSION = "ai:protected-session",
   /** Saved or unsaved BYOK provider connection tests */

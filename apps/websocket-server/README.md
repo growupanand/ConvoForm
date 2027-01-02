@@ -1,6 +1,17 @@
 # websocket-server
 
-Realtime server for ConvoForm. It runs as a Cloudflare Worker with one SQLite-backed Durable Object (`RealtimeHub`) and the WebSocket Hibernation API. The wire protocol matches the previous server, so the web client only needs a new URL.
+Realtime server for ConvoForm. It runs as a Cloudflare Worker with one SQLite-backed Durable Object (`RealtimeHub`) and the WebSocket Hibernation API.
+
+## Access
+
+A browser needs a signed token for every message. The web app creates it (`realtime` tRPC router) after checking access, and this server reads the form and conversation ids from the token only:
+
+- People in the organization get a token to listen to a form or conversation.
+- A respondent gets a token to report that their own conversation started or stopped.
+
+Both sides sign with `INTERNAL_EMAIL_API_SECRET`, so it must be the same on both. Set `ALLOWED_ORIGINS` to a comma-separated list of websites that may connect. `*` allows all.
+
+Deploy the web app and this server together. Until both are updated, forms keep working but the dashboard does not update live.
 
 ## Local development
 

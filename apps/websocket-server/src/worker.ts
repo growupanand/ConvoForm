@@ -32,6 +32,10 @@ export default {
 
     const upgrade = request.headers.get("Upgrade");
     if (upgrade?.toLowerCase() === "websocket") {
+      if (!isAllowedOrigin(request.headers.get("Origin"), env)) {
+        return new Response("Forbidden", { status: 403 });
+      }
+
       const id = env.REALTIME.idFromName("global");
       return env.REALTIME.get(id).fetch(request);
     }
@@ -43,3 +47,19 @@ export default {
     return new Response("Not found", { status: 404 });
   },
 } satisfies ExportedHandler<Env>;
+
+/**
+ * `ALLOWED_ORIGINS` is a comma-separated list. Empty or `*` lets every origin
+ * connect, and the signed tokens alone protect the rooms.
+ */
+function isAllowedOrigin(origin: string | null, env: Env): boolean {
+  const allowed = (env.ALLOWED_ORIGINS ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  return (
+    allowed.length === 0 ||
+    allowed.includes("*") ||
+    (origin !== null && allowed.includes(origin))
+  );
+}

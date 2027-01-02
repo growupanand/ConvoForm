@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "description": "Realtime server and webhook workflow for ConvoForm, running on Cloudflare Workers.",
   "scripts": {
-    "dev": "wrangler dev --port 8787 --var NEXT_PUBLIC_APP_URL:${NEXT_PUBLIC_APP_URL:-http://localhost:3000} --var INTERNAL_EMAIL_API_SECRET:${INTERNAL_EMAIL_API_SECRET:-}",
-    "dev:turbo": "wrangler dev --port 8787 --var NEXT_PUBLIC_APP_URL:${NEXT_PUBLIC_APP_URL:-http://localhost:3000} --var INTERNAL_EMAIL_API_SECRET:${INTERNAL_EMAIL_API_SECRET:-}",
+    "dev": "wrangler dev --port 8787 --var NEXT_PUBLIC_APP_URL:${NEXT_PUBLIC_APP_URL:-http://localhost:3000} --var INTERNAL_EMAIL_API_SECRET:${INTERNAL_EMAIL_API_SECRET:-} --var 'ALLOWED_ORIGINS:*'",
+    "dev:turbo": "wrangler dev --port 8787 --var NEXT_PUBLIC_APP_URL:${NEXT_PUBLIC_APP_URL:-http://localhost:3000} --var INTERNAL_EMAIL_API_SECRET:${INTERNAL_EMAIL_API_SECRET:-} --var 'ALLOWED_ORIGINS:*'",
     "deploy": "wrangler deploy",
     "deploy:staging": "wrangler deploy --env staging",
     "test": "bun test",

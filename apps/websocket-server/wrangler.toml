@@ -21,6 +21,8 @@ class_name = "WebhookDeliveryWorkflow"
 # Used by `wrangler deploy`. `bun run dev` overrides this with the local app URL.
 [vars]
 NEXT_PUBLIC_APP_URL = "https://www.convoform.com"
+# Websites that may open a connection, separated by commas. `*` allows all.
+ALLOWED_ORIGINS = "https://www.convoform.com,https://convoform.com"
 
 # Staging is deployed with `wrangler deploy --env staging`. Durable Objects,
 # migrations and workflows are not inherited from the top-level config.

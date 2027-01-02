@@ -43,4 +43,4 @@ EXPOSE 8787
 # Durable Objects only run on Cloudflare or under `wrangler dev`.
 # Compose sets NEXT_PUBLIC_APP_URL to the web service (http://web:3000).
 # `wrangler dev` does not pass process env to the Worker, so each value needs --var.
-CMD ["sh", "-c", "node apps/websocket-server/node_modules/wrangler/bin/wrangler.js dev --config apps/websocket-server/wrangler.toml --ip 0.0.0.0 --port 8787 --var NEXT_PUBLIC_APP_URL:${NEXT_PUBLIC_APP_URL:-http://web:3000} --var \"INTERNAL_EMAIL_API_SECRET:${INTERNAL_EMAIL_API_SECRET:-}\""]
+CMD ["sh", "-c", "node apps/websocket-server/node_modules/wrangler/bin/wrangler.js dev --config apps/websocket-server/wrangler.toml --ip 0.0.0.0 --port 8787 --var NEXT_PUBLIC_APP_URL:${NEXT_PUBLIC_APP_URL:-http://web:3000} --var \"INTERNAL_EMAIL_API_SECRET:${INTERNAL_EMAIL_API_SECRET:-}\" --var \"ALLOWED_ORIGINS:${ALLOWED_ORIGINS:-*}\""]
