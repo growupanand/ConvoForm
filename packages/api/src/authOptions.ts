@@ -23,6 +23,7 @@ import {
 
 import { resolveActiveOrganizationForUser } from "@convoform/db/src/authMigration";
 
+import { closeOrganizationForms } from "./actions/organization/closeOrganizationForms";
 import { deleteOrganizationAiCredentials } from "./actions/organization/deleteOrganizationAiCredentials";
 import { hasReachedOrganizationLimit } from "./actions/organization/hasReachedOrganizationLimit";
 import { env } from "./env";
@@ -207,8 +208,9 @@ export const authOptions = {
           }
         },
         async beforeDeleteOrganization({ organization: deletedOrganization }) {
-          // Runs before the delete so a failure stops it. Otherwise saved AI
-          // keys could outlive their organization.
+          // Runs before the delete so a failure stops it. Otherwise forms would
+          // stay open, and saved AI keys could outlive their organization.
+          await closeOrganizationForms(deletedOrganization.id, { db });
           await deleteOrganizationAiCredentials(deletedOrganization.id, { db });
         },
         async afterRemoveMember({ member }) {
