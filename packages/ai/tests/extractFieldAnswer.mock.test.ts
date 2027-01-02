@@ -148,4 +148,44 @@ describe("extractFieldAnswer with MockLanguageModelV2", () => {
     expect(result.object.isValid).toBe(false);
     expect(result.object.answer).toBe("6");
   });
+
+  it("keeps the answer out of the trace", async () => {
+    const answer = "private-answer@example.com";
+    const model = new MockLanguageModelV2({
+      doGenerate: async () => ({
+        finishReason: "stop",
+        usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({
+              answer,
+              confidence: 0.9,
+              reasoning: `They wrote ${answer}`,
+              isValid: true,
+            }),
+          },
+        ],
+        warnings: [],
+      }),
+    });
+    const attributes: unknown[] = [];
+    const span = {
+      setAttribute: (...args: unknown[]) => attributes.push(args),
+      setAttributes: (value: unknown) => attributes.push(value),
+      setStatus: () => undefined,
+      end: () => undefined,
+    };
+
+    await extractFieldAnswer({
+      formOverview: "Contact Form",
+      transcript: mockTranscript,
+      currentField: mockField,
+      model,
+      tracer: { startSpan: () => span } as never,
+    });
+
+    expect(attributes.length).toBeGreaterThan(0);
+    expect(JSON.stringify(attributes)).not.toContain(answer);
+  });
 });

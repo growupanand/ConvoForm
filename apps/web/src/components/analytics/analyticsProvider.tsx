@@ -1,28 +1,15 @@
 // app/providers.js
 "use client";
+import {
+  canRecordSession,
+  isMarketingPath,
+} from "@/lib/analytics/sessionRecording";
 import { removeHiddenFieldValues } from "@/lib/analytics/viewerEvents";
 import { usePathname } from "next/navigation";
 import posthog from "posthog-js";
 import { PostHogProvider } from "posthog-js/react";
 import { useEffect, useRef } from "react";
 import { SuspendedPostHogPageView } from "./PostHogPageView";
-
-const MARKETING_ROUTES = [
-  "/",
-  "/use-cases",
-  "/changelog",
-  "/privacy",
-  "/terms",
-] as const;
-
-const isMarketingPath = (pathname: string | null) => {
-  if (!pathname) return false;
-  return MARKETING_ROUTES.some((route) =>
-    route === "/"
-      ? pathname === "/"
-      : pathname === route || pathname.startsWith(`${route}/`),
-  );
-};
 
 if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_POSTHOG_KEY) {
   const marketingRoute = isMarketingPath(window.location.pathname);
@@ -36,7 +23,9 @@ if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_POSTHOG_KEY) {
     before_send: removeHiddenFieldValues,
     // The recorder and surveys are large optional bundles. Marketing pages are
     // the first touch for ad and social traffic, so keep them off that load.
-    disable_session_recording: marketingRoute,
+    disable_session_recording: !canRecordSession(window.location.pathname),
+    // Dashboard pages show people's answers, so replays show layout only.
+    session_recording: { maskAllInputs: true, maskTextSelector: "*" },
     disable_surveys: marketingRoute,
   });
 }
@@ -48,11 +37,16 @@ export function CSPostHogProvider({ children }: { children: React.ReactNode }) {
     const previous = previousPathname.current;
     previousPathname.current = pathname;
 
+    if (!previous || !pathname) return;
+
+    if (!canRecordSession(pathname)) {
+      posthog.stopSessionRecording();
+      return;
+    }
+
     // A visitor who lands on a marketing page and then signs up should still be
     // recorded from the moment they leave the marketing route.
-    if (!previous || !pathname) return;
-    if (!isMarketingPath(previous) || isMarketingPath(pathname)) return;
-
+    if (canRecordSession(previous)) return;
     posthog.startSessionRecording();
     posthog.set_config({
       disable_surveys: false,

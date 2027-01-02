@@ -95,7 +95,6 @@ export async function generateConversationName(
         "ai.generateConversationName",
         async (span) => {
           span.setAttribute("ai.duration_ms", duration);
-          span.setAttribute("ai.generated_name", result.object.name);
           span.setAttribute("ai.confidence", result.object.confidence);
           span.setAttribute("ai.keywords_count", result.object.keywords.length);
 
