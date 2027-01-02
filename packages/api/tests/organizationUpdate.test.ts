@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { db, eq } from "@convoform/db";
+import { isLocalDatabaseUrl } from "@convoform/db/src/localDatabase";
 import { organization } from "@convoform/db/src/schema";
 
 import { testAuth } from "../src/auth.test-utils";
@@ -79,26 +80,80 @@ afterEach(async () => {
   }
 });
 
-describe("organization update authorization", () => {
-  for (const role of ["admin", "member"] as const) {
-    it(`forbids an organization ${role} from renaming the organization`, async () => {
+// These tests write real rows, so they only run against a local database. Use
+// `bun run with:local-db bun run test` to include them.
+describe.skipIf(!isLocalDatabaseUrl(process.env.DATABASE_URL))(
+  "organization update authorization",
+  () => {
+    for (const role of ["admin", "member"] as const) {
+      it(`forbids an organization ${role} from renaming the organization`, async () => {
+        const { organizationId, slug, headers } =
+          await createOrganizationFixture(role);
+
+        await expect(
+          testAuth.api.updateOrganization({
+            body: {
+              organizationId,
+              data: { name: "Renamed By Admin" },
+            },
+            headers,
+          }),
+        ).rejects.toMatchObject({
+          status: "FORBIDDEN",
+          statusCode: 403,
+          body: {
+            code: "YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION",
+            message: "You are not allowed to update this organization",
+          },
+        });
+
+        const storedOrganization = await readOrganization(organizationId);
+        expect(storedOrganization.name).toBe("Original Organization");
+        expect(storedOrganization.slug).toBe(slug);
+      });
+    }
+
+    it("persists a trimmed name for an owner and leaves the slug unchanged", async () => {
       const { organizationId, slug, headers } =
-        await createOrganizationFixture(role);
+        await createOrganizationFixture("owner");
+
+      const updatedOrganization = await testAuth.api.updateOrganization({
+        body: {
+          organizationId,
+          data: { name: "  Renamed Organization  " },
+        },
+        headers,
+      });
+
+      expect(updatedOrganization).toMatchObject({
+        id: organizationId,
+        name: "Renamed Organization",
+        slug,
+      });
+
+      const storedOrganization = await readOrganization(organizationId);
+      expect(storedOrganization.name).toBe("Renamed Organization");
+      expect(storedOrganization.slug).toBe(slug);
+    });
+
+    it("rejects a whitespace-only name for an owner without writing", async () => {
+      const { organizationId, slug, headers } =
+        await createOrganizationFixture("owner");
 
       await expect(
         testAuth.api.updateOrganization({
           body: {
             organizationId,
-            data: { name: "Renamed By Admin" },
+            data: { name: "   " },
           },
           headers,
         }),
       ).rejects.toMatchObject({
-        status: "FORBIDDEN",
-        statusCode: 403,
+        status: "BAD_REQUEST",
+        statusCode: 400,
         body: {
-          code: "YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION",
-          message: "You are not allowed to update this organization",
+          code: "INVALID_ORGANIZATION_NAME",
+          message: "Organization name cannot be empty",
         },
       });
 
@@ -106,54 +161,5 @@ describe("organization update authorization", () => {
       expect(storedOrganization.name).toBe("Original Organization");
       expect(storedOrganization.slug).toBe(slug);
     });
-  }
-
-  it("persists a trimmed name for an owner and leaves the slug unchanged", async () => {
-    const { organizationId, slug, headers } =
-      await createOrganizationFixture("owner");
-
-    const updatedOrganization = await testAuth.api.updateOrganization({
-      body: {
-        organizationId,
-        data: { name: "  Renamed Organization  " },
-      },
-      headers,
-    });
-
-    expect(updatedOrganization).toMatchObject({
-      id: organizationId,
-      name: "Renamed Organization",
-      slug,
-    });
-
-    const storedOrganization = await readOrganization(organizationId);
-    expect(storedOrganization.name).toBe("Renamed Organization");
-    expect(storedOrganization.slug).toBe(slug);
-  });
-
-  it("rejects a whitespace-only name for an owner without writing", async () => {
-    const { organizationId, slug, headers } =
-      await createOrganizationFixture("owner");
-
-    await expect(
-      testAuth.api.updateOrganization({
-        body: {
-          organizationId,
-          data: { name: "   " },
-        },
-        headers,
-      }),
-    ).rejects.toMatchObject({
-      status: "BAD_REQUEST",
-      statusCode: 400,
-      body: {
-        code: "INVALID_ORGANIZATION_NAME",
-        message: "Organization name cannot be empty",
-      },
-    });
-
-    const storedOrganization = await readOrganization(organizationId);
-    expect(storedOrganization.name).toBe("Original Organization");
-    expect(storedOrganization.slug).toBe(slug);
-  });
-});
+  },
+);
