@@ -202,7 +202,8 @@ export const formRouter = createTRPCRouter({
 
   // Patch partial form
   patch: orgPermissionProcedure({ form: ["update"] })
-    .input(patchFormSchema)
+    // Opening and closing a form needs the publish permission.
+    .input(patchFormSchema.omit({ isPublished: true }))
     .mutation(async ({ input, ctx }) => {
       await enforceRateLimit.CORE_EDIT(ctx.userId);
 

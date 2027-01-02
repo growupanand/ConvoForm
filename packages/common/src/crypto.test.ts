@@ -21,6 +21,23 @@ describe("Crypto Utils", () => {
       expect(decrypted).toBe(message);
     });
 
+    it("uses a new salt every time", async () => {
+      const [first, second] = await Promise.all([
+        encrypt(message, secretKey),
+        encrypt(message, secretKey),
+      ]);
+
+      expect(first).toStartWith("v2:");
+      expect(first.split(":")[1]).not.toBe(second.split(":")[1]);
+    });
+
+    it("still reads values saved in the older format", async () => {
+      const saved =
+        "6ed5dfa89fc80dac5070e739:c7f59e0568dea153163f3ef024ef2a42494d6842f2b44e4e27c7e8d205";
+
+      expect(await decrypt(saved, secretKey)).toBe(message);
+    });
+
     it("should fail to decrypt with wrong key", async () => {
       const encrypted = await encrypt(message, secretKey);
       const wrongKey = "wrong-secure-key-456";

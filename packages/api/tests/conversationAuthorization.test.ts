@@ -71,23 +71,6 @@ function createContext({
   } as any;
 }
 
-function createUpdateDb() {
-  const returning = mock(() =>
-    Promise.resolve([{ id: conversationId, updatedAt: new Date() }]),
-  );
-  const where = mock(() => ({ returning }));
-  const set = mock(() => ({ where }));
-  const update = mock(() => ({ set }));
-
-  return {
-    db: { update },
-    update,
-    set,
-    where,
-    returning,
-  };
-}
-
 function createGetOneDb(row: Record<string, unknown> | null) {
   const findFirst = mock(() => Promise.resolve(row));
 
@@ -129,61 +112,16 @@ describe("conversation router authorization", () => {
     token = await createToken();
   });
 
-  it("rejects conversation writes without a conversation token", async () => {
-    const caller = conversationRouter.createCaller(createContext());
-
-    await expect(
-      caller.updateInProgressStatus({
-        id: conversationId,
-        isInProgress: false,
-      }),
-    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-
-    await expect(
-      caller.generateInsights({ conversationId }),
-    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-  });
-
-  it("accepts writes with the token for that conversation", async () => {
-    const { db, update } = createUpdateDb();
-    const caller = conversationRouter.createCaller(
-      createContext({ token, db }),
-    );
-
-    await caller.updateInProgressStatus({
-      id: conversationId,
-      isInProgress: false,
-    });
-
-    expect(update).toHaveBeenCalledTimes(1);
-  });
-
-  it("rejects a token issued for another conversation", async () => {
-    const { db, update } = createUpdateDb();
-    const wrongToken = await createToken("conv_other");
-    const caller = conversationRouter.createCaller(
-      createContext({ token: wrongToken, db }),
-    );
-
-    await expect(
-      caller.updateInProgressStatus({
-        id: conversationId,
-        isInProgress: false,
-      }),
-    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-
-    expect(update).not.toHaveBeenCalled();
-  });
-
-  it("allows getOne with a valid token", async () => {
+  it("does not return a stored conversation to its respondent", async () => {
     const { db } = createGetOneDb(conversationRow);
     const caller = conversationRouter.createCaller(
       createContext({ token, db }),
     );
 
-    const result = await caller.getOne({ id: conversationId });
-
-    expect(result?.organizationId).toBe(organizationId);
+    // It holds labels, insights and the respondent's location.
+    await expect(caller.getOne({ id: conversationId })).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
   });
 
   it("scopes getOne to the caller's organization", async () => {
@@ -204,7 +142,7 @@ describe("conversation router authorization", () => {
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
-  it("rejects getOne without a token or organization session", async () => {
+  it("rejects getOne without an organization session", async () => {
     const { db } = createGetOneDb(conversationRow);
     const caller = conversationRouter.createCaller(createContext({ db }));
 

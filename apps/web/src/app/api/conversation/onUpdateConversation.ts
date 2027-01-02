@@ -45,7 +45,7 @@ export function getOnUpdateConversationHandler(
 
       writer.write({
         type: "data-conversation",
-        data: conversationSnapshot,
+        data: toRespondentConversation(conversationSnapshot),
         id: conversationSnapshot.id,
       });
     } catch (error) {
@@ -77,6 +77,17 @@ export function getOnUpdateConversationHandler(
   };
 
   return handler;
+}
+
+/**
+ * What the respondent's browser may see of their own conversation. The rest of
+ * the metadata is for the form owner: labels, insights and where they are.
+ */
+export function toRespondentConversation(
+  conversation: CoreConversation,
+): CoreConversation {
+  const { language, isUserEmployee } = conversation.metaData ?? {};
+  return { ...conversation, metaData: { language, isUserEmployee } };
 }
 
 async function logConversationPatchFailure(

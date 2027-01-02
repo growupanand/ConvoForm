@@ -12,6 +12,7 @@
  * @see https://core.telegram.org/bots/api
  */
 
+import { constantTimeEqual } from "@convoform/common";
 import { getLogger } from "@convoform/logger";
 import type { ILogger } from "@convoform/logger";
 import {
@@ -220,7 +221,7 @@ export class TelegramAdapter extends ChannelAdapter {
     }
 
     const headerToken = request.headers.get("x-telegram-bot-api-secret-token");
-    const isValid = headerToken === this.secretToken;
+    const isValid = constantTimeEqual(headerToken ?? "", this.secretToken);
 
     this.logger.debug("Webhook verification result", {
       verified: isValid,

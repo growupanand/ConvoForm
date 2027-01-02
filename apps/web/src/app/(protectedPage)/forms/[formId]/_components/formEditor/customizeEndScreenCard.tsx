@@ -43,7 +43,15 @@ const formHookSchema = patchFormSchema.omit({ id: true }).extend({
   endScreenCTAUrl: z
     .union([
       z.literal(""),
-      z.string().trim().url("Enter a full URL, e.g. https://yoursite.com"),
+      z
+        .string()
+        .trim()
+        .pipe(
+          z.url({
+            protocol: /^https?$/,
+            error: "Enter a full URL, e.g. https://yoursite.com",
+          }),
+        ),
     ])
     .nullable()
     .optional(),

@@ -52,95 +52,83 @@ function constantTimeEqual(a: string, b: string): boolean {
 
 export { constantTimeEqual };
 
+const ENCRYPTION_VERSION = "v2";
+/** Values saved before `v2` all used this salt. */
+const LEGACY_SALT = "convoform-salt";
+
+/** Encrypts a value as `v2:salt:iv:ciphertext`, with a new salt every time. */
 export async function encrypt(text: string, key: string): Promise<string> {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(text);
-
-  // Hash the key to ensure it's 256-bit
-  const keyMaterial = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(key),
-    { name: "PBKDF2" },
-    false,
-    ["deriveKey"],
-  );
-
-  const derivedKey = await crypto.subtle.deriveKey(
-    {
-      name: "PBKDF2",
-      salt: encoder.encode("convoform-salt"), // In production, salt should be random and stored with ciphertext, but for simplicity we use a fixed salt for now as key is already a secret
-      iterations: 100000,
-      hash: "SHA-256",
-    },
-    keyMaterial,
-    { name: "AES-GCM", length: 256 },
-    false,
-    ["encrypt", "decrypt"],
-  );
-
+  const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const encrypted = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv },
-    derivedKey,
-    data,
+    await deriveEncryptionKey(key, salt),
+    new TextEncoder().encode(text),
   );
 
-  const encryptedArray = new Uint8Array(encrypted);
-  const ivHex = Array.from(iv)
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-  const encryptedHex = Array.from(encryptedArray)
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-
-  return `${ivHex}:${encryptedHex}`;
+  return [
+    ENCRYPTION_VERSION,
+    bytesToHex(salt),
+    bytesToHex(iv),
+    bytesToHex(new Uint8Array(encrypted)),
+  ].join(":");
 }
 
+/** Decrypts a value from `encrypt`, also in the older `iv:ciphertext` format. */
 export async function decrypt(
   encryptedText: string,
   key: string,
 ): Promise<string> {
-  const [ivHex, encryptedHex] = encryptedText.split(":");
-  if (!ivHex || !encryptedHex) {
+  const parts = encryptedText.split(":");
+  const isVersioned = parts[0] === ENCRYPTION_VERSION;
+  const [saltHex, ivHex, encryptedHex] = isVersioned
+    ? parts.slice(1)
+    : [undefined, ...parts];
+  if (!ivHex || !encryptedHex || (isVersioned && !saltHex)) {
     throw new Error("Invalid encrypted text format");
   }
 
-  const iv = new Uint8Array(
-    ivHex.match(/.{1,2}/g)?.map((byte) => Number.parseInt(byte, 16)) || [],
-  );
-  const encryptedArray = new Uint8Array(
-    encryptedHex.match(/.{1,2}/g)?.map((byte) => Number.parseInt(byte, 16)) ||
-      [],
+  const salt = saltHex
+    ? hexToBytes(saltHex)
+    : new Uint8Array(new TextEncoder().encode(LEGACY_SALT));
+  const decrypted = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: hexToBytes(ivHex) },
+    await deriveEncryptionKey(key, salt),
+    hexToBytes(encryptedHex),
   );
 
-  const encoder = new TextEncoder();
+  return new TextDecoder().decode(decrypted);
+}
+
+async function deriveEncryptionKey(
+  key: string,
+  salt: Uint8Array<ArrayBuffer>,
+): Promise<CryptoKey> {
   const keyMaterial = await crypto.subtle.importKey(
     "raw",
-    encoder.encode(key),
+    new TextEncoder().encode(key),
     { name: "PBKDF2" },
     false,
     ["deriveKey"],
   );
 
-  const derivedKey = await crypto.subtle.deriveKey(
-    {
-      name: "PBKDF2",
-      salt: encoder.encode("convoform-salt"),
-      iterations: 100000,
-      hash: "SHA-256",
-    },
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: 100_000, hash: "SHA-256" },
     keyMaterial,
     { name: "AES-GCM", length: 256 },
     false,
     ["encrypt", "decrypt"],
   );
+}
 
-  const decrypted = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv },
-    derivedKey,
-    encryptedArray,
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
   );
+}
 
-  const decoder = new TextDecoder();
-  return decoder.decode(decrypted);
+function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
+  return new Uint8Array(
+    hex.match(/.{1,2}/g)?.map((byte) => Number.parseInt(byte, 16)) ?? [],
+  );
 }

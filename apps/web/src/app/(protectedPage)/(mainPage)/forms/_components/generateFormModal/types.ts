@@ -1,7 +1,9 @@
 import type {
   Form as DBForm,
   FormField as DBFormField,
+  fieldConfigurationSchema,
 } from "@convoform/db/src/schema";
+import type { z } from "zod/v4";
 
 export type GenerationStep =
   | "idle"
@@ -15,10 +17,8 @@ export type GenerationStep =
 export type GeneratedField = {
   fieldName: string;
   fieldDescription: string;
-  fieldConfiguration: {
-    inputType: string;
-    inputConfiguration?: Record<string, any>;
-  };
+  /** Dates are still text here. The server turns them into dates. */
+  fieldConfiguration: z.input<typeof fieldConfigurationSchema>;
 };
 
 export type State = {

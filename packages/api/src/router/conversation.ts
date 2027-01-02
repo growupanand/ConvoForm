@@ -1,11 +1,6 @@
 import { DEMO_FORM_ID } from "@convoform/common";
 import { and, count, eq, inArray, sql } from "@convoform/db";
-import {
-  conversation,
-  form,
-  notOwnerPreview,
-  updateConversationSchema,
-} from "@convoform/db/src/schema";
+import { conversation, form, notOwnerPreview } from "@convoform/db/src/schema";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 
@@ -14,11 +9,6 @@ import {
   getFormAnalytics,
   getQuestionAnswers,
 } from "../actions/conversation/getFormAnalytics";
-import { handleWebsocketConversationStoppedInsights } from "../actions/conversation/handleWebsocketConversationStoppedInsights";
-import {
-  assertConversationToken,
-  getVerifiedConversationToken,
-} from "../lib/conversationToken";
 import { ANALYTICS_RANGES } from "../lib/formAnalytics";
 import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
@@ -62,39 +52,16 @@ export const conversationRouter = createTRPCRouter({
       }),
     ),
 
-  getOne: publicProcedure
+  getOne: orgProtectedProcedure
     .input(
       z.object({
         id: z.string().min(1),
       }),
     )
     .query(async ({ input, ctx }) => {
-      const conversationToken = await getVerifiedConversationToken(
-        ctx.headers,
-        input.id,
-      );
-      const organizationId = ctx.auth.orgId;
-
-      if (
-        !conversationToken &&
-        !(ctx.auth.userId && typeof organizationId === "string")
-      ) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: "A valid conversation token is required",
-        });
-      }
-
       const result = await getOneConversation(input.id, ctx);
 
-      if (!result) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Conversation not found",
-        });
-      }
-
-      if (!conversationToken && result.organizationId !== organizationId) {
+      if (!result || result.organizationId !== ctx.orgId) {
         throw new TRPCError({
           code: "NOT_FOUND",
           message: "Conversation not found",
@@ -219,31 +186,6 @@ export const conversationRouter = createTRPCRouter({
       });
     }),
 
-  updateInProgressStatus: publicProcedure
-    .input(
-      updateConversationSchema.pick({
-        id: true,
-        isInProgress: true,
-      }),
-    )
-    .mutation(async ({ input, ctx }) => {
-      await assertConversationToken(ctx.headers, input.id);
-
-      const [result] = await ctx.db
-        .update(conversation)
-        .set({
-          isInProgress: input.isInProgress,
-          updatedAt: new Date(),
-        })
-        .where(eq(conversation.id, input.id))
-        .returning();
-      if (!result) {
-        throw new Error("Failed to update conversation");
-      }
-
-      return result;
-    }),
-
   getCountByFormIds: orgProtectedProcedure
     .input(
       z.object({
@@ -344,20 +286,6 @@ export const conversationRouter = createTRPCRouter({
         browser: row.metaData?.userAgent?.browser?.name ?? null,
         language: row.metaData?.language ?? null,
       }));
-    }),
-  generateInsights: publicProcedure
-    .input(
-      z.object({
-        conversationId: z.string().min(1),
-      }),
-    )
-    .mutation(async ({ input, ctx }) => {
-      await assertConversationToken(ctx.headers, input.conversationId);
-
-      return await handleWebsocketConversationStoppedInsights(
-        input.conversationId,
-        ctx,
-      );
     }),
 });
 

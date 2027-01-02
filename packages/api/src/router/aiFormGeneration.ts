@@ -24,6 +24,7 @@ import {
   DEFAULT_FORM_DESIGN,
   FORM_SECTIONS_ENUMS_VALUES,
 } from "@convoform/db/src/schema/formDesigns/constants";
+import { fieldConfigurationSchema } from "@convoform/db/src/schema/formFields/validation";
 import { hashFormVersionSnapshot } from "@convoform/db/src/schema/formVersions/hash";
 import { buildFormVersionSnapshot } from "@convoform/db/src/schema/formVersions/snapshot";
 import { enforceRateLimit } from "@convoform/rate-limiter";
@@ -78,18 +79,21 @@ const metadataFieldSchema = z
  * Input schema for creating form from generated fields
  */
 const createFormFromFieldsInputSchema = z.object({
-  formName: z.string(),
-  formDescription: z.string(),
-  welcomeScreenTitle: z.string(),
-  welcomeScreenMessage: z.string(),
-  endingMessage: z.string(),
-  selectedFields: z.array(
-    z.object({
-      fieldName: z.string(),
-      fieldDescription: z.string(),
-      fieldConfiguration: z.any(), // Use any for now to avoid complex discriminated union type issues
-    }),
-  ),
+  formName: z.string().min(1).max(300),
+  formDescription: z.string().min(1).max(5_000),
+  welcomeScreenTitle: z.string().min(1).max(500),
+  welcomeScreenMessage: z.string().min(1).max(5_000),
+  endingMessage: z.string().max(5_000),
+  selectedFields: z
+    .array(
+      z.object({
+        fieldName: z.string().min(1).max(300),
+        fieldDescription: z.string().min(1).max(5_000),
+        fieldConfiguration: fieldConfigurationSchema,
+      }),
+    )
+    .min(1)
+    .max(MAX_FIELDS_PER_GENERATION),
 });
 
 // Form templates are now imported from @convoform/common

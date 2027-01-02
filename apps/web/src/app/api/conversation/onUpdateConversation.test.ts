@@ -154,3 +154,23 @@ describe("getOnUpdateConversationHandler", () => {
     expect(loggerFlushMock).toHaveBeenCalled();
   });
 });
+
+describe("toRespondentConversation", () => {
+  it("leaves out what only the form owner may see", async () => {
+    const { toRespondentConversation } = await import("./onUpdateConversation");
+
+    const { metaData } = toRespondentConversation({
+      id: "conv_1",
+      metaData: {
+        language: "hi",
+        isUserEmployee: false,
+        ipAddress: "203.0.113.1",
+        geoDetails: { city: "Pune" },
+        labels: {},
+        insights: {},
+      },
+    } as never);
+
+    expect(metaData).toEqual({ language: "hi", isUserEmployee: false });
+  });
+});

@@ -80,6 +80,25 @@ export class GoogleSheetsProvider extends IntegrationProvider {
     };
   }
 
+  /**
+   * Opens a sheet once with the short-lived token of the Google Picker. This
+   * gives the app access to a file the person just chose, in case Google has not
+   * applied that choice yet. The token is never stored.
+   */
+  async openPickedSpreadsheet(
+    spreadsheetId: string,
+    pickerAccessToken: string,
+  ): Promise<void> {
+    const client = this.getOAuthClient();
+    client.setCredentials({ access_token: pickerAccessToken });
+    await google
+      .sheets({ version: "v4", auth: client })
+      .spreadsheets.values.get({
+        spreadsheetId,
+        range: "A1:Z1",
+      });
+  }
+
   async onResponse(
     response: Record<string, any>,
     config: IntegrationConfig,
@@ -114,25 +133,6 @@ export class GoogleSheetsProvider extends IntegrationProvider {
     try {
       if (!spreadsheetId) {
         throw new Error("No spreadsheet ID"); // Trigger creation
-      }
-
-      // If we have a temporary access token (from Picker), use it to "touch" the file first.
-      // This grants access to the app if the Picker grant hasn't propagated yet.
-      if (config.temporaryAccessToken) {
-        console.log(
-          "Using temporary access token to touch file:",
-          spreadsheetId,
-        );
-        const tempClient = this.getOAuthClient();
-        tempClient.setCredentials({
-          access_token: config.temporaryAccessToken,
-        });
-        const tempSheets = google.sheets({ version: "v4", auth: tempClient });
-        await tempSheets.spreadsheets.values.get({
-          spreadsheetId,
-          range: "A1:Z1",
-        });
-        console.log("Successfully touched file with temporary token.");
       }
 
       // Normal access check with stored credentials
@@ -227,15 +227,7 @@ export class GoogleSheetsProvider extends IntegrationProvider {
 
     // Return updated config if we created a new spreadsheet
     if (spreadsheetId !== config.spreadsheetId) {
-      // Also remove temporary Access Token if exists
-      // This is handled by the upstream logic but let's be safe
-      const { temporaryAccessToken, ...cleanConfig } = config;
-      // Wait, upstream already removes it if it was used.
-      // Here `config` still has it if we didn't use it or if we are just updating ID.
-
-      // If we created a new sheet, effectively `temporaryAccessToken` is irrelevant for it (since we own it).
-      // So we should return clean config with new ID.
-      return { ...cleanConfig, spreadsheetId: spreadsheetId };
+      return { ...config, spreadsheetId };
     }
   }
 }

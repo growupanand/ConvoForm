@@ -17,23 +17,27 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3.7.0
         with:
           fetch-depth: 0  # Fetch full history to avoid detached head state
         
       - name: Checkout the PR branch
         id: get_branch
+        env:
+          # A branch name is chosen by whoever opens the pull request, so it must
+          # never become part of the script itself.
+          HEAD_REF: ${{ github.head_ref }}
         run: |
-          git checkout ${{ github.head_ref }}
+          git switch "$HEAD_REF"
           echo "branch=$(git symbolic-ref --short HEAD)" >> $GITHUB_ENV
 
       - name: Setup Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@3235b876344d2a9aa001b8d1453c930bba69e610 # v3.9.1
         with:
           node-version: 22
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -51,9 +55,9 @@ jobs:
           git config --global user.name 'git-workflow-prepare-release'
           git config --global user.email 'growupanand@gmail.com'
           git add .
-          git commit -m "release: changelog for release note v${{ env.PACKAGE_VERSION }}" || echo "No changes to commit"
+          git commit -m "release: changelog for release note v$PACKAGE_VERSION" || echo "No changes to commit"
 
       - name: Push changes
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: git push origin ${{ env.branch }}
+        run: git push origin "$branch"
