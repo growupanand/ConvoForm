@@ -24,3 +24,7 @@
 **/.cache
 **/dist
 **/.vercel
+**/.env
+**/.env.*
+temp
+.claude

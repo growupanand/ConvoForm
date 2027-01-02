@@ -92,7 +92,7 @@ If you add an R2 lifecycle rule to delete old files, limit it to the `uploads/` 
 
 By default, a failed [webhook](/integrations/webhooks) is tried two more times within a few seconds. With Cloudflare Workflows, it is tried for about two hours.
 
-1. Set your app's address as `NEXT_PUBLIC_APP_URL` in `apps/websocket-server/wrangler.toml`.
+1. Set your app's address as `NEXT_PUBLIC_APP_URL` and `ALLOWED_ORIGINS` in `apps/websocket-server/wrangler.toml`. Browsers on any other address can't connect.
 2. Deploy the server, and give it the same `INTERNAL_EMAIL_API_SECRET` as your app:
 
    ```bash

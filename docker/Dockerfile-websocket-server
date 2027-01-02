@@ -1,10 +1,5 @@
 FROM oven/bun:1.4.4 AS base
-
-ENV NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL} \
-    NODE_ENV=${NODE_ENV}
-
 WORKDIR /app
-
 RUN bun add -g turbo@2.11.17
 
 # Add builder stage
@@ -19,28 +14,36 @@ WORKDIR /app
 COPY --from=builder /app/out/json/ .
 COPY --from=builder /app/out/bun.lock ./bun.lock
 RUN bun install --frozen-lockfile
-
-# Source is the runtime: Wrangler bundles the Worker on start.
 COPY --from=builder /app/out/full/ .
 
-FROM node:22-bookworm-slim AS runner
+# Bundle the Worker into one file and pick the runtime for this machine.
+FROM node:22-bookworm-slim AS bundler
+WORKDIR /app/apps/websocket-server
+COPY --from=base /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=installer /app /app
+RUN WRANGLER_SEND_METRICS=false node node_modules/wrangler/bin/wrangler.js deploy --dry-run --outdir dist
+RUN workerd="$(find /app/node_modules -path '*@cloudflare/workerd-linux-*/bin/workerd' -type f | head -n 1)" \
+    && test -n "$workerd" \
+    && install -m 755 "$workerd" /usr/local/bin/workerd
+
+# `workerd` is the runtime behind Cloudflare Workers. Unlike `wrangler dev` it is
+# not a development server, and it reads the secret from the environment.
+FROM debian:bookworm-slim AS runner
 WORKDIR /app
 
-# The Workers runtime exits on start without system CA certificates, and the
-# slim image has none.
+RUN groupadd --system --gid 1001 realtime \
+    && useradd --system --uid 1001 --gid realtime --no-create-home realtime
+
+# Needed for HTTPS calls to the web app. The slim image has no certificates.
 COPY --from=base /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=bundler /usr/local/bin/workerd /usr/local/bin/workerd
+COPY --from=bundler /app/apps/websocket-server/workerd.capnp ./workerd.capnp
+COPY --from=bundler /app/apps/websocket-server/dist/worker.js ./dist/worker.js
 
-# Wrangler writes its config and logs to the home directory.
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 --home /home/nextjs nextjs
-
-COPY --from=installer --chown=nextjs:nodejs /app /app
-
-USER nextjs
+USER realtime
 
 EXPOSE 8787
 
-# Durable Objects only run on Cloudflare or under `wrangler dev`.
-# Compose sets NEXT_PUBLIC_APP_URL to the web service (http://web:3000).
-# `wrangler dev` does not pass process env to the Worker, so each value needs --var.
-CMD ["sh", "-c", "node apps/websocket-server/node_modules/wrangler/bin/wrangler.js dev --config apps/websocket-server/wrangler.toml --ip 0.0.0.0 --port 8787 --var NEXT_PUBLIC_APP_URL:${NEXT_PUBLIC_APP_URL:-http://web:3000} --var \"INTERNAL_EMAIL_API_SECRET:${INTERNAL_EMAIL_API_SECRET:-}\" --var \"ALLOWED_ORIGINS:${ALLOWED_ORIGINS:-*}\""]
+# Compose sets NEXT_PUBLIC_APP_URL and INTERNAL_EMAIL_API_SECRET.
+ENV ALLOWED_ORIGINS=*
+CMD ["workerd", "serve", "workerd.capnp"]
