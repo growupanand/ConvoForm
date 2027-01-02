@@ -3,7 +3,6 @@ import {
   attachConversationToken,
 } from "@/lib/conversationToken";
 import { sendErrorMessage } from "@/lib/errorHandlers";
-import { createNextjsLogger } from "@/lib/logger";
 import {
   CoreService,
   type CoreServiceUIMessage,
@@ -38,6 +37,7 @@ import {
 import { getClientIp } from "@convoform/api/src/lib/clientIp";
 import { db, eq } from "@convoform/db";
 import { coreConversationSchema, form } from "@convoform/db/src/schema";
+import { createLogger } from "@convoform/logger";
 import { enforceRateLimit } from "@convoform/rate-limiter";
 import { createEdgeTracer } from "@convoform/tracing";
 import { geolocation } from "@vercel/functions";
@@ -321,7 +321,7 @@ export async function POST(request: NextRequest) {
       createRespondentEventTracker(trustedConversation);
     eventTracker = conversationTracker;
 
-    const logger = createNextjsLogger().withContext({
+    const logger = createLogger().withContext({
       conversationId,
     });
 

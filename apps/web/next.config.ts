@@ -9,10 +9,6 @@ const nextConfig = {
   output: "standalone",
   reactStrictMode: true,
   agentRules: false,
-  env: {
-    NEXT_PUBLIC_AXIOM_TOKEN: process.env.AXIOM_TOKEN,
-    NEXT_PUBLIC_AXIOM_DATASET: process.env.AXIOM_DATASET,
-  },
   images: {
     remotePatterns: [
       {

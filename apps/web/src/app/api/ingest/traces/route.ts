@@ -2,8 +2,7 @@ import { createTraceIngestHandler } from "@convoform/tracing";
 import { type NextRequest, NextResponse } from "next/server";
 
 const handler = createTraceIngestHandler({
-  // biome-ignore lint/style/noNonNullAssertion: reason
-  axiomToken: process.env.AXIOM_TOKEN!,
+  axiomToken: process.env.AXIOM_TOKEN || process.env.AXIOM_OTLP_TOKEN,
   axiomDataset: process.env.AXIOM_DATASET,
 });
 
