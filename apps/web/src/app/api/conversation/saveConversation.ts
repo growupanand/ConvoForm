@@ -173,7 +173,7 @@ export async function broadcastConversationUpdated(
     return;
   }
 
-  const websocketUrl = getAPIDomainUrl();
+  const websocketUrl = env.INTERNAL_WEBSOCKET_URL ?? getAPIDomainUrl();
   const httpUrl = websocketUrl.replace(/^ws/, "http").replace(/\/$/, "");
   const logger = createConversationLogger({
     conversationId: conversation.id,

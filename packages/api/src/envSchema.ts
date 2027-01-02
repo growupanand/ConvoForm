@@ -16,6 +16,9 @@ export const apiEnvSchema = {
   // Where other servers reach the web app, when that differs from
   // NEXT_PUBLIC_APP_URL. In Docker, localhost is the calling container itself.
   INTERNAL_APP_URL: z.string().url().optional(),
+  // Where the web app reaches the live update server, when that differs from
+  // NEXT_PUBLIC_WEBSOCKET_URL, which is the address browsers use.
+  INTERNAL_WEBSOCKET_URL: z.string().url().optional(),
   VERCEL_URL: z.string().optional(),
   BETTER_AUTH_SECRET: z.string().min(1),
   BETTER_AUTH_URL: z.url().optional(),

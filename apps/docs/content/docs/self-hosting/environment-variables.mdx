@@ -27,6 +27,7 @@ The `web` and `channels-server` services read all of `.env`. The `websocket-serv
 | `NEXT_PUBLIC_APP_URL` | The public address of the app |
 | `INTERNAL_APP_URL` | Where the Telegram server reaches the app, if that isn't the public address. `docker-compose.yml` sets it. |
 | `NEXT_PUBLIC_WEBSOCKET_URL` | The address of the live update server, starting with `ws://` or `wss://` |
+| `INTERNAL_WEBSOCKET_URL` | Where the app reaches the live update server, if that isn't the address above. `docker-compose.yml` sets it. |
 | `BETTER_AUTH_URL` | The address used for sign-in. Uses `NEXT_PUBLIC_APP_URL` if empty. |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | Other addresses that may use sign-in, separated by commas |
 | `CHANNELS_SERVER_URL` | The public address of the Telegram server |

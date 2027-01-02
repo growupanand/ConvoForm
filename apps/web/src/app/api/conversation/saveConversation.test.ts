@@ -22,9 +22,10 @@ mock.module("@convoform/api/src/actions/conversation", () => ({
   patchConversation: mock(() => Promise.resolve()),
 }));
 
-mock.module("@convoform/api/src/env", () => ({
-  env: { INTERNAL_EMAIL_API_SECRET: "super-secret-token" },
-}));
+const env: Record<string, string | undefined> = {
+  INTERNAL_EMAIL_API_SECRET: "super-secret-token",
+};
+mock.module("@convoform/api/src/env", () => ({ env }));
 
 mock.module("@convoform/db", () => ({
   db: {},
@@ -182,6 +183,23 @@ describe("broadcastConversationUpdated", () => {
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
+  });
+
+  it("uses the internal address when browsers use another one", async () => {
+    const fetchMock = mock(async () => new Response("ok"));
+    globalThis.fetch = fetchMock as never;
+    env.INTERNAL_WEBSOCKET_URL = "ws://websocket-server:8787";
+
+    try {
+      await broadcastConversationUpdated({ id: "conv_1", formId: "form_1" });
+    } finally {
+      env.INTERNAL_WEBSOCKET_URL = undefined;
+    }
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://websocket-server:8787/broadcast",
+      expect.anything(),
+    );
   });
 
   it("resolves the production fallback URL and warns on a non-ok response", async () => {

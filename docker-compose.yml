@@ -19,6 +19,8 @@ services:
       - DATABASE_URL=${DATABASE_URL}
       - NEXT_PUBLIC_APP_URL=http://localhost:3000
       - NEXT_PUBLIC_WEBSOCKET_URL=ws://localhost:8787
+      # The address of the live update server inside Docker.
+      - INTERNAL_WEBSOCKET_URL=ws://websocket-server:8787
       - CHANNELS_SERVER_URL=http://channels-server:4001
       - NODE_ENV=production
       - NEXT_PUBLIC_PACKAGE_ENV=production
