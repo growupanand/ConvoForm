@@ -101,12 +101,34 @@ describe("GoogleSheetsProvider", () => {
       expect(mockSheets.spreadsheets.values.append).toHaveBeenCalledWith({
         spreadsheetId: "sheet-123",
         range: "A1",
-        valueInputOption: "USER_ENTERED",
+        valueInputOption: "RAW",
         insertDataOption: "INSERT_ROWS",
         requestBody: {
           values: [["John", "john@example.com"]],
         },
       });
+    });
+
+    it("should store formulas as text and numbers as numbers", async () => {
+      mockSheets.spreadsheets.values.get.mockResolvedValue({
+        data: { values: [["name", "age", "zip"]] },
+      });
+
+      await provider.onResponse(
+        { name: '=IMPORTXML("https://example.com")', age: "42", zip: "01234" },
+        mockConfig,
+        mockTokens,
+        { formId: "form-1", formName: "Contact form" },
+      );
+
+      expect(mockSheets.spreadsheets.values.append).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          valueInputOption: "RAW",
+          requestBody: {
+            values: [['=IMPORTXML("https://example.com")', 42, "01234"]],
+          },
+        }),
+      );
     });
 
     it("should add new headers and append row", async () => {
@@ -124,7 +146,7 @@ describe("GoogleSheetsProvider", () => {
       expect(mockSheets.spreadsheets.values.update).toHaveBeenCalledWith({
         spreadsheetId: "sheet-123",
         range: "A1",
-        valueInputOption: "USER_ENTERED",
+        valueInputOption: "RAW",
         requestBody: {
           values: [["name", "email"]], // Order might depend on object keys iter order, but "email" should be appended
         },

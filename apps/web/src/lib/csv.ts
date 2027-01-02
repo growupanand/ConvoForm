@@ -10,6 +10,19 @@ function toCsvText(value: unknown) {
   return JSON.stringify(value);
 }
 
+/** Digits and phone punctuation only. It can't name a function or a cell. */
+const PLAIN_NUMBER = /^[+-]?[\d\s().-]+$/;
+
+/**
+ * Spreadsheet apps run a cell that starts with one of these characters as a
+ * formula. A leading apostrophe makes them show it as text.
+ */
+function neutralizeFormula(text: string) {
+  return /^\s*[=+\-@\t\r]/.test(text) && !PLAIN_NUMBER.test(text)
+    ? `'${text}`
+    : text;
+}
+
 /**
  * Serializes rows to RFC 4180-style CSV. Every cell is quoted and embedded
  * quotes are doubled, which keeps JSON strings (repeatable groups) inside one
@@ -20,7 +33,7 @@ export function serializeCsv(
   rows: Array<Record<string, unknown>>,
 ) {
   const escapeCell = (value: unknown) =>
-    `"${toCsvText(value).replace(/"/g, '""')}"`;
+    `"${neutralizeFormula(toCsvText(value)).replace(/"/g, '""')}"`;
 
   return [
     headers.map((header) => escapeCell(header.label)).join(","),

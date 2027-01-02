@@ -197,7 +197,9 @@ export class GoogleSheetsProvider extends IntegrationProvider {
       await sheets.spreadsheets.values.update({
         spreadsheetId,
         range: "A1",
-        valueInputOption: "USER_ENTERED",
+        // RAW never runs a value as a formula. Headers and answers can both
+        // come from a respondent.
+        valueInputOption: "RAW",
         requestBody: {
           values: [headers],
         },
@@ -209,14 +211,14 @@ export class GoogleSheetsProvider extends IntegrationProvider {
       const value = response[header];
       if (value === undefined || value === null) return "";
       if (typeof value === "object") return JSON.stringify(value);
-      return String(value);
+      return toCellValue(String(value));
     });
 
     // 4. Append the row
     await sheets.spreadsheets.values.append({
       spreadsheetId,
       range: "A1",
-      valueInputOption: "USER_ENTERED",
+      valueInputOption: "RAW",
       insertDataOption: "INSERT_ROWS",
       requestBody: {
         values: [row],
@@ -236,4 +238,12 @@ export class GoogleSheetsProvider extends IntegrationProvider {
       return { ...cleanConfig, spreadsheetId: spreadsheetId };
     }
   }
+}
+
+/**
+ * RAW stores strings as text, so plain numbers are sent as numbers. Owners can
+ * keep using them in their own formulas.
+ */
+function toCellValue(text: string): string | number {
+  return /^-?(0|[1-9]\d{0,14})(\.\d{1,10})?$/.test(text) ? Number(text) : text;
 }
