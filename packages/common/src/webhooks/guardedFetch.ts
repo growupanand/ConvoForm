@@ -5,19 +5,23 @@
  * that accepts a base URL later). It:
  *
  * - validates the URL before the request, including a fresh DNS lookup;
+ * - connects only to the addresses that passed the check;
  * - forces `redirect: "manual"` so a redirect cannot bypass the check;
  * - rejects any 3xx response instead of following it.
  */
 
+import { createPinnedFetch } from "./pinnedFetch";
 import {
   type AssertSafeOutboundUrlOptions,
   UnsafeOutboundUrlError,
-  assertSafeOutboundUrl,
+  resolveSafeOutboundUrl,
 } from "./ssrf";
 
 export type GuardedFetchOptions = AssertSafeOutboundUrlOptions & {
-  /** Underlying fetch implementation. Defaults to global `fetch`. */
+  /** Replaces the pinned connection. Mainly used by tests. */
   fetch?: FetchImplementation;
+  /** Return a 3xx response instead of throwing. It is never followed. */
+  allowRedirectResponse?: boolean;
 };
 
 export type FetchImplementation = (
@@ -37,14 +41,14 @@ type FetchWithPreconnect = typeof fetch & {
 export function createGuardedFetch(
   options: GuardedFetchOptions = {},
 ): typeof fetch {
-  const fetchImpl = options.fetch ?? fetch;
-
   const guardedFetch = (async (
     input: RequestInfo | URL,
     init?: RequestInit,
   ) => {
     const url = getRequestUrl(input);
-    await assertSafeOutboundUrl(url, options);
+    const { addresses } = await resolveSafeOutboundUrl(url, options);
+    const fetchImpl =
+      options.fetch ?? (addresses && createPinnedFetch(addresses)) ?? fetch;
 
     const request =
       input instanceof Request
@@ -56,7 +60,11 @@ export function createGuardedFetch(
       redirect: "manual",
     });
 
-    if (response.status >= 300 && response.status < 400) {
+    if (
+      !options.allowRedirectResponse &&
+      response.status >= 300 &&
+      response.status < 400
+    ) {
       throw new UnsafeOutboundUrlError(
         `${options.subject ?? "URL"} must not redirect`,
       );
@@ -66,9 +74,9 @@ export function createGuardedFetch(
   }) as FetchWithPreconnect;
 
   // Bun augments `fetch` with `preconnect`; keep the wrapper assignable to
-  // provider `fetch` options on every runtime.
-  const underlying = fetchImpl as FetchWithPreconnect;
-  guardedFetch.preconnect = underlying.preconnect ?? (() => undefined);
+  // provider `fetch` options on every runtime. Connecting early would skip the
+  // check, so it does nothing.
+  guardedFetch.preconnect = () => undefined;
 
   return guardedFetch;
 }

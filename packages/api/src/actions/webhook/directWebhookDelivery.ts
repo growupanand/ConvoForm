@@ -1,4 +1,5 @@
 import { analytics } from "@convoform/analytics";
+import { createGuardedFetch } from "@convoform/common";
 import { db, eq } from "@convoform/db";
 import {
   type WebhookDeliveryResult,
@@ -10,6 +11,12 @@ import {
   getSignedWebhookRequest,
 } from "./getSignedWebhookRequest";
 import { reportWebhookDeliveryResult } from "./reportWebhookDeliveryResult";
+
+/** Checks the address again for every attempt and connects only to it. */
+const webhookFetch = createGuardedFetch({
+  subject: "Webhook URL",
+  allowRedirectResponse: true,
+});
 
 const DELIVERY_TIMEOUT_MS = 30_000;
 const MAX_STORED_ERROR_LENGTH = 500;
@@ -83,7 +90,7 @@ export async function deliverWebhookDirectly(
 export async function sendWebhookWithRetries(
   request: SignedWebhookRequest,
   {
-    fetchImpl = fetch,
+    fetchImpl = webhookFetch,
     timeoutMs = DELIVERY_TIMEOUT_MS,
     retryDelaysMs = DEFAULT_RETRY_DELAYS_MS,
     sleep = defaultSleep,
@@ -119,7 +126,7 @@ export async function sendWebhookWithRetries(
 export async function sendWebhookAttempt(
   request: SignedWebhookRequest,
   {
-    fetchImpl = fetch,
+    fetchImpl = webhookFetch,
     timeoutMs = DELIVERY_TIMEOUT_MS,
   }: Pick<SendWebhookOptions, "fetchImpl" | "timeoutMs"> = {},
 ): Promise<WebhookAttemptResult> {
