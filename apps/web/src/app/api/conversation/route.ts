@@ -27,12 +27,18 @@ import {
   createRespondentEventTracker,
 } from "@convoform/api/src/actions/conversation/respondentEvents";
 import {
+  MAX_ANSWER_LENGTH,
+  assertRespondentTurnAllowed,
+  enforceConversationStartLimit,
+} from "@convoform/api/src/actions/conversation/respondentTurnLimits";
+import {
   getOneFormWithFields,
   getPublishedFormWithFields,
 } from "@convoform/api/src/actions/form";
 import {
   createOrganizationAiSession,
   findFormWithOrganizationAi,
+  isOrgUsingByok,
 } from "@convoform/api/src/lib/aiCredentials/organizationAi";
 import { getClientIp } from "@convoform/api/src/lib/clientIp";
 import { db, eq } from "@convoform/db";
@@ -82,7 +88,7 @@ const newConversationRequestSchema = z.object({
 const existingConversationRequestSchema = z.object({
   type: z.literal("existing"),
   formId: z.string().min(1),
-  answerText: z.string().min(1),
+  answerText: z.string().min(1).max(MAX_ANSWER_LENGTH),
   /** Sent when the language changed while an answer request was preparing. */
   language: z.string().min(1).max(10).optional(),
   coreConversation: z
@@ -191,6 +197,11 @@ export async function POST(request: NextRequest) {
       // Owner previews do not count as responses, so an organization at its
       // limit can still test its forms from the editor.
       if (!isOwnerPreview) {
+        await enforceConversationStartLimit({
+          visitor: getClientIp({ headers: request.headers }),
+          formId: formWithFormFields.id,
+          usesSharedAi: !isOrgUsingByok(byok),
+        });
         await assertCanStartConversation(
           { form: formWithFormFields, byok },
           { db },
@@ -293,6 +304,10 @@ export async function POST(request: NextRequest) {
     // Existing conversation processing
     const conversationId = parsedRequestBody.coreConversation.id;
     await assertRequestConversationToken(request, conversationId);
+    await enforceRateLimit.CONVERSATION_ANSWER(conversationId);
+    await enforceRateLimit.CONVERSATION_ANSWER_PER_IP(
+      getClientIp({ headers: request.headers }),
+    );
 
     failureStage =
       parsedRequestBody.type === "switchLanguage"
@@ -315,6 +330,14 @@ export async function POST(request: NextRequest) {
       },
       { db },
     );
+    assertRespondentTurnAllowed({
+      conversation: trustedConversation,
+      currentFieldId,
+      answerText:
+        parsedRequestBody.type === "existing"
+          ? parsedRequestBody.answerText
+          : "",
+    });
     const byok = createOrganizationAiSession(organizationAi, { db });
 
     const conversationTracker =

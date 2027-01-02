@@ -1,7 +1,7 @@
 {
   "extends": "@convoform/tsconfig/base.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["bun", "node"]
   },
   "exclude": ["node_modules", "dist",],
   "include": ["src/**/*.ts", "index.ts"]

@@ -21,11 +21,15 @@ import {
   validateVideoAnswer,
 } from "@convoform/api/src/actions/conversation";
 import { createRespondentEventTracker } from "@convoform/api/src/actions/conversation/respondentEvents";
+import { enforceConversationStartLimit } from "@convoform/api/src/actions/conversation/respondentTurnLimits";
 import {
   getFormForConversationWithOrganizationAi,
   getPublishedFormWithOrganizationAi,
 } from "@convoform/api/src/actions/form";
-import { createOrganizationAiSession } from "@convoform/api/src/lib/aiCredentials/organizationAi";
+import {
+  createOrganizationAiSession,
+  isOrgUsingByok,
+} from "@convoform/api/src/lib/aiCredentials/organizationAi";
 import { and, db, eq } from "@convoform/db";
 import {
   type CoreConversation,
@@ -201,6 +205,11 @@ export function buildChannelServerOperations(): ChannelServerOperations {
 
       // The same limits as the web form.
       try {
+        await enforceConversationStartLimit({
+          visitor: `${channelInfo.channelType}:${channelInfo.channelSenderId}`,
+          formId: formWithFields.id,
+          usesSharedAi: !isOrgUsingByok(byok),
+        });
         await assertCanStartConversation(
           { form: formWithFields, byok },
           { db },

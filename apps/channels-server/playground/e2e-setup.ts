@@ -16,7 +16,7 @@
 import { db, eq } from "@convoform/db";
 import { channelConnection, form } from "@convoform/db/src/schema";
 
-const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN ?? "";
 
 if (!BOT_TOKEN) {
   console.error("TELEGRAM_BOT_TOKEN is not set. Create a test bot and set it.");

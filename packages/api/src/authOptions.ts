@@ -24,6 +24,7 @@ import {
 import { resolveActiveOrganizationForUser } from "@convoform/db/src/authMigration";
 
 import { deleteOrganizationAiCredentials } from "./actions/organization/deleteOrganizationAiCredentials";
+import { hasReachedOrganizationLimit } from "./actions/organization/hasReachedOrganizationLimit";
 import { env } from "./env";
 import { accessControl, organizationRoles } from "./lib/permissions";
 
@@ -182,6 +183,8 @@ export const authOptions = {
     }),
     organizationPlugin({
       allowUserToCreateOrganization: true,
+      organizationLimit: (currentUser): Promise<boolean> =>
+        hasReachedOrganizationLimit(currentUser.id, { db }),
       ac: accessControl,
       roles: organizationRoles,
       organizationHooks: {

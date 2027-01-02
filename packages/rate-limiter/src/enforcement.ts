@@ -1,4 +1,5 @@
 import { RateLimitError } from "./errors";
+import { limitInMemory } from "./memory";
 import { ratelimit, redis } from "./redis";
 import { RateLimitCategory } from "./types";
 import { timeAhead } from "./utils";
@@ -15,24 +16,15 @@ const enforceRateLimitInternal = async (
   category: RateLimitCategory,
   customErrorMessage?: string,
 ): Promise<void> => {
-  // Skip rate limiting if Redis is not available
-  if (!redis || !ratelimit) {
-    return;
-  }
-
   // Use default identifier if none provided
   const finalIdentifier = identifier ?? "anonymous";
 
-  // Get the appropriate rate limiter
-  const limiter = ratelimit[category];
-  if (!limiter) {
-    console.warn(`⚠️  Unknown rate limit category: ${category}`);
+  // Check rate limit and throw error if exceeded
+  const result = await checkLimit(category, finalIdentifier);
+  if (!result) {
     return;
   }
-
-  // Check rate limit and throw error if exceeded
-  const { success, reset: resetTimeStamp } =
-    await limiter.limit(finalIdentifier);
+  const { success, reset: resetTimeStamp } = result;
 
   if (!success) {
     const defaultMessage = `Rate limit exceeded. Try again in ${timeAhead(resetTimeStamp)}.`;
@@ -41,6 +33,23 @@ const enforceRateLimitInternal = async (
     throw new RateLimitError(errorMessage, resetTimeStamp);
   }
 };
+
+/**
+ * Uses Redis when it is configured. Production without Redis counts in memory,
+ * so a self-hosted server is never without limits. Development has none.
+ */
+async function checkLimit(
+  category: RateLimitCategory,
+  identifier: string,
+): Promise<{ success: boolean; reset: number } | null> {
+  if (redis && ratelimit) {
+    return ratelimit[category].limit(identifier);
+  }
+
+  return process.env.NODE_ENV === "production"
+    ? limitInMemory(category, identifier)
+    : null;
+}
 
 /**
  * Method-based rate limiting API
@@ -145,6 +154,70 @@ export const enforceRateLimit = {
     return enforceRateLimitInternal(
       identifier,
       RateLimitCategory.AI_PUBLIC_FORM_GENERATION,
+      customErrorMessage,
+    );
+  },
+
+  /**
+   * Conversations started from one IP address (60 per 10 minutes)
+   * @param identifier - The IP address, or the sender on a channel
+   * @param customErrorMessage - Optional custom error message
+   */
+  CONVERSATION_START: async (
+    identifier?: string,
+    customErrorMessage?: string,
+  ): Promise<void> => {
+    return enforceRateLimitInternal(
+      identifier,
+      RateLimitCategory.CONVERSATION_START,
+      customErrorMessage,
+    );
+  },
+
+  /**
+   * Conversations one visitor starts on one form (10 per day)
+   * @param identifier - The visitor and the form
+   * @param customErrorMessage - Optional custom error message
+   */
+  CONVERSATION_START_PER_FORM: async (
+    identifier?: string,
+    customErrorMessage?: string,
+  ): Promise<void> => {
+    return enforceRateLimitInternal(
+      identifier,
+      RateLimitCategory.CONVERSATION_START_PER_FORM,
+      customErrorMessage,
+    );
+  },
+
+  /**
+   * Answers in one conversation (30 per minute)
+   * @param identifier - The conversation, or the sender on a channel
+   * @param customErrorMessage - Optional custom error message
+   */
+  CONVERSATION_ANSWER: async (
+    identifier?: string,
+    customErrorMessage?: string,
+  ): Promise<void> => {
+    return enforceRateLimitInternal(
+      identifier,
+      RateLimitCategory.CONVERSATION_ANSWER,
+      customErrorMessage,
+    );
+  },
+
+  /**
+   * Answers from one IP address (300 per minute)
+   * @param identifier - The IP address
+   * @param customErrorMessage - Optional custom error message
+   */
+  CONVERSATION_ANSWER_PER_IP: async (
+    identifier?: string,
+    customErrorMessage?: string,
+  ): Promise<void> => {
+    return enforceRateLimitInternal(
+      identifier,
+      RateLimitCategory.CONVERSATION_ANSWER_PER_IP,
       customErrorMessage,
     );
   },

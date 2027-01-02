@@ -244,6 +244,7 @@
         "@convoform/common": "workspace:*",
         "@convoform/db": "workspace:*",
         "@convoform/logger": "workspace:*",
+        "@convoform/rate-limiter": "workspace:*",
         "@convoform/tracing": "workspace:*",
         "@t3-oss/env-core": "catalog:",
         "ai": "catalog:",
@@ -400,6 +401,7 @@
       },
       "devDependencies": {
         "@convoform/tsconfig": "workspace:*",
+        "@types/bun": "catalog:",
         "@types/node": "catalog:",
         "typescript": "catalog:",
       },

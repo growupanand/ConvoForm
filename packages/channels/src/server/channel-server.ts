@@ -17,9 +17,13 @@
  * are thin wrappers.
  */
 
-import { DailyResponseLimitError } from "@convoform/api/src/actions/conversation";
+import {
+  ConversationAccessError,
+  DailyResponseLimitError,
+} from "@convoform/api/src/actions/conversation";
 import { constantTimeEqual, decrypt } from "@convoform/common";
 import type { ILogger } from "@convoform/logger";
+import { enforceRateLimit, isRateLimitError } from "@convoform/rate-limiter";
 import { type EdgeTracer, createEdgeTracer } from "@convoform/tracing";
 import { TelegramAdapter } from "../adapters/telegram-adapter";
 import { ChannelAnalytics } from "../analytics";
@@ -333,11 +337,21 @@ export class ChannelServer {
         "conversation.form_id": formId,
       });
 
-      const responseText = await this.conversationHandler
-        .handleMessage(message, { formId, operations: this.operations })
+      const responseText = await enforceRateLimit
+        .CONVERSATION_ANSWER(`telegram:${botId}:${message.senderId}`)
+        .then(() =>
+          this.conversationHandler.handleMessage(message, {
+            formId,
+            operations: this.operations,
+          }),
+        )
         .catch((error: unknown) => {
           // Without this the respondent would get no reply at all.
-          if (error instanceof DailyResponseLimitError) {
+          if (
+            error instanceof DailyResponseLimitError ||
+            isRateLimitError(error) ||
+            error instanceof ConversationAccessError
+          ) {
             return error.message;
           }
           throw error;

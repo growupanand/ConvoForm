@@ -1,6 +1,7 @@
 import {
   type GenerateFormFieldsParams,
   type GenerateFormMetadataParams,
+  type GeneratedFormField,
   generateFormFields,
   generateFormFieldsOutputSchema,
   generateFormMetadata,
@@ -60,8 +61,17 @@ const generateFieldsInputSchema = z.object({
     .max(MAX_FIELDS_PER_GENERATION)
     .optional()
     .describe("Maximum number of fields to generate"),
-  templateType: z.string().optional().describe("Template type hint"),
+  templateType: z.string().max(100).optional().describe("Template type hint"),
 });
+
+/** Only what the metadata prompt reads, with a length for each value. */
+const metadataFieldSchema = z
+  .object({
+    fieldName: z.string().max(300),
+    fieldDescription: z.string().max(1_000),
+    fieldConfiguration: z.object({ inputType: z.string().max(50) }).loose(),
+  })
+  .transform((field) => field as GeneratedFormField);
 
 /**
  * Input schema for creating form from generated fields
@@ -170,12 +180,20 @@ export const aiFormGenerationRouter = createTRPCRouter({
     .input(
       z.object({
         formContext: z.string().min(1).max(500),
-        selectedFields: z.array(z.any()).min(1).max(15), // Use any for flexibility
-        organizationName: z.string().optional(),
+        selectedFields: z
+          .array(metadataFieldSchema)
+          .min(1)
+          .max(MAX_FIELDS_PER_GENERATION),
+        organizationName: z.string().max(200).optional(),
       }),
     )
     .output(generateFormMetadataOutputSchema)
     .mutation(async ({ input, ctx }) => {
+      const byok = await getOrganizationAiSession(ctx.auth.orgId, ctx);
+      if (!isOrgUsingByok(byok)) {
+        await enforceRateLimit.AI_PROTECTED_SESSION(ctx.userId);
+      }
+
       const params: GenerateFormMetadataParams = {
         formContext: input.formContext,
         selectedFields: input.selectedFields,
@@ -185,7 +203,7 @@ export const aiFormGenerationRouter = createTRPCRouter({
           organizationId: ctx.auth.orgId ?? undefined,
           actionType: "generateFormMetadata",
         },
-        byok: await getOrganizationAiSession(ctx.auth.orgId, ctx),
+        byok,
       };
 
       try {
