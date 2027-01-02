@@ -254,6 +254,40 @@ describe("conversation router authorization", () => {
     expect(findFirst).not.toHaveBeenCalled();
   });
 
+  it("rejects file uploads for a closed form or a form without a file question", async () => {
+    const upload = (isPublished: boolean, inputType: string) => {
+      const db = {
+        query: {
+          conversation: {
+            findFirst: async () => ({
+              ...conversationRow,
+              finishedAt: null,
+              formFieldResponses: [
+                { id: "field_1", fieldConfiguration: { inputType } },
+              ],
+            }),
+          },
+          form: { findFirst: async () => ({ isPublished }) },
+        },
+      };
+
+      return fileUploadRouter
+        .createCaller(createContext({ token, db }))
+        .uploadFile({
+          fileName: "answer.pdf",
+          fileType: "application/pdf",
+          fileSize: 1,
+          fileBuffer: "AA==",
+          conversationId,
+        });
+    };
+
+    await expect(upload(false, "fileUpload")).rejects.toThrow(
+      "no longer accepting",
+    );
+    await expect(upload(true, "text")).rejects.toThrow("does not ask");
+  });
+
   it("throws instead of signing with an empty secret", async () => {
     const previousTokenSecret = process.env.CONVERSATION_TOKEN_SECRET;
     const previousInternalSecret = process.env.INTERNAL_EMAIL_API_SECRET;

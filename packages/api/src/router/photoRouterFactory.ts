@@ -19,6 +19,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 
 import type { assertConversationToken } from "../lib/conversationToken";
+import { assertFormAcceptingResponses } from "../lib/formAccess";
 import { trackUploadFailure } from "../lib/uploadFailureTracking";
 import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
@@ -131,30 +132,6 @@ async function deletePendingObjectQuietly(
     await storage.deleteFile(key);
   } catch (error) {
     console.error("Failed to delete rejected pending photo upload:", error);
-  }
-}
-
-async function assertFormAcceptingResponses(
-  ctx: TRPCContext,
-  conversation: {
-    formId: string;
-    metaData?: { isOwnerPreview?: boolean } | null;
-  },
-) {
-  if (conversation.metaData?.isOwnerPreview) {
-    return;
-  }
-
-  const formRecord = await ctx.db.query.form.findFirst({
-    where: (form, { eq }) => eq(form.id, conversation.formId),
-    columns: { isPublished: true },
-  });
-
-  if (!formRecord?.isPublished) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: "This form is no longer accepting responses",
-    });
   }
 }
 

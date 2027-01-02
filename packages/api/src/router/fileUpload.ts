@@ -3,11 +3,17 @@ import { and, eq, gte, lt, notLike, sql, sum } from "@convoform/db";
 import { fileUpload } from "@convoform/db/src/schema";
 import { featureFlagService } from "@convoform/feature-flags";
 import { BETA_LIMITS, fileStorageService } from "@convoform/file-storage";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 
 import { enforceRateLimit } from "@convoform/rate-limiter";
 import { assertConversationToken } from "../lib/conversationToken";
+import { assertFormAcceptingResponses } from "../lib/formAccess";
 import { trackUploadFailure } from "../lib/uploadFailureTracking";
+import {
+  MAX_DOCUMENT_BASE64_LENGTH,
+  decodeUploadedDocument,
+} from "../lib/uploadedDocument";
 import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { publicProcedure } from "../procedures/publicProcedure";
@@ -17,7 +23,7 @@ const uploadFileInputSchema = z.object({
   fileName: z.string().min(1).max(255),
   fileType: z.enum(BETA_LIMITS.ALLOWED_MIME_TYPES),
   fileSize: z.number().min(1).max(BETA_LIMITS.MAX_FILE_SIZE),
-  fileBuffer: z.string(), // Base64 encoded file data
+  fileBuffer: z.string().max(MAX_DOCUMENT_BASE64_LENGTH), // Base64 encoded
   conversationId: z.string().min(1),
 });
 
@@ -56,7 +62,21 @@ export const fileUploadRouter = createTRPCRouter({
         throw new Error("Conversation is no longer in progress");
       }
 
+      await assertFormAcceptingResponses(ctx, existConversation);
+
+      const hasUploadField = existConversation.formFieldResponses.some(
+        (field) => field.fieldConfiguration?.inputType === "fileUpload",
+      );
+      if (!hasUploadField) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "This form does not ask for a file",
+        });
+      }
+
       await enforceRateLimit.FILE_UPLOAD(conversationId);
+
+      const buffer = decodeUploadedDocument({ fileBuffer, fileSize, fileType });
 
       const organizationId = existConversation.organizationId;
       const formId = existConversation.formId;
@@ -135,9 +155,6 @@ export const fileUploadRouter = createTRPCRouter({
       }
 
       try {
-        // Convert base64 to buffer
-        const buffer = Buffer.from(fileBuffer, "base64");
-
         // Upload to R2 storage
         const uploadResult = await fileStorageService.uploadFile({
           file: {
