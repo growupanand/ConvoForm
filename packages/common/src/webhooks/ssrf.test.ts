@@ -141,6 +141,15 @@ describe("assertSafeWebhookUrl", () => {
     "::ffff:127.0.0.1",
     "::ffff:10.0.0.1",
     "::ffff:169.254.169.254",
+    "::127.0.0.1",
+    "64:ff9b::10.0.0.1",
+    "64:ff9b:1::1",
+    "100::1",
+    "2001::1",
+    "2001:db8::1",
+    "2002:a00:1::1",
+    "3fff::1",
+    "fec0::1",
   ];
 
   for (const address of blockedIpv6) {
@@ -149,6 +158,24 @@ describe("assertSafeWebhookUrl", () => {
       await expectUnsafe(`https://[${address}]/hook`);
     });
   }
+
+  it("blocks reserved IPv4 ranges", () => {
+    for (const address of [
+      "192.0.0.1",
+      "192.0.2.1",
+      "192.88.99.1",
+      "198.18.0.1",
+      "198.19.255.255",
+      "198.51.100.1",
+      "203.0.113.1",
+    ]) {
+      expect(isBlockedIpAddress(address)).toBe(true);
+    }
+    for (const address of ["192.0.1.1", "198.17.0.1", "198.20.0.1"]) {
+      expect(isBlockedIpAddress(address)).toBe(false);
+    }
+    expect(isBlockedIpAddress("64:ff9b::8.8.8.8")).toBe(false);
+  });
 
   it("does not block public addresses", () => {
     expect(isBlockedIpAddress("8.8.8.8")).toBe(false);

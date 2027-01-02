@@ -84,7 +84,9 @@ Open [http://localhost:3000](http://localhost:3000).
 2. In the `channels-server` service, set `NEXT_PUBLIC_APP_URL` to the same `https://` address. Telegram uses it for links to your forms.
 3. In `.env`, set `BETTER_AUTH_URL` to the same `https://` address.
 4. Point your reverse proxy at ports 3000 and 8787. The second one must allow WebSockets.
-5. Run `docker compose up --build` again. The addresses are built into the app, so a restart isn't enough.
+5. Make sure your proxy sends the visitor's address in `X-Forwarded-For`, and that port 3000 can only be reached through the proxy. Request limits use that address. If there is more than one proxy, for example Cloudflare and nginx, set `TRUSTED_PROXY_COUNT` in `.env` to how many there are.
+6. In `.env`, set `ALLOWED_ORIGINS` to your `https://` address, so only your own site can use the live update server.
+7. Run `docker compose up --build` again. The addresses are built into the app, so a restart isn't enough.
 
 Use HTTPS. Browsers only allow camera access on secure pages, so photo and video questions need it.
 

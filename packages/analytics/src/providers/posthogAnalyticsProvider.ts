@@ -157,7 +157,9 @@ export class PosthogAnalyticsProvider extends BaseProvider {
           isAnonymous: metadata?.isAnonymous ?? true,
           ...metadata,
         },
-        posthogPrivacyMode: false,
+        // Keeps prompts and answers out of PostHog. Model, cost and timing are
+        // still recorded.
+        posthogPrivacyMode: true,
         posthogGroups: metadata?.organizationId
           ? {
               organization: metadata.organizationId,

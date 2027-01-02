@@ -37,13 +37,28 @@ function createDbMock({
         webhookDelivery: {
           findFirst: mock(() => Promise.resolve(delivery)),
         },
+        form: {
+          findFirst: mock(() =>
+            Promise.resolve(
+              owner && {
+                name: owner.formName,
+                userId: "user_1",
+                organizationId: "org_1",
+              },
+            ),
+          ),
+        },
       },
       update,
       select: mock(() => ({
         from: mock(() => ({
           innerJoin: mock(() => ({
             where: mock(() => ({
-              limit: mock(() => Promise.resolve(owner ? [owner] : [])),
+              orderBy: mock(() =>
+                Promise.resolve([
+                  { userId: "user_1", role: "admin", email: owner?.ownerEmail },
+                ]),
+              ),
             })),
           })),
         })),

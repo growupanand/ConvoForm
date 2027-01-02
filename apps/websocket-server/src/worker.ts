@@ -1,4 +1,4 @@
-import { constantTimeEqual } from "@convoform/common";
+import { constantTimeEqual, deriveSecret } from "@convoform/common";
 import { RealtimeHub } from "./realtimeHub";
 import { WebhookDeliveryWorkflow } from "./webhookDeliveryWorkflow/workflow";
 
@@ -16,12 +16,15 @@ export default {
     }
 
     if (url.pathname === "/broadcast" && request.method === "POST") {
-      const expectedSecret = env.INTERNAL_EMAIL_API_SECRET;
+      const sharedSecret = env.INTERNAL_EMAIL_API_SECRET;
       const authorization = request.headers.get("authorization") ?? "";
 
       if (
-        !expectedSecret ||
-        !constantTimeEqual(authorization, `Bearer ${expectedSecret}`)
+        !sharedSecret ||
+        !constantTimeEqual(
+          authorization,
+          `Bearer ${await deriveSecret(sharedSecret, "realtime-broadcast")}`,
+        )
       ) {
         return new Response("Unauthorized", { status: 401 });
       }
@@ -32,6 +35,10 @@ export default {
 
     const upgrade = request.headers.get("Upgrade");
     if (upgrade?.toLowerCase() === "websocket") {
+      if (!isAllowedOrigin(request.headers.get("Origin"), env)) {
+        return new Response("Forbidden", { status: 403 });
+      }
+
       const id = env.REALTIME.idFromName("global");
       return env.REALTIME.get(id).fetch(request);
     }
@@ -43,3 +50,19 @@ export default {
     return new Response("Not found", { status: 404 });
   },
 } satisfies ExportedHandler<Env>;
+
+/**
+ * `ALLOWED_ORIGINS` is a comma-separated list. Empty or `*` lets every origin
+ * connect, and the signed tokens alone protect the rooms.
+ */
+function isAllowedOrigin(origin: string | null, env: Env): boolean {
+  const allowed = (env.ALLOWED_ORIGINS ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  return (
+    allowed.length === 0 ||
+    allowed.includes("*") ||
+    (origin !== null && allowed.includes(origin))
+  );
+}

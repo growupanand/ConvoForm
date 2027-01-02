@@ -23,7 +23,7 @@ export async function attachConversationToken(
   conversation: ConversationTokenInput,
 ) {
   const token = await createConversationToken(conversation, {
-    secret: getConversationTokenSigningSecret(),
+    secret: await getConversationTokenSigningSecret(),
   });
 
   response.headers.append(

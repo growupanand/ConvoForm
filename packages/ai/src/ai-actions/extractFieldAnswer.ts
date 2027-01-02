@@ -95,9 +95,8 @@ export async function extractFieldAnswer(params: ExtractFieldAnswerParams) {
         }),
     );
 
-    extractFieldAnswerSpan?.setAttribute("answer", result.object.answer ?? "");
+    // Never add the answer or the reasoning, which quotes it, to the trace.
     extractFieldAnswerSpan?.setAttribute("is_valid", result.object.isValid);
-    extractFieldAnswerSpan?.setAttribute("reasoning", result.object.reasoning);
     extractFieldAnswerSpan?.setAttribute(
       "confidence",
       result.object.confidence,
@@ -125,12 +124,6 @@ export async function extractFieldAnswer(params: ExtractFieldAnswerParams) {
         extractFieldAnswerSpan?.setAttribute(
           "is_valid",
           validatedObject.isValid,
-        );
-      }
-      if (validatedObject.answer !== result.object.answer) {
-        extractFieldAnswerSpan?.setAttribute(
-          "answer",
-          validatedObject.answer ?? "",
         );
       }
     }

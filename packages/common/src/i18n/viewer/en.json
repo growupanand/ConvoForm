@@ -25,6 +25,7 @@
   "progress.confirmReset": "Reset form",
 
   "welcome.defaultCTALabel": "Start",
+  "welcome.publicDemo": "This is a public demo. Other visitors can see your answers, so don't enter personal details.",
 
   "ask.quickEntry": "Quick entry",
   "ask.sendingAnswer": "Sending your answer...",

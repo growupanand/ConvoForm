@@ -9,7 +9,7 @@ import {
   type ViewerEventProperties,
   captureViewerEvent,
 } from "@/lib/analytics/viewerEvents";
-import { createNextjsLogger, createNextjsTracer } from "@/lib/logger";
+import { createBrowserLogger } from "@/lib/logger";
 import { readTrackingParamsFromLocation } from "@/lib/trackingParams";
 import { type ViewerTranslator, createTranslator } from "@convoform/common";
 import type {
@@ -483,15 +483,7 @@ function FormContextProviderContent({
       ? effectiveDesignForm
       : form;
 
-  // Create client-side logger and tracer instances
-  const logger = useMemo(() => createNextjsLogger(), []);
-  const tracer = useMemo(
-    () =>
-      process.env.NODE_ENV === "development"
-        ? createNextjsTracer("convoform-react-client")
-        : undefined,
-    [],
-  );
+  const logger = useMemo(() => createBrowserLogger(), []);
 
   const trackingParams = useMemo(
     () =>
@@ -506,7 +498,6 @@ function FormContextProviderContent({
     language,
     trackingParams,
     logger, // Pass logger for client-side TTFB tracking
-    tracer, // Pass tracer for distributed tracing
   });
   const designConvoFormHook = useMockConvoForm(
     effectiveDesignForm as MockConvoFormSource,
@@ -516,7 +507,6 @@ function FormContextProviderContent({
     draft: previewDraft,
     language,
     logger,
-    tracer,
   });
 
   const convoFormHook =

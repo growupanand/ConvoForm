@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import { deriveSecret } from "@convoform/common";
 
 // Mock modules before importing the router (to avoid env validation at load)
 mock.module("@convoform/common", () => ({
@@ -14,6 +15,11 @@ mock.module("../src/env", () => ({
 }));
 
 import { channelConnectionRouter } from "../src/router/channelConnection";
+
+const controlSecret = await deriveSecret(
+  "test-internal-secret",
+  "channel-control",
+);
 
 describe("channelConnectionRouter", () => {
   const mockOrganizationId = "org_123";
@@ -504,7 +510,7 @@ describe("channelConnectionRouter", () => {
       expect(url).toBe(`http://localhost:4001${path}`);
       expect(init.method).toBe("POST");
       expect(new Headers(init.headers).get("authorization")).toBe(
-        "Bearer test-internal-secret",
+        `Bearer ${controlSecret}`,
       );
       expect(JSON.parse(String(init.body))).toEqual(body);
     }

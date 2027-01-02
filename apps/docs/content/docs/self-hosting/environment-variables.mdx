@@ -27,6 +27,7 @@ The `web` and `channels-server` services read all of `.env`. The `websocket-serv
 | `NEXT_PUBLIC_APP_URL` | The public address of the app |
 | `INTERNAL_APP_URL` | Where the Telegram server reaches the app, if that isn't the public address. `docker-compose.yml` sets it. |
 | `NEXT_PUBLIC_WEBSOCKET_URL` | The address of the live update server, starting with `ws://` or `wss://` |
+| `INTERNAL_WEBSOCKET_URL` | Where the app reaches the live update server, if that isn't the address above. `docker-compose.yml` sets it. |
 | `BETTER_AUTH_URL` | The address used for sign-in. Uses `NEXT_PUBLIC_APP_URL` if empty. |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | Other addresses that may use sign-in, separated by commas |
 | `CHANNELS_SERVER_URL` | The public address of the Telegram server |
@@ -41,7 +42,7 @@ Variables that start with `NEXT_PUBLIC_` are built into the app. Build again aft
 | `EMAIL_FROM` | The sender: only an email address, without a name |
 | `RESEND_WEBHOOK_SECRET` | Checks bounce reports from Resend. Optional. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in, Sheets and Forms |
-| `CONVERSATION_TOKEN_SECRET` | Signs the token that lets a person continue their own conversation. Uses `INTERNAL_EMAIL_API_SECRET` if empty. |
+| `CONVERSATION_TOKEN_SECRET` | Signs the token that lets a person continue their own conversation. If empty, a separate secret is made from `INTERNAL_EMAIL_API_SECRET`. |
 
 See [Sign-in and email](/self-hosting/sign-in-and-email).
 
@@ -97,7 +98,9 @@ Needed for file, photo and video questions.
 
 | Variable | What it is |
 | --- | --- |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Limits how fast people can send requests. Without them, there is no such limit. |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Keeps request limits in Redis. Without them, each server counts on its own and a restart clears the counts. Set them if you run more than one server. |
+| `TRUSTED_PROXY_COUNT` | How many proxies are in front of ConvoForm. 1 if empty. See [Use your own domain](/self-hosting#use-your-own-domain). |
+| `ALLOWED_ORIGINS` | Websites that may connect to the live update server, separated by commas. All if empty. |
 | `CF_ACCOUNT_ID`, `CF_API_TOKEN`, `CF_WEBHOOK_WORKFLOW_NAME` | [Longer webhook retries](/self-hosting/connecting-services#webhook-retries) |
 | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` | Product analytics with PostHog |
 | `AXIOM_OTLP_TOKEN`, `AXIOM_DATASET`, `AXIOM_TRACING_ENABLED` | [Tracing](/self-hosting/tracing) |

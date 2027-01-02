@@ -1,12 +1,12 @@
 import { and, eq, isNull, sql } from "@convoform/db";
 import {
   form,
-  user,
   webhookDelivery,
   webhookEndpoint,
 } from "@convoform/db/src/schema";
 import type { WebhookDeliveryResult } from "@convoform/db/src/schema";
 import type { ActionContext } from "../../types/actionContextType";
+import { getFormNotificationEmail } from "../form/getFormNotificationEmail";
 
 const DISABLE_AFTER_CONSECUTIVE_FAILURES = 10;
 const MAX_STORED_ERROR_LENGTH = 500;
@@ -149,22 +149,20 @@ export async function recordWebhookDeliveryResult(
     };
   }
 
-  const [owner] = await ctx.db
-    .select({
-      ownerEmail: user.email,
-      formName: form.name,
-    })
-    .from(form)
-    .innerJoin(user, eq(form.userId, user.id))
-    .where(eq(form.id, disabledEndpoint.formId))
-    .limit(1);
+  const disabledForm = await ctx.db.query.form.findFirst({
+    where: eq(form.id, disabledEndpoint.formId),
+    columns: { name: true, userId: true, organizationId: true },
+  });
+  const ownerEmail = disabledForm
+    ? await getFormNotificationEmail(disabledForm, ctx)
+    : null;
 
   return {
     deliveryId: delivery.id,
     status,
     endpointDisabled: true,
-    ownerEmail: owner?.ownerEmail,
-    formName: owner?.formName,
+    ownerEmail: ownerEmail ?? undefined,
+    formName: disabledForm?.name,
   };
 }
 

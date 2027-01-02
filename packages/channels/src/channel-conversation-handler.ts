@@ -16,6 +16,7 @@
 import { type ByokSession, CoreService } from "@convoform/ai";
 import type { PhotoAnswerValidator, VideoAnswerValidator } from "@convoform/ai";
 import type { RespondentEventTracker } from "@convoform/api/src/actions/conversation/respondentEvents";
+import { assertRespondentTurnAllowed } from "@convoform/api/src/actions/conversation/respondentTurnLimits";
 import type { CoreConversation } from "@convoform/db/src/schema";
 import { getLogger } from "@convoform/logger";
 import type { ILogger } from "@convoform/logger";
@@ -328,6 +329,8 @@ export class ChannelConversationHandler {
         `Session exists but currentFieldId is null for conversation ${conversationId}`,
       );
     }
+
+    assertRespondentTurnAllowed({ conversation, currentFieldId, answerText });
 
     const tracker = operations.createEventTracker?.(conversation);
     const coreService = new CoreService({

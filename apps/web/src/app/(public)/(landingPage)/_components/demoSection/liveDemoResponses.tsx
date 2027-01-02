@@ -7,13 +7,13 @@ import { Globe } from "@/components/marketing/scenes/globe";
 import { countryCentre } from "@/components/marketing/scenes/globeData";
 import { logTried } from "@/components/marketing/visitLog";
 import { QueryComponent } from "@/components/queryComponents/queryComponent";
+import { useRealtimeRoom } from "@/hooks/useRealtimeRoom";
 import { isConversationInProgress } from "@/lib/conversationStatus";
 import { cn, formatDuration, timeAgo } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import {
   registerEventHandler,
   removeEventHandler,
-  sendMessage,
 } from "@convoform/websocket-client";
 import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -44,11 +44,11 @@ function countryName(code: string | null) {
   return countryNames.of(code.toUpperCase()) ?? null;
 }
 
-function useFormWebsocket(formId: string, refetch: () => void) {
+function useDemoFormWebsocket(refetch: () => void) {
+  useRealtimeRoom({ type: "demo" });
+
   useEffect(() => {
     const handleConversationUpdate = () => refetch();
-
-    sendMessage("join-room-form", { formId });
 
     registerEventHandler("conversation:started", handleConversationUpdate);
     registerEventHandler("conversation:updated", handleConversationUpdate);
@@ -59,7 +59,7 @@ function useFormWebsocket(formId: string, refetch: () => void) {
       removeEventHandler("conversation:updated", handleConversationUpdate);
       removeEventHandler("conversation:stopped", handleConversationUpdate);
     };
-  }, [formId, refetch]);
+  }, [refetch]);
 }
 
 const answeredCount = (response: DemoFormResponse) =>
@@ -300,7 +300,7 @@ export function LiveDemoResponses() {
     { refetchInterval: 30000 },
   );
 
-  useFormWebsocket(DEMO_FORM_ID, query.refetch);
+  useDemoFormWebsocket(query.refetch);
 
   return (
     <QueryComponent query={query} loadingComponent={<ResponsesTableSkeleton />}>

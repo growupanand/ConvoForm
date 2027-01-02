@@ -78,7 +78,8 @@ export function streamFieldQuestion(
     const wrappedOnFinish: StreamTextOnFinishCallback<ToolSet> | undefined =
       onFinish
         ? async (event) => {
-            streamSpan?.setAttribute("question", event.text);
+            // The question can repeat earlier answers, so only its size is kept.
+            streamSpan?.setAttribute("question_length", event.text.length);
             streamSpan?.setAttribute("finish_reason", event.finishReason);
 
             // Token usage

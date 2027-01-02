@@ -6,13 +6,15 @@
     ".": "./index.ts"
   },
   "scripts": {
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "test": "bun test"
   },
   "dependencies": {
     "@upstash/ratelimit": "^1.0.1",
     "@upstash/redis": "^1.28.4"
   },
   "devDependencies": {
+    "@types/bun": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "@convoform/tsconfig": "workspace:*"

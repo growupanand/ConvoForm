@@ -45,4 +45,23 @@ describe("serializeCsv", () => {
 
     expect(csv).toBe('"Name","Email"\r\n"Asha","asha@example.com"\r\n"",""');
   });
+
+  it("exports formulas as text and keeps phone numbers as they are", () => {
+    const cell = (value: unknown) =>
+      serializeCsv([{ label: "A", key: "a" }], [{ a: value }]).split("\r\n")[1];
+
+    expect(cell('=HYPERLINK("https://example.com")')).toBe(
+      `"'=HYPERLINK(""https://example.com"")"`,
+    );
+    for (const formula of ["+A1", "-A1", "@SUM(A1)", "\t=A1", " =A1"]) {
+      expect(cell(formula)).toBe(`"'${formula}"`);
+    }
+    for (const plain of ["+1 (555) 123-4567", "-5", -5, "a=b", "2026-01-02"]) {
+      expect(cell(plain)).toBe(`"${plain}"`);
+    }
+  });
+
+  it("exports a formula in a header as text", () => {
+    expect(serializeCsv([{ label: "=A1", key: "a" }], [])).toBe(`"'=A1"`);
+  });
 });

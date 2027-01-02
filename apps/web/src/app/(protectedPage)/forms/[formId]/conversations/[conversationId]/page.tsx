@@ -3,12 +3,12 @@
 import {
   registerEventHandler,
   removeEventHandler,
-  sendMessage,
 } from "@convoform/websocket-client";
 import { notFound } from "next/navigation";
 import { use, useEffect, useRef } from "react";
 
 import ConversationDetail from "@/app/(protectedPage)/forms/[formId]/conversations/_components/conversationDetail";
+import { useRealtimeRoom } from "@/hooks/useRealtimeRoom";
 import { authClient } from "@/lib/auth-client";
 import { api } from "@/trpc/react";
 
@@ -78,10 +78,9 @@ export default function ConversationDetailPage(props: Readonly<Props>) {
   const canAccessConversation =
     organization && organization.id === conversation?.organizationId;
 
-  useEffect(() => {
-    // Join the conversation room using sendMessage instead of socket.emit
-    sendMessage("join-room-conversation", { conversationId });
+  useRealtimeRoom({ type: "conversation", conversationId });
 
+  useEffect(() => {
     // Handle conversation updates
     const handleConversationUpdate = () => {
       refetchConversationDetails();

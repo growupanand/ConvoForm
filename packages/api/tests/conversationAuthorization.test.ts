@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
-import { createConversationToken } from "@convoform/common";
+import { createConversationToken, deriveSecret } from "@convoform/common";
 
 const secret = "conversation-router-test-secret";
 process.env.INTERNAL_EMAIL_API_SECRET = secret;
@@ -45,7 +45,7 @@ async function createToken(forConversationId = conversationId) {
       organizationId,
       formId,
     },
-    { secret },
+    { secret: await deriveSecret(secret, "conversation-token") },
   );
 }
 
@@ -69,23 +69,6 @@ function createContext({
     user: userId ? { id: userId } : null,
     headers: buildHeaders(token),
   } as any;
-}
-
-function createUpdateDb() {
-  const returning = mock(() =>
-    Promise.resolve([{ id: conversationId, updatedAt: new Date() }]),
-  );
-  const where = mock(() => ({ returning }));
-  const set = mock(() => ({ where }));
-  const update = mock(() => ({ set }));
-
-  return {
-    db: { update },
-    update,
-    set,
-    where,
-    returning,
-  };
 }
 
 function createGetOneDb(row: Record<string, unknown> | null) {
@@ -129,61 +112,16 @@ describe("conversation router authorization", () => {
     token = await createToken();
   });
 
-  it("rejects conversation writes without a conversation token", async () => {
-    const caller = conversationRouter.createCaller(createContext());
-
-    await expect(
-      caller.updateInProgressStatus({
-        id: conversationId,
-        isInProgress: false,
-      }),
-    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-
-    await expect(
-      caller.generateInsights({ conversationId }),
-    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-  });
-
-  it("accepts writes with the token for that conversation", async () => {
-    const { db, update } = createUpdateDb();
-    const caller = conversationRouter.createCaller(
-      createContext({ token, db }),
-    );
-
-    await caller.updateInProgressStatus({
-      id: conversationId,
-      isInProgress: false,
-    });
-
-    expect(update).toHaveBeenCalledTimes(1);
-  });
-
-  it("rejects a token issued for another conversation", async () => {
-    const { db, update } = createUpdateDb();
-    const wrongToken = await createToken("conv_other");
-    const caller = conversationRouter.createCaller(
-      createContext({ token: wrongToken, db }),
-    );
-
-    await expect(
-      caller.updateInProgressStatus({
-        id: conversationId,
-        isInProgress: false,
-      }),
-    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-
-    expect(update).not.toHaveBeenCalled();
-  });
-
-  it("allows getOne with a valid token", async () => {
+  it("does not return a stored conversation to its respondent", async () => {
     const { db } = createGetOneDb(conversationRow);
     const caller = conversationRouter.createCaller(
       createContext({ token, db }),
     );
 
-    const result = await caller.getOne({ id: conversationId });
-
-    expect(result?.organizationId).toBe(organizationId);
+    // It holds labels, insights and the respondent's location.
+    await expect(caller.getOne({ id: conversationId })).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
   });
 
   it("scopes getOne to the caller's organization", async () => {
@@ -204,13 +142,19 @@ describe("conversation router authorization", () => {
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
-  it("rejects getOne without a token or organization session", async () => {
+  it("rejects getOne without an organization session", async () => {
     const { db } = createGetOneDb(conversationRow);
     const caller = conversationRouter.createCaller(createContext({ db }));
 
     await expect(caller.getOne({ id: conversationId })).rejects.toMatchObject({
       code: "UNAUTHORIZED",
     });
+  });
+
+  it("has no public procedure that counts an organization's responses", () => {
+    expect(Object.keys(conversationRouter._def.procedures)).not.toContain(
+      "getOrganizationFormsCountByFormId",
+    );
   });
 
   it("allows getCountByOrganizationId only for organization members", async () => {
@@ -254,6 +198,40 @@ describe("conversation router authorization", () => {
     expect(findFirst).not.toHaveBeenCalled();
   });
 
+  it("rejects file uploads for a closed form or a form without a file question", async () => {
+    const upload = (isPublished: boolean, inputType: string) => {
+      const db = {
+        query: {
+          conversation: {
+            findFirst: async () => ({
+              ...conversationRow,
+              finishedAt: null,
+              formFieldResponses: [
+                { id: "field_1", fieldConfiguration: { inputType } },
+              ],
+            }),
+          },
+          form: { findFirst: async () => ({ isPublished }) },
+        },
+      };
+
+      return fileUploadRouter
+        .createCaller(createContext({ token, db }))
+        .uploadFile({
+          fileName: "answer.pdf",
+          fileType: "application/pdf",
+          fileSize: 1,
+          fileBuffer: "AA==",
+          conversationId,
+        });
+    };
+
+    await expect(upload(false, "fileUpload")).rejects.toThrow(
+      "no longer accepting",
+    );
+    await expect(upload(true, "text")).rejects.toThrow("does not ask");
+  });
+
   it("throws instead of signing with an empty secret", async () => {
     const previousTokenSecret = process.env.CONVERSATION_TOKEN_SECRET;
     const previousInternalSecret = process.env.INTERNAL_EMAIL_API_SECRET;
@@ -266,7 +244,7 @@ describe("conversation router authorization", () => {
         "../src/lib/conversationToken"
       );
 
-      expect(() => getConversationTokenSigningSecret()).toThrow(
+      await expect(getConversationTokenSigningSecret()).rejects.toThrow(
         "CONVERSATION_TOKEN_SECRET or INTERNAL_EMAIL_API_SECRET must be set",
       );
     } finally {

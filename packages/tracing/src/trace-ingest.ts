@@ -17,7 +17,7 @@ export interface TraceIngestConfig {
   /**
    * Axiom API token for authentication
    */
-  axiomToken: string;
+  axiomToken: string | undefined;
 
   /**
    * Axiom dataset to send traces to
@@ -77,11 +77,8 @@ export function createTraceIngestHandler(config: TraceIngestConfig) {
 
   return async (body: unknown): Promise<TraceIngestResult> => {
     if (!axiomToken) {
-      console.error("AXIOM_TOKEN is not defined");
-      return {
-        status: 500,
-        data: { error: "Tracing configuration missing" },
-      };
+      // Tracing is optional. Accept and drop so browsers see no error.
+      return { status: 200, data: { success: true } };
     }
 
     try {

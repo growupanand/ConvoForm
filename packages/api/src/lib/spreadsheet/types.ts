@@ -1,4 +1,5 @@
 import type { InputTypeSchema } from "@convoform/db/src/schema/formFields/validation";
+import { PublicError } from "../publicError";
 
 export type SuggestedInputType = Extract<
   InputTypeSchema,
@@ -27,7 +28,7 @@ export interface SpreadsheetColumn {
   suggestedSelected: boolean;
 }
 
-export class SpreadsheetValidationError extends Error {
+export class SpreadsheetValidationError extends PublicError {
   readonly code:
     | "invalid_file"
     | "no_header_row"

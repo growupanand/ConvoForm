@@ -10,7 +10,7 @@ import { z } from "zod/v4";
 
 import { useAutoHeightHook } from "@/hooks/auto-height-hook";
 import { useErrorShake } from "@/hooks/use-error-shake";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { BELOW_LG_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { useFormContext } from "../formContext";
 import {
@@ -38,7 +38,7 @@ export function TextInput({
 }: Readonly<Props>) {
   const { t, resolveField, currentFormDesign, previewMode } = useFormContext();
   const isDesignPreview = previewMode === "design";
-  const [isMobile] = useMediaQuery("(max-width: 1024px)");
+  const [isMobile] = useMediaQuery(BELOW_LG_QUERY);
   const resolvedField = currentField ? resolveField(currentField) : undefined;
   const textPlaceHolder =
     resolvedField?.placeholder ?? t("ask.text.placeholder");

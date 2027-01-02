@@ -10,6 +10,7 @@ import {
 } from "./columns";
 import type { SpreadsheetColumn, SpreadsheetTab } from "./types";
 import { SpreadsheetValidationError } from "./types";
+import { isXlsxWithinLimits } from "./xlsxLimits";
 
 const SAMPLE_ROWS_BELOW_HEADER = 5;
 const MAX_HEADER_ROW = 100;
@@ -18,6 +19,13 @@ const MAX_COLUMNS = 200;
 export async function loadExcelWorkbook(
   buffer: Buffer,
 ): Promise<ExcelJS.Workbook> {
+  if (!isXlsxWithinLimits(buffer)) {
+    throw new SpreadsheetValidationError(
+      "invalid_file",
+      "This file is damaged or has too much data. Upload a smaller .xlsx file with only the header row and a few sample rows.",
+    );
+  }
+
   const workbook = new ExcelJS.Workbook();
   // ExcelJS parses values only. Macros are never executed, and only `.xlsx`
   // files are accepted by the router.

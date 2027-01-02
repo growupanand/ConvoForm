@@ -1,4 +1,5 @@
 import { appRouter, createTRPCContext } from "@convoform/api";
+import { describeErrorForLog } from "@convoform/api/src/lib/publicError";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import type { NextRequest } from "next/server";
 
@@ -27,14 +28,18 @@ const handler = async (req: NextRequest) => {
     router: appRouter,
     req,
     createContext: (opts) => createTRPCContext({ req: opts.req, rawBody }),
-    onError:
-      process.env.NODE_ENV === "development"
-        ? ({ path, error }: any) => {
-            console.error(
-              `❌ tRPC failed on ${path ?? "<no-path>"}: ${error.message}`,
-            );
-          }
-        : undefined,
+    // The caller only gets a generic message, so the details go to the log.
+    onError: ({ path, error }) => {
+      if (
+        error.code === "INTERNAL_SERVER_ERROR" ||
+        process.env.NODE_ENV === "development"
+      ) {
+        console.error(
+          `tRPC failed on ${path ?? "<no-path>"}:`,
+          describeErrorForLog(error),
+        );
+      }
+    },
   });
 
   applyCorsHeaders(response, req);

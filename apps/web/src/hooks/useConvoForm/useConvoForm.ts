@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/trpc/react";
 import { useChat } from "@ai-sdk/react";
 import type { CoreServiceUIMessage } from "@convoform/ai";
 import type { CoreConversation } from "@convoform/db/src/schema";
@@ -23,6 +24,18 @@ export function useConvoForm(props: UseConvoFormProps): UseConvoFormReturnType {
   const [conversation, setConversation] = useState<CoreConversation | null>(
     null,
   );
+
+  // Proves to the realtime server which conversation this browser answers.
+  const { realtime } = api.useUtils();
+  const realtimeTokenRef = useRef<string | null>(null);
+
+  const reportStopped = useCallback(() => {
+    if (!realtimeTokenRef.current) return;
+    sendWebsocketMessage("conversation:stopped", {
+      token: realtimeTokenRef.current,
+    });
+    realtimeTokenRef.current = null;
+  }, []);
 
   // Initialize tracer
   // We use a ref to keep the tracer instance stable
@@ -433,19 +446,14 @@ export function useConvoForm(props: UseConvoFormProps): UseConvoFormReturnType {
   );
 
   const resetConversation = useCallback(async () => {
-    if (conversation) {
-      sendWebsocketMessage("conversation:stopped", {
-        conversationId: conversation.id,
-        formId: props.formId,
-      });
-    }
+    reportStopped();
     setConversation(null);
     setMessages([]);
     clearError();
     requestSnapshotRef.current = null;
     pendingFinalConversationRef.current = null;
     // Clear tracer state on reset? Maybe keep it for continuity unless strict reset needed
-  }, [setMessages, clearError, conversation, props.formId]);
+  }, [setMessages, clearError, reportStopped]);
 
   // =========================================================
   // ----------------- Websocket Events ----------------------
@@ -454,28 +462,31 @@ export function useConvoForm(props: UseConvoFormProps): UseConvoFormReturnType {
   useEffect(() => {
     if (!conversation?.id) return;
 
-    const conversationData = {
-      conversationId: conversation.id,
-      formId: props.formId,
-    };
+    let isActive = true;
+    realtime.respondentToken
+      .fetch({ conversationId: conversation.id })
+      .then((token) => {
+        if (!isActive) return;
+        realtimeTokenRef.current = token;
+        sendWebsocketMessage("conversation:started", { token });
+      })
+      // Live updates are an extra. The form works without them.
+      .catch(() => undefined);
 
-    sendWebsocketMessage("conversation:started", conversationData);
-  }, [conversation?.id, props.formId]);
+    return () => {
+      isActive = false;
+    };
+  }, [conversation?.id, realtime]);
 
   useEffect(() => {
     if (!conversation?.finishedAt) return;
 
-    const conversationData = {
-      conversationId: conversation.id,
-      formId: props.formId,
-    };
-
-    sendWebsocketMessage("conversation:stopped", conversationData);
+    reportStopped();
     void clearConversationTokenCookie(conversation.id);
   }, [
     conversation?.finishedAt,
     conversation?.id,
-    props.formId,
+    reportStopped,
     clearConversationTokenCookie,
   ]);
 

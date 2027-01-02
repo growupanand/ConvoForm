@@ -2,7 +2,6 @@
 import {
   registerEventHandler,
   removeEventHandler,
-  sendMessage,
 } from "@convoform/websocket-client";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -11,6 +10,7 @@ import {
   SecondaryNavigation,
   type SecondaryNavigationItem,
 } from "@/components/common/secondaryNavigation";
+import { useRealtimeRoom } from "@/hooks/useRealtimeRoom";
 import { authClient } from "@/lib/auth-client";
 import { api } from "@/trpc/react";
 import { toast } from "@convoform/ui";
@@ -63,15 +63,14 @@ export function ConversationsSidebar({ formId }: Props) {
   const conversations = data ?? [];
   const closeSheet = () => setState((cs) => ({ ...cs, open: false }));
 
+  useRealtimeRoom({ type: "form", formId });
+
   useEffect(() => {
     const refreshResponses = () => {
       refetchConversationsList();
       apiUtils.conversation.formAnalytics.invalidate({ formId });
       apiUtils.conversation.questionAnswers.invalidate({ formId });
     };
-
-    // Use sendMessage instead of socket.emit
-    sendMessage("join-room-form", { formId });
 
     // Handler for conversation started events
     const handleConversationStarted = () => {

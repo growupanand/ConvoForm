@@ -16,9 +16,13 @@
 import { db, eq } from "@convoform/db";
 import { channelConnection, form } from "@convoform/db/src/schema";
 
-const BOT_TOKEN =
-  process.env.TELEGRAM_BOT_TOKEN ??
-  "8440638155:AAF2vb94NMd-NOB-M03l5BkGokpyzkiEkpM";
+const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN ?? "";
+
+if (!BOT_TOKEN) {
+  console.error("TELEGRAM_BOT_TOKEN is not set. Create a test bot and set it.");
+  process.exit(1);
+}
+
 const SECRET_TOKEN = "convoform-telegram-test";
 
 async function main() {

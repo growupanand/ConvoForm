@@ -1,6 +1,7 @@
 import {
   type GenerateFormFieldsParams,
   type GenerateFormMetadataParams,
+  type GeneratedFormField,
   generateFormFields,
   generateFormFieldsOutputSchema,
   generateFormMetadata,
@@ -23,6 +24,7 @@ import {
   DEFAULT_FORM_DESIGN,
   FORM_SECTIONS_ENUMS_VALUES,
 } from "@convoform/db/src/schema/formDesigns/constants";
+import { fieldConfigurationSchema } from "@convoform/db/src/schema/formFields/validation";
 import { hashFormVersionSnapshot } from "@convoform/db/src/schema/formVersions/hash";
 import { buildFormVersionSnapshot } from "@convoform/db/src/schema/formVersions/snapshot";
 import { enforceRateLimit } from "@convoform/rate-limiter";
@@ -32,6 +34,7 @@ import {
   isOrgUsingByok,
 } from "../lib/aiCredentials/organizationAi";
 import { getClientIp } from "../lib/clientIp";
+import { PublicError } from "../lib/publicError";
 import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
 import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
 import { publicProcedure } from "../procedures/publicProcedure";
@@ -60,25 +63,37 @@ const generateFieldsInputSchema = z.object({
     .max(MAX_FIELDS_PER_GENERATION)
     .optional()
     .describe("Maximum number of fields to generate"),
-  templateType: z.string().optional().describe("Template type hint"),
+  templateType: z.string().max(100).optional().describe("Template type hint"),
 });
+
+/** Only what the metadata prompt reads, with a length for each value. */
+const metadataFieldSchema = z
+  .object({
+    fieldName: z.string().max(300),
+    fieldDescription: z.string().max(1_000),
+    fieldConfiguration: z.object({ inputType: z.string().max(50) }).loose(),
+  })
+  .transform((field) => field as GeneratedFormField);
 
 /**
  * Input schema for creating form from generated fields
  */
 const createFormFromFieldsInputSchema = z.object({
-  formName: z.string(),
-  formDescription: z.string(),
-  welcomeScreenTitle: z.string(),
-  welcomeScreenMessage: z.string(),
-  endingMessage: z.string(),
-  selectedFields: z.array(
-    z.object({
-      fieldName: z.string(),
-      fieldDescription: z.string(),
-      fieldConfiguration: z.any(), // Use any for now to avoid complex discriminated union type issues
-    }),
-  ),
+  formName: z.string().min(1).max(300),
+  formDescription: z.string().min(1).max(5_000),
+  welcomeScreenTitle: z.string().min(1).max(500),
+  welcomeScreenMessage: z.string().min(1).max(5_000),
+  endingMessage: z.string().max(5_000),
+  selectedFields: z
+    .array(
+      z.object({
+        fieldName: z.string().min(1).max(300),
+        fieldDescription: z.string().min(1).max(5_000),
+        fieldConfiguration: fieldConfigurationSchema,
+      }),
+    )
+    .min(1)
+    .max(MAX_FIELDS_PER_GENERATION),
 });
 
 // Form templates are now imported from @convoform/common
@@ -116,7 +131,7 @@ export const aiFormGenerationRouter = createTRPCRouter({
         return result.object;
       } catch (error) {
         console.error("Error generating form fields:", error);
-        throw new Error(
+        throw new PublicError(
           "Failed to generate form fields. Please try again with a different description.",
         );
       }
@@ -157,7 +172,7 @@ export const aiFormGenerationRouter = createTRPCRouter({
         return result.object;
       } catch (error) {
         console.error("Error generating form fields:", error);
-        throw new Error(
+        throw new PublicError(
           "Failed to generate form fields. Please try again with a different description.",
         );
       }
@@ -170,12 +185,20 @@ export const aiFormGenerationRouter = createTRPCRouter({
     .input(
       z.object({
         formContext: z.string().min(1).max(500),
-        selectedFields: z.array(z.any()).min(1).max(15), // Use any for flexibility
-        organizationName: z.string().optional(),
+        selectedFields: z
+          .array(metadataFieldSchema)
+          .min(1)
+          .max(MAX_FIELDS_PER_GENERATION),
+        organizationName: z.string().max(200).optional(),
       }),
     )
     .output(generateFormMetadataOutputSchema)
     .mutation(async ({ input, ctx }) => {
+      const byok = await getOrganizationAiSession(ctx.auth.orgId, ctx);
+      if (!isOrgUsingByok(byok)) {
+        await enforceRateLimit.AI_PROTECTED_SESSION(ctx.userId);
+      }
+
       const params: GenerateFormMetadataParams = {
         formContext: input.formContext,
         selectedFields: input.selectedFields,
@@ -185,7 +208,7 @@ export const aiFormGenerationRouter = createTRPCRouter({
           organizationId: ctx.auth.orgId ?? undefined,
           actionType: "generateFormMetadata",
         },
-        byok: await getOrganizationAiSession(ctx.auth.orgId, ctx),
+        byok,
       };
 
       try {
@@ -193,7 +216,9 @@ export const aiFormGenerationRouter = createTRPCRouter({
         return result.object;
       } catch (error) {
         console.error("Error generating form metadata:", error);
-        throw new Error("Failed to generate form metadata. Please try again.");
+        throw new PublicError(
+          "Failed to generate form metadata. Please try again.",
+        );
       }
     }),
 
@@ -229,7 +254,7 @@ export const aiFormGenerationRouter = createTRPCRouter({
         .returning();
 
       if (!savedForm) {
-        throw new Error("Failed to create form");
+        throw new PublicError("Failed to create form");
       }
 
       await ctx.analytics.track("form:create", {
@@ -257,7 +282,7 @@ export const aiFormGenerationRouter = createTRPCRouter({
         .returning();
 
       if (!savedFormFields) {
-        throw new Error("Failed to create form fields");
+        throw new PublicError("Failed to create form fields");
       }
 
       // Track field creation

@@ -12,6 +12,9 @@ mock.module("posthog-node", () => ({
   },
 }));
 
+const withTracingMock = mock((model: unknown, ..._rest: unknown[]) => model);
+mock.module("@posthog/ai", () => ({ withTracing: withTracingMock }));
+
 describe("PosthogAnalyticsProvider", () => {
   beforeEach(() => {
     captureMock.mockClear();
@@ -113,5 +116,19 @@ describe("PosthogAnalyticsProvider", () => {
     } finally {
       console.warn = originalWarn;
     }
+  });
+
+  it("keeps prompts and answers out of model tracing", async () => {
+    const { PosthogAnalyticsProvider } = await import(
+      "../src/providers/posthogAnalyticsProvider"
+    );
+
+    new PosthogAnalyticsProvider().createTracedModel({} as never, {
+      conversationId: "conv_1",
+    });
+
+    expect(withTracingMock.mock.calls[0]?.[2]).toMatchObject({
+      posthogPrivacyMode: true,
+    });
   });
 });

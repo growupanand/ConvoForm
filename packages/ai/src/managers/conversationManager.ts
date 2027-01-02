@@ -328,10 +328,8 @@ export class ConversationManager {
    * @returns {Promise<void>} A promise that resolves when the conversation is updated.
    */
   public async updateConversationName(name: string) {
-    this.logger.info("Updating conversation name", {
-      newName: name,
-      previousName: this.conversation.name,
-    });
+    // The name is made from the answers, so it is not logged.
+    this.logger.info("Updating conversation name");
 
     this.conversation.name = name;
     await this.updateConversation();

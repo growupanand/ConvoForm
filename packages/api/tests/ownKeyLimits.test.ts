@@ -122,11 +122,20 @@ describe("AI form generation limits", () => {
   it("limits creating forms only without an own key", async () => {
     const input = {
       formName: "Trip",
-      formDescription: "",
-      welcomeScreenTitle: "",
-      welcomeScreenMessage: "",
+      formDescription: "Plan a trip",
+      welcomeScreenTitle: "Your trip",
+      welcomeScreenMessage: "Tell us about it",
       endingMessage: "",
-      selectedFields: [],
+      selectedFields: [
+        {
+          fieldName: "City",
+          fieldDescription: "Where to go",
+          fieldConfiguration: {
+            inputType: "text" as const,
+            inputConfiguration: {},
+          },
+        },
+      ],
     };
 
     for (const context of [freeContext, ownKeyContext]) {

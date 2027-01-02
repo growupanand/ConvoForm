@@ -22,8 +22,8 @@ export const metadata = {
 
 <LegalPage
   title="Privacy Policy"
-  lastUpdated="2025-04-25"
-  lastUpdatedLabel="25-April-2025"
+  lastUpdated="2027-01-02"
+  lastUpdatedLabel="2-January-2027"
 >
 
 <LegalSection id="introduction" title="Introduction">
@@ -39,6 +39,14 @@ ConvoForm ("we", "our", or "us") is committed to protecting your privacy. This P
 - **Account Information**: When you create an account, we collect your name, email address, and other profile information.
 - **Form Data**: We collect the content and structure of the forms you create, as well as responses submitted through these forms.
 - **Google Drive Information**: When you authorize ConvoForm to access your Google Drive to import forms, we only access the necessary information with your explicit permission.
+
+### Information From People Who Answer a Form
+
+- **Answers**: The messages, files, photos and videos you send, and the conversation they are part of.
+- **Device and Location**: Your browser, operating system and device type, and an approximate location (such as city and country) worked out from your IP address.
+- **Link Details**: Values the form owner added to the form link, when the form is set up to save them.
+
+The person or organization that made the form can see all of this, and decides how it is used. ConvoForm handles it for them. If you have a question about a form you answered, please ask its owner first.
 
 ### Information Automatically Collected
 
@@ -65,8 +73,32 @@ We use the information we collect to:
 We do not sell your personal information. We may share your information in the following situations:
 
 - **With Your Consent**: We may share information when you direct us to do so.
-- **Service Providers**: We may share information with third-party vendors who provide services on our behalf.
+- **With the Form Owner**: Answers go to the owner of the form, and to the services the owner connects, such as Google Sheets, a webhook or Telegram.
+- **Service Providers**: We share information with the vendors listed below, only so they can provide their service to us.
 - **Legal Requirements**: We may disclose information if required by law or to protect rights, property, or safety.
+
+</LegalSection>
+
+<LegalSection id="service-providers" title="AI and Service Providers">
+
+ConvoForm uses AI to ask questions, understand answers and summarize responses. To do this, we send the form's content and the conversation, including the answers, to an AI provider. Form owners can connect their own AI account. In that case the conversation is sent to the provider they chose.
+
+- **AI**: OpenAI, Groq and Cloudflare
+- **Hosting and Storage**: Vercel, Neon and Cloudflare
+- **Email**: Resend, which also delivers a copy of each response to the form owner
+- **Sign-in and Google Sheets**: Google
+- **Product Analytics**: PostHog. We send events such as "form started" and technical details of AI requests, without the text of answers. We may record how signed-in users move through the dashboard, with text and inputs hidden. We do not record people answering a form.
+- **Logs and Performance**: Axiom. We send technical logs without the text of answers.
+- **Abuse Prevention**: Upstash, which briefly stores identifiers such as IP addresses to limit how many requests one visitor can make
+
+</LegalSection>
+
+<LegalSection id="data-retention" title="How Long We Keep Information">
+
+- **Forms and Responses**: We keep them until the form owner deletes them or asks us to.
+- **Uploaded Files**: Documents can be opened for 30 days after they were uploaded. They are not deleted automatically after that. Photos and videos that answer a question stay available with the response.
+- **Security Log**: We record sign-ins and important changes, such as deleting a form or removing a team member, with the account that made them. Answers are not part of this log.
+- **Accounts**: We keep account information while your account exists. Contact us to delete it.
 
 </LegalSection>
 

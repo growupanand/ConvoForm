@@ -50,6 +50,18 @@ export async function assertSafeOutboundUrl(
   rawUrl: string,
   options: AssertSafeOutboundUrlOptions = {},
 ): Promise<URL> {
+  return (await resolveSafeOutboundUrl(rawUrl, options)).url;
+}
+
+/**
+ * Same check as `assertSafeOutboundUrl`, and also returns the addresses that
+ * were checked. They are null for localhost in development, which is allowed
+ * without a lookup.
+ */
+export async function resolveSafeOutboundUrl(
+  rawUrl: string,
+  options: AssertSafeOutboundUrlOptions = {},
+): Promise<{ url: URL; addresses: string[] | null }> {
   const subject = options.subject ?? "URL";
 
   let url: URL;
@@ -87,7 +99,7 @@ export async function assertSafeOutboundUrl(
       );
     }
 
-    return url;
+    return { url, addresses: null };
   }
 
   if (url.port && url.port !== DEFAULT_HTTPS_PORT) {
@@ -102,7 +114,7 @@ export async function assertSafeOutboundUrl(
       );
     }
 
-    return url;
+    return { url, addresses: null };
   }
 
   const addresses = isIpLiteral(hostname)
@@ -123,7 +135,7 @@ export async function assertSafeOutboundUrl(
     }
   }
 
-  return url;
+  return { url, addresses };
 }
 
 /**
@@ -153,8 +165,9 @@ export async function assertSafeAiBaseUrl(
 }
 
 /**
- * Returns true for loopback, private, link-local, CGNAT, unspecified,
- * multicast and IPv4-mapped versions of those IPv6 addresses.
+ * Returns true for every address that is not on the public internet: loopback,
+ * private, link-local, CGNAT, documentation, benchmarking, tunnel, multicast
+ * and reserved ranges, also when an IPv6 address carries such an IPv4 address.
  */
 export function isBlockedIpAddress(address: string): boolean {
   const normalized = stripIpv6Brackets(address).toLowerCase().split("%")[0];
@@ -183,7 +196,7 @@ function isBlockedIpv4(address: string): boolean {
     return true;
   }
 
-  const [a, b] = parts as [number, number, number, number];
+  const [a, b, c] = parts as [number, number, number, number];
 
   // 0.0.0.0/8
   if (a === 0) return true;
@@ -199,6 +212,15 @@ function isBlockedIpv4(address: string): boolean {
   if (a === 192 && b === 168) return true;
   // 100.64.0.0/10 CGNAT
   if (a === 100 && b >= 64 && b <= 127) return true;
+  // 192.0.0.0/24 protocol assignments and 192.0.2.0/24 documentation
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true;
+  // 192.88.99.0/24 former 6to4 relays
+  if (a === 192 && b === 88 && c === 99) return true;
+  // 198.18.0.0/15 benchmarking
+  if (a === 198 && (b === 18 || b === 19)) return true;
+  // 198.51.100.0/24 and 203.0.113.0/24 documentation
+  if (a === 198 && b === 51 && c === 100) return true;
+  if (a === 203 && b === 0 && c === 113) return true;
   // 224.0.0.0/4 multicast plus 240.0.0.0/4 reserved/broadcast
   if (a >= 224) return true;
 
@@ -213,30 +235,7 @@ function isBlockedIpv6(address: string): boolean {
 
   const bytes = hextetsToBytes(hextets);
 
-  // :: (unspecified)
-  if (bytes.every((byte) => byte === 0)) {
-    return true;
-  }
-
-  // ::1 (loopback)
-  if (bytes.slice(0, 15).every((byte) => byte === 0) && bytes[15] === 1) {
-    return true;
-  }
-
-  // fc00::/7 (unique local)
-  if (((bytes[0] ?? 0) & 0xfe) === 0xfc) {
-    return true;
-  }
-
-  // fe80::/10 (link-local)
-  if (bytes[0] === 0xfe && ((bytes[1] ?? 0) & 0xc0) === 0x80) {
-    return true;
-  }
-
-  // ff00::/8 (multicast)
-  if (bytes[0] === 0xff) {
-    return true;
-  }
+  const embeddedIpv4 = bytes.slice(12).join(".");
 
   // ::ffff:0:0/96 (IPv4-mapped)
   if (
@@ -244,8 +243,33 @@ function isBlockedIpv6(address: string): boolean {
     bytes[10] === 0xff &&
     bytes[11] === 0xff
   ) {
-    const ipv4 = `${bytes[12]}.${bytes[13]}.${bytes[14]}.${bytes[15]}`;
-    return isBlockedIpv4(ipv4);
+    return isBlockedIpv4(embeddedIpv4);
+  }
+
+  const [first = 0, second = 0, third = 0] = hextets;
+
+  // 64:ff9b::/96 (NAT64): IPv6-only networks reach public IPv4 hosts this way.
+  if (
+    first === 0x64 &&
+    second === 0xff9b &&
+    hextets.slice(2, 6).every((hextet) => hextet === 0)
+  ) {
+    return isBlockedIpv4(embeddedIpv4);
+  }
+
+  // Only 2000::/3 is public. This also covers loopback, unspecified, unique
+  // local, link-local and multicast addresses.
+  if ((first & 0xe000) !== 0x2000) return true;
+  // 2001::/23 protocol assignments, including Teredo tunnels
+  if (first === 0x2001 && second < 0x200) return true;
+  // 2001:db8::/32 and 3fff::/20 documentation
+  if (first === 0x2001 && second === 0xdb8) return true;
+  if (first === 0x3fff && second < 0x1000) return true;
+  // 2002::/16 (6to4) carries an IPv4 address
+  if (first === 0x2002) {
+    return isBlockedIpv4(
+      [second >> 8, second & 0xff, third >> 8, third & 0xff].join("."),
+    );
   }
 
   return false;

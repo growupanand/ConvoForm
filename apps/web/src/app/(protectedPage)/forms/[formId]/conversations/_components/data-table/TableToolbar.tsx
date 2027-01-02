@@ -30,6 +30,8 @@ interface TableToolbarProps<TData> {
   expandedCsvHeaders: CsvHeader[];
   hasRepeatableGroups: boolean;
   exportFileName: string;
+  /** Called after each CSV download. */
+  onExport: () => void;
 }
 
 export function TableToolbar<TData>({
@@ -43,11 +45,17 @@ export function TableToolbar<TData>({
   expandedCsvHeaders,
   hasRepeatableGroups,
   exportFileName,
+  onExport,
 }: TableToolbarProps<TData>) {
   const expandedExportFileName = exportFileName.replace(
     /\.csv$/i,
     " - expanded groups.csv",
   );
+  const exportCsv = (file: Parameters<typeof downloadCsv>[0]) => {
+    downloadCsv(file);
+    onExport();
+  };
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
       <div className="flex flex-wrap items-center gap-2">
@@ -107,7 +115,7 @@ export function TableToolbar<TData>({
           variant="ghost"
           className="h-9 gap-1.5 px-2.5 text-muted-foreground hover:text-foreground"
           onClick={() =>
-            downloadCsv({
+            exportCsv({
               filename: exportFileName,
               headers: csvHeaders,
               rows: csvData,
@@ -133,7 +141,7 @@ export function TableToolbar<TData>({
               <DropdownMenuItem
                 className="cursor-pointer"
                 onSelect={() =>
-                  downloadCsv({
+                  exportCsv({
                     filename: expandedExportFileName,
                     headers: expandedCsvHeaders,
                     rows: expandedCsvData,

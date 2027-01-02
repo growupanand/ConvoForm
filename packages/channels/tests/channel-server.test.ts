@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { encrypt } from "@convoform/common";
+import { deriveSecret } from "@convoform/common";
 import type { ChannelServerOperations } from "../src/server/operations";
 import { InMemorySessionManager } from "../src/session-manager";
 
@@ -66,6 +67,10 @@ async function startWith(error: Error) {
 }
 
 const CONTROL_SECRET = "test-control-secret";
+const DERIVED_CONTROL_SECRET = await deriveSecret(
+  CONTROL_SECRET,
+  "channel-control",
+);
 const SAVED_CONFIG = {
   secretToken: "test-webhook-secret",
   webhookUrl: "https://channels.example.com/webhook/telegram/bot_1",
@@ -140,6 +145,7 @@ describe("ChannelServer setup and teardown access", () => {
     { name: "no credentials", authorization: undefined },
     { name: "a wrong secret", authorization: "Bearer wrong" },
     { name: "the secret without Bearer", authorization: CONTROL_SECRET },
+    { name: "the shared secret", authorization: `Bearer ${CONTROL_SECRET}` },
     { name: "an empty secret", authorization: "Bearer " },
   ];
 
@@ -162,7 +168,7 @@ describe("ChannelServer setup and teardown access", () => {
         undefined,
         "Bearer ",
         "Bearer undefined",
-        `Bearer ${CONTROL_SECRET}`,
+        `Bearer ${DERIVED_CONTROL_SECRET}`,
       ]) {
         const result = await sendControlRequest({
           path,
@@ -180,7 +186,7 @@ describe("ChannelServer setup and teardown access", () => {
   it("registers the webhook for the web app", async () => {
     const result = await sendControlRequest({
       path: "/setup/telegram",
-      authorization: `Bearer ${CONTROL_SECRET}`,
+      authorization: `Bearer ${DERIVED_CONTROL_SECRET}`,
     });
     const webhookUrl = "https://new.example.com/webhook/telegram/bot_1";
 
@@ -198,7 +204,7 @@ describe("ChannelServer setup and teardown access", () => {
   it("removes the webhook for the web app", async () => {
     const result = await sendControlRequest({
       path: "/teardown/telegram",
-      authorization: `Bearer ${CONTROL_SECRET}`,
+      authorization: `Bearer ${DERIVED_CONTROL_SECRET}`,
     });
 
     expect(result.status).toBe(200);

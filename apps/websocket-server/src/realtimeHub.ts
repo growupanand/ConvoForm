@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { verifyRealtimeToken } from "@convoform/common";
 import { conversationStarted, conversationStopped } from "./controller";
 import {
   getConversationRoom,
@@ -10,7 +11,19 @@ type SocketState = {
   activeConversationId: string | null;
   activeFormId: string | null;
   rooms: string[];
+  /** Messages received since `windowStartedAt`. */
+  messageCount: number;
+  windowStartedAt: number;
 };
+
+const MAX_MESSAGE_LENGTH = 4_096;
+const MAX_MESSAGES_PER_WINDOW = 30;
+const MESSAGE_WINDOW_MS = 10_000;
+/** The state must stay small enough for a socket attachment. */
+const MAX_ROOMS = 20;
+const MAX_SOCKETS_PER_IP = 100;
+
+type ConversationIds = { conversationId: string; formId: string };
 
 type ClientMessage = {
   type: string;
@@ -22,6 +35,8 @@ function emptyState(): SocketState {
     activeConversationId: null,
     activeFormId: null,
     rooms: [],
+    messageCount: 0,
+    windowStartedAt: 0,
   };
 }
 
@@ -39,7 +54,8 @@ function isSocketState(value: unknown): value is SocketState {
 
 function readState(ws: WebSocket): SocketState {
   const attachment = ws.deserializeAttachment();
-  if (isSocketState(attachment)) return attachment;
+  // Sockets opened by an older version have no message counters.
+  if (isSocketState(attachment)) return { ...emptyState(), ...attachment };
   return emptyState();
 }
 
@@ -50,7 +66,22 @@ function writeState(ws: WebSocket, state: SocketState) {
 function joinRoom(ws: WebSocket, roomName: string) {
   const state = readState(ws);
   if (state.rooms.includes(roomName)) return;
-  writeState(ws, { ...state, rooms: [...state.rooms, roomName] });
+  // The newest rooms win: they belong to the page that is open now.
+  const rooms = [...state.rooms, roomName].slice(-MAX_ROOMS);
+  writeState(ws, { ...state, rooms });
+}
+
+/** Counts a message. False when the socket sends more than it may. */
+function countMessage(ws: WebSocket, now = Date.now()): boolean {
+  const state = readState(ws);
+  const isNewWindow = now - state.windowStartedAt >= MESSAGE_WINDOW_MS;
+  const messageCount = isNewWindow ? 1 : state.messageCount + 1;
+  writeState(ws, {
+    ...state,
+    messageCount,
+    windowStartedAt: isNewWindow ? now : state.windowStartedAt,
+  });
+  return messageCount <= MAX_MESSAGES_PER_WINDOW;
 }
 
 function parseClientMessage(raw: string): ClientMessage | null {
@@ -99,7 +130,12 @@ export class RealtimeHub extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
-    this.ctx.acceptWebSocket(server);
+    // Cloudflare sets this header. It is missing under `wrangler dev`.
+    const ip = request.headers.get("cf-connecting-ip");
+    if (ip && this.ctx.getWebSockets(ip).length >= MAX_SOCKETS_PER_IP) {
+      return new Response("Too many connections", { status: 429 });
+    }
+    this.ctx.acceptWebSocket(server, ip ? [ip] : []);
     writeState(server, emptyState());
 
     return new Response(null, { status: 101, webSocket: client });
@@ -107,35 +143,37 @@ export class RealtimeHub extends DurableObject<Env> {
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
     try {
-      if (typeof message !== "string") return;
+      if (!countMessage(ws)) {
+        ws.close(1008, "Too many messages");
+        return;
+      }
+      if (typeof message !== "string" || message.length > MAX_MESSAGE_LENGTH) {
+        return;
+      }
       const parsed = parseClientMessage(message);
       if (!parsed) return;
 
-      switch (parsed.type) {
-        case "join-room-form": {
-          const { formId } = parsed.data;
-          if (!isValidId(formId)) return;
-          joinRoom(ws, getFormRoom(formId));
-          break;
+      // Ids only ever come from the signed token, never from the message.
+      const grant = await verifyRealtimeToken(
+        parsed.data.token,
+        this.env.INTERNAL_EMAIL_API_SECRET,
+      );
+      if (!grant) return;
+
+      if (parsed.type === "join-room") {
+        if (grant.role === "formViewer") {
+          joinRoom(ws, getFormRoom(grant.formId));
+        } else if (grant.role === "conversationViewer") {
+          joinRoom(ws, getConversationRoom(grant.conversationId));
         }
-        case "join-room-conversation": {
-          const { conversationId } = parsed.data;
-          if (!isValidId(conversationId)) return;
-          joinRoom(ws, getConversationRoom(conversationId));
-          break;
-        }
-        case "conversation:started": {
-          await this.handleStarted(ws, parsed.data);
-          break;
-        }
-        case "conversation:updated": {
-          this.handleUpdated(ws, parsed.data);
-          break;
-        }
-        case "conversation:stopped": {
-          await this.handleStopped(parsed.data);
-          break;
-        }
+        return;
+      }
+
+      if (grant.role !== "respondent") return;
+      if (parsed.type === "conversation:started") {
+        await this.handleStarted(ws, grant);
+      } else if (parsed.type === "conversation:stopped") {
+        await this.handleStopped(ws, grant);
       }
     } catch (error) {
       console.error("Error processing WebSocket message:", error);
@@ -170,13 +208,12 @@ export class RealtimeHub extends DurableObject<Env> {
     );
   }
 
-  private async handleStarted(ws: WebSocket, data: Record<string, unknown>) {
-    const { conversationId, formId } = data;
-    if (!isValidId(formId) || !isValidId(conversationId)) return;
+  private async handleStarted(ws: WebSocket, conversation: ConversationIds) {
+    const { conversationId, formId } = conversation;
+    if (readState(ws).activeConversationId === conversationId) return;
 
-    const state = readState(ws);
     writeState(ws, {
-      ...state,
+      ...readState(ws),
       activeConversationId: conversationId,
       activeFormId: formId,
     });
@@ -190,33 +227,31 @@ export class RealtimeHub extends DurableObject<Env> {
       `conversationId:${conversationId}> Error sending conversation:started event`,
     );
 
-    this.broadcastToRoom(getFormRoom(formId), {
-      type: "conversation:started",
+    this.broadcastToConversation(conversation, "conversation:started");
+  }
+
+  private async handleStopped(ws: WebSocket, conversation: ConversationIds) {
+    // Closing the page after this must not report the same stop again.
+    writeState(ws, {
+      ...readState(ws),
+      activeConversationId: null,
+      activeFormId: null,
     });
-    this.broadcastToRoom(getConversationRoom(conversationId), {
-      type: "conversation:started",
+    await this.reportStopped(conversation);
+  }
+
+  private async handleDisconnect(state: SocketState) {
+    const { activeConversationId, activeFormId } = state;
+    if (!isValidId(activeConversationId) || !isValidId(activeFormId)) return;
+
+    await this.reportStopped({
+      conversationId: activeConversationId,
+      formId: activeFormId,
     });
   }
 
-  private handleUpdated(ws: WebSocket, data: Record<string, unknown>) {
-    const { conversationId, formId } = data;
-    if (!isValidId(conversationId)) return;
-
-    const conversationRoom = getConversationRoom(conversationId);
-    joinRoom(ws, conversationRoom);
-    this.broadcastToRoom(conversationRoom, { type: "conversation:updated" });
-
-    if (!isValidId(formId)) return;
-
-    const formRoom = getFormRoom(formId);
-    joinRoom(ws, formRoom);
-    this.broadcastToRoom(formRoom, { type: "conversation:updated" });
-  }
-
-  private async handleStopped(data: Record<string, unknown>) {
-    const { conversationId, formId } = data;
-    if (!isValidId(conversationId) || !isValidId(formId)) return;
-
+  private async reportStopped(conversation: ConversationIds) {
+    const { conversationId } = conversation;
     await this.callApi(
       conversationStopped(
         conversationId,
@@ -226,33 +261,15 @@ export class RealtimeHub extends DurableObject<Env> {
       `conversationId:${conversationId}> Error sending conversation:stopped event`,
     );
 
-    this.broadcastToRoom(getFormRoom(formId), {
-      type: "conversation:stopped",
-    });
-    this.broadcastToRoom(getConversationRoom(conversationId), {
-      type: "conversation:stopped",
-    });
+    this.broadcastToConversation(conversation, "conversation:stopped");
   }
 
-  private async handleDisconnect(state: SocketState) {
-    const { activeConversationId, activeFormId } = state;
-    if (!isValidId(activeConversationId) || !isValidId(activeFormId)) return;
-
-    await this.callApi(
-      conversationStopped(
-        activeConversationId,
-        this.env.NEXT_PUBLIC_APP_URL,
-        this.env.INTERNAL_EMAIL_API_SECRET,
-      ),
-      `conversationId:${activeConversationId}> Error handling disconnect event`,
-    );
-
-    this.broadcastToRoom(getFormRoom(activeFormId), {
-      type: "conversation:stopped",
-    });
-    this.broadcastToRoom(getConversationRoom(activeConversationId), {
-      type: "conversation:stopped",
-    });
+  private broadcastToConversation(
+    { conversationId, formId }: ConversationIds,
+    type: string,
+  ) {
+    this.broadcastToRoom(getFormRoom(formId), { type });
+    this.broadcastToRoom(getConversationRoom(conversationId), { type });
   }
 
   private async callApi(request: Promise<unknown>, errorMessage: string) {

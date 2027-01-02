@@ -24,8 +24,6 @@ const { createCaller } = await import("../src/trpc");
  */
 const OPEN_MUTATIONS = [
   // Respondents, guarded by a conversation token.
-  "conversation.generateInsights",
-  "conversation.updateInProgressStatus",
   "fileUpload.uploadFile",
   "photo.completeUpload",
   "photo.createUpload",
@@ -33,6 +31,8 @@ const OPEN_MUTATIONS = [
   "video.createUpload",
   // Public demo on the marketing site, rate limited.
   "aiFormGeneration.generateFields",
+  // Only writes the audit log. Members may export responses.
+  "conversation.recordExport",
   // Server to server, guarded by a signature.
   "email.sendFormResponse",
   "integration.sync",
@@ -309,5 +309,45 @@ describe("integration.manage", () => {
       deleted.mock.calls[0]?.[0] as SQL,
     );
     expect(params).toEqual(["link_member", "link_left"]);
+  });
+
+  it("never stores the token of the Google Picker", async () => {
+    const { GoogleSheetsProvider } = await import("@convoform/integration");
+    const openPicked = mock(async () => undefined);
+    GoogleSheetsProvider.prototype.openPickedSpreadsheet = openPicked;
+    process.env.GOOGLE_CLIENT_ID = "id";
+    process.env.GOOGLE_CLIENT_SECRET = "secret";
+    process.env.GOOGLE_REDIRECT_URI = "http://localhost:3000/callback";
+
+    const saved: unknown[] = [];
+    const ctx = createCtx("owner", {
+      form: { findFirst: async () => ({ id: "form_1" }) },
+      integration: { findFirst: async () => ({ id: "integration_1" }) },
+      formIntegration: {
+        findFirst: async () => ({
+          id: "link_1",
+          config: { spreadsheetId: "old", temporaryAccessToken: "old-token" },
+        }),
+        findMany: async () => [],
+      },
+    }) as { db: Record<string, unknown> };
+    ctx.db.update = () => ({
+      set: (values: unknown) => {
+        saved.push(values);
+        return { where: async () => undefined };
+      },
+    });
+
+    await call("integration.manage", ctx as never, {
+      formId: "form_1",
+      provider: "google_sheets",
+      enabled: true,
+      config: { spreadsheetId: "sheet_1", temporaryAccessToken: "new-token" },
+    });
+
+    expect(openPicked).toHaveBeenCalledWith("sheet_1", "new-token");
+    expect(saved).toEqual([
+      { enabled: true, config: { spreadsheetId: "sheet_1" } },
+    ]);
   });
 });

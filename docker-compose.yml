@@ -19,6 +19,8 @@ services:
       - DATABASE_URL=${DATABASE_URL}
       - NEXT_PUBLIC_APP_URL=http://localhost:3000
       - NEXT_PUBLIC_WEBSOCKET_URL=ws://localhost:8787
+      # The address of the live update server inside Docker.
+      - INTERNAL_WEBSOCKET_URL=ws://websocket-server:8787
       - CHANNELS_SERVER_URL=http://channels-server:4001
       - NODE_ENV=production
       - NEXT_PUBLIC_PACKAGE_ENV=production
@@ -35,6 +37,8 @@ services:
       - BYOK_FALLBACK_DAILY_LIMIT=${BYOK_FALLBACK_DAILY_LIMIT}
       - BYOK_FAILURE_LIMIT=${BYOK_FAILURE_LIMIT}
       - AI_DAILY_CONVERSATION_LIMIT=${AI_DAILY_CONVERSATION_LIMIT}
+      # How many proxies are in front of ConvoForm. Limits depend on it.
+      - TRUSTED_PROXY_COUNT=${TRUSTED_PROXY_COUNT:-1}
       - UPSTASH_REDIS_REST_URL=${UPSTASH_REDIS_REST_URL}
       - UPSTASH_REDIS_REST_TOKEN=${UPSTASH_REDIS_REST_TOKEN}
       - NEXT_PUBLIC_POSTHOG_KEY=${NEXT_PUBLIC_POSTHOG_KEY}
@@ -53,6 +57,8 @@ services:
       - "8787:8787"
     environment:
       - NEXT_PUBLIC_APP_URL=http://web:3000
+      # Websites that may connect, separated by commas. `*` allows all.
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-*}
       - INTERNAL_EMAIL_API_SECRET=${INTERNAL_EMAIL_API_SECRET}
       - NODE_ENV=production
     depends_on:

@@ -25,6 +25,7 @@
   "progress.confirmReset": "फ़ॉर्म रीसेट करें",
 
   "welcome.defaultCTALabel": "शुरू करें",
+  "welcome.publicDemo": "यह एक सार्वजनिक डेमो है। दूसरे लोग आपके जवाब देख सकते हैं, इसलिए निजी जानकारी न लिखें।",
 
   "ask.quickEntry": "तुरंत भरें",
   "ask.sendingAnswer": "आपका जवाब भेजा जा रहा है...",

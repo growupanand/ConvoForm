@@ -3,7 +3,6 @@ import {
   attachConversationToken,
 } from "@/lib/conversationToken";
 import { sendErrorMessage } from "@/lib/errorHandlers";
-import { createNextjsLogger } from "@/lib/logger";
 import {
   CoreService,
   type CoreServiceUIMessage,
@@ -28,16 +27,27 @@ import {
   createRespondentEventTracker,
 } from "@convoform/api/src/actions/conversation/respondentEvents";
 import {
+  MAX_ANSWER_LENGTH,
+  assertRespondentTurnAllowed,
+  enforceConversationStartLimit,
+} from "@convoform/api/src/actions/conversation/respondentTurnLimits";
+import {
   getOneFormWithFields,
   getPublishedFormWithFields,
 } from "@convoform/api/src/actions/form";
 import {
   createOrganizationAiSession,
   findFormWithOrganizationAi,
+  isOrgUsingByok,
 } from "@convoform/api/src/lib/aiCredentials/organizationAi";
 import { getClientIp } from "@convoform/api/src/lib/clientIp";
+import {
+  describeErrorForLog,
+  getPublicErrorMessage,
+} from "@convoform/api/src/lib/publicError";
 import { db, eq } from "@convoform/db";
 import { coreConversationSchema, form } from "@convoform/db/src/schema";
+import { createLogger } from "@convoform/logger";
 import { enforceRateLimit } from "@convoform/rate-limiter";
 import { createEdgeTracer } from "@convoform/tracing";
 import { geolocation } from "@vercel/functions";
@@ -82,7 +92,7 @@ const newConversationRequestSchema = z.object({
 const existingConversationRequestSchema = z.object({
   type: z.literal("existing"),
   formId: z.string().min(1),
-  answerText: z.string().min(1),
+  answerText: z.string().min(1).max(MAX_ANSWER_LENGTH),
   /** Sent when the language changed while an answer request was preparing. */
   language: z.string().min(1).max(10).optional(),
   coreConversation: z
@@ -191,6 +201,11 @@ export async function POST(request: NextRequest) {
       // Owner previews do not count as responses, so an organization at its
       // limit can still test its forms from the editor.
       if (!isOwnerPreview) {
+        await enforceConversationStartLimit({
+          visitor: getClientIp({ headers: request.headers }),
+          formId: formWithFormFields.id,
+          usesSharedAi: !isOrgUsingByok(byok),
+        });
         await assertCanStartConversation(
           { form: formWithFormFields, byok },
           { db },
@@ -293,6 +308,10 @@ export async function POST(request: NextRequest) {
     // Existing conversation processing
     const conversationId = parsedRequestBody.coreConversation.id;
     await assertRequestConversationToken(request, conversationId);
+    await enforceRateLimit.CONVERSATION_ANSWER(conversationId);
+    await enforceRateLimit.CONVERSATION_ANSWER_PER_IP(
+      getClientIp({ headers: request.headers }),
+    );
 
     failureStage =
       parsedRequestBody.type === "switchLanguage"
@@ -315,13 +334,21 @@ export async function POST(request: NextRequest) {
       },
       { db },
     );
+    assertRespondentTurnAllowed({
+      conversation: trustedConversation,
+      currentFieldId,
+      answerText:
+        parsedRequestBody.type === "existing"
+          ? parsedRequestBody.answerText
+          : "",
+    });
     const byok = createOrganizationAiSession(organizationAi, { db });
 
     const conversationTracker =
       createRespondentEventTracker(trustedConversation);
     eventTracker = conversationTracker;
 
-    const logger = createNextjsLogger().withContext({
+    const logger = createLogger().withContext({
       conversationId,
     });
 
@@ -480,7 +507,7 @@ export async function POST(request: NextRequest) {
 
     return response;
   } catch (error) {
-    console.log("\n\n ------> error in conversation route", error);
+    console.error("Error in conversation route:", describeErrorForLog(error));
 
     // Flush traces even on error
     after(async () => {
@@ -498,7 +525,7 @@ export async function POST(request: NextRequest) {
       return sendErrorMessage(error.message, error.statusCode);
     }
 
-    return createErrorStreamResponse(error as Error);
+    return createErrorStreamResponse(getPublicErrorMessage(error));
   }
 }
 

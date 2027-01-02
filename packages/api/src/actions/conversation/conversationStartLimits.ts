@@ -12,11 +12,12 @@ import { and, eq, lt, sql } from "@convoform/db";
 import { aiConversationUsage } from "@convoform/db/src/schema";
 import { getLogger } from "@convoform/logger";
 import { isOrgUsingByok } from "../../lib/aiCredentials/organizationAi";
+import { PublicError } from "../../lib/publicError";
 import type { ActionContext } from "../../types/actionContextType";
 import { getOrganizationFormsCountByFormId } from "./getOrganizationFormsCountByFormId";
 
 /** The organization used up its responses for today on ConvoForm's AI. */
-export class DailyResponseLimitError extends Error {
+export class DailyResponseLimitError extends PublicError {
   constructor() {
     super(DAILY_RESPONSE_LIMIT_MESSAGE, { cause: { statusCode: 429 } });
     this.name = "DailyResponseLimitError";
@@ -62,7 +63,7 @@ export async function assertCanStartConversation(
     )
   ) {
     const limit = getPlanLimit(PLAN_IDS.FREE, FEATURE_NAMES.FORM_RESPONSES);
-    throw new Error(
+    throw new PublicError(
       `Form submissions limit exceeded. Maximum ${limit} responses allowed.`,
       { cause: { statusCode: 403 } },
     );

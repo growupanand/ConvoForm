@@ -39,6 +39,39 @@ export const RATE_LIMIT_CONFIGS = {
     prefix: RateLimitPrefix.AI,
     description: "AI form generation by unidentified users",
   },
+  // High enough for an office or event that shares one IP address.
+  [RateLimitCategory.CONVERSATION_START]: {
+    requests: 60,
+    window: "10m",
+    prefix: RateLimitPrefix.AI,
+    description: "Conversations started from one IP address",
+  },
+  // Half of an organization's daily allowance on the shared AI key, so one
+  // visitor can't use it up alone.
+  [RateLimitCategory.CONVERSATION_START_PER_FORM]: {
+    requests: 10,
+    window: "1d",
+    prefix: RateLimitPrefix.AI,
+    description: "Conversations started by one visitor on one form",
+  },
+  [RateLimitCategory.CONVERSATION_ANSWER]: {
+    requests: 30,
+    window: "60s",
+    prefix: RateLimitPrefix.AI,
+    description: "Answers in one conversation",
+  },
+  [RateLimitCategory.CONVERSATION_ANSWER_PER_IP]: {
+    requests: 300,
+    window: "60s",
+    prefix: RateLimitPrefix.AI,
+    description: "Answers from one IP address",
+  },
+  [RateLimitCategory.CONVERSATION_INSIGHTS]: {
+    requests: 5,
+    window: "1h",
+    prefix: RateLimitPrefix.AI,
+    description: "Insights generated for one conversation",
+  },
   [RateLimitCategory.AI_PROTECTED_SESSION]: {
     requests: 150,
     window: "1d",
@@ -56,6 +89,12 @@ export const RATE_LIMIT_CONFIGS = {
     window: "1h",
     prefix: RateLimitPrefix.AI,
     description: "AI preview requests in the form editor",
+  },
+  [RateLimitCategory.TRACE_INGEST]: {
+    requests: 120,
+    window: "60s",
+    prefix: RateLimitPrefix.API,
+    description: "Performance traces sent by browsers",
   },
   [RateLimitCategory.FILE_UPLOAD]: {
     requests: 1,

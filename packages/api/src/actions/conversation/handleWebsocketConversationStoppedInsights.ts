@@ -1,4 +1,5 @@
 import { createConversationLogger } from "@convoform/logger";
+import { enforceRateLimit } from "@convoform/rate-limiter";
 
 import type { ActionContext } from "../../types/actionContextType";
 import {
@@ -36,6 +37,9 @@ export async function handleWebsocketConversationStoppedInsights(
     });
     return { success: true, skipped: true, reason: decision.reason };
   }
+
+  // A respondent can leave and come back any number of times.
+  await enforceRateLimit.CONVERSATION_INSIGHTS(conversationId);
 
   if (decision.completionStatus === "completed") {
     await generateAndSaveLabels(

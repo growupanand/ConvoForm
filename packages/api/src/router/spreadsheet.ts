@@ -20,6 +20,7 @@ import {
   getUserGoogleConnection,
   withGoogleSheetsClient,
 } from "../lib/google";
+import { PublicError } from "../lib/publicError";
 import { assertSpreadsheetHeaderMatches } from "../lib/spreadsheet/columns";
 import { parseExcelForPreview } from "../lib/spreadsheet/excel";
 import {
@@ -532,7 +533,7 @@ function spreadsheetError(error: unknown): TRPCError {
   return new TRPCError({
     code: "BAD_REQUEST",
     message:
-      error instanceof Error
+      error instanceof PublicError
         ? error.message
         : "Could not read the spreadsheet.",
   });

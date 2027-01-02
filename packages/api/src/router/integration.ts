@@ -10,7 +10,12 @@ import { getOrganizationRole } from "../actions/organization/getOrganizationRole
 import { isOrganizationMember } from "../actions/organization/isOrganizationMember";
 import { env } from "../env";
 import { assertFormInOrg } from "../lib/formAccess";
+import {
+  consumeGoogleOAuthState,
+  createGoogleOAuthState,
+} from "../lib/googleOAuthState";
 import { roleHasPermission } from "../lib/permissions";
+import { describeErrorForLog } from "../lib/publicError";
 import { formatFieldValueForExport } from "../lib/videoAnswer";
 import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
 import { internalProcedure } from "../procedures/internalProcedure";
@@ -42,6 +47,19 @@ const getProvider = (providerName: string) => {
       throw new Error(`Unknown provider: ${providerName}`);
   }
 };
+
+/** Settings saved before the token was dropped can still hold an expired one. */
+function withoutPickerToken(config: Record<string, unknown> | null) {
+  const { temporaryAccessToken: _expired, ...rest } = config ?? {};
+  return rest;
+}
+
+function getSessionId(session: { id: string } | null) {
+  if (!session) {
+    throw new TRPCError({ code: "UNAUTHORIZED", message: "Session not found" });
+  }
+  return session.id;
+}
 
 export const integrationRouter = createTRPCRouter({
   // 1. List available integrations and user's connection status
@@ -75,10 +93,16 @@ export const integrationRouter = createTRPCRouter({
   // 2. Connect (Start OAuth)
   connect: orgPermissionProcedure({ integration: ["manage"] })
     .input(z.object({ provider: z.string() }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
       const provider = getProvider(input.provider);
-      // We use a specific state prefix to identify this flow in the callback
-      return { url: provider.getAuthUrl("integration_google_sheets") };
+      const state = await createGoogleOAuthState(
+        {
+          flow: "integration_google_sheets",
+          sessionId: getSessionId(ctx.auth.session),
+        },
+        ctx,
+      );
+      return { url: provider.getAuthUrl(state) };
     }),
 
   // 3. Callback (Exchange code for tokens)
@@ -87,10 +111,29 @@ export const integrationRouter = createTRPCRouter({
       z.object({
         provider: z.string(),
         code: z.string(),
+        state: z.string().max(200),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       const provider = getProvider(input.provider);
+
+      // Without this, a link could attach someone else's Google account to the
+      // signed-in person's connection.
+      const isOwnFlow = await consumeGoogleOAuthState(
+        {
+          state: input.state,
+          flow: "integration_google_sheets",
+          sessionId: getSessionId(ctx.auth.session),
+        },
+        ctx,
+      );
+      if (!isOwnFlow) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "This Google connection link expired. Please try again.",
+        });
+      }
+
       const tokens = await provider.callback(input.code);
 
       // Encrypt tokens before storing
@@ -178,11 +221,19 @@ export const integrationRouter = createTRPCRouter({
         formId: z.string(),
         provider: z.string(),
         enabled: z.boolean(),
-        config: z.record(z.string(), z.any()).optional(),
+        config: z
+          .object({
+            spreadsheetId: z.string().max(200).optional(),
+            /** From the Google Picker. Used once, never stored. */
+            temporaryAccessToken: z.string().max(4_096).optional(),
+          })
+          .optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       await assertFormInOrg(ctx, input.formId);
+
+      const { temporaryAccessToken, ...newConfig } = input.config ?? {};
 
       // First find the user's integration record
       const userIntegration = await ctx.db.query.integration.findFirst({
@@ -199,6 +250,21 @@ export const integrationRouter = createTRPCRouter({
         });
       }
 
+      if (temporaryAccessToken && newConfig.spreadsheetId) {
+        try {
+          await getProvider(input.provider).openPickedSpreadsheet(
+            newConfig.spreadsheetId,
+            temporaryAccessToken,
+          );
+        } catch (error) {
+          // Responses use the saved connection, which usually has access.
+          console.warn(
+            "Could not open the picked spreadsheet:",
+            describeErrorForLog(error),
+          );
+        }
+      }
+
       // Check if form integration exists
       const existing = await ctx.db.query.formIntegration.findFirst({
         where: and(
@@ -212,9 +278,10 @@ export const integrationRouter = createTRPCRouter({
           .update(Schema.formIntegration)
           .set({
             enabled: input.enabled,
-            config: input.config
-              ? { ...(existing.config as object), ...input.config }
-              : existing.config,
+            config: {
+              ...withoutPickerToken(existing.config),
+              ...newConfig,
+            },
           })
           .where(eq(Schema.formIntegration.id, existing.id));
       } else {
@@ -222,7 +289,7 @@ export const integrationRouter = createTRPCRouter({
           formId: input.formId,
           integrationId: userIntegration.id,
           enabled: input.enabled,
-          config: input.config || {},
+          config: newConfig,
         });
       }
 

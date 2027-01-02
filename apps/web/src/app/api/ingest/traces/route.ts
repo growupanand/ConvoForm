@@ -1,14 +1,23 @@
+import { auth } from "@convoform/api";
+import { getClientIp } from "@convoform/api/src/lib/clientIp";
+import { findVerifiedConversationToken } from "@convoform/api/src/lib/conversationToken";
+import { enforceRateLimit } from "@convoform/rate-limiter";
 import { createTraceIngestHandler } from "@convoform/tracing";
-import { type NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { handleTraceIngest } from "./handleTraceIngest";
 
-const handler = createTraceIngestHandler({
-  // biome-ignore lint/style/noNonNullAssertion: reason
-  axiomToken: process.env.AXIOM_TOKEN!,
+const forward = createTraceIngestHandler({
+  axiomToken: process.env.AXIOM_TOKEN || process.env.AXIOM_OTLP_TOKEN,
   axiomDataset: process.env.AXIOM_DATASET,
 });
 
-export async function POST(req: NextRequest) {
-  const body = await req.json();
-  const result = await handler(body);
-  return NextResponse.json(result.data, { status: result.status });
+export async function POST(request: NextRequest) {
+  return handleTraceIngest(request, {
+    forward,
+    enforceRateLimit: (headers) =>
+      enforceRateLimit.TRACE_INGEST(getClientIp({ headers })),
+    isKnownVisitor: async (headers) =>
+      (await findVerifiedConversationToken(headers)) !== null ||
+      (await auth.api.getSession({ headers })) !== null,
+  });
 }

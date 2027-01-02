@@ -1,6 +1,7 @@
 import { auth } from "@convoform/api";
 import { getOrganizationRole } from "@convoform/api/src/actions/organization/getOrganizationRole";
 import { buildFilledExcelDownload } from "@convoform/api/src/actions/spreadsheet/downloadFilledExcel";
+import { recordAuditLog } from "@convoform/api/src/lib/auditLog";
 import { roleHasPermission } from "@convoform/api/src/lib/permissions";
 import { db } from "@convoform/db";
 import { TRPCError } from "@trpc/server";
@@ -35,6 +36,16 @@ export async function GET(
     const result = await buildFilledExcelDownload(
       { db },
       { formId, organizationId: orgId },
+    );
+
+    await recordAuditLog(
+      {
+        action: "spreadsheet.download",
+        userId,
+        organizationId: orgId,
+        targetId: formId,
+      },
+      { db },
     );
 
     const safeName = result.fileName.replace(/[^\w.\- ]+/g, "_");

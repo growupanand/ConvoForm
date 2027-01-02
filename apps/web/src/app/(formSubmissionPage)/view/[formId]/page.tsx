@@ -1,3 +1,4 @@
+import { DEMO_FORM_ID } from "@convoform/common";
 import { formSubmissionSchema } from "@convoform/db/src/schema";
 import {
   DEFAULT_LANGUAGE,
@@ -19,6 +20,7 @@ import { api } from "@/trpc/server";
 import { FormDesignLayout } from "./_components/formDesignLayout";
 import { FormNotPublishedScreen } from "./_components/formNotPublishedScreen";
 import { FormSubmissionPageHeader } from "./_components/header";
+import { PublicDemoNotice } from "./_components/publicDemoNotice";
 
 interface FormViewerPageProps {
   params: Promise<{ formId: string }>;
@@ -168,6 +170,7 @@ export default async function FormViewPage(
         >
           <FormViewer />
         </div>
+        {formId === DEMO_FORM_ID && <PublicDemoNotice />}
       </FormDesignLayout>
     </FormContextProvider>
   );

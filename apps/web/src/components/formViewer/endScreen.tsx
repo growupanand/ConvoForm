@@ -23,8 +23,10 @@ export const EndScreen = (props: Props) => {
   const { fontColor } = props;
   const message = props.endScreenMessage;
   const ctaButtonLabel = props.endScreenCTALabel || t("common.closeWindow");
-  const showCTAButton =
-    props.endScreenCTAUrl && props.endScreenCTAUrl.trim().length > 0;
+  // Forms saved before links were checked can hold another scheme.
+  const showCTAButton = /^https?:\/\//i.test(
+    props.endScreenCTAUrl?.trim() ?? "",
+  );
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center">
       <div>

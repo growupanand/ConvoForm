@@ -4,6 +4,7 @@ import {
   columnIndexToLetter,
 } from "@convoform/integration";
 
+import { PublicError } from "../publicError";
 import {
   assertHeaderRowNotMerged,
   assertValidHeaderRow,
@@ -158,7 +159,7 @@ export async function appendGoogleSheetRow(input: {
   const trackingColumns = input.trackingColumns ?? [];
 
   if (selected.length === 0 && trackingColumns.length === 0) {
-    throw new Error("No columns are mapped to this form.");
+    throw new PublicError("No columns are mapped to this form.");
   }
 
   const lastColumnIndex = Math.max(
@@ -195,7 +196,7 @@ export async function appendGoogleSheetRow(input: {
   }
 
   if (mismatches.length > 0) {
-    throw new Error(
+    throw new PublicError(
       `Writing stopped because the sheet header changed: ${mismatches.join("; ")}. Restore the original header, then retry.`,
     );
   }

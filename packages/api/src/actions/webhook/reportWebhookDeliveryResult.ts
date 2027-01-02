@@ -1,4 +1,7 @@
-import { signPayload } from "@convoform/common";
+import {
+  INTERNAL_SIGNATURE_HEADER,
+  signInternalRequest,
+} from "@convoform/common";
 import type { WebhookDeliveryResult } from "@convoform/db/src/schema";
 import { env } from "../../env";
 import { getInternalBaseUrl } from "../../utils/url";
@@ -13,21 +16,22 @@ export async function reportWebhookDeliveryResult(
   input: WebhookDeliveryResult,
 ): Promise<void> {
   const body = JSON.stringify(input);
-  const signature = await signPayload(body, env.INTERNAL_EMAIL_API_SECRET);
-
-  const response = await fetch(
-    `${getInternalBaseUrl()}/api/internal/webhook-delivery-result`,
-    {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "X-ConvoForm-Signature": signature,
-      },
-      body,
-      cache: "no-store",
-      signal: AbortSignal.timeout(10_000),
-    },
+  const url = `${getInternalBaseUrl()}/api/internal/webhook-delivery-result`;
+  const signature = await signInternalRequest(
+    { method: "POST", url, body },
+    env.INTERNAL_EMAIL_API_SECRET,
   );
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      [INTERNAL_SIGNATURE_HEADER]: signature,
+    },
+    body,
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
 
   if (!response.ok) {
     throw new Error(

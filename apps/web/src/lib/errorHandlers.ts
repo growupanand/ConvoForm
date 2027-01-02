@@ -1,3 +1,7 @@
+import {
+  describeErrorForLog,
+  getPublicErrorMessage,
+} from "@convoform/api/src/lib/publicError";
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 
@@ -25,12 +29,17 @@ export const sendErrorResponse = (error: any) => {
     );
   }
 
+  const status = error.cause?.statusCode || error.statusCode || 500;
+  if (status >= 500) {
+    console.error("API request failed:", describeErrorForLog(error));
+  }
+
   return NextResponse.json(
     {
-      nonFieldError: error.message || "something went wrong",
+      nonFieldError: getPublicErrorMessage(error),
       ...(error.cause?.errorCode && { errorCode: error.cause?.errorCode }),
     },
-    { status: error.cause?.statusCode || error.statusCode || 500 },
+    { status },
   );
 };
 

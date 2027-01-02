@@ -19,6 +19,9 @@ import {
   formTranslationsSchema,
 } from "./translations";
 
+/** A link a respondent can click. Other schemes could run code or open apps. */
+export const httpUrlSchema = z.url({ protocol: /^https?$/ });
+
 export const insertFormSchema = createInsertSchema(form, {
   welcomeScreenTitle: z.string().min(1, "Enter a title"),
   welcomeScreenCTALabel: z.string().min(1, "Enter the button text"),
@@ -27,7 +30,7 @@ export const insertFormSchema = createInsertSchema(form, {
   overview: z.string().min(1),
   formFieldsOrders: z.string().array(),
   hiddenFields: hiddenFieldsSchema.default([]),
-  endScreenCTAUrl: z.string().url().nullable().optional(),
+  endScreenCTAUrl: httpUrlSchema.nullable().optional(),
   createdAt: z.coerce.date().nullable().optional(),
   updatedAt: z.coerce.date().nullable().optional(),
   labelSettings: formLabelSettingsSchema.default(DEFAULT_FORM_LABEL_SETTINGS),
@@ -88,7 +91,13 @@ export const patchFormSchema = newFormSchema
   });
 
 export const aiGeneratedFormSchema = newFormSchema;
-export const formSubmissionSchema = updateFormSchema;
+/**
+ * Checks a saved form before it is shown. Older forms can hold another kind of
+ * link. They still open, and the end screen leaves that link out.
+ */
+export const formSubmissionSchema = updateFormSchema.extend({
+  endScreenCTAUrl: z.string().nullable().optional(),
+});
 export const generateFormSchema = z.object({
   formOverview: z.string().min(100).max(500),
 });
