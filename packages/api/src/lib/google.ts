@@ -8,6 +8,7 @@ import {
 } from "@convoform/integration";
 import { env } from "../env";
 import type { TRPCContext } from "../trpc";
+import { PublicError } from "./publicError";
 
 export function getGoogleCredentials() {
   const clientId = process.env.GOOGLE_CLIENT_ID;
@@ -43,7 +44,7 @@ export async function getUserGoogleConnection(
   const connection = await findUserGoogleConnection(ctx, userId);
 
   if (!connection) {
-    throw new Error(
+    throw new PublicError(
       "Connect Google Sheets in Settings → Integrations before using a Google Sheet.",
     );
   }
@@ -90,7 +91,7 @@ export async function withGoogleSheetsClient<T>(
 
   if (!accessToken || expiresSoon) {
     if (!refreshToken) {
-      throw new Error(
+      throw new PublicError(
         "The Google Sheets connection has expired. Reconnect Google Sheets in Settings → Integrations.",
       );
     }

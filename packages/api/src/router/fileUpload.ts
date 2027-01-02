@@ -9,6 +9,7 @@ import { z } from "zod/v4";
 import { enforceRateLimit } from "@convoform/rate-limiter";
 import { assertConversationToken } from "../lib/conversationToken";
 import { assertFormAcceptingResponses } from "../lib/formAccess";
+import { PublicError, describeErrorForLog } from "../lib/publicError";
 import { trackUploadFailure } from "../lib/uploadFailureTracking";
 import {
   MAX_DOCUMENT_BASE64_LENGTH,
@@ -55,11 +56,11 @@ export const fileUploadRouter = createTRPCRouter({
       });
 
       if (!existConversation) {
-        throw new Error("Conversation not found");
+        throw new PublicError("Conversation not found");
       }
 
       if (existConversation.finishedAt) {
-        throw new Error("Conversation is no longer in progress");
+        throw new PublicError("Conversation is no longer in progress");
       }
 
       await assertFormAcceptingResponses(ctx, existConversation);
@@ -93,7 +94,7 @@ export const fileUploadRouter = createTRPCRouter({
       );
 
       if (!isFileUploadEnabled) {
-        throw new Error(
+        throw new PublicError(
           "File upload feature is not available. Please contact support to enable beta access.",
           { cause: { errorType: "feature_disabled" } },
         );
@@ -125,7 +126,7 @@ export const fileUploadRouter = createTRPCRouter({
       if (currentStorageUsed + fileSize > BETA_LIMITS.MAX_STORAGE_PER_ORG) {
         const remainingStorage =
           BETA_LIMITS.MAX_STORAGE_PER_ORG - currentStorageUsed;
-        throw new Error(
+        throw new PublicError(
           `Storage limit exceeded. Organization has ${Math.round(remainingStorage / (1024 * 1024))}MB remaining of ${BETA_LIMITS.MAX_STORAGE_PER_ORG / (1024 * 1024)}MB limit.`,
           { cause: { errorType: "storage_limit_exceeded" } },
         );
@@ -147,7 +148,7 @@ export const fileUploadRouter = createTRPCRouter({
 
         const fileCount = Number(existingFiles[0]?.count || 0);
         if (fileCount >= BETA_LIMITS.MAX_FILES_PER_RESPONSE) {
-          throw new Error(
+          throw new PublicError(
             `Maximum ${BETA_LIMITS.MAX_FILES_PER_RESPONSE} file(s) per response allowed.`,
             { cause: { errorType: "file_count_exceeded" } },
           );
@@ -196,7 +197,7 @@ export const fileUploadRouter = createTRPCRouter({
               cleanupError,
             );
           }
-          throw new Error("Failed to save file metadata");
+          throw new PublicError("Failed to save file metadata");
         }
 
         await analytics.track("fileUpload:create", {
@@ -219,11 +220,10 @@ export const fileUploadRouter = createTRPCRouter({
           uploadedAt: savedFileUpload.createdAt,
         };
       } catch (uploadError) {
-        console.error("File upload error:", uploadError);
-        throw new Error(
-          `Failed to upload file: ${uploadError instanceof Error ? uploadError.message : "Unknown error"}`,
-          { cause: { errorType: "storage_error" } },
-        );
+        console.error("File upload error:", describeErrorForLog(uploadError));
+        throw new PublicError("Could not upload the file. Please try again.", {
+          cause: { errorType: "storage_error" },
+        });
       }
     }),
 
@@ -251,12 +251,12 @@ export const fileUploadRouter = createTRPCRouter({
       });
 
       if (!fileRecord) {
-        throw new Error("File not found or access denied");
+        throw new PublicError("File not found or access denied");
       }
 
       // Check if file has expired
       if (fileRecord.expiresAt && new Date() > fileRecord.expiresAt) {
-        throw new Error("File has expired");
+        throw new PublicError("File has expired");
       }
 
       // Check organization bandwidth usage for current month
@@ -295,7 +295,7 @@ export const fileUploadRouter = createTRPCRouter({
       ) {
         const remainingBandwidth =
           BETA_LIMITS.MAX_BANDWIDTH_PER_MONTH - currentBandwidthUsed;
-        throw new Error(
+        throw new PublicError(
           `Bandwidth limit exceeded. Organization has ${Math.round(remainingBandwidth / (1024 * 1024))}MB remaining of ${BETA_LIMITS.MAX_BANDWIDTH_PER_MONTH / (1024 * 1024 * 1024)}GB monthly limit.`,
         );
       }
@@ -331,7 +331,7 @@ export const fileUploadRouter = createTRPCRouter({
         };
       } catch (error) {
         console.error("Failed to generate download URL:", error);
-        throw new Error("Failed to generate download URL");
+        throw new PublicError("Failed to generate download URL");
       }
     }),
 
@@ -361,7 +361,7 @@ export const fileUploadRouter = createTRPCRouter({
       });
 
       if (!fileRecord) {
-        throw new Error("File not found or access denied");
+        throw new PublicError("File not found or access denied");
       }
 
       return {
@@ -398,7 +398,7 @@ export const fileUploadRouter = createTRPCRouter({
       });
 
       if (!fileRecord) {
-        throw new Error("File not found or access denied");
+        throw new PublicError("File not found or access denied");
       }
 
       try {
@@ -413,7 +413,7 @@ export const fileUploadRouter = createTRPCRouter({
           .returning();
 
         if (!deletedFile) {
-          throw new Error("Failed to delete file record");
+          throw new PublicError("Failed to delete file record");
         }
 
         // Try to delete from R2 storage (non-blocking)
@@ -437,7 +437,7 @@ export const fileUploadRouter = createTRPCRouter({
         };
       } catch (error) {
         console.error("Failed to delete file:", error);
-        throw new Error("Failed to delete file");
+        throw new PublicError("Failed to delete file");
       }
     }),
 

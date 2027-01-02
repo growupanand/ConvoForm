@@ -31,6 +31,7 @@ import {
 import { publishFormVersion } from "../actions/form/publishFormVersion";
 import { updateFormInputSchema } from "../actions/form/updateForm";
 import { formNotFoundError, formOrgWhere } from "../lib/formAccess";
+import { PublicError } from "../lib/publicError";
 import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
 import { orgProtectedProcedure } from "../procedures/orgProtectedProcedure";
 import { publicProcedure } from "../procedures/publicProcedure";
@@ -379,7 +380,7 @@ export const formRouter = createTRPCRouter({
         showOrganizationName &&
         (!organizationName || organizationName.trim() === "")
       ) {
-        throw new Error("Organization name is required");
+        throw new PublicError("Organization name is required");
       }
 
       const [updatedForm] = await ctx.db
@@ -410,7 +411,7 @@ export const formRouter = createTRPCRouter({
         showOrganizationLogo &&
         (!organizationLogoUrl || organizationLogoUrl.trim() === "")
       ) {
-        throw new Error("Organization logo url is required");
+        throw new PublicError("Organization logo url is required");
       }
 
       const [updatedForm] = await ctx.db

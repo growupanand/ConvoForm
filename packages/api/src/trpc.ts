@@ -11,6 +11,7 @@ import { ZodError } from "zod/v4";
 
 import { getOrganizationRole } from "./actions/organization/getOrganizationRole";
 import { auth } from "./auth";
+import { getPublicErrorMessage } from "./lib/publicError";
 
 export type QueryClientMeta = {
   allowRetry?: boolean;
@@ -132,6 +133,7 @@ export const t = initTRPC
 
       return {
         ...shape,
+        message: getPublicErrorMessage(error),
         data: {
           zodError,
           rateLimitError,

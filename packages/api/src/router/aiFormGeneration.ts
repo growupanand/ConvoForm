@@ -33,6 +33,7 @@ import {
   isOrgUsingByok,
 } from "../lib/aiCredentials/organizationAi";
 import { getClientIp } from "../lib/clientIp";
+import { PublicError } from "../lib/publicError";
 import { authProtectedProcedure } from "../procedures/authProtectedProcedure";
 import { orgPermissionProcedure } from "../procedures/orgPermissionProcedure";
 import { publicProcedure } from "../procedures/publicProcedure";
@@ -126,7 +127,7 @@ export const aiFormGenerationRouter = createTRPCRouter({
         return result.object;
       } catch (error) {
         console.error("Error generating form fields:", error);
-        throw new Error(
+        throw new PublicError(
           "Failed to generate form fields. Please try again with a different description.",
         );
       }
@@ -167,7 +168,7 @@ export const aiFormGenerationRouter = createTRPCRouter({
         return result.object;
       } catch (error) {
         console.error("Error generating form fields:", error);
-        throw new Error(
+        throw new PublicError(
           "Failed to generate form fields. Please try again with a different description.",
         );
       }
@@ -211,7 +212,9 @@ export const aiFormGenerationRouter = createTRPCRouter({
         return result.object;
       } catch (error) {
         console.error("Error generating form metadata:", error);
-        throw new Error("Failed to generate form metadata. Please try again.");
+        throw new PublicError(
+          "Failed to generate form metadata. Please try again.",
+        );
       }
     }),
 
@@ -247,7 +250,7 @@ export const aiFormGenerationRouter = createTRPCRouter({
         .returning();
 
       if (!savedForm) {
-        throw new Error("Failed to create form");
+        throw new PublicError("Failed to create form");
       }
 
       await ctx.analytics.track("form:create", {
@@ -275,7 +278,7 @@ export const aiFormGenerationRouter = createTRPCRouter({
         .returning();
 
       if (!savedFormFields) {
-        throw new Error("Failed to create form fields");
+        throw new PublicError("Failed to create form fields");
       }
 
       // Track field creation

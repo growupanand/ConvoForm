@@ -41,6 +41,10 @@ import {
   isOrgUsingByok,
 } from "@convoform/api/src/lib/aiCredentials/organizationAi";
 import { getClientIp } from "@convoform/api/src/lib/clientIp";
+import {
+  describeErrorForLog,
+  getPublicErrorMessage,
+} from "@convoform/api/src/lib/publicError";
 import { db, eq } from "@convoform/db";
 import { coreConversationSchema, form } from "@convoform/db/src/schema";
 import { createLogger } from "@convoform/logger";
@@ -503,7 +507,7 @@ export async function POST(request: NextRequest) {
 
     return response;
   } catch (error) {
-    console.log("\n\n ------> error in conversation route", error);
+    console.error("Error in conversation route:", describeErrorForLog(error));
 
     // Flush traces even on error
     after(async () => {
@@ -521,7 +525,7 @@ export async function POST(request: NextRequest) {
       return sendErrorMessage(error.message, error.statusCode);
     }
 
-    return createErrorStreamResponse(error as Error);
+    return createErrorStreamResponse(getPublicErrorMessage(error));
   }
 }
 

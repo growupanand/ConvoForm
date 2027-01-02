@@ -13,6 +13,7 @@ import {
   getGoogleConnectionById,
   withGoogleSheetsClient,
 } from "../../lib/google";
+import { PublicError } from "../../lib/publicError";
 import { appendGoogleSheetRow } from "../../lib/spreadsheet/google";
 import { resolveTrackingColumns } from "../../lib/spreadsheet/tracking";
 import { formatFieldValueForExport } from "../../lib/videoAnswer";
@@ -109,7 +110,7 @@ export async function syncConversationToSpreadsheet(
 
   try {
     if (!source.spreadsheetId) {
-      throw new Error(
+      throw new PublicError(
         "This form is missing its Google Sheet. Set it up again from the spreadsheet.",
       );
     }
@@ -165,7 +166,7 @@ export async function syncConversationToSpreadsheet(
     }
 
     if (!connection) {
-      throw new Error(
+      throw new PublicError(
         hasOwnerLeft
           ? "The person who connected this Google Sheet is no longer in the organization. An owner or admin needs to connect Google Sheets in Settings → Integrations, select this sheet, then retry."
           : "The Google account used to create this form is no longer connected. Reconnect Google Sheets in Settings → Integrations, then retry.",

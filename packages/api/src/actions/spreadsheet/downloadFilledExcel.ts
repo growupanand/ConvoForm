@@ -7,6 +7,7 @@ import {
 import { fileStorageService } from "@convoform/file-storage";
 import { TRPCError } from "@trpc/server";
 
+import { PublicError, describeErrorForLog } from "../../lib/publicError";
 import { buildExcelRows } from "../../lib/spreadsheet/download";
 import { buildFilledExcel } from "../../lib/spreadsheet/excel";
 import {
@@ -101,10 +102,11 @@ export async function buildFilledExcelDownload(
     };
   } catch (error) {
     if (error instanceof TRPCError) throw error;
+    console.error("Filled Excel download failed:", describeErrorForLog(error));
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
       message:
-        error instanceof Error
+        error instanceof PublicError
           ? error.message
           : "Could not build the filled Excel file.",
     });

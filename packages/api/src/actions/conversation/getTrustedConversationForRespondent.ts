@@ -3,11 +3,12 @@ import {
   type CoreConversation,
   coreConversationSchema,
 } from "@convoform/db/src/schema";
+import { PublicError } from "../../lib/publicError";
 import type { ActionContext } from "../../types/actionContextType";
 import { getFormForConversationWithOrganizationAi } from "../form";
 import { getOneConversation } from "./getOneConversation";
 
-export class ConversationAccessError extends Error {
+export class ConversationAccessError extends PublicError {
   statusCode: number;
 
   constructor(message: string, statusCode = 400) {

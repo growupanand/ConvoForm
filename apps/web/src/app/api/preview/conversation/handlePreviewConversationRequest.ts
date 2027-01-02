@@ -20,6 +20,10 @@ import {
   streamFieldQuestion,
 } from "@convoform/ai";
 import {
+  describeErrorForLog,
+  getPublicErrorMessage,
+} from "@convoform/api/src/lib/publicError";
+import {
   createRepeatableGroupMessages,
   createTranslator,
 } from "@convoform/common";
@@ -193,8 +197,11 @@ export async function handlePreviewConversationRequest(
       return sendErrorResponse(error);
     }
 
-    console.error("Error in preview conversation route", error);
-    return createErrorStreamResponse(error as Error);
+    console.error(
+      "Error in preview conversation route:",
+      describeErrorForLog(error),
+    );
+    return createErrorStreamResponse(getPublicErrorMessage(error));
   }
 }
 
