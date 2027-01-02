@@ -90,6 +90,12 @@ export const RATE_LIMIT_CONFIGS = {
     prefix: RateLimitPrefix.AI,
     description: "AI preview requests in the form editor",
   },
+  [RateLimitCategory.TRACE_INGEST]: {
+    requests: 120,
+    window: "60s",
+    prefix: RateLimitPrefix.API,
+    description: "Performance traces sent by browsers",
+  },
   [RateLimitCategory.FILE_UPLOAD]: {
     requests: 1,
     window: "10s",

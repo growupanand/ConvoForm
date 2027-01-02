@@ -288,6 +288,22 @@ export const enforceRateLimit = {
   },
 
   /**
+   * Performance traces sent by browsers (120 per minute)
+   * @param identifier - The IP address
+   * @param customErrorMessage - Optional custom error message
+   */
+  TRACE_INGEST: async (
+    identifier?: string,
+    customErrorMessage?: string,
+  ): Promise<void> => {
+    return enforceRateLimitInternal(
+      identifier,
+      RateLimitCategory.TRACE_INGEST,
+      customErrorMessage,
+    );
+  },
+
+  /**
    * Rate limiting for file upload operations (1 request per 10 seconds)
    * @param identifier - Optional unique identifier for the user/client (defaults to "anonymous")
    * @param customErrorMessage - Optional custom error message
